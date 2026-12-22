@@ -1,13 +1,9 @@
 name: Update money
 
-# Once a day: exchange rates, then everyone's IBKR report. Uses the
-# CRON_SECRET secret, like the other schedules.
-#
-# 06:40 UTC is mid-afternoon in Singapore, after IBKR has closed the US day.
+# Exchange rates, then everyone's brokers. The app does this itself once a day
+# (src/lib/jobs); this is a button for doing it now.
 
 on:
-  schedule:
-    - cron: "40 6 * * *"
   workflow_dispatch:
 
 jobs:

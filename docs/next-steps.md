@@ -11,8 +11,7 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 - [x] Copy five keys from the old project (`grateful-wonder` → `2nd-Brain` → Variables) to the new one (`vitals` →
       `doppelganger` → Variables), then deploy: `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `VOYAGE_API_KEY`,
       `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET`. Never paste them anywhere else.
-- [ ] Replace `OPENROUTER_API_KEY`: OpenRouter rejects the copied one ("User not found"). Until then Claude Haiku
-      answers in place of DeepSeek and uses Anthropic credit. Or pick a Claude model in Settings and leave it.
+- [x] `OPENROUTER_API_KEY` is replaced: OpenRouter had rejected the copied one.
 - [x] Sign in with the same email and password as before. Check that your notes and your Garmin history are there.
 - [x] In Supabase → Authentication → URL Configuration, set the Site URL to the new address, add
       `https://doppelganger-production.up.railway.app/**` to the redirect URLs and remove any other address.
@@ -21,33 +20,31 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 
 Nothing in Supabase was changed or deleted. Sign-in keeps using it, so the project must stay active.
 
-## 2. Turn the scheduled jobs back on
+## 2. Scheduled jobs
 
-The new code is in `main` since 2026-12-22, so GitHub runs the reminder and nightly stats (`home.yml`) and the daily
-IBKR and exchange rate update (`money.yml`) from there. GitHub had switched the other three off after 60 days without
-activity. All five have run once against the new app and worked.
+Nothing to do. The app runs its own: the evening reminder, feeds, trending, embeddings, brokers and the nightly stats.
+GitHub ran them until 2026-12-22 and skipped most of them. Its five workflows are now only buttons for running one by
+hand, so making the repository private costs no Actions minutes.
 
-The app's address is written in the five workflow files. The `APP_URL` secret is no longer used and can be deleted.
-
-- [x] The feeds, trending and embeddings workflows are on again.
-- [x] The old app is gone and the new code is in `main`.
-- [ ] Rename the repository to `doppelganger`. It is public; if you make it private, the 15-minute reminder job
-      uses more Actions minutes than the free allowance, so slow it down first.
+- [x] The repository is renamed to `doppelganger`.
 
 ## 3. Connect your accounts (in the app)
 
 - [x] **Garmin:** signed in. Every activity shows under Body → Activities.
-- [ ] Set your race goal in Body, and your weight if no scale reports it.
-- [ ] **Phone:** add the app to the home screen, open it from there, and turn on the evening reminder in Settings.
-- [ ] **Bank alerts:** follow "Setting it up" under Bank alerts in `docs/money.md`. It takes about 15 minutes, on a
-      computer.
+- [x] Your race goal and weight are set in Body.
+- [x] **Phone:** the app is on the home screen, with the evening reminder on.
+- [x] **Bank alerts:** the forwarding is set up.
 - [x] **IBKR:** connected.
+- [ ] **Tiger Brokers:** Money → Investments → Connect Tiger. You approve it on Tiger's own page.
+- [ ] Where a holding says its cost isn't known, type the average your broker's app shows.
 
 ## 4. Check what couldn't be tested without your accounts
 
 - [ ] The first real DBS alert is read correctly. Its format came from public descriptions.
 - [ ] Garmin sign-in, sync and "check for today's session" work on the live service.
-- [ ] The first IBKR report loads, and the first evening reminder arrives on your phone.
+- [x] The first IBKR report loads.
+- [ ] The first evening reminder arrives on your phone.
+- [ ] Tiger's sign-in works, and its first dividend shows the right amount.
 
 If one fails, copy it from Settings → Problems (`docs/problems.md`).
 

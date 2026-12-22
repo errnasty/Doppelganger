@@ -1,14 +1,10 @@
 name: Update Home
 
-# Every 15 minutes: evening reminders for whoever's time has come. Once a day at
-# 14:50 UTC (22:50 in Singapore): everyone's skill hours, levels and stats. Uses
-# the CRON_SECRET secret, like the other schedules. If the app moves, change
-# APP_URL in all five of them.
+# Everyone's skill hours, levels and stats. The app does this itself every night
+# (src/lib/jobs); this is a button for doing it now. Uses the CRON_SECRET secret,
+# like the other four. If the app moves, change APP_URL in all five of them.
 
 on:
-  schedule:
-    - cron: "*/15 * * * *"
-    - cron: "50 14 * * *"
   workflow_dispatch:
 
 jobs:
@@ -19,8 +15,6 @@ jobs:
         env:
           APP_URL: https://doppelganger-production.up.railway.app
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          # A manual run takes the snapshot.
-          JOB: ${{ github.event.schedule == '*/15 * * * *' && 'checkin' || 'snapshot' }}
         run: |
           if [ -z "$CRON_SECRET" ]; then
             echo "Missing CRON_SECRET secret"; exit 1
@@ -28,7 +22,7 @@ jobs:
           response=$(curl -sS -o /tmp/home.json -w "%{http_code} %{redirect_url}" \
             -H "Authorization: Bearer $CRON_SECRET" \
             --max-time 290 \
-            "$APP_URL/api/cron/$JOB")
+            "$APP_URL/api/cron/snapshot")
           code="${response%% *}"
           redirect="${response#* }"
           echo "HTTP $code"

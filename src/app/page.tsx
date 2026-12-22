@@ -51,7 +51,7 @@ const PILLARS = [
     label: "Money",
     icon: Wallet,
     title: "Where it went.",
-    blurb: "Net worth, budgets and investments. Forwarded bank alerts file themselves, and no AI ever sees the numbers.",
+    blurb: "Net worth, budgets and investments. Forwarded bank alerts file themselves, and no AI ever sees a single payment.",
   },
 ];
 

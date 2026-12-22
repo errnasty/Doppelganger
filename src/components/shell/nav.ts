@@ -10,6 +10,7 @@ import {
   Library,
   ListChecks,
   MessageCircle,
+  NotebookPen,
   Plus,
   Rss,
   Sparkles,
@@ -19,9 +20,11 @@ import {
   Watch,
 } from "lucide-react";
 
-export type TabId = "home" | "body" | "mind" | "money";
+export type TabId = "home" | "body" | "mind" | "money" | "ask";
 
 export type Screen = { label: string; href: string; icon: LucideIcon };
+
+export type Action = { label: string; icon: LucideIcon } & ({ href: string } | { event: string });
 
 /** A choice in a tab's segmented control. `match` lists every path it owns. */
 export type Section = Screen & {
@@ -36,8 +39,8 @@ export type Tab = Screen & {
   id: TabId;
   match: string[];
   sections?: Section[];
-  /** The tab's one main action, shown as the floating button on phones. */
-  action?: Screen;
+  /** The tab's one main action, shown as the floating button on phones: a screen, or an event something listens for. */
+  action?: Action;
 };
 
 /** The whole navigation, in tab-bar order. */
@@ -85,7 +88,6 @@ export const TABS: Tab[] = [
           { label: "Tags", href: "/tags", icon: Tag },
         ],
       },
-      { id: "ask", label: "Ask", href: "/ask", icon: MessageCircle, match: ["/ask"] },
       {
         id: "study",
         label: "Study",
@@ -94,7 +96,7 @@ export const TABS: Tab[] = [
         match: ["/study", "/review", "/tasks"],
       },
     ],
-    action: { label: "Ask a question", href: "/ask", icon: MessageCircle },
+    action: { label: "New note", event: "open-quick-capture", icon: NotebookPen },
   },
   {
     id: "money",
@@ -122,6 +124,13 @@ export const TABS: Tab[] = [
       },
     ],
     action: { label: "Add a transaction", href: "/money/transactions/new", icon: Plus },
+  },
+  {
+    id: "ask",
+    label: "Ask",
+    href: "/ask",
+    icon: MessageCircle,
+    match: ["/ask"],
   },
 ];
 

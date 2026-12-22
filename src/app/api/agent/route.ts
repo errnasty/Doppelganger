@@ -2,6 +2,7 @@ import { anthropic } from "@ai-sdk/anthropic";
 import { openai } from "@ai-sdk/openai";
 import type { LanguageModelV1 } from "ai";
 import { failed } from "@/lib/problems/report";
+import type { Area } from "@/lib/about/areas";
 import { requireUser } from "@/lib/auth";
 import { getChatModel, isToolCapable, isThinkingCapable, DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { openrouterClient, openrouterReasoningClient, openrouterKey, aiAvailable } from "@/lib/ai/provider";
@@ -11,6 +12,7 @@ import { runAgent } from "@/modules/mind/lib/ai/agent/run";
 import { encodeEvent } from "@/modules/mind/lib/ai/agent/stream";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { checkAiBudget, recordAiUsage, budgetExceededMessage } from "@/lib/ai/budget";
+import { aboutYou } from "../ask/about-you";
 import { validateAskBody } from "../ask/validate";
 
 export const runtime = "nodejs";
@@ -22,6 +24,7 @@ type Message = { role: "user" | "assistant"; content: string };
 const SYSTEM = `You are the user's personal Doppelgänger agent. You can take multiple steps using tools to answer well.
 
 Read tools:
+- about_me: the figures this app keeps about the user: body, skills, study and money totals. Use it for any question about them. Quote its figures with their dates, never guess one, and name the area rather than citing a number. Of money it holds monthly totals, budgets and percentages only; for single payments, accounts or holdings, point to the Money tab.
 - search_library: find relevant items in the user's own notes, articles, and documents (returns [n] citation numbers).
 - read_item: read the full text of items by their [n] numbers before making claims about them.
 - list_directory: see the folder/file structure (titles only).
@@ -36,7 +39,7 @@ Directory write tools — create_note, append_to_note, add_task, move_item, crea
 - delete_item is permanent if approved (no undo) — only propose it when the user clearly wants something removed.
 
 How to work:
-- Prefer the user's own library; search it first, and read items before summarizing them.
+- For questions about their life, start with about_me; for what they have read or written, prefer their own library; search it first, and read items before summarizing them.
 - For questions that compare or synthesize across items, search then read the relevant ones.
 - Use web_search only to fill gaps the library can't; make clear which claims came from the web.
 - Cite library items inline as [1], [2], … using the numbers from search results.
@@ -142,8 +145,15 @@ export async function POST(req: Request) {
       };
       try {
         if (note) send(encodeEvent({ type: "note", message: note }));
+        const looked = new Set<Area>();
         const { usage } = await runAgent({
           userId,
+          aboutYou: async (areas) => {
+            const about = await aboutYou(userId, areas);
+            about.used.forEach((area) => looked.add(area));
+            send(encodeEvent({ type: "areas", areas: [...looked] }));
+            return about.text;
+          },
           model,
           system,
           question,

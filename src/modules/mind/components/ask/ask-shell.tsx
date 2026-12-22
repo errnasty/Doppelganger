@@ -53,6 +53,7 @@ import {
   USAGE_SENTINEL,
   WEBSOURCES_SENTINEL,
   STATUS_SENTINEL,
+  AREAS_SENTINEL,
   RAGSOURCES_SENTINEL,
   THINKING_SENTINEL,
   displayText,
@@ -61,6 +62,7 @@ import {
 } from "@/modules/mind/lib/ai/stream-markers";
 import { isSeveredResponse } from "@/lib/ui/severed";
 import { generateFlashcardsAction, createFlashcardAction } from "@/modules/mind/actions/review";
+import { AREAS, type Area } from "@/lib/about/areas";
 import { searchAttachableItemsAction, type AttachableItem } from "@/modules/mind/actions/ask";
 import { fetchDirectoryItemByIdAction } from "@/modules/mind/actions/directory";
 import {
@@ -93,6 +95,8 @@ type Source = {
 
 type Usage = { promptTokens: number; completionTokens: number; totalTokens: number };
 type WebSource = { title: string; url: string };
+/** What a stream carries besides the answer's text. */
+type Frames = { rest: string; statusLabel?: string; sources?: Source[]; areas?: Area[]; thinking?: string };
 type StudyPlanResult = {
   itemId: string;
   title: string;
@@ -116,6 +120,8 @@ type Message = {
   content: string;
   sources?: Source[];
   webSources?: WebSource[];
+  /** Which of the person's own figures the answer looked at. */
+  areas?: Area[];
   usage?: Usage;
   plan?: StudyPlanResult;
   followups?: string[];
@@ -134,21 +140,17 @@ type Message = {
  *  stream chunk, returning the plain-text remainder plus whatever each frame
  *  carried. Safe to call repeatedly over the same growing buffer — see
  *  extractFrames in stream-markers.ts. */
-function stripInlineFrames(raw: string): {
-  rest: string;
-  statusLabel?: string;
-  sources?: Source[];
-  thinking?: string;
-} {
+function stripInlineFrames(raw: string): Frames {
   const { payloads: statusPayloads, rest: r1 } = extractFrames(raw, STATUS_SENTINEL);
   const { payloads: ragPayloads, rest: r2 } = extractFrames(r1, RAGSOURCES_SENTINEL);
-  const { payloads: thinkingPayloads, rest: r3 } = extractFrames(r2, THINKING_SENTINEL);
+  const { payloads: areaPayloads, rest: r3 } = extractFrames(r2, AREAS_SENTINEL);
+  const { payloads: thinkingPayloads, rest: r4 } = extractFrames(r3, THINKING_SENTINEL);
 
   let statusLabel: string | undefined;
   if (statusPayloads.length) {
     try {
       const s = decodeFramePayload<{ stage?: string }>(statusPayloads[statusPayloads.length - 1]);
-      statusLabel = s.stage === "retrieving" ? "Searching your library…" : undefined;
+      statusLabel = s.stage === "retrieving" ? "Searching your library…" : s.stage === "looking" ? "Looking through your data…" : undefined;
     } catch {
       // ignore
     }
@@ -157,6 +159,14 @@ function stripInlineFrames(raw: string): {
   if (ragPayloads.length) {
     try {
       sources = decodeFramePayload<Source[]>(ragPayloads[0]);
+    } catch {
+      // ignore
+    }
+  }
+  let areas: Area[] | undefined;
+  if (areaPayloads.length) {
+    try {
+      areas = decodeFramePayload<Area[]>(areaPayloads[0]);
     } catch {
       // ignore
     }
@@ -173,14 +183,14 @@ function stripInlineFrames(raw: string): {
       })
       .join("");
   }
-  return { rest: r3, statusLabel, sources, thinking };
+  return { rest: r4, statusLabel, sources, areas, thinking };
 }
 
 const SUGGESTIONS = [
-  "Summarize what I've read about AI safety this week",
-  "Compare the macro takes across my saved economics articles",
-  "What did the documents I uploaded last month say about pricing strategy?",
-  "Find anything I have on Singapore semiconductor policy",
+  "How has my training gone this month?",
+  "Which skill should I put time into this week?",
+  "What did I spend the most on this month?",
+  "What do my notes and articles keep coming back to?",
 ];
 
 /** Hydrate a persisted message into the client shape. */
@@ -191,6 +201,7 @@ function hydrate(m: ThreadMessage): Message {
     content: m.content,
     sources: m.sources.length ? m.sources : undefined,
     webSources: m.webSources.length ? m.webSources : undefined,
+    areas: m.areas.length ? m.areas : undefined,
     usage: m.usage ?? undefined,
   };
 }
@@ -515,6 +526,7 @@ export function AskShell({
       // during the read loop) still has whatever streamed so far to show.
       let acc = "";
       let latestSources: Source[] = [];
+      let latestAreas: Area[] = [];
       let latestThinking = "";
 
       try {
@@ -546,8 +558,9 @@ export function AskShell({
         let frameQueued = false;
         const flush = () => {
           frameQueued = false;
-          const { rest, statusLabel, sources, thinking } = stripInlineFrames(acc);
+          const { rest, statusLabel, sources, areas, thinking } = stripInlineFrames(acc);
           if (sources) latestSources = sources;
+          if (areas) latestAreas = areas;
           if (thinking !== undefined) latestThinking = thinking;
           const display = displayText(rest);
           setMessages((prev) =>
@@ -591,18 +604,18 @@ export function AskShell({
           }
         }
         const sources = latestSources;
-        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, sources, webSources, usage } : m)));
+        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, sources, webSources, areas: latestAreas, usage } : m)));
 
         const finalAnswer = displayText(stripped);
 
         // Opt-in faithfulness check — verify the answer against its cited
         // library sources (non-blocking, fail-soft).
-        if (verifyMode && sources.length > 0 && finalAnswer.trim()) {
+        if (verifyMode && (sources.length > 0 || latestAreas.length > 0) && finalAnswer.trim()) {
           setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, verification: "loading" } : m)));
           void fetch("/api/ask/verify", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ answer: finalAnswer, sourceIds: sources.map((s) => s.directoryItemId) }),
+            body: JSON.stringify({ answer: finalAnswer, sourceIds: sources.map((s) => s.directoryItemId), areas: latestAreas }),
           })
             .then((r) => r.json())
             .then((v: { verdict?: string; issues?: string[] }) => {
@@ -631,6 +644,7 @@ export function AskShell({
             content: finalAnswer,
             sources,
             webSources,
+            areas: latestAreas,
             usage: usage ?? null,
             model: modelId,
           }).then(() => refreshThreads()).catch(() => {});
@@ -661,7 +675,7 @@ export function AskShell({
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
-                ? { ...m, content: partial || m.content, sources: latestSources.length ? latestSources : m.sources, severed: true, status: undefined }
+                ? { ...m, content: partial || m.content, sources: latestSources.length ? latestSources : m.sources, areas: latestAreas, severed: true, status: undefined }
                 : m,
             ),
           );
@@ -672,6 +686,7 @@ export function AskShell({
               content: partial,
               sources: latestSources,
               webSources: undefined,
+              areas: latestAreas,
               usage: null,
               model: modelId,
             })
@@ -769,6 +784,7 @@ export function AskShell({
       // streamed so far to show.
       let text = "";
       let sources: Source[] = [];
+      let areas: Area[] = [];
       let thinkingText = "";
       const steps: AgentStep[] = [];
       const proposals: ProposalItem[] = [];
@@ -827,7 +843,8 @@ export function AskShell({
                 kind: s.kind,
                 similarity: s.similarity,
               }));
-            } else if (e.type === "usage") usage = e.usage;
+            } else if (e.type === "areas") areas = e.areas;
+            else if (e.type === "usage") usage = e.usage;
             else if (e.type === "note") toast.message(e.message);
             else if (e.type === "proposal") proposals.push({ ...e.proposal, status: "pending" });
             else if (e.type === "error") setError(e.message);
@@ -841,12 +858,12 @@ export function AskShell({
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
-              ? { ...m, content: text, steps, sources: sources.length ? sources : undefined, usage, thinking: thinkingText || undefined, proposals }
+              ? { ...m, content: text, steps, sources: sources.length ? sources : undefined, areas, usage, thinking: thinkingText || undefined, proposals }
               : m,
           ),
         );
         if (tid && text.trim()) {
-          void appendMessage({ threadId: tid, role: "assistant", content: text, sources, usage: usage ?? null, model: modelId })
+          void appendMessage({ threadId: tid, role: "assistant", content: text, sources, areas, usage: usage ?? null, model: modelId })
             .then(() => refreshThreads())
             .catch(() => {});
         }
@@ -858,12 +875,12 @@ export function AskShell({
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
-                ? { ...m, content: text, steps, sources: sources.length ? sources : undefined, thinking: thinkingText || undefined, proposals, severed: true }
+                ? { ...m, content: text, steps, sources: sources.length ? sources : undefined, areas, thinking: thinkingText || undefined, proposals, severed: true }
                 : m,
             ),
           );
           if (tid && text.trim()) {
-            void appendMessage({ threadId: tid, role: "assistant", content: text, sources, usage: null, model: modelId })
+            void appendMessage({ threadId: tid, role: "assistant", content: text, sources, areas, usage: null, model: modelId })
               .then(() => refreshThreads())
               .catch(() => {});
           }
@@ -1015,9 +1032,6 @@ export function AskShell({
           >
             <Menu className="h-4 w-4" />
           </button>
-          <div className="inline-flex items-center gap-1.5 editorial-eyebrow">
-            <Sparkles className="h-3 w-3" style={{ color: "hsl(var(--brand))" }} /> Ask
-          </div>
           <div className="ml-auto flex items-center gap-1">
             <Button
               size="sm"
@@ -1160,7 +1174,7 @@ export function AskShell({
                   }
                 }}
                 placeholder={
-                  studyMode ? "Describe your study goal… e.g. Master React hooks" : "Ask anything across your Directory…"
+                  studyMode ? "Describe your study goal… e.g. Master React hooks" : "Ask about you or your notes…"
                 }
                 className="min-h-[56px] resize-none border-0 bg-transparent px-3.5 pt-3 pb-12 text-[15px] shadow-none focus-visible:ring-0"
                 disabled={streaming}
@@ -1335,9 +1349,10 @@ export function AskShell({
 function Empty({ onPick }: { onPick: (s: string) => void }) {
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-5 px-4 text-center">
-      <h2 className="editorial-display text-2xl">Ask your library</h2>
+      <h2 className="editorial-display text-2xl">Ask about yourself</h2>
       <p className="max-w-md text-sm text-muted-foreground">
-        Claude searches your saved articles, notes and documents, and links each answer to where it came from.
+        Your training, sleep, skills, study, notes and articles. For money, it sees monthly totals and budgets, never
+        single payments, account names or what you hold.
       </p>
       <div className="grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
         {SUGGESTIONS.map((s) => (
@@ -1440,6 +1455,8 @@ const ACTION_BTN =
 function GroundingMeter({ message }: { message: Message }) {
   const sources = message.sources ?? [];
   const web = message.webSources ?? [];
+  // Judged by match with the library, which says nothing about one's own figures.
+  if (message.areas?.length) return null;
   if (sources.length === 0 && web.length === 0) {
     return (
       <span
@@ -1772,6 +1789,20 @@ const MessageBubble = memo(function MessageBubble({
           <span className="opacity-60">
             ({message.usage.promptTokens.toLocaleString()} in · {message.usage.completionTokens.toLocaleString()} out)
           </span>
+        </div>
+      )}
+      {message.areas && message.areas.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3 text-sm">
+          <span className="text-muted-foreground">From your data</span>
+          {message.areas.map((area) => (
+            <button
+              key={area}
+              onClick={() => onOpenPath(AREAS[area].href)}
+              className="tap-area font-medium underline decoration-border underline-offset-4 hover:decoration-current"
+            >
+              {AREAS[area].label}
+            </button>
+          ))}
         </div>
       )}
       {message.sources && message.sources.length > 0 && (

@@ -1,5 +1,5 @@
 import { streamText, type LanguageModelV1 } from "ai";
-import { buildAgentTools, createSourceSink } from "./tools";
+import { buildAgentTools, createSourceSink, type AboutYou } from "./tools";
 import type { AgentEvent, AgentSource } from "./stream";
 
 const MAX_STEPS = 8;
@@ -13,6 +13,8 @@ function trim(s: unknown, n = 40): string {
 function labelFor(toolName: string, args: unknown): string {
   const a = (args ?? {}) as Record<string, unknown>;
   switch (toolName) {
+    case "about_me":
+      return `Looking at your ${(Array.isArray(a.areas) ? a.areas : []).join(", ") || "figures"}`;
     case "search_library":
       return `Searching your library${a.query ? ` · “${trim(a.query)}”` : ""}`;
     case "read_item":
@@ -52,6 +54,7 @@ export type AgentUsage = { promptTokens: number; completionTokens: number; total
  */
 export async function runAgent({
   userId,
+  aboutYou,
   model,
   system,
   question,
@@ -62,6 +65,7 @@ export async function runAgent({
   provider,
 }: {
   userId: string;
+  aboutYou: AboutYou;
   model: LanguageModelV1;
   system: string;
   question: string;
@@ -74,7 +78,7 @@ export async function runAgent({
   provider?: "anthropic" | "openai" | "openrouter";
 }): Promise<{ text: string; sources: AgentSource[]; usage: AgentUsage }> {
   const sink = createSourceSink();
-  const tools = buildAgentTools(userId, sink, (proposal) => onEvent({ type: "proposal", proposal }));
+  const tools = buildAgentTools(userId, sink, (proposal) => onEvent({ type: "proposal", proposal }), aboutYou);
 
   // Extended thinking / reasoning requires default sampling — omit
   // temperature entirely when it's on. Cast: see the matching comment in

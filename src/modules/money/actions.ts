@@ -255,6 +255,16 @@ export async function disconnectTiger() {
   });
 }
 
+/** `holding` is its address: the account's ID and the broker's own number for it. */
+export async function setHoldingCost(holding: string, average: number | null) {
+  return run("save the cost", async (userId) => {
+    const [account, external = ""] = holding.split("_");
+    const value = z.number().finite().positive("Type what you paid per share.").max(1e9).nullable().parse(average);
+    await store.setHoldingCost(userId, id.parse(account), external, value);
+    return null;
+  });
+}
+
 export async function disconnectBroker() {
   return run("disconnect IBKR", async (userId) => {
     await store.disconnectBroker(userId);

@@ -20,6 +20,8 @@ const ALL = [USAGE_SENTINEL, WEBSOURCES_SENTINEL, BRIEFSOURCES_SENTINEL, BRIEFER
 // (or between) chunks of the actual answer, so they can't use the "cut to EOF"
 // model above. Use `extractFrames` to pull these out before calling `displayText`.
 export const RAGSOURCES_SENTINEL = "<<<SB_RAGSOURCES:";
+/** The areas of someone's own data an answer looked at (lib/about/areas). */
+export const AREAS_SENTINEL = "<<<SB_AREAS:";
 export const STATUS_SENTINEL = "<<<SB_STATUS:";
 export const THINKING_SENTINEL = "<<<SB_THINKING:";
 export const FRAME_END = ":SB_END>>>";

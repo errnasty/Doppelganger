@@ -8,7 +8,7 @@ export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 /**
- * Daily, from .github/workflows/money.yml: exchange rates, then everyone's
+ * Daily, by src/lib/jobs: exchange rates, then everyone's
  * brokers. A person's own problem (an expired token) is shown to them in
  * Money → Investments and doesn't fail the job.
  */

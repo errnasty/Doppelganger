@@ -21,6 +21,7 @@ const accounts = [USER, MONEY_USER, UPLOAD_USER].map(({ id, email }) => ({
   },
 }));
 const tiger = createTiger();
+let lastPrompt = "";
 const signedIn = (req) => accounts.find((a) => req.headers.authorization === `Bearer ${a.token}`);
 
 async function body(req) {
@@ -41,6 +42,7 @@ createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
   if (req.method === "OPTIONS") return res.writeHead(204).end();
 
+  if (url.pathname === "/last-prompt") return json(200, { prompt: lastPrompt });
   if (url.pathname === "/health") return json(200, { ok: true });
 
   if (url.pathname === "/auth/v1/token") {
@@ -78,7 +80,9 @@ createServer(async (req, res) => {
   }
 
   if (url.pathname === "/v1/messages") {
-    const { stream, model } = await body(req);
+    const { stream, model, messages } = await body(req);
+    // For tests that check what leaves the app. Only streamed answers: Ask's.
+    if (stream) lastPrompt = JSON.stringify(messages);
     const message = {
       id: "msg_e2e",
       type: "message",

@@ -1,3 +1,4 @@
+export { aboutSkills } from "./about";
 export { CheckinScreen } from "./components/checkin-screen";
 export { FirstRun } from "./components/first-run";
 export { HomeScreen } from "./components/home-screen";

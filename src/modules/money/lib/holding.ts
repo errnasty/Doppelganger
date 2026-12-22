@@ -47,15 +47,16 @@ export function heldSince(trades: HoldingTrade[], quantity: number): string | nu
 /**
  * What the shares held cost, fees included, going by the trades: a sale takes
  * shares away at the average price paid so far. Null when the trades don't add
- * up to what is held. `multiplier` is how many shares one contract stands for.
+ * up to what is held. `multiplier` is how many shares one contract stands for,
+ * `start` what was held before these trades.
  */
 export function costFromTrades(
   trades: (HoldingTrade & { fee: number })[],
   quantity: number,
   multiplier: number,
+  start = { held: 0, cost: 0 },
 ): number | null {
-  let held = 0;
-  let cost = 0;
+  let { held, cost } = start;
   const order = { buy: 0, sell: 1 };
   for (const t of [...trades].sort((a, b) => a.day.localeCompare(b.day) || order[a.side] - order[b.side])) {
     if (t.side === "buy") {

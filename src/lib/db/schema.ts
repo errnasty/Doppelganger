@@ -127,3 +127,9 @@ export const userSettings = pgTable(
 );
 
 export type UserSettings = typeof userSettings.$inferSelect;
+
+/** The last turn taken of each scheduled job (src/lib/jobs). */
+export const jobRuns = pgTable("job_runs", {
+  name: text("name").primaryKey(),
+  turn: timestamp("turn", { withTimezone: true }).notNull(),
+});

@@ -66,14 +66,15 @@ function Kbd({ children }: { children: React.ReactNode }) {
 // Condensed informational tour (after the interactive steps).
 const TOUR_STEPS = [
   {
-    eyebrow: "The four tabs",
-    title: "One double, four tabs.",
+    eyebrow: "The five tabs",
+    title: "One double, five tabs.",
     icon: <House className="h-6 w-6" style={brass} />,
     body: (
       <>
         <strong>Home</strong> shows your stats and skills, and an evening check-in that is already
         filled in. <strong>Body</strong> reads your Garmin or uploaded activities and keeps the gym log. <strong>Mind</strong>{" "}
-        is for reading and remembering. <strong>Money</strong> stays in its own tab, and no AI sees it.
+        is for reading and remembering, <strong>Money</strong> for where it went. <strong>Ask</strong>{" "}
+        answers questions about all of it. Of your money it sees monthly totals, never single payments.
       </>
     ),
   },

@@ -138,7 +138,7 @@ test("a holding opens with its price, trades and dividends", async () => {
               values (${u}, ${id}, ${ago(1)}, 5000), (${u}, ${id}, ${ago(0)}, 5100)`;
     await sql`insert into holdings (user_id, account_id, external_id, symbol, name, currency, quantity, price, value, cost, fx_to_account, day)
               values (${u}, ${id}, '77', 'VWRA', 'VANG FTSE AW', 'USD', 20, 150, 3000, 2800, 1.35, ${ago(0)}),
-                     (${u}, ${id}, '88', 'D05', 'DBS GROUP HOLDINGS LTD', 'SGD', 20, 52.5, 1050, 900, 1, ${ago(0)})`;
+                     (${u}, ${id}, '88', 'D05', 'DBS GROUP HOLDINGS LTD', 'SGD', 20, 52.5, 1050, 0, 1, ${ago(0)})`;
     for (let n = 0; n < 12; n++) {
       await sql`insert into holding_days (user_id, account_id, external_id, day, quantity, price, fx_to_account)
                 values (${u}, ${id}, '77', ${ago(n)}, 20, ${150 - n * 0.8 + 2 * Math.sin(n)}, 1.35)`;
@@ -167,6 +167,14 @@ test("a holding opens with its price, trades and dividends", async () => {
       await page.goto(`/money/investments/${path}`);
       await expect(page.getByRole("heading", { name: "Nothing here" }), path).toBeVisible();
     }
+    // The broker sent no cost for this one, and there are no trades to work it out from.
+    await page.goto(`/money/investments/${id}_88`);
+    await expect(page.getByText(/on what you paid/)).toHaveCount(0);
+    await page.getByRole("textbox", { name: /^Average cost per share/ }).or(page.getByRole("spinbutton", { name: /^Average cost per share/ })).fill("45");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("+$150 (+16.7%) on what you paid")).toBeVisible();
+    await expect(page.getByText(/^You entered the average cost/)).toBeVisible();
+
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/money/investments/${id}_77`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
@@ -198,7 +206,7 @@ test("Tiger connects by a code approved on its own page, and never by password",
   await expect(page.getByText("TGR-4821")).toHaveCount(0);
 
   await page.getByRole("link", { name: /^00700/ }).click();
-  await expect(page.getByText("Tiger doesn't say what you paid, so there's no gain to show.")).toBeVisible();
+  await expect(page.getByText(/^Tiger doesn't say what you paid, and some of it/)).toBeVisible();
 
   await page.goto("/money/investments");
   await page.getByRole("button", { name: "Disconnect" }).click();

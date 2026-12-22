@@ -14,6 +14,7 @@ import {
   sectionFor,
   tabFor,
   visibleTabs,
+  type Action,
   type Screen,
   type TabId,
 } from "@/components/shell/nav";
@@ -165,20 +166,20 @@ function TabIcon({ icon: Icon }: { icon: Screen["icon"] }) {
 }
 
 /** The tab's one main action. Hidden while reading and on screens with a task of their own. */
-function ActionButton({ action }: { action: Screen | undefined }) {
+function ActionButton({ action }: { action: Action | undefined }) {
   const router = useRouter();
   const { pathname, params } = useAddress();
-  if (!action || pathname === action.href || parentOf(pathname) || isReading(params)) return null;
+  if (!action || ("href" in action && pathname === action.href) || parentOf(pathname) || isReading(params)) return null;
   const Icon = action.icon;
   return (
-    <div key={action.href} className="absolute bottom-full right-4 mb-4 rounded-full shadow-lg motion-safe:animate-pop">
+    <div key={action.label} className="absolute bottom-full right-4 mb-4 rounded-full shadow-lg motion-safe:animate-pop">
       <Button
         label={action.label}
         isIconOnly
         size="lg"
         variant="primary"
         icon={<Icon className="h-5 w-5" />}
-        onClick={() => router.push(action.href)}
+        onClick={() => ("href" in action ? router.push(action.href) : window.dispatchEvent(new CustomEvent(action.event)))}
       />
     </div>
   );

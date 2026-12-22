@@ -8,7 +8,7 @@ Doppelgänger is one installable web app for 3 people, built on the 2nd-Brain co
 
 This plan turns the [Doppelgänger build plan](https://claude.ai/artifact/YGk9JdK7JgBfj9vATsez5b) into engineering work, with these decisions:
 
-- **Four tabs:** Home (stats and skills), Body, Mind, Money. Skills live on Home.
+- **Five tabs:** Home (stats and skills), Body, Mind, Money, and Ask, which answers from all of them. Skills live on Home.
 - **Money is built into Doppelgänger, modelled on [Sure](https://github.com/we-promise/sure).** Its screens, data model and IBKR approach are the reference; no Sure code is copied and no Sure service runs. Aureus is retired.
 - **Design follows [Astryx](https://github.com/meta/astryx)**, Meta's open-source design system, everywhere except Mind, which keeps its current fonts and feel.
 - **Skill hours are counted automatically where possible** (Garmin activities, flashcard reviews, reading time) and confirmed in a 10-second evening check-in. No timer.
@@ -81,7 +81,7 @@ Flashcards and the transaction review are no longer evening chores: cards are re
 
 ## Base design
 
-The design is phone-first, calm and sparse: four tabs, one main action per tab, and Home readable at a glance. Astryx sets the look everywhere except Mind, which keeps its current fonts and feel.
+The design is phone-first, calm and sparse: five tabs, one main action per tab, and Home readable at a glance. Astryx sets the look everywhere except Mind, which keeps its current fonts and feel.
 
 **Principles:**
 
@@ -94,15 +94,16 @@ The design is phone-first, calm and sparse: four tabs, one main action per tab, 
 
 **Look: Astryx, with Mind kept as it is.** Use [Astryx](https://github.com/meta/astryx) components (`@astryxdesign/core`, React 19) for the app shell, Home, Body and Money. It accepts Tailwind class names, so it sits beside Mind's existing Tailwind and shadcn code. Start from one of its themes, then override its colour variables so the stat colours and accent match across both systems. Mind keeps its current components, fonts and reading feel inside the shared shell. Astryx is in beta, so pin its version.
 
-**Navigation:** four bottom tabs. Body, Mind and Money use a segmented control for their sub-screens; search and the account menu sit in the top bar.
+**Navigation:** five bottom tabs. Body, Mind and Money use a segmented control for their sub-screens; search and the account menu sit in the top bar.
 
 | Tab | Screens | Main action button |
 | --- | --- | --- |
 | Home | Character sheet (stats and skills), skill detail, weekly review | Evening check-in |
 | Body | Today (readiness and recent activities), Gym log, Trends | Log a workout |
-| Mind | Today (brief), Read (Feeds, Trending, Directory, Documents), Ask, Study | Ask a question |
+| Mind | Today (brief), Read (Feeds, Trending, Directory, Documents), Study | Write a note |
 | Money | Overview (net worth, cash flow, spending by category, budgets), Transactions (with review queue and rules), Investments | Add a transaction |
 | Everywhere | Onboarding, search, settings (connections, accounts, check-in time, export, delete account), level-up moment | — |
+| Ask | One chat that answers from every tab: training, sleep, skills, study, notes, articles and money totals | Ask a question |
 
 **Money borrows from Sure's design:** a two-column dashboard of net worth and cash flow beside spending by category; a single transaction list where categories, merchants and rules are edited in place; and investments shown as holdings with performance over time.
 
@@ -122,7 +123,7 @@ One Next.js app serves every tab, including Money. One Python service, Vitals, c
 - **App to Vitals:** over HTTPS with the signed-in user's Supabase token. Vitals owns the `vitals` schema, including gym sets.
 - **Bank emails:** the app receives forwarded alerts, parses them per bank, and books them as transactions in Money.
 - **IBKR:** a daily job fetches each user's Flex report (the same token-and-query-ID approach Sure uses) and updates holdings, trades and cash.
-- **Scheduled work:** GitHub Actions calls the app's protected cron routes (feeds, IBKR, nightly snapshot, check-in reminders). A Railway cron runs Vitals' Garmin sync.
+- **Scheduled work:** the app starts its own jobs (feeds, brokers, nightly snapshot, check-in reminders) through its protected cron routes. GitHub Actions did this first and skipped most runs. A Railway cron runs Vitals' Garmin sync.
 
 Inside the app, each tab is a module under `src/modules/<tab>`. A module may call another module's exported functions but never query its tables. Home gets its few money figures from one function that Money exports.
 
@@ -193,9 +194,9 @@ A stat whose coverage is under a set threshold shows as "calibrating".
 | Gym logger | The user opens the logger (and the nightly sync) | The app calls Vitals `POST /sync/today`, rate-limited to once per user per 10 minutes; Vitals fetches today's strength activities and their exercise sets as a draft workout; the user corrects weights and saves | Sets keyed by activity ID and set number; a manual workout in the same time window is attached, not duplicated |
 | Skill detection | The check-in opens, and nightly | Sum each skill's sources for the day: Garmin moving time from Vitals `GET /activities?date=`, and Mind's flashcard review, reading and quiz time per tag | Recomputed per user, skill and day; rows the user corrected are left alone |
 | Bank emails | Email-to-webhook service posts to `/api/inbound/email` with a shared secret | Recipient address identifies the user; the sender picks the bank parser; rules set category and merchant; low-confidence results wait for review | Email message ID as `external_id` |
-| IBKR | GitHub Actions calls `/api/cron/money` daily | Request the Flex report with the user's token and query ID, collect the XML, update holdings, trades, dividends and cash | Trades keyed by IBKR's trade ID; holdings replaced per day |
-| Check-in reminder | GitHub Actions calls `/api/cron/checkin` every 15 minutes | Send a web push to users whose chosen time falls in the window and who haven't confirmed today | One reminder per user per day |
-| Nightly snapshot | GitHub Actions calls `/api/cron/snapshot` | Read Vitals `/stats` and Mind's Knowledge function, write one row per user, record level-ups | Keyed on user and date |
+| IBKR and Tiger | The app runs `/api/cron/money` daily | Request the Flex report with the user's token and query ID, collect the XML, update holdings, trades, dividends and cash | Trades keyed by IBKR's trade ID; holdings replaced per day |
+| Check-in reminder | The app runs `/api/cron/checkin` every 5 minutes | Send a web push to users whose chosen time falls in the window and who haven't confirmed today | One reminder per user per day |
+| Nightly snapshot | The app runs `/api/cron/snapshot` | Read Vitals `/stats` and Mind's Knowledge function, write one row per user, record level-ups | Keyed on user and date |
 
 Web push on iPhone works only when the app is installed to the home screen, so onboarding asks users to install it first. All cron routes check a shared secret, using `cron-auth.ts`, which 2nd-Brain already has.
 
@@ -223,7 +224,7 @@ Six phases, done strictly in order, each ending in a check you can see working. 
 - [x] Track active reading time in the reader (`reading_sessions`), and keep review and quiz durations, so history exists by the time skills arrive.
 - [x] Finish the open optimisation items (one is left: measuring slow queries on the live database, see `docs/history/OPTIMIZATION_HANDOVER.md`); extend the smoke tests to sign-in, Today, Ask and a flashcard review.
 
-**Done when:** tests pass with no trace of the cut features, and the four tabs exist (Body and Money as placeholders).
+**Done when:** tests pass with no trace of the cut features, and the tabs exist (Body and Money as placeholders).
 
 ### Phase 2: Complete the Garmin data
 
@@ -312,7 +313,7 @@ The app will hold three people's health, money and broker data, so each user's d
 | A fake bank email | The inbound webhook needs a shared secret; unknown senders and low-confidence parses wait in the review queue, never straight into balances |
 | Cron routes called by anyone | Shared-secret check on every `/api/cron` route |
 | Lost data | Encrypted nightly backups outside Railway, restore-tested monthly |
-| AI providers seeing money data | No money data is sent to AI; bank emails are parsed by rules, not a model |
+| AI providers seeing money data | Only Ask, and only when a question is about money: monthly totals, budgets and percentages. Single payments, account names and holdings are never sent; bank emails are parsed by rules, not a model |
 | Licence breach | Sure's AGPL code is never copied into Doppelgänger; only ideas and screen patterns are reused |
 
 **For the other two users:**

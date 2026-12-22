@@ -1,13 +1,11 @@
 name: Sync RSS feeds
 
-# GitHub-Actions-backed cron — works on any host (Railway, your own VPS).
+# The app does this itself every 2 hours (src/lib/jobs); this is a button for doing it now.
 # APP_URL below is the app's address. Set the secret in: GitHub repo → Settings →
 # Secrets and variables → Actions
 #   CRON_SECRET  = the same value you set in your hosting platform's env vars
 
 on:
-  schedule:
-    - cron: "0 */2 * * *"   # every 2 hours UTC
   workflow_dispatch:         # manual "Run workflow" button
 
 jobs:

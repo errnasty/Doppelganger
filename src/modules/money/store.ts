@@ -10,6 +10,7 @@ import {
   tigerConnections,
   categories,
   emailIngestLog,
+  holdingCosts,
   holdingDays,
   holdings,
   inboundAddresses,
@@ -583,6 +584,7 @@ async function cashFlow(
     out: 0,
   }));
   const spent = new Map<string | null, number>();
+  const past: { month: string; categoryId: string | null; spent: number }[] = [];
   for (const r of rows) {
     const kind = r.categoryId ? byId.get(r.categoryId)?.kind : undefined;
     if (kind === "transfer") continue;
@@ -596,8 +598,10 @@ async function cashFlow(
       month.into += into;
       month.out += out;
     }
-    if (r.month === monthOf(today) && kind !== "income") {
-      const net = kind === "expense" ? out - into : out;
+    if (kind === "income") continue;
+    const net = kind === "expense" ? out - into : out;
+    past.push({ month: r.month, categoryId: r.categoryId, spent: net });
+    if (r.month === monthOf(today)) {
       spent.set(r.categoryId, (spent.get(r.categoryId) ?? 0) + net);
     }
   }
@@ -609,7 +613,32 @@ async function cashFlow(
       ? [{ categoryId: null, name: "No category yet", spent: spent.get(null)!, limit: null }]
       : []),
   ].sort((a, b) => b.spent - a.spent);
-  return { months, spending };
+  return { months, spending, past };
+}
+
+/** Six months of totals, by category as well. No accounts, payments or shops. */
+export async function loadTotals(userId: string, today: string) {
+  const [settings, rates, cats] = await Promise.all([getSettings(userId), loadRates(), listCategories(userId)]);
+  const { months, spending, past } = await cashFlow(
+    userId,
+    today,
+    (amount, currency) => convert(amount, currency, settings.currency, rates) ?? 0,
+    cats,
+  );
+  const names = new Map(cats.map((c) => [c.id, c.name]));
+  // One category may have been paid for in several currencies.
+  const sums = new Map<string, { month: string; name: string; spent: number }>();
+  for (const p of past) {
+    const key = `${p.month}:${p.categoryId}`;
+    const sum = sums.get(key) ?? { month: p.month, name: names.get(p.categoryId ?? "") ?? "No category yet", spent: 0 };
+    sums.set(key, { ...sum, spent: sum.spent + p.spent });
+  }
+  return {
+    currency: settings.currency,
+    months,
+    byCategory: [...sums.values()].sort((a, b) => b.spent - a.spent),
+    budgets: spending.flatMap((s) => (s.limit ? [{ name: s.name, spent: s.spent, limit: s.limit }] : [])),
+  };
 }
 
 // ------------------------------------------------------------- investments
@@ -658,13 +687,14 @@ export async function disconnectBroker(userId: string) {
 
 export async function loadInvestments(userId: string, today: string, days: number) {
   const from = addDays(today, -days);
-  const [settings, list, history, rates, held, traded, flows, brokers] = await Promise.all([
+  const [settings, list, history, rates, held, traded, told, flows, brokers] = await Promise.all([
     getSettings(userId),
     listAccounts(userId),
     balanceHistory(userId, from, today),
     loadRates(),
     db.select().from(holdings).where(eq(holdings.userId, userId)),
     db.select().from(trades).where(eq(trades.userId, userId)).orderBy(desc(trades.day)),
+    db.select().from(holdingCosts).where(eq(holdingCosts.userId, userId)),
     db
       .select()
       .from(investmentFlows)
@@ -707,7 +737,7 @@ export async function loadInvestments(userId: string, today: string, days: numbe
     dividends,
     history: first ? values : [],
     holdings: held
-      .map((row) => ({ ...row, cost: costOf(row, traded) }))
+      .map((row) => ({ ...row, cost: costOf(row, traded, told).cost }))
       .map((h) => ({
         id: holdingId(h),
         symbol: h.symbol,
@@ -737,17 +767,56 @@ export type Investments = Awaited<ReturnType<typeof loadInvestments>>;
 type HeldRow = typeof holdings.$inferSelect;
 type TradeRow = typeof trades.$inferSelect;
 
+type CostRow = typeof holdingCosts.$inferSelect;
+type Cost = { cost: number | null; costFrom: "broker" | "person" | "trades" | null };
+
 /**
- * What a holding cost: what the broker says, or what its trades add up to. A
- * stored zero is a report that left the figure out.
+ * What a holding cost: what the broker says, else what the person entered, else
+ * what its trades add up to. A stored zero is a report that left the figure out.
  */
-function costOf(h: HeldRow, traded: TradeRow[]): number | null {
-  if (h.cost) return h.cost;
+function costOf(h: HeldRow, traded: TradeRow[], told: CostRow[]): Cost {
+  if (h.cost) return { cost: h.cost, costFrom: "broker" };
   const own = traded.filter(
     (t) => t.accountId === h.accountId && t.symbol === h.symbol && t.currency === h.currency,
   );
   const plain = h.quantity * h.price;
-  return costFromTrades(own, h.quantity, plain ? Math.round(h.value / plain) || 1 : 1);
+  const multiplier = plain ? Math.round(h.value / plain) || 1 : 1;
+  const said = told.find((t) => t.accountId === h.accountId && t.externalId === h.externalId);
+  if (said) {
+    const start = { held: said.quantity, cost: said.quantity * said.average * multiplier };
+    const cost = costFromTrades(own.filter((t) => t.day > said.day), h.quantity, multiplier, start);
+    if (cost !== null) return { cost, costFrom: "person" };
+  }
+  const cost = costFromTrades(own, h.quantity, multiplier);
+  return { cost, costFrom: cost === null ? null : "trades" };
+}
+
+/** Keeps the average someone entered for what they hold now, or forgets it. */
+export async function setHoldingCost(userId: string, accountId: string, externalId: string, average: number | null) {
+  const mine = and(
+    eq(holdings.userId, userId),
+    eq(holdings.accountId, accountId),
+    eq(holdings.externalId, externalId),
+  );
+  const [held] = await db.select().from(holdings).where(mine);
+  if (!held) throw new MoneyError("You no longer hold this.");
+  if (average === null) {
+    await db
+      .delete(holdingCosts)
+      .where(
+        and(
+          eq(holdingCosts.userId, userId),
+          eq(holdingCosts.accountId, accountId),
+          eq(holdingCosts.externalId, externalId),
+        ),
+      );
+    return;
+  }
+  const now = { day: held.day, quantity: held.quantity, average };
+  await db
+    .insert(holdingCosts)
+    .values({ userId, accountId, externalId, ...now })
+    .onConflictDoUpdate({ target: [holdingCosts.accountId, holdingCosts.externalId], set: now });
 }
 
 /** A holding's address. The account's ID never has an underscore in it. */
@@ -768,7 +837,7 @@ export async function loadHolding(userId: string, accountId: string, externalId:
   const base = (amount: number, account = h.accountId) =>
     convert(amount, currencyOf.get(account) ?? settings.currency, settings.currency, rates) ?? 0;
 
-  const [days, traded, flows] = await Promise.all([
+  const [days, traded, flows, told] = await Promise.all([
     db
       .select()
       .from(holdingDays)
@@ -803,9 +872,14 @@ export async function loadHolding(userId: string, accountId: string, externalId:
         ),
       )
       .orderBy(desc(investmentFlows.day)),
+    db
+      .select()
+      .from(holdingCosts)
+      .where(and(eq(holdingCosts.userId, userId), eq(holdingCosts.accountId, accountId))),
   ]);
 
-  h.cost = costOf(h, traded);
+  const { cost, costFrom } = costOf(h, traded, told);
+  h.cost = cost;
   const paid = flows.filter((f) => isAbout(f.description, h.symbol));
   const dividends = base(paid.reduce((sum, f) => sum + f.amount, 0));
   const gain = h.cost === null ? null : base((h.value - h.cost) * h.fxToAccount);
@@ -814,6 +888,7 @@ export async function loadHolding(userId: string, accountId: string, externalId:
   const before = days.findLast((d) => d.day < h.day);
   const byDay = Map.groupBy(paid, (f) => f.day);
   return {
+    id: holdingId(h),
     currency: settings.currency,
     symbol: h.symbol,
     name: h.name,
@@ -825,6 +900,7 @@ export async function loadHolding(userId: string, accountId: string, externalId:
     value,
     share: total > 0 ? value / total : null,
     cost: h.cost === null ? null : base(h.cost * h.fxToAccount),
+    costFrom,
     /** Per share, the way the price is quoted: options cost 100 times their price. */
     averageCost: h.cost !== null && h.value ? (h.cost / h.value) * h.price : null,
     gain,

@@ -37,6 +37,10 @@ describe("one holding's history", () => {
     expect(costFromTrades(bought, 38, 1)).toBeNull();
     expect(costFromTrades([paid(trade("2025-12-01", "sell", 5, 6)), ...bought], 20, 1)).toBeNull();
     expect(costFromTrades([], 5, 1)).toBeNull();
+    // What was held before them may be known from elsewhere.
+    expect(costFromTrades(bought, 38, 1, { held: 18, cost: 176 })).toBe(300);
+    expect(costFromTrades([], 5, 1, { held: 5, cost: 20 })).toBe(20);
+    expect(costFromTrades([], 10, 1, { held: 5, cost: 20 })).toBeNull();
   });
 
   it("tells whose dividend it was", () => {

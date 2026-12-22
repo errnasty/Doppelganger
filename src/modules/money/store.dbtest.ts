@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { addDays } from "@/lib/days";
@@ -11,7 +11,8 @@ import { saveConnection, syncBroker } from "./lib/ibkr/sync";
 import { storeStatement } from "./lib/statement";
 import { checkTiger, disconnectTiger, startTiger, syncTiger } from "./lib/tiger/sync";
 import { createTiger, tigerFetch } from "../../../e2e/mock-tiger.mjs";
-import { brokerConnections, fxRates, holdingDays, holdings, investmentFlows, tigerConnections, trades } from "./db/schema";
+import { brokerConnections, categories, fxRates, holdingDays, holdings, investmentFlows, tigerConnections, trades, transactions } from "./db/schema";
+import { aboutMoney } from "./about";
 import * as store from "./store";
 
 const [ADA, BOB] = [randomUUID(), randomUUID()];
@@ -310,6 +311,59 @@ describe("Tiger", () => {
     expect((await store.loadHolding(EVE, account, external))!.payments).toHaveLength(1);
     expect(await store.loadHolding(ADA, account, external)).toBeNull();
     expect(store.needsAttention(i.brokers, TODAY)).toBe(false);
+  });
+
+  it("takes an average cost from the person until the broker says it", async () => {
+    const [h] = await db.select().from(holdings).where(eq(holdings.userId, EVE));
+    const mine = and(eq(holdings.accountId, h.accountId), eq(holdings.externalId, h.externalId));
+    const read = () => store.loadHolding(EVE, h.accountId, h.externalId);
+    const set = (cost: number | null, quantity = h.quantity) => db.update(holdings).set({ cost, quantity, value: (h.value / h.quantity) * quantity }).where(mine);
+    await set(0, h.quantity + 2);
+    await store.setHoldingCost(EVE, h.accountId, h.externalId, 12.5);
+    expect(await read()).toMatchObject({ averageCost: 12.5, costFrom: "person" });
+    // Someone else's holding can't be reached.
+    await expect(store.setHoldingCost(BOB, h.accountId, h.externalId, 1)).rejects.toThrow("no longer hold");
+    // Two more bought later at 20 move the average on.
+    const later = { userId: EVE, accountId: h.accountId, externalId: "later", day: addDays(h.day, 1) };
+    await db.insert(trades).values({ ...later, symbol: h.symbol, name: h.name, side: "buy", quantity: 2, price: 20, currency: h.currency });
+    await set(0, h.quantity + 4);
+    const held = h.quantity + 2;
+    expect((await read())!.averageCost).toBeCloseTo((held * 12.5 + 40) / (held + 2));
+    // A figure from the broker wins, and without either there is none.
+    await set(h.cost);
+    expect((await read())!.costFrom).toBe("broker");
+    await set(0, h.quantity + 1000);
+    expect(await read()).toMatchObject({ averageCost: null, costFrom: null });
+    await store.setHoldingCost(EVE, h.accountId, h.externalId, null);
+    await db.delete(trades).where(eq(trades.externalId, "later"));
+    await set(h.cost);
+  });
+
+  it("tells an AI totals and percentages, and nothing it could name", async () => {
+    const bank = await store.createAccount(EVE, { name: "Rainy day 4821", kind: "cash", currency: "SGD", last4: ["4821"] }, 7777, TODAY);
+    const cats = await store.listCategories(EVE);
+    const [food, salary] = [cats.find((c) => c.name === "Food & drink")!, cats.find((c) => c.kind === "income")!];
+    await db.update(categories).set({ monthlyLimit: 600 }).where(eq(categories.id, food.id));
+    const lastMonth = `${addDays(`${TODAY.slice(0, 7)}-01`, -1).slice(0, 7)}-15`;
+    const paid = { userId: EVE, accountId: bank, source: "manual" as const, description: "PAYNOW REF 90210" };
+    await db.insert(transactions).values([
+      { ...paid, day: TODAY, amount: -61.37, merchant: "Ya Kun Kaya Toast", categoryId: food.id, note: "with Sam" },
+      { ...paid, day: TODAY, amount: -88.63, merchant: "Hawker Chan", categoryId: food.id },
+      { ...paid, day: lastMonth, amount: 4000, merchant: "Acme Payroll", categoryId: salary.id },
+      { ...paid, day: lastMonth, amount: -1000, merchant: "Landlord Lim", categoryId: food.id },
+    ]);
+    const said = (await aboutMoney(EVE)).flatMap((s) => [s.title, ...s.lines]).join("\n");
+
+    expect(said).toContain("Food & drink: $150 of a $600 budget (25%)");
+    expect(said).toMatch(/: in \$4,000, out \$1,000, 75% of income kept\. Spent on: Food & drink \$1,000/);
+    expect(said).toMatch(/Over today's share of the budgets by \$/);
+    expect(said).toMatch(/Investments: .*\n(?:- .*\n)*- Since .*: \+\d+\.\d%/);
+    // Payments, shops, notes, accounts, balances and holdings all stay behind.
+    for (const kept of ["PAYNOW", "90210", "Ya Kun", "Hawker", "Acme", "Landlord", "Sam", "61", "88", "Rainy", "4821", "7,777", "Tiger", "3456", "AAPL", "Apple", "TENCENT", "00700", "2,310", "3,000"]) {
+      expect(said, kept).not.toContain(kept);
+    }
+    expect((await aboutMoney(BOB)).flatMap((s) => s.lines).join()).not.toMatch(/\$4,000|\$1,000/);
+    await store.deleteAccount(EVE, bank);
   });
 
   it("renews a token that ran out, once, even when two updates start together", async () => {

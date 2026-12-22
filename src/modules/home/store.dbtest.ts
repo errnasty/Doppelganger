@@ -4,7 +4,8 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { addDays, dayIn } from "@/lib/days";
-import { getMindWeek, getStudyTime } from "@/modules/mind";
+import { aboutStudy, getMindWeek, getStudyTime } from "@/modules/mind";
+import { aboutSkills } from "./about";
 import { homeSettings, skillCheckins } from "./db/schema";
 import { sendReminders } from "./lib/push";
 import { countHours } from "./lib/sync";
@@ -174,5 +175,26 @@ describe("stats and reminders", () => {
     await store.confirmDay(ADA, addDays(TODAY, 1), addDays(TODAY, 1), new Map());
     await sendReminders(evening, send(true));
     expect(sent).toHaveLength(2);
+  });
+});
+
+describe("what Ask reads", () => {
+  it("says each skill's level, hours and pace, and only this person's", async () => {
+    const EVE = randomUUID();
+    await db.insert(profiles).values({ id: EVE });
+    try {
+      expect((await aboutSkills(EVE))[0].lines[0]).toMatch(/^No skills set up yet/);
+      const id = await store.saveSkill(EVE, null, { name: "Cello", sources: none }, []);
+      await store.storeDetected(EVE, addDays(TODAY, -9), TODAY, found(id, [addDays(TODAY, -8), 180], [addDays(TODAY, -2), 90]));
+      const [skills] = await aboutSkills(EVE);
+      expect(skills.lines).toHaveLength(1);
+      expect(skills.lines[0]).toMatch(/^- Cello: level 2 \(Novice\), 4h 30m in total; last 7 days 1h 30m, the 7 before 3h; last practised .*\(2 days ago\); 4h 30m to level 3, about \d+ days/);
+      expect((await aboutSkills(ADA)).flatMap((s) => s.lines).join()).not.toContain("Cello");
+      const study = (await aboutStudy(EVE)).flatMap((s) => s.lines).join("\n");
+      expect(study).toMatch(/Knowledge: not enough reviews/);
+      expect(study).toContain("Last 7 days: 0 minutes read, 0 flashcards reviewed");
+    } finally {
+      await db.delete(profiles).where(eq(profiles.id, EVE));
+    }
   });
 });

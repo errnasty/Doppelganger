@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-s",
+    date: "December 22, 2026",
+    tag: "feature",
+    title: "Ask about yourself",
+    summary:
+      "Ask has its own tab and answers from your whole life here: training, sleep, skills, study, notes, articles and money totals.",
+    items: [
+      "Under each answer you see which of your data it looked at, with a link to it.",
+      "Money goes to the AI only when you ask about it, and only as monthly totals, budgets and percentages. Single payments, account names and what you hold stay in the app.",
+      "The big button in Mind now writes a new note.",
+      "Fixed: where your broker leaves out what you paid, you can now enter your average cost, and later trades are added to it.",
+      "Fixed: the evening reminder and daily updates now run on time.",
+    ],
+  },
+  {
     id: "2026-12-22-r",
     date: "December 22, 2026",
     tag: "feature",

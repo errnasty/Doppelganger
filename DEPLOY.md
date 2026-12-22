@@ -8,9 +8,9 @@
 
 End-to-end walkthrough to take this repo from zero to a working `https://your-app.up.railway.app` running on Supabase. Assumes you've never deployed it before. Time budget: ~30–45 min.
 
-This guide uses **Railway** for hosting and **GitHub Actions** for cron (free, host-agnostic).
+This guide uses **Railway** for hosting. The app starts its own scheduled jobs (step 8).
 
-Railway runs the app as a long-lived Node server rather than as serverless functions, and the code now assumes that: request budgets, upload caps, model choices and batch sizes are all sized for a host that allows minutes per request rather than ~10 seconds. Deploying to a serverless host would still build, but several features would time out. If you move to another long-lived host (Render, Fly, a VPS), the cron piece stays the same.
+Railway runs the app as a long-lived Node server rather than as serverless functions, and the code now assumes that: request budgets, upload caps, model choices and batch sizes are all sized for a host that allows minutes per request rather than ~10 seconds. Deploying to a serverless host would still build, but several features would time out. If you move to another long-lived host (Render, Fly, a VPS), the scheduled jobs keep working.
 
 ---
 
@@ -270,12 +270,9 @@ That endpoint is also the healthcheck Railway itself polls, so a deploy that
 goes green has already proven the server boots and routes. Then sign in with a
 magic link and confirm you land on `/today`.
 
-### 5. Cron
+### 5. Scheduled jobs
 
-Unchanged — GitHub Actions (step 8) drives it. Set `APP_URL` in the workflow files
-to the Railway domain, and the `CRON_SECRET` repo secret to the same value you put in Railway.
-Railway's own cron feature isn't used: it would need a second service, and
-GitHub Actions keeps cron portable across hosts.
+The app starts them itself once `CRON_SECRET` is set (step 8).
 
 ### CLI (optional)
 
@@ -308,37 +305,22 @@ need to test something you haven't committed.
   instead of 200. Check that `/api/health` is still in the middleware matcher
   exclusion list in `src/middleware.ts`.
 - **App sleeps / cold starts** — Hobby services can scale to zero when idle.
-  The 2-hourly GitHub Actions cron effectively keeps it warm anyway.
+  The app's own jobs keep it warm anyway.
 - **Costs creep up** — an always-on service bills for wall-clock time, not
   requests. Watch **Project → Usage** for the first week.
 
 ---
 
-## 8. Set up cron via GitHub Actions
+## 8. Scheduled jobs
 
-We use GitHub Actions for cron rather than a second Railway service because:
-- It's free (well within the 2,000 free Actions minutes/month for public repos, more for private).
-- Portable — same workflow runs no matter where you host the app.
-- Easier to inspect / re-run via the GitHub UI.
+The app starts its own jobs, once `CRON_SECRET` is set: the evening reminder, feeds, trending, embeddings, brokers and
+the nightly stats. The list and the times are in `src/lib/jobs/turns.ts`. Each turn is taken in the database first
+(`app.job_runs`), so a restart or a second copy of the app never runs one twice, and a turn missed while the app was
+down runs once it is back. `SCHEDULED_JOBS=off` stops them.
 
-The workflow lives at `.github/workflows/sync-feeds.yml` and runs every 2 hours.
-
-**Setup:**
-
-1. In GitHub → your repo → **Settings → Secrets and variables → Actions → New repository secret**:
-   - `CRON_SECRET` = the same value you set in Railway's service variables
-
-   Then set `APP_URL` at the top of each scheduled workflow to your app's address.
-2. Push at least one commit so the workflow file exists on the default branch.
-3. Go to **Actions** tab → **Sync RSS feeds** → **Run workflow** → pick your branch → **Run workflow**. This fires it once manually so you can verify it works.
-4. After the first successful manual run, GitHub will schedule the recurring run automatically.
-
-**To inspect runs:** Actions tab → click any run → expand the "Trigger feed sync" step. You'll see HTTP 200 and the `{ total, ok, failed, results }` payload.
-
-**Change the schedule:** edit the `cron:` line in `.github/workflows/sync-feeds.yml`. Some examples:
-- `"0 */2 * * *"` — every 2 hours (current default)
-- `"0 6,18 * * *"` — 6 AM and 6 PM UTC
-- `"*/30 * * * *"` — every 30 minutes (works on Actions, but check the rate against your bandwidth budget)
+GitHub's schedules did this before. They skipped most turns (an hourly one ran about three times a day), and they use
+up Actions minutes in a private repository. The five workflows are still there as buttons: **Actions → the job → Run
+workflow** runs it now. They need `CRON_SECRET` as a repository secret, with the same value as on the server.
 
 ### Trending (`.github/workflows/trending.yml`)
 
@@ -391,7 +373,7 @@ Phase 5 adds a service worker for offline reading.
 - Optimistic mark-as-read with client-side article fetching (no full RSC refetch on article click).
 - Star / unstar; filter views: Unread / All / Starred.
 - On-demand Readability extraction caches `full_text` in DB.
-- 2-hourly background sync via GitHub Actions cron.
+- 2-hourly background sync, started by the app itself.
 
 **Reading**
 - **Times New Roman** site-wide for that premium feel.
@@ -427,7 +409,7 @@ Phase 5 adds a service worker for offline reading.
 
   Stray leading/trailing whitespace on either side is tolerated (`src/lib/cron-auth.ts` trims both), so a value pasted with a trailing newline is no longer a mismatch.
 - **GitHub Actions cron reports `HTTP 301` + `APP_URL redirects to: …`** → `APP_URL` is missing its scheme, or uses `http://`. A bare host like `your-app.up.railway.app` makes curl default to `http://`, the host 301s to `https://`, and that scheme change costs the `Authorization` header. Write the full `https://your-app.up.railway.app` in the workflow.
-- **GitHub Actions cron doesn't fire on schedule** → GitHub's scheduled workflows only run if the repo has had a push in the last 60 days. Push a commit (or run it manually once a month) to keep it alive.
+- **A scheduled job didn't run** → search the server's log for `[jobs]`, and Settings → Problems for "Scheduled:". `app.job_runs` says when each last had its turn.
 - **Feed adds but no articles appear** → check `feeds.last_error` in Supabase (Table Editor) — common causes: blocked user agents, non-XML responses.
 - **Readability returns nothing for some sites** → some pages need JS to render; Readability needs static HTML. We fall back to the RSS excerpt.
 - **PDF upload fails over 20MB** → that is our own cap (`src/lib/upload-limits.ts`), enforced client-side so it fails with a clear message rather than a 413.

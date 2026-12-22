@@ -64,7 +64,7 @@ against your own first alerts: its formats come from public descriptions, not fr
 
 ## IBKR
 
-`/api/cron/money` runs daily from `.github/workflows/money.yml`: exchange rates, then each report. The query
+The app runs `/api/cron/money` itself every day at 06:40 UTC: exchange rates, then each report. The query
 needs Account Information, NAV in Base, Open Positions, Trades and Cash Transactions; the screen names any
 that is missing. Tokens are sealed with `APP_ENCRYPTION_KEY`.
 

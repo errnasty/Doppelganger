@@ -1,3 +1,4 @@
+export { aboutBody } from "./about";
 export { ActivitiesScreen } from "./components/activities-screen";
 export { BodyProblem } from "./components/problem";
 export { GymScreen } from "./components/gym-screen";

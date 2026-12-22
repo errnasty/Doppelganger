@@ -1,5 +1,6 @@
 "use server";
 
+import type { Area } from "@/lib/about/areas";
 import { report } from "@/lib/problems/report";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -25,6 +26,7 @@ export type ThreadMessage = {
   content: string;
   sources: AskSourceRef[];
   webSources: AskWebSource[];
+  areas: Area[];
   usage: AskUsage | null;
   model: string | null;
 };
@@ -89,6 +91,7 @@ function toThreadMessage(m: AskMessage): ThreadMessage {
     content: m.content,
     sources: m.sources,
     webSources: m.webSources,
+    areas: m.areas,
     usage: m.usage,
     model: m.model,
   };
@@ -114,6 +117,7 @@ export type AppendMessageInput = {
   content: string;
   sources?: AskSourceRef[];
   webSources?: AskWebSource[];
+  areas?: Area[];
   usage?: AskUsage | null;
   model?: string | null;
 };
@@ -144,6 +148,7 @@ export async function appendMessage(
         content: input.content,
         sources: input.sources ?? [],
         webSources: input.webSources ?? [],
+        areas: input.areas ?? [],
         usage: input.usage ?? null,
         model: input.model ?? null,
       })

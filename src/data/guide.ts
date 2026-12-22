@@ -35,12 +35,13 @@ export type GuideSection = {
   href?: string; // deep link into the feature (for logged-in readers)
 };
 
-/** The four tabs: shown up top as the mental model. */
+/** The five tabs: shown up top as the mental model. */
 export const CORE_LOOP: { step: string; label: string; blurb: string; icon: LucideIcon }[] = [
   { step: "1", label: "Home", icon: House, blurb: "Your double: three stats, your skills, and the evening check-in." },
   { step: "2", label: "Body", icon: Dumbbell, blurb: "Readiness, strength and stamina from your Garmin or uploaded files, and the gym log." },
-  { step: "3", label: "Mind", icon: Brain, blurb: "What you read, write and want to remember, with answers from your own library." },
-  { step: "4", label: "Money", icon: Wallet, blurb: "Net worth, spending and investments. It never leaves this tab." },
+  { step: "3", label: "Mind", icon: Brain, blurb: "What you read, write and want to remember." },
+  { step: "4", label: "Money", icon: Wallet, blurb: "Net worth, spending and investments." },
+  { step: "5", label: "Ask", icon: MessageCircle, blurb: "Questions about any of it, answered from your own figures and library." },
 ];
 
 export const GUIDE_SECTIONS: GuideSection[] = [
@@ -80,7 +81,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     eyebrow: "Spend and save",
     title: "Money",
     what: "Net worth, spending against your budgets, transactions and investments from IBKR or Tiger.",
-    why: "Know where it went without keeping a spreadsheet. None of it is sent to an AI.",
+    why: "Know where it went without keeping a spreadsheet. An AI only ever gets monthly totals and percentages, and only when you ask about money.",
     how: "Add your accounts, then forward your bank's alert emails. Clear Review once a week.",
     href: "/money",
   },
@@ -147,11 +148,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
   {
     id: "ask",
     icon: MessageCircle,
-    eyebrow: "Express",
-    title: "Ask — chat with your knowledge",
-    what: "Plain-language answers grounded in your own library, with citations.",
-    why: "Get answers from what you've actually read — not a generic model.",
-    how: "Ask a question; follow the numbered citations back to the source. Turn on web search to fill gaps.",
+    eyebrow: "Any time",
+    title: "Ask: questions about you",
+    what: "Answers from your training, sleep, skills, study, money totals, notes and articles.",
+    why: "One place to ask what is going well, what slipped, and what you read about it.",
+    how: "Ask in your own words. Under each answer you see which of your data it looked at, and numbers link to the articles and notes it used. Turn on web search to fill gaps.",
     href: "/ask",
   },
   {

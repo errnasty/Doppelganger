@@ -1,6 +1,8 @@
 import { generateObject } from "ai";
 import { z } from "zod";
+import { AREA_IDS } from "@/lib/about/areas";
 import { requireUser } from "@/lib/auth";
+import { aboutYou } from "../about-you";
 import { aiAvailable } from "@/lib/ai/provider";
 import { userFastModel } from "@/lib/ai/user-model";
 import { fetchItemContents } from "@/modules/mind/lib/ai/rag";
@@ -39,7 +41,7 @@ export async function POST(req: Request) {
   if (!budget.allowed) return Response.json({ verdict: "unknown", issues: [] });
   if (!aiAvailable()) return Response.json({ verdict: "unknown", issues: [] });
 
-  let body: { answer?: string; sourceIds?: string[] };
+  let body: { answer?: string; sourceIds?: string[]; areas?: string[] };
   try {
     body = (await req.json()) as typeof body;
   } catch {
@@ -49,17 +51,22 @@ export async function POST(req: Request) {
   const sourceIds = Array.isArray(body.sourceIds)
     ? body.sourceIds.filter((s) => typeof s === "string").slice(0, 8)
     : [];
-  if (!answer || sourceIds.length === 0) {
+  const areas = AREA_IDS.filter((a) => Array.isArray(body.areas) && body.areas.includes(a));
+  if (!answer || (sourceIds.length === 0 && areas.length === 0)) {
     // Nothing cited to verify against — can't judge faithfulness.
     return Response.json({ verdict: "unknown", issues: [] });
   }
 
   try {
-    const contents = await fetchItemContents(userId, sourceIds);
-    if (contents.length === 0) return Response.json({ verdict: "unknown", issues: [] });
-    const sourceText = contents
-      .map((c, i) => `[${i + 1}] ${c.title}\n${c.content.slice(0, 2500)}`)
-      .join("\n\n");
+    const [contents, about] = await Promise.all([
+      fetchItemContents(userId, sourceIds),
+      areas.length ? aboutYou(userId, areas) : null,
+    ]);
+    if (contents.length === 0 && !about?.used.length) return Response.json({ verdict: "unknown", issues: [] });
+    const sourceText = [
+      ...(about ? [about.text] : []),
+      ...contents.map((c, i) => `[${i + 1}] ${c.title}\n${c.content.slice(0, 2500)}`),
+    ].join("\n\n");
 
     const { object } = await generateObject({
       model: await userFastModel(),

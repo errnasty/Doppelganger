@@ -165,6 +165,9 @@ export function mockVitals(method, path, body, query, garmin = true) {
     if (method === "PUT") Object.assign(found, view(one, { ...body, name: found.name }, { from_garmin: found.from_garmin }));
     return [200, inFull(found)];
   }
+  if (path === "/about") {
+    return [200, { as_of: day(), sections: [{ title: "Activities, by month", lines: ["- November 2026: 5 runs, 31 km"] }] }];
+  }
   const uploaded = path.match(/^\/(?:activities|uploads)\/(file-\d+)$/)?.[1];
   if (uploaded) {
     const found = uploads.find((a) => a.id === uploaded);

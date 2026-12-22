@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
-/** Nightly, from .github/workflows/home.yml: hours, levels and the day's stats. */
+/** Nightly, by src/lib/jobs: hours, levels and the day's stats. */
 export async function GET(request: NextRequest) {
   const denied = checkCronAuth(request);
   if (denied) return denied;

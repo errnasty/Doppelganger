@@ -1,3 +1,4 @@
+import type { Area } from "@/lib/about/areas";
 import { sql } from "drizzle-orm";
 import type { RememberedStory } from "@/modules/mind/lib/today/story-memory";
 import type {
@@ -899,6 +900,7 @@ export const askMessages = pgTable(
     content: text("content").default("").notNull(),
     sources: jsonb("sources").$type<AskSourceRef[]>().notNull().default([]),
     webSources: jsonb("web_sources").$type<AskWebSource[]>().notNull().default([]),
+    areas: jsonb("areas").$type<Area[]>().notNull().default([]),
     usage: jsonb("usage").$type<AskUsage | null>(),
     model: text("model"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

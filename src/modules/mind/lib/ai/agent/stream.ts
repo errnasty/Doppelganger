@@ -3,6 +3,8 @@
 // single-end-of-stream sentinel scheme (stream-markers.ts) can't represent it.
 // One JSON object per line; the client parses incrementally.
 
+import type { Area } from "@/lib/about/areas";
+
 export type AgentSource = {
   n: number;
   directoryItemId: string;
@@ -29,6 +31,7 @@ export type AgentEvent =
   | { type: "tool"; id: string; label: string; status: "start" | "done" }
   | { type: "note"; message: string } // e.g. model fell back to a tool-capable one
   | { type: "sources"; sources: AgentSource[] }
+  | { type: "areas"; areas: Area[] }
   | { type: "usage"; usage: { promptTokens: number; completionTokens: number; totalTokens: number } }
   | { type: "proposal"; proposal: AgentProposal }
   | { type: "error"; message: string };

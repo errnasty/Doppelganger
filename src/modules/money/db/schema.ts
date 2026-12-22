@@ -161,6 +161,20 @@ export const holdingDays = pgTable(
   (t) => [primaryKey({ columns: [t.accountId, t.externalId, t.day] })],
 );
 
+/** What someone says a holding cost on `day`, when the broker and the trades can't tell. */
+export const holdingCosts = pgTable(
+  "holding_costs",
+  {
+    userId: owner(),
+    accountId: account(),
+    externalId: text("external_id").notNull(),
+    day: date("day").notNull(),
+    quantity: exact("quantity").notNull(),
+    average: exact("average").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.externalId] })],
+);
+
 export const trades = pgTable(
   "trades",
   {

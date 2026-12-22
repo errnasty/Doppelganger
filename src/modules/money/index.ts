@@ -1,3 +1,4 @@
+export { aboutMoney } from "./about";
 export { AccountForm } from "./components/account-form";
 export { AlertsScreen } from "./components/alerts-screen";
 export { BudgetsScreen } from "./components/budgets-screen";

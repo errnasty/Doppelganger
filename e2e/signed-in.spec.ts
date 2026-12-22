@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test as base, type Page } from "@playwright/test";
 import postgres from "postgres";
-import { ANSWER, ARTICLE, CARD, NOTE, PASSWORD, USER } from "./fixtures.mjs";
+import { ANSWER, ARTICLE, CARD, NOTE, PASSWORD, USER, MOCK_PORT } from "./fixtures.mjs";
 
 /**
  * The signed-in app against a real Postgres, with sign-in and the AI answered
@@ -137,6 +137,39 @@ test("Ask streams an answer and renders it", async ({ page }) => {
   await page.keyboard.press("Enter");
   const bold = ANSWER.match(/\*\*(.+?)\*\*/)![1];
   await expect(page.locator("strong", { hasText: bold })).toBeVisible({ timeout: 20_000 });
+});
+
+test("Ask answers about the person, and sends only what the question needs", async ({ page }) => {
+  const sent = async () => (await (await page.request.get(`http://localhost:${MOCK_PORT}/last-prompt`)).json()).prompt as string;
+  const ask = async (question: string) => {
+    const before = await page.getByText("Sources", { exact: true }).or(page.getByText("From your data")).count();
+    await page.getByRole("textbox").first().fill(question);
+    await page.keyboard.press("Enter");
+    await expect.poll(sent, { timeout: 20_000 }).toContain(question);
+    await expect(page.getByText("Sources", { exact: true }).or(page.getByText("From your data"))).not.toHaveCount(before, { timeout: 20_000 });
+  };
+  const area = (name: string) => page.getByRole("button", { name, exact: true });
+
+  await page.goto("/ask");
+  await ask("How far did I run last month?");
+  expect(await sent()).toContain("November 2026: 5 runs, 31 km");
+  expect(await sent()).not.toContain('name=\\"Money totals');
+  await expect(area("Body")).toBeVisible();
+  await expect(area("Money totals")).toHaveCount(0);
+
+  // The areas are kept with the chat.
+  await page.waitForURL(/thread=/);
+  await expect(async () => {
+    await page.reload();
+    await expect(area("Body")).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+
+  await ask("Did I spend more than usual this month?");
+  expect(await sent()).toContain('name=\\"Money totals');
+  await expect(area("Money totals")).toBeVisible();
+
+  await area("Body").first().click();
+  await page.waitForURL("**/body");
 });
 
 test("a flashcard review is saved with the time it took", async ({ page }) => {
@@ -296,7 +329,7 @@ test.describe("on a phone", () => {
   test("the tab bar, sections and action button work", async ({ page }) => {
     await page.goto("/home");
     const tabs = page.getByRole("navigation", { name: "Tabs" });
-    await expect(tabs.getByRole("link")).toHaveText(["Home", "Body", "Mind", "Money"]);
+    await expect(tabs.getByRole("link")).toHaveText(["Home", "Body", "Mind", "Money", "Ask"]);
 
     await tabs.getByRole("link", { name: "Mind" }).click();
     await page.waitForURL("**/today");
@@ -304,9 +337,12 @@ test.describe("on a phone", () => {
     await page.waitForURL("**/feeds");
     await page.getByRole("link", { name: "Directory" }).click();
     await page.waitForURL("**/directory");
-    await page.getByRole("button", { name: "Ask a question" }).click();
+    await page.getByRole("button", { name: "New note", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await tabs.getByRole("link", { name: "Ask" }).click();
     await page.waitForURL("**/ask");
-    await expect(page.getByRole("button", { name: "Ask a question" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "New note", exact: true })).toHaveCount(0);
   });
 
   test("no screen scrolls sideways", async ({ page }) => {

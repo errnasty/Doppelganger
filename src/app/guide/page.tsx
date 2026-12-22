@@ -49,7 +49,7 @@ export default function GuidePage() {
 
         {/* Core loop */}
         <section className="mt-10">
-          <div className="editorial-eyebrow mb-4">The core idea · four tabs</div>
+          <div className="editorial-eyebrow mb-4">The five tabs</div>
           <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {CORE_LOOP.map((s) => {
               const Icon = s.icon;

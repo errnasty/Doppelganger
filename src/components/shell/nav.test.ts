@@ -4,19 +4,20 @@ import { describe, expect, it } from "vitest";
 import { activeScreen, directionOf, parentOf, sectionFor, tabFor, TABS, visibleTabs } from "./nav";
 
 describe("navigation", () => {
-  it("has the four tabs, in order", () => {
-    expect(TABS.map((t) => t.label)).toEqual(["Home", "Body", "Mind", "Money"]);
+  it("has the five tabs, in order", () => {
+    expect(TABS.map((t) => t.label)).toEqual(["Home", "Body", "Mind", "Money", "Ask"]);
   });
 
   it("leaves out the tabs a server hides", () => {
-    expect(visibleTabs(["body"]).map((t) => t.id)).toEqual(["home", "mind", "money"]);
-    expect(visibleTabs([])).toHaveLength(4);
+    expect(visibleTabs(["body"]).map((t) => t.id)).toEqual(["home", "mind", "money", "ask"]);
+    expect(visibleTabs([])).toHaveLength(5);
   });
 
   it("puts every Mind page in Mind", () => {
-    for (const p of ["/today", "/feeds", "/directory", "/documents", "/tags", "/ask", "/study", "/search"]) {
+    for (const p of ["/today", "/feeds", "/directory", "/documents", "/tags", "/study", "/search"]) {
       expect(tabFor(p)?.id, p).toBe("mind");
     }
+    expect(tabFor("/ask")?.id).toBe("ask");
   });
 
   it("gives a nested path to its most specific section", () => {
@@ -78,7 +79,7 @@ describe("navigation", () => {
     const hrefs = TABS.flatMap((t) => [
       t.href,
       ...(t.sections ?? []).flatMap((s) => [s.href, ...(s.screens ?? []).map((x) => x.href)]),
-      ...(t.action ? [t.action.href] : []),
+      ...(t.action && "href" in t.action ? [t.action.href] : []),
     ]);
     for (const href of hrefs) {
       const path = join(process.cwd(), "src/app/(app)", href.split("?")[0]);

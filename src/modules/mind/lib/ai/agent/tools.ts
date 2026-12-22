@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { AREA_IDS, type Area } from "@/lib/about/areas";
 import { retrieveFromDirectory, fetchItemContents, buildDirectoryMap } from "@/modules/mind/lib/ai/rag";
 import { groundFromWeb, formatWebGround } from "@/modules/mind/lib/ai/web-search";
 import { addMemory } from "@/modules/mind/lib/ai/memory";
@@ -41,13 +42,22 @@ export function createSourceSink(): SourceSink {
   };
 }
 
+/** Reads some areas of the user's own figures. Passed in, because they live in other modules. */
+export type AboutYou = (areas: Area[]) => Promise<string>;
+
 /**
  * The agent's toolset, scoped to one user. Read tools wrap the RAG helpers +
  * web grounding; `remember` writes a durable fact. Search/read tools attach a
  * [n] citation number via the sink so the model can cite what it used.
  */
-export function buildAgentTools(userId: string, sink: SourceSink, onProposal?: ProposalSink) {
+export function buildAgentTools(userId: string, sink: SourceSink, onProposal: ProposalSink, aboutYou: AboutYou) {
   return {
+    about_me: tool({
+      description:
+        "Read the figures this app keeps about the user: body (training, sleep, heart, weight), skills (levels and hours practised), study (flashcards, reading time, open tasks) and money (monthly totals, budgets and percentages only). Ask for money only when the question is about money.",
+      parameters: z.object({ areas: z.array(z.enum(AREA_IDS as [Area, ...Area[]])).min(1) }),
+      execute: ({ areas }) => aboutYou(areas),
+    }),
     search_library: tool({
       description:
         "Search the user's own library (notes, saved articles, uploaded documents) for items relevant to a query. Returns matches each prefixed with a [n] citation number you can cite and pass to read_item.",

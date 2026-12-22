@@ -65,6 +65,8 @@ export default defineConfig({
         INBOUND_EMAIL_ADDRESS: "hook@example.com",
         INBOUND_EMAIL_SECRET,
         CRON_SECRET: "e2e",
+        // The tests call the jobs they need.
+        SCHEDULED_JOBS: "off",
       },
     },
   ],

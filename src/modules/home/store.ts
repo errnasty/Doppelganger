@@ -262,6 +262,19 @@ export async function practiceSince(userId: string, from: string): Promise<Map<s
   return new Map(rows.map(({ skillId, ...r }) => [skillId, r]));
 }
 
+/** Minutes per skill and month since `from`, newest month first. */
+export const minutesByMonth = (userId: string, from: string) =>
+  db
+    .select({
+      skillId: skillCheckins.skillId,
+      month: sql<string>`to_char(${skillCheckins.day}, 'YYYY-MM')`,
+      minutes: sql<number>`sum(${skillCheckins.minutes})::int`,
+    })
+    .from(skillCheckins)
+    .where(and(eq(skillCheckins.userId, userId), gte(skillCheckins.day, from), gt(skillCheckins.minutes, 0)))
+    .groupBy(skillCheckins.skillId, sql`2`)
+    .orderBy(sql`2 desc`);
+
 /** Minutes per day for one skill, oldest first. */
 export const skillDays = (userId: string, skillId: string, from: string) =>
   db
