@@ -26,6 +26,7 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
   const { currency } = data;
   const total = data.netWorth.at(-1)?.value ?? 0;
   const change = total - (data.netWorth[0]?.value ?? total);
+  const given = data.months.some((m) => m.given !== 0);
   return (
     <Screen wide>
       <Heading level={1}>Money</Heading>
@@ -112,6 +113,7 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
                 )}
               </Card>
             </section>
+            <GivingCard giving={data.giving} into={data.months.at(-1)!.into} currency={currency} />
             <section className="flex flex-col gap-3">
               <Heading level={2}>Cash flow</Heading>
               <Card padding={4}>
@@ -121,7 +123,7 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
                       <th scope="col" className="pb-2 text-left font-normal">
                         <span className="sr-only">Month</span>
                       </th>
-                      {["In", "Out", "Left"].map((h) => (
+                      {["In", "Out", ...(given ? [givingName(data.giving)] : []), "Left"].map((h) => (
                         <th key={h} scope="col" className="pb-2 text-right font-normal">
                           {h}
                         </th>
@@ -136,7 +138,8 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
                         </th>
                         <td className="py-1 text-right">{money(m.into, currency, true)}</td>
                         <td className="py-1 text-right">{money(m.out, currency, true)}</td>
-                        <td className="py-1 text-right font-semibold">{signed(m.into - m.out, currency, true)}</td>
+                        {given && <td className="py-1 text-right">{money(m.given, currency, true)}</td>}
+                        <td className="py-1 text-right font-semibold">{signed(m.into - m.out - m.given, currency, true)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -147,6 +150,55 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
         </div>
       )}
     </Screen>
+  );
+}
+
+const givingName = ({ rows }: Overview["giving"]) => (rows.length === 1 ? rows[0].name : "Giving");
+
+/** Tithes and other giving: a total of its own, against what came in. */
+function GivingCard({ giving, into, currency }: { giving: Overview["giving"]; into: number; currency: string }) {
+  if (!giving.rows.length) return null;
+  const sum = (of: "month" | "year") => giving.rows.reduce((n, r) => n + r[of], 0);
+  const periods = [
+    { label: "This month", given: sum("month"), into },
+    { label: "This year", given: sum("year"), into: giving.yearInto },
+  ];
+  return (
+    <section className="flex flex-col gap-3">
+      <Heading level={2}>{givingName(giving)}</Heading>
+      <Card padding={4}>
+        <div className="flex flex-col gap-3">
+          <dl className="grid grid-cols-2 gap-4">
+            {periods.map((p) => (
+              <div key={p.label} className="flex flex-col">
+                <dt>
+                  <Text color="secondary">{p.label}</Text>
+                </dt>
+                <dd className="flex flex-col">
+                  <Text type="large" weight="semibold" hasTabularNumbers>{money(p.given, currency, true)}</Text>
+                  {p.into > 0 && p.given > 0 && (
+                    <Text type="supporting" color="secondary" hasTabularNumbers>
+                      {Math.round((p.given / p.into) * 100)}% of money in
+                    </Text>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <Text type="supporting" color="secondary">
+            Not counted in your spending.{" "}
+            {giving.rows.map((r, i) => (
+              <span key={r.categoryId}>
+                {i > 0 && ", "}
+                <Link href={`/money/transactions?category=${r.categoryId}`}>
+                  {giving.rows.length === 1 ? "See each one" : r.name}
+                </Link>
+              </span>
+            ))}
+          </Text>
+        </div>
+      </Card>
+    </section>
   );
 }
 

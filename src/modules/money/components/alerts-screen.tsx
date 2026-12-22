@@ -10,24 +10,30 @@ import { Screen } from "@/components/screen";
 import { startAlerts } from "@/modules/money/actions";
 import { useSave } from "@/components/use-save";
 import { Copyable } from "@/components/copyable";
+import { AlertsTest } from "@/modules/money/components/alerts-test";
+import type { AlertCheck } from "@/modules/money/store";
 
-/** What Gmail's filter should match: alerts only, never statements or codes. */
-const FILTER = "from:(ibanking.alert@dbs.com) subject:(transaction alert)";
+/**
+ * What Gmail's filter should match: the subjects DBS gives payments. The same
+ * sender also mails one-time passwords and statements, so this names what to
+ * forward and never the reverse.
+ */
+const FILTER =
+  'from:(ibanking.alert@dbs.com) subject:("transaction alert" OR "transaction alerts" OR "ibanking alerts" OR "received a transfer" OR "scan & pay")';
 
 export function AlertsScreen({
   address,
-  code,
-  link,
-  receiving,
+  check,
   available,
+  timezone,
 }: {
   address: string | null;
-  code: string | null;
-  /** Gmail's own confirmation page. */
-  link: string | null;
-  receiving: boolean;
+  check: AlertCheck | null;
   available: boolean;
+  timezone: string;
 }) {
+  const code = check?.code ?? null;
+  const link = check?.link ?? null;
   const router = useRouter();
   const { error, pending, save } = useSave();
   return (
@@ -39,62 +45,71 @@ export function AlertsScreen({
           automatically; other banks&apos; alerts wait for you to add them.
         </Text>
       </div>
-      {receiving && <Banner status="success" title="Alerts are arriving" />}
       {error && <Banner status="error" title={error} />}
       {!available ? (
         <Banner status="info" title="Email forwarding isn't set up on the server yet" />
       ) : !address ? (
         <Button label="Get my forwarding address" variant="primary" size="lg" isLoading={pending} onClick={() => save(startAlerts)} />
       ) : (
-        <Card padding={4}>
-          <ol className="flex list-decimal flex-col gap-5 pl-5">
-            <li>
-              <Text>In your bank&apos;s app, turn on email alerts for card payments and transfers of any amount.</Text>
-            </li>
-            <li>
-              <div className="flex flex-col gap-2">
-                <Text>
-                  On a computer, open Gmail → Settings → Forwarding and POP/IMAP → Add a forwarding address, and
-                  enter:
-                </Text>
-                <Copyable text={address} />
-              </div>
-            </li>
-            <li>
-              <div className="flex flex-col gap-2">
-                <Text>
-                  {link
-                    ? "Gmail has written back. Open its page and confirm, then reload Gmail:"
-                    : code
-                      ? "Gmail has written back. Type this code into Gmail:"
-                      : "Gmail writes back with a link or a code, which appears here within a minute or two."}
-                </Text>
-                {link && (
-                  <div>
-                    <Button label="Confirm in Gmail" size="sm" href={link} target="_blank" rel="noopener noreferrer" />
+        <>
+          {check && <AlertsTest check={check} address={address} timezone={timezone} />}
+          <Card padding={4}>
+            <div className="flex flex-col gap-4">
+              <Heading level={2}>Setting it up</Heading>
+              <ol className="flex list-decimal flex-col gap-5 pl-5">
+                <li>
+                  <Text>In your bank&apos;s app, turn on email alerts for card payments and transfers of any amount.</Text>
+                </li>
+                <li>
+                  <div className="flex flex-col gap-2">
+                    <Text>
+                      On a computer, open Gmail → Settings → Forwarding and POP/IMAP → Add a forwarding address, and
+                      enter:
+                    </Text>
+                    <Copyable text={address} />
                   </div>
-                )}
-                {link && code && <Text>Or type this code into Gmail:</Text>}
-                {code && <Copyable text={code} />}
-                {!link && !code && (
-                  <div className="flex items-center gap-3">
-                    <Text color="secondary">Not here yet.</Text>
-                    <Button label="Check again" size="sm" onClick={() => router.refresh()} />
+                </li>
+                <li>
+                  <div className="flex flex-col gap-2">
+                    <Text>
+                      {link
+                        ? "Gmail has written back. Open its page and confirm, then reload Gmail:"
+                        : code
+                          ? "Gmail has written back. Type this code into Gmail:"
+                          : "Gmail writes back with a link or a code, which appears here within a minute or two."}
+                    </Text>
+                    {link && (
+                      <div>
+                        <Button label="Confirm in Gmail" size="sm" href={link} target="_blank" rel="noopener noreferrer" />
+                      </div>
+                    )}
+                    {link && code && <Text>Or type this code into Gmail:</Text>}
+                    {code && <Copyable text={code} />}
+                    {!link && !code && (
+                      <div className="flex items-center gap-3">
+                        <Text color="secondary">Not here yet.</Text>
+                        <Button label="Check again" size="sm" onClick={() => router.refresh()} />
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            </li>
-            <li>
-              <div className="flex flex-col gap-2">
-                <Text>
-                  Leave general forwarding off. Instead search Gmail for this, choose Create filter, and tick Forward
-                  it to that address:
-                </Text>
-                <Copyable text={FILTER} />
-              </div>
-            </li>
-          </ol>
-        </Card>
+                </li>
+                <li>
+                  <div className="flex flex-col gap-2">
+                    <Text>
+                      Leave general forwarding off. Instead search Gmail for this, choose Create filter, and tick Forward
+                      it to that address:
+                    </Text>
+                    <Copyable text={FILTER} />
+                    <Text color="secondary">
+                      Use the whole text. It covers card, PayNow and NETS payments and money received, and leaves out
+                      one-time passwords.
+                    </Text>
+                  </div>
+                </li>
+              </ol>
+            </div>
+          </Card>
+        </>
       )}
     </Screen>
   );

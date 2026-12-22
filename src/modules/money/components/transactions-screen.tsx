@@ -7,6 +7,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Screen } from "@/components/screen";
 import { dayLabel } from "@/lib/days";
+import { FileWaiting } from "@/modules/money/components/file-waiting";
 import { PlaceRow, ReviewRow, WaitingRow } from "@/modules/money/components/review-rows";
 import { TransactionFilters } from "@/modules/money/components/transaction-filters";
 import { signed } from "@/modules/money/format";
@@ -18,6 +19,8 @@ export function TransactionsScreen({
   waiting,
   review,
   toReview,
+  fileable,
+  filed,
   more,
   page,
   filter,
@@ -29,6 +32,10 @@ export function TransactionsScreen({
   waiting: WaitingEmail[];
   review: Review | null;
   toReview: number;
+  /** How many of those the app could file by itself. */
+  fileable: number;
+  /** How many it already did, not checked yet. */
+  filed: number;
   more: boolean;
   page: number;
   filter: TransactionFilter;
@@ -60,6 +67,14 @@ export function TransactionsScreen({
           <Text color="secondary">All clear. Nothing is waiting for you.</Text>
         ) : (
           <Text color="secondary">Pick a category and it&apos;s done. Next time, the same place is filed for you.</Text>
+        )}
+        {fileable > 0 && <FileWaiting count={fileable} of={toReview} />}
+        {filed > 0 && (
+          <Banner
+            status="info"
+            title={filed === 1 ? "The app filed 1 for you" : `The app filed ${filed} for you`}
+            endContent={<Button label="Check" href="/money/transactions/filed" />}
+          />
         )}
         {waiting.map((w) => (
           <WaitingRow key={w.id} email={w} />
@@ -141,6 +156,7 @@ export function TransactionsScreen({
       <div className="flex flex-wrap items-center gap-4">
         {page > 0 && <Link href={link(page - 1)}>Newer</Link>}
         {more && <Link href={link(page + 1)}>Older</Link>}
+        {filed > 0 && <Link href="/money/transactions/filed">Filed for you</Link>}
         <Link href="/money/rules">Rules</Link>
         <Link href="/money/alerts">Bank alerts</Link>
       </div>

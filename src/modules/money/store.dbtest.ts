@@ -4,9 +4,10 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { addDays, dayIn } from "@/lib/days";
-import { ensureAddress, forwardingAddress, ingestEmail } from "./lib/email/ingest";
+import { ensureAddress, forwardingAddress, ingestEmail, startTest } from "./lib/email/ingest";
 import type { InboundEmail } from "./lib/email/message";
 import { importStatement, listImports, undoImport } from "./lib/bank-file/import";
+import { acceptFiled, classify, countFileable, countFiled, fileWaiting, listFiled, refile, unfile } from "./lib/filing";
 import { readStatement } from "./lib/bank-file/read";
 import { parseFlex } from "./lib/ibkr/flex";
 import { saveConnection, syncBroker } from "./lib/ibkr/sync";
@@ -35,7 +36,7 @@ const alert = (token: string, id: string, amount: string, more = ""): InboundEma
   subject: "Transaction Alerts",
   messageId: id,
   sent: TODAY,
-  text: `Date & Time: ${DAY} ${MONTHS[Number(MONTH) - 1]} ${YEAR} 00:01 (SGT)\nAmount: ${amount}\nFrom: DBS/POSB card ending 1234\nTo: YA KUN SINGAPORE SGP\n${more}`,
+  text: `Date & Time: ${DAY} ${MONTHS[Number(MONTH) - 1]} ${YEAR} 00:01 (SGT)\nAmount: ${amount}\nFrom: DBS/POSB card ending 1234\nTo: CORNER STALL SINGAPORE SGP\n${more}`,
 });
 
 describe("one person's money", () => {
@@ -56,7 +57,7 @@ describe("one person's money", () => {
     expect(await ingestEmail(alert(token, "a1", "SGD4.50"))).toBe("duplicate");
     const { transactions } = await store.listTransactions(ADA, {});
     expect(transactions).toHaveLength(1);
-    expect(transactions[0]).toMatchObject({ amount: -4.5, merchant: "Ya Kun", categoryId: null, day: TODAY });
+    expect(transactions[0]).toMatchObject({ amount: -4.5, merchant: "Corner Stall", categoryId: null, day: TODAY });
     const overview = await store.loadOverview(ADA, TODAY, 30);
     expect(overview.accounts[0].balance).toBe(-104.5);
     expect(overview.netWorth.at(-1)?.value).toBe(-104.5);
@@ -64,7 +65,7 @@ describe("one person's money", () => {
   });
 
   it("files later ones by the rule, and clears what waited for it", async () => {
-    await store.saveRule(ADA, { contains: "ya kun", merchant: "Ya Kun", categoryId: food });
+    await store.saveRule(ADA, { contains: "corner stall", merchant: "Corner Stall", categoryId: food });
     expect(await store.countToReview(ADA)).toBe(0);
     const { token } = await ensureAddress(ADA);
     await ingestEmail(alert(token, "a2", "SGD5.50"));
@@ -83,7 +84,7 @@ describe("one person's money", () => {
     const waiting = await store.listWaitingEmails(ADA);
     expect(waiting).toHaveLength(2);
     const other = waiting.find((w) => w.parsed?.last4 === "9999")!;
-    await store.bookEmail(ADA, other.id, { accountId: card, day: TODAY, amount: -9, merchant: "Ya Kun", categoryId: food, note: null });
+    await store.bookEmail(ADA, other.id, { accountId: card, day: TODAY, amount: -9, merchant: "Corner Stall", categoryId: food, note: null });
     // Its card is recognised from now on.
     expect((await store.listAccounts(ADA))[0].last4).toEqual(["1234", "9999"]);
     await expect(store.bookEmail(ADA, other.id, { accountId: card, day: TODAY, amount: -9, merchant: "x", categoryId: null, note: null })).rejects.toThrow(/already/);
@@ -211,11 +212,91 @@ describe("a bank's file", () => {
     const { token } = await ensureAddress(EVE);
     const mail = alert(token, "w1", "SGD7.70");
     expect(await ingestEmail({ ...mail, text: mail.text.replace("1234", "4242") })).toBe("waiting");
-    const line = `${words(TODAY)},MST,X SGP ${paid(TODAY)} ${CARD} 8,YA KUN SINGAPORE SGP ${paid(TODAY)},${CARD},8,Settled,7.7,`;
+    const line = `${words(TODAY)},MST,X SGP ${paid(TODAY)} ${CARD} 8,CORNER STALL SINGAPORE SGP ${paid(TODAY)},${CARD},8,Settled,7.7,`;
     await importStatement(EVE, account, file(TODAY, "492.30", line));
     expect(await store.listWaitingEmails(EVE)).toEqual([]);
     // On the day of a balance already set, the bank's line was part of it.
     expect(await store.accountBalance(EVE, account, TODAY)).toBe(500);
+  });
+});
+
+describe("filing by itself", () => {
+  const [IDA, JON] = [randomUUID(), randomUUID()];
+  let bank: string;
+  const add = (merchant: string, amount: number, more: Partial<typeof transactions.$inferInsert> = {}) =>
+    db.insert(transactions).values({
+      userId: IDA, accountId: bank, day: TODAY, amount, merchant, description: merchant, source: "file", needsReview: true, ...more,
+    });
+  const names = async () => {
+    const cats = new Map((await store.listCategories(IDA)).map((c) => [c.id, c.name]));
+    const { transactions: rows } = await store.listTransactions(IDA, {});
+    return Object.fromEntries(rows.map((t) => [t.merchant, cats.get(t.categoryId ?? "") ?? null]));
+  };
+
+  beforeAll(async () => {
+    await db.insert(profiles).values([{ id: IDA }, { id: JON }]);
+    bank = await store.createAccount(IDA, { name: "Bank", kind: "cash", currency: "SGD", last4: [] }, 1000, TODAY);
+    await add("Hillside Church", -300);
+    await add("Happy Noodles", -6);
+    await add("Happy Noodles", -7);
+    await add("Dollar Noodles", -9, { source: "email", originalAmount: -7, originalCurrency: "USD" });
+    await add("Mystery Shop", -5);
+  });
+  afterAll(async () => {
+    await db.delete(profiles).where(inArray(profiles.id, [IDA, JON]));
+  });
+
+  it("files what it knows, and leaves estimates and the unknown to their owner", async () => {
+    expect(await countFileable(IDA)).toBe(3);
+    expect(await fileWaiting(JON)).toBe(0);
+    expect(await fileWaiting(IDA)).toBe(3);
+    expect(await names()).toEqual({
+      "Hillside Church": "Tithes", "Happy Noodles": "Food & drink", "Dollar Noodles": null, "Mystery Shop": null,
+    });
+    expect(await store.countToReview(IDA)).toBe(2);
+    expect((await listFiled(IDA)).map((c) => [c.name, c.count, c.places.length])).toEqual([["Food & drink", 2, 1], ["Tithes", 1, 1]]);
+    expect(await listFiled(JON)).toEqual([]);
+  });
+
+  it("keeps tithes out of spending, with a total of their own", async () => {
+    await store.addTransaction(IDA, { accountId: bank, day: TODAY, amount: 3000, merchant: "Pay", categoryId: (await store.listCategories(IDA)).find((c) => c.name === "Salary")!.id, note: null });
+    const { months, spending, giving } = await store.loadOverview(IDA, TODAY, 30);
+    // 6 + 7 for noodles, and 9 + 5 without a category.
+    expect(months.at(-1)).toMatchObject({ into: 3000, out: 27, given: 300 });
+    expect(spending.map((s) => s.name).sort()).toEqual(["Food & drink", "No category yet"]);
+    expect(giving).toMatchObject({ yearInto: 3000, rows: [{ name: "Tithes", month: 300, year: 300 }] });
+    expect((await store.loadDailyMoney(IDA, TODAY)).spending.days.at(-1)!.spent).toBe(27);
+  });
+
+  it("learns from a change, and only its owner can make one", async () => {
+    const food = (await listFiled(IDA)).find((c) => c.name === "Food & drink")!;
+    const fun = (await store.listCategories(IDA)).find((c) => c.name === "Fun")!.id;
+    await expect(refile(JON, food.places[0].ids, fun)).rejects.toThrow();
+    await refile(IDA, food.places[0].ids, fun);
+    expect((await listFiled(IDA)).map((c) => c.name)).toEqual(["Tithes"]);
+    expect(await classify(IDA, "Happy Noodles", -3)).toMatchObject({ categoryId: fun, guessed: false });
+  });
+
+  it("puts back only what it filed itself", async () => {
+    await unfile(JON);
+    expect(await countFiled(IDA)).toBe(1);
+    await unfile(IDA);
+    expect(await names()).toMatchObject({ "Hillside Church": null, "Happy Noodles": "Fun" });
+    await fileWaiting(IDA);
+    await acceptFiled(JON);
+    expect(await countFiled(IDA)).toBe(1);
+    await acceptFiled(IDA);
+    expect(await countFiled(IDA)).toBe(0);
+    expect(await names()).toMatchObject({ "Hillside Church": "Tithes" });
+  });
+
+  it("lets a rule overrule what it filed", async () => {
+    await add("Rainbow Vending", -2);
+    await fileWaiting(IDA);
+    const fun = (await store.listCategories(IDA)).find((c) => c.name === "Fun")!.id;
+    await store.saveRule(IDA, { contains: "rainbow", merchant: null, categoryId: fun });
+    expect(await names()).toMatchObject({ "Rainbow Vending": "Fun" });
+    expect(await countFiled(IDA)).toBe(0);
   });
 });
 
@@ -344,7 +425,7 @@ describe("two people", () => {
     await expect(store.updateTransaction(BOB, transactions[0].id, input)).rejects.toThrow();
     await expect(store.updateAccount(BOB, card.id, { name: "Mine" })).rejects.toThrow();
     await expect(store.setBalance(BOB, card.id, 0, TODAY)).rejects.toThrow();
-    await expect(store.saveRule(BOB, { contains: "ya kun", merchant: null, categoryId: food.id })).rejects.toThrow();
+    await expect(store.saveRule(BOB, { contains: "corner stall", merchant: null, categoryId: food.id })).rejects.toThrow();
     await store.deleteTransaction(BOB, transactions[0].id);
     await store.deleteAccount(BOB, card.id);
     await store.deleteCategory(BOB, food.id);
@@ -368,13 +449,47 @@ describe("two people", () => {
     expect(await ingestEmail(alert("nobody", "z", "SGD1.00"))).toBe("unknown-address");
     // Bob's card has the same ending as Ada's; the address decides.
     expect(await ingestEmail(alert(bob.token, "b1", "SGD3.00"))).toBe("booked");
-    expect((await store.listTransactions(ADA, { search: "ya kun" })).transactions.some((t) => t.amount === -3)).toBe(false);
+    expect((await store.listTransactions(ADA, { search: "corner stall" })).transactions.some((t) => t.amount === -3)).toBe(false);
     const code = { ...alert(bob.token, "g", ""), from: "forwarding-noreply@google.com", text: "Confirmation code: 987654321\nhttps://mail-settings.google.com/mail/vf-abc" };
     expect(await ingestEmail(code)).toBe("code");
     expect(await store.getAlerts(BOB)).toMatchObject({
       gmailCode: "987654321",
       gmailLink: "https://mail-settings.google.com/mail/vf-abc",
     });
+  });
+});
+
+describe("trying out the forwarding", () => {
+  const FAY = randomUUID();
+  beforeAll(async () => {
+    await db.insert(profiles).values({ id: FAY });
+  });
+  afterAll(async () => {
+    await db.delete(profiles).where(inArray(profiles.id, [FAY]));
+  });
+
+  it("says what a test read and books nothing", async () => {
+    const { token } = await ensureAddress(FAY);
+    const real = alert(token, "f1", "SGD8.00");
+    const byHand = { ...real, from: "fay@example.com", text: `Forwarded message\nFrom: <ibanking.alert@dbs.com>\nTo: <fay@example.com>\n\n${real.text}` };
+    // Before a test, an email from anyone else waits for its owner.
+    expect(await ingestEmail(byHand)).toBe("waiting");
+    expect(await store.checkAlerts(FAY)).toMatchObject({ waiting: false, test: null, bankAt: null });
+
+    await startTest(FAY);
+    expect(await store.checkAlerts(FAY)).toMatchObject({ waiting: true, test: null });
+    expect(await ingestEmail({ ...byHand, messageId: "f2" })).toBe("test");
+    const check = await store.checkAlerts(FAY);
+    expect(check).toMatchObject({ waiting: false, bankAt: null, test: { account: null, reading: { amount: -8, last4: "1234" } } });
+    expect(check!.reachedAt).not.toBeNull();
+    expect((await store.listTransactions(FAY, {})).transactions).toHaveLength(0);
+
+    await store.createAccount(FAY, { name: "Card", kind: "card", currency: "SGD", last4: ["1234"] }, 0, TODAY);
+    expect((await store.checkAlerts(FAY))!.test!.account).toBe("Card");
+    // The bank's own mail is the proof that Gmail forwards, even during a test.
+    await startTest(FAY);
+    expect(await ingestEmail({ ...real, messageId: "f3" })).toBe("booked");
+    expect((await store.checkAlerts(FAY))!.bankAt).not.toBeNull();
   });
 });
 
@@ -461,15 +576,16 @@ describe("Tiger", () => {
       { ...paid, day: TODAY, amount: -88.63, merchant: "Hawker Chan", categoryId: food.id },
       { ...paid, day: lastMonth, amount: 4000, merchant: "Acme Payroll", categoryId: salary.id },
       { ...paid, day: lastMonth, amount: -1000, merchant: "Landlord Lim", categoryId: food.id },
+      { ...paid, day: lastMonth, amount: -400, merchant: "Hillside Church", categoryId: cats.find((c) => c.kind === "giving")!.id },
     ]);
     const said = (await aboutMoney(EVE)).flatMap((s) => [s.title, ...s.lines]).join("\n");
 
     expect(said).toContain("Food & drink: $150 of a $600 budget (25%)");
-    expect(said).toMatch(/: in \$4,000, out \$1,000, 75% of income kept\. Spent on: Food & drink \$1,000/);
+    expect(said).toMatch(/: in \$4,000, out \$1,000, given as tithes and the like \(not in "out"\) \$400, 65% of income kept\. Spent on: Food & drink \$1,000/);
     expect(said).toMatch(/Over today's share of the budgets by \$/);
     expect(said).toMatch(/Investments: .*\n(?:- .*\n)*- Since .*: \+\d+\.\d%/);
     // Payments, shops, notes, accounts, balances and holdings all stay behind.
-    for (const kept of ["PAYNOW", "90210", "Ya Kun", "Hawker", "Acme", "Landlord", "Sam", "61", "88", "Rainy", "4821", "7,777", "Tiger", "3456", "AAPL", "Apple", "TENCENT", "00700", "2,310", "3,000"]) {
+    for (const kept of ["PAYNOW", "90210", "Ya Kun", "Hawker", "Acme", "Landlord", "Hillside", "Sam", "61", "88", "Rainy", "4821", "7,777", "Tiger", "3456", "AAPL", "Apple", "TENCENT", "00700", "2,310", "3,000"]) {
       expect(said, kept).not.toContain(kept);
     }
     expect((await aboutMoney(BOB)).flatMap((s) => s.lines).join()).not.toMatch(/\$4,000|\$1,000/);

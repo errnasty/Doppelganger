@@ -10,6 +10,8 @@ export type ParsedAlert = {
   /** Ending of the card or account, when the alert names one. */
   last4: string | null;
   description: string;
+  /** Sent or received by PayNow, so the other side may be a person. */
+  paynow?: boolean;
 };
 
 /**
@@ -28,16 +30,30 @@ const AMOUNT = /\b([A-Z]{3})\s?([\d,]+\.\d{2})\b/;
 const ENDING = /ending(?:\s+(?:in|with))?\s*[:.]?\s*(\d{4})\b/i;
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
+/** Mail from the bank's alert address that is never about a payment. */
+const NOT_PAYMENT = /\b(otp|one-time password|limit|manage card|edocuments?|new device)\b/i;
+
+/** Bold stars and table bars from a mail program's plain text, and "S$" for SGD. */
+const plain = (text: string) =>
+  text
+    .replace(/\*([A-Za-z& ]+:)\s*\*/g, "$1 ")
+    .replace(/\|/g, " ")
+    .replace(/\bUS\$\s?(?=\d)/g, "USD")
+    .replace(/\bS\$\s?(?=\d)/g, "SGD");
+
 /**
- * DBS and POSB "Transaction Alerts": either labelled lines (Date & Time,
- * Amount, From, To) or one sentence, "A card txn of SGD4.50 from DBS/POSB card
- * ending 1234 to SHOP on 07 May 04:23 (SGT) was completed."
+ * DBS and POSB alerts. Card payments, PayNow and NETS come as labelled lines
+ * (Date & Time, Amount, From, To); money received has the amount and the day in
+ * a sentence, "You have received SGD 3.20 via PayNow on 20 Dec 2026", above From
+ * and To. An older form is all one sentence: "A card txn of SGD4.50 from DBS/POSB
+ * card ending 1234 to SHOP on 07 May 04:23 (SGT) was completed."
  */
 const dbs: Parser = {
   bank: "DBS/POSB",
   domains: ["dbs.com", "dbs.com.sg", "posb.com.sg"],
   read(email) {
-    const text = email.text;
+    if (NOT_PAYMENT.test(email.subject)) return { kind: "other" };
+    const text = plain(email.text);
     const sentence = text.match(
       /txn of\s+([A-Z]{3})\s?([\d,]+\.\d{2})\s+from\s+(.+?)\s+to\s+(.+?)\s+on\s+(\d{1,2} [A-Za-z]{3})/i,
     );
@@ -48,7 +64,8 @@ const dbs: Parser = {
     const to = sentence?.[4] ?? field(text, "To");
     const received = /\byou(?:'ve| have)? received\b/i.test(text) || (!!to && ENDING.test(to) && !(from && ENDING.test(from)));
     const [mine, other] = received ? [to, from] : [from, to];
-    const day = dayFrom(sentence?.[5] ?? field(text, "Date & Time") ?? "", email.sent);
+    const when = sentence?.[5] ?? field(text, "Date & Time") ?? text.match(/\breceived\b.{0,80}?\bon\s+(\d{1,2} [A-Za-z]{3}(?: \d{4})?)/i)?.[1];
+    const day = dayFrom(when ?? "", email.sent);
     const value = Number(amount[2].replace(/,/g, ""));
     const alert: ParsedAlert = {
       bank: dbs.bank,
@@ -56,7 +73,9 @@ const dbs: Parser = {
       amount: received ? value : -value,
       currency: amount[1].toUpperCase(),
       last4: mine?.match(ENDING)?.[1] ?? null,
-      description: other?.trim().slice(0, 200) || email.subject || "Bank alert",
+      // "A SHOP (UEN ending 123A)": the part in brackets is no name.
+      description: other?.replace(/\s*\([^()]*\bending\b[^()]*\)\s*$/i, "").trim().slice(0, 200) || email.subject || "Bank alert",
+      ...(/\bpaynow\b/i.test(text) ? { paynow: true } : {}),
     };
     // A card that was declined or refunded reads much like one that was charged.
     const odd = /declined|unsuccessful|not (?:been )?(?:approved|completed)|revers|refund|cancel/i.test(text);
@@ -68,9 +87,38 @@ const dbs: Parser = {
 /** Every bank whose alerts can be read. Add one here, with a fixture test. */
 export const PARSERS: Parser[] = [dbs];
 
+const parserFor = (sender: string) => {
+  const domain = sender.split("@")[1] ?? "";
+  return PARSERS.find((p) => p.domains.some((d) => domain === d || domain.endsWith(`.${d}`)));
+};
+
+/** From a bank whose alerts can be read. */
+export const isBank = (sender: string) => parserFor(sender) !== undefined;
+
+/**
+ * The email inside one that a person forwarded by hand, as Gmail and phones
+ * write it: a few header lines, then the original. Anyone could type that, so
+ * it is only good for a test and never booked.
+ */
+export function insideForward(email: InboundEmail): InboundEmail | null {
+  const lines = email.text.split(/\r?\n/);
+  const from = lines.findIndex((l) => /^[>\s*]*from\s*:.*@/i.test(l));
+  if (from < 0) return null;
+  // The bank's message has its own "From:" and "To:", further down.
+  const to = lines.findIndex((l, i) => i > from && i < from + 12 && /^[>\s*]*to\s*:/i.test(l));
+  const blank = lines.findIndex((l, i) => i > from && !l.trim());
+  const end = to >= 0 ? to : blank >= 0 ? blank : from;
+  const subject = lines.slice(from, end + 1).find((l) => /^[>\s*]*subject\s*:/i.test(l));
+  return {
+    ...email,
+    from: lines[from].toLowerCase().match(/[^\s<>,;"*:[\]()]+@[^\s<>,;"*[\]()]+/)?.[0] ?? "",
+    subject: subject?.replace(/^.*?:[\s*]*/, "") ?? "",
+    text: lines.slice(end + 1).join("\n"),
+  };
+}
+
 export function readAlert(email: InboundEmail): Reading {
-  const domain = email.from.split("@")[1] ?? "";
-  const parser = PARSERS.find((p) => p.domains.some((d) => domain === d || domain.endsWith(`.${d}`)));
+  const parser = parserFor(email.from);
   return parser ? parser.read(email) : { kind: "unsure", alert: null };
 }
 

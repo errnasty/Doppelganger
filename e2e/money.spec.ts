@@ -43,7 +43,7 @@ const post = (data: unknown, secret = INBOUND_EMAIL_SECRET) =>
     headers: { Authorization: `Basic ${Buffer.from(`money:${secret}`).toString("base64")}` },
   });
 const paid = (amount: string, card: string) =>
-  `Date & Time: ${when} 00:01 (SGT)\nAmount: SGD${amount}\nFrom: DBS/POSB card ending ${card}\nTo: YA KUN SINGAPORE SGP`;
+  `Date & Time: ${when} 00:01 (SGT)\nAmount: SGD${amount}\nFrom: DBS/POSB card ending ${card}\nTo: CORNER STALL SINGAPORE SGP`;
 const account = () => page.getByRole("link", { name: /DBS card/ });
 
 test("setup asks for accounts first, then offers alerts", async () => {
@@ -60,6 +60,20 @@ test("setup asks for accounts first, then offers alerts", async () => {
   await expect(page.getByText(`hook+${FORWARD_TOKEN}@example.com`)).toBeVisible();
 });
 
+test("a test shows how far a forwarded email gets, and adds nothing", async () => {
+  await expect(page.getByText("Nothing has arrived yet", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Send a test" }).click();
+  await expect(page.getByText("Waiting for your email…")).toBeVisible();
+  const sent = mail("test", `---------- Forwarded message ---------\nFrom: <ibanking.alert@dbs.com>\nSubject: Card Transaction Alert\nTo: <me@example.com>\n\n${paid("8.00", "1234")}`);
+  sent.headers.from = "Me <me@example.com>";
+  expect((await post(sent)).status()).toBe(200);
+  // The screen looks again by itself.
+  await expect(page.getByText(/was read correctly/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/A real one would go into DBS card/)).toBeVisible();
+  await page.goto("/money");
+  await expect(account()).toContainText("$1,000.00");
+});
+
 test("the inbound address needs its secret", async () => {
   expect((await post(mail("x", "Amount: SGD1.00"), "wrong")).status()).toBe(401);
   expect((await post({ hello: 1 })).status()).toBe(400);
@@ -70,7 +84,7 @@ test("a bank alert becomes a transaction, and one tap files it", async () => {
   for (let i = 0; i < 2; i++) expect((await post(mail("one", paid("12.50", "1234")))).status()).toBe(200);
 
   await page.goto("/money/transactions?review=1");
-  const row = page.getByRole("region", { name: "Ya Kun" });
+  const row = page.getByRole("region", { name: "Corner Stall" });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("12.50");
   await row.getByRole("button", { name: /^Category for/ }).click();
@@ -89,7 +103,7 @@ test("an alert for an unknown card waits, and changes no balance", async () => {
   await page.goto("/money/transactions?review=1");
   await expect(page.getByText("Which account ends in 9999?")).toBeVisible();
   await page.getByRole("link", { name: "Add it" }).click();
-  await expect(page.getByLabel("Paid to")).toHaveValue("Ya Kun");
+  await expect(page.getByLabel("Paid to")).toHaveValue("Corner Stall");
   await page.getByRole("combobox", { name: "Account" }).click();
   await page.getByRole("option", { name: "DBS card" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -231,6 +245,8 @@ test("a bank's file fills in past months once, and can be taken back", async () 
     "Transaction Date,Transaction Code,Description,Transaction Ref1,Transaction Ref2,Transaction Ref3,Status,Debit Amount,Credit Amount",
     ...[40, 41, 42].map(ride),
     `${words(ago(45))},SAL,EMPLOYER,EMPLOYER,,,Settled,,2500`,
+    `${words(ago(0))},ICT,PayNow Transfer 1234567 To: HILLSIDE CHURCH OTHR x,PayNow Transfer 1234567,To: HILLSIDE CHURCH,OTHR x,Settled,250,`,
+    `${words(ago(41))},MST,HAPPY NOODLES,HAPPY NOODLES,,,Settled,6,`,
   ].join("\n");
   const choose = (name: string, text: string) =>
     page.locator('input[type="file"]').setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
@@ -245,13 +261,41 @@ test("a bank's file fills in past months once, and can be taken back", async () 
   // The card's ending says which account it is.
   await choose("history.csv", csv);
   const file = page.getByRole("region", { name: "history.csv" });
-  await expect(file).toContainText("4 transactions");
-  await expect(file).toContainText("$2,500.00 in, $4.50 out");
+  await expect(file).toContainText("6 transactions");
+  await expect(file).toContainText("$2,500.00 in, $260.50 out");
   await expect(file).toContainText("DBS card");
-  await page.getByRole("button", { name: "Add 4 transactions" }).click();
-  await expect(page.getByText("Added 4 transactions")).toBeVisible();
+  await page.getByRole("button", { name: "Add 6 transactions" }).click();
+  await expect(page.getByText("Added 6 transactions")).toBeVisible();
 
-  await page.getByRole("link", { name: "Pick categories" }).click();
+  await expect(page.getByText(/^3 were filed by the name of the place/)).toBeVisible();
+
+  // Tithes went where they belong, and noodles somewhere else than its owner wants.
+  await page.getByRole("link", { name: "Check them" }).click();
+  await expect(page.getByRole("heading", { name: "Filed for you", level: 1 })).toBeVisible();
+  await page.getByRole("region", { name: "Tithes" }).getByRole("button", { name: /Tithes/ }).click();
+  await expect(page.getByText("Hillside Church", { exact: true }).first()).toBeVisible();
+  await page.getByRole("region", { name: "Food & drink" }).getByRole("button", { name: /Food & drink/ }).first().click();
+  await page.getByRole("button", { name: "Category for Happy Noodles" }).click();
+  await page.getByRole("option", { name: "Fun" }).click();
+  await expect(page.getByRole("region", { name: "Food & drink" })).toHaveCount(0);
+
+  // Put back, and filed again with one tap.
+  await page.getByRole("button", { name: "Put them all back" }).click();
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Put back" }).click();
+  await page.waitForURL(/review=1/);
+  await page.getByRole("button", { name: "File 1 for me" }).click();
+  await expect(page.getByText("The app filed 1 for you")).toBeVisible();
+  await page.getByRole("link", { name: "Check", exact: true }).click();
+  await page.getByRole("button", { name: "All correct" }).click();
+  await page.waitForURL("**/money/transactions");
+
+  await page.goto("/money");
+  const tithes = page.locator("section").filter({ has: page.getByRole("heading", { name: "Tithes" }) }).last();
+  await expect(tithes).toContainText("$250");
+  await expect(tithes).toContainText("Not counted in your spending.");
+  await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Spent this month" }) }).last()).not.toContainText("250");
+
+  await page.goto("/money/transactions?review=1");
   const place = page.getByRole("region", { name: "Pedal Co" });
   await expect(place).toContainText("3 transactions");
   await place.getByRole("button", { name: /^Category for all 3/ }).click();
@@ -260,14 +304,14 @@ test("a bank's file fills in past months once, and can be taken back", async () 
 
   await page.goto("/money/transactions/import");
   // A page that is still starting misses the file, so choose until it's taken.
-  const add = page.getByRole("button", { name: "Add 4 transactions" });
+  const add = page.getByRole("button", { name: "Add 6 transactions" });
   await expect(async () => {
     await choose("again.csv", csv);
     await expect(add).toBeVisible({ timeout: 2_000 });
   }).toPass();
   await add.click();
   await expect(page.getByText("Nothing new to add")).toBeVisible();
-  await expect(page.getByText("4 were already in Money, so they were skipped.")).toBeVisible();
+  await expect(page.getByText("6 were already in Money, so they were skipped.")).toBeVisible();
 
   await page.getByRole("button", { name: "Remove the import into DBS card" }).click();
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Remove" }).click();

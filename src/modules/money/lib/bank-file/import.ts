@@ -7,14 +7,12 @@ import { addDays } from "@/lib/days";
 import {
   accountBalances,
   accounts,
-  categories,
   emailIngestLog,
   statementImports,
   transactions,
 } from "@/modules/money/db/schema";
-import { matchRule } from "@/modules/money/lib/rules";
-import { assertAccount, listRules, MoneyError } from "@/modules/money/store";
-import { guessCategory } from "./guess";
+import { classifier } from "@/modules/money/lib/filing";
+import { assertAccount, MoneyError } from "@/modules/money/store";
 import { alreadyHere, type Held } from "./match";
 import type { Statement, StatementRow } from "./read";
 
@@ -24,6 +22,8 @@ export type Imported = {
   added: number;
   here: number;
   toReview: number;
+  /** Filed by the app's own rules. */
+  filed: number;
   /** The balance the file set, when it knew one. */
   balance: { day: string; amount: number } | null;
   /** Endings the account learned, so alerts for them find it. */
@@ -42,38 +42,6 @@ function keysFor(accountId: string, rows: StatementRow[]): string[] {
     seen.set(line, n);
     return `file:${accountId}:${createHash("sha256").update(line).digest("base64url").slice(0, 27)}:${n}`;
   });
-}
-
-/** Name and category for every row: a rule, else the last answer for that place, else a well-known name. */
-async function classifier(userId: string) {
-  const [rules, mine, filed] = await Promise.all([
-    listRules(userId),
-    db.select({ id: categories.id, name: categories.name }).from(categories).where(eq(categories.userId, userId)),
-    db
-      .selectDistinctOn([sql`lower(${transactions.merchant})`], {
-        place: sql<string>`lower(${transactions.merchant})`,
-        categoryId: transactions.categoryId,
-      })
-      .from(transactions)
-      .where(
-        and(
-          eq(transactions.userId, userId),
-          eq(transactions.needsReview, false),
-          sql`${transactions.categoryId} is not null`,
-        ),
-      )
-      .orderBy(sql`lower(${transactions.merchant})`, desc(transactions.day), desc(transactions.createdAt)),
-  ]);
-  const named = new Map(mine.map((c) => [c.name.toLowerCase(), c.id]));
-  const last = new Map(filed.map((f) => [f.place, f.categoryId]));
-  return (r: StatementRow) => {
-    const rule = matchRule(r.description, rules);
-    const merchant = rule?.merchant ?? r.place;
-    const guess = guessCategory(r.place, r.code, r.amount);
-    const categoryId =
-      rule?.categoryId ?? last.get(merchant.toLowerCase()) ?? (guess ? named.get(guess.toLowerCase()) : null) ?? null;
-    return { merchant, categoryId };
-  };
 }
 
 export async function importStatement(userId: string, accountId: string, file: Statement): Promise<Imported> {
@@ -138,7 +106,7 @@ export async function importStatement(userId: string, accountId: string, file: S
       .values({ userId, accountId, endings })
       .returning({ id: statementImports.id });
     const values = add.map(({ row, key }) => {
-      const { merchant, categoryId } = classify(row);
+      const { merchant, categoryId, guessed } = classify(row);
       return {
         userId,
         accountId,
@@ -152,6 +120,7 @@ export async function importStatement(userId: string, accountId: string, file: S
         source: "file" as const,
         externalId: key,
         needsReview: !categoryId,
+        filedByApp: guessed,
         importId: id,
       };
     });
@@ -181,6 +150,7 @@ export async function importStatement(userId: string, accountId: string, file: S
       added: values.length,
       here: file.rows.length - values.length,
       toReview: values.filter((v) => v.needsReview).length,
+      filed: values.filter((v) => v.filedByApp).length,
       balance,
       endings,
     };

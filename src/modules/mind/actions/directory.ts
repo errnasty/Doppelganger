@@ -517,6 +517,23 @@ export async function updateNoteAction(input: {
   return { ok: true as const };
 }
 
+/** Throws away a note its owner opened and left blank. Leaves any other alone. */
+export async function discardEmptyNoteAction(itemId: string) {
+  const { user } = await requireUser();
+  await db
+    .delete(directoryItems)
+    .where(
+      and(
+        eq(directoryItems.id, itemId),
+        eq(directoryItems.userId, user.id),
+        eq(directoryItems.kind, "user_note"),
+        inArray(sql`trim(${directoryItems.title})`, ["", "Untitled note"]),
+        sql`trim(coalesce(${directoryItems.content}, '')) = ''`,
+      ),
+    );
+  revalidatePath("/directory");
+}
+
 export async function deleteDirectoryItemAction(itemId: string) {
   const { user } = await requireUser();
   // Clean up item_tags first (CASCADE doesn't apply for polymorphic FK)

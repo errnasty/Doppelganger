@@ -6,10 +6,11 @@ import { addDays, isDay } from "@/lib/days";
 import { runAction, type Result } from "@/lib/problems/action";
 import { todayFor } from "@/lib/profile/timezone";
 import { canSeal } from "@/lib/secrets";
-import { ensureAddress, forwardingAddress } from "@/modules/money/lib/email/ingest";
+import { ensureAddress, forwardingAddress, startTest } from "@/modules/money/lib/email/ingest";
 import { saveConnection, syncBroker } from "@/modules/money/lib/ibkr/sync";
 import { importStatement as addStatement, undoImport as removeImport } from "@/modules/money/lib/bank-file/import";
 import { readStatement, StatementError } from "@/modules/money/lib/bank-file/read";
+import * as filing from "@/modules/money/lib/filing";
 import { TigerError } from "@/modules/money/lib/tiger/signin";
 import * as tiger from "@/modules/money/lib/tiger/sync";
 import * as store from "@/modules/money/store";
@@ -139,6 +140,32 @@ export async function fileTransactions(transactionIds: string[], categoryId: str
   });
 }
 
+/** Files everything waiting that the app's own rules can. */
+export async function fileWaiting() {
+  return run("file the transactions", (userId) => filing.fileWaiting(userId));
+}
+
+export async function refile(transactionIds: string[], categoryId: string) {
+  return run("save the category", async (userId) => {
+    await filing.refile(userId, z.array(id).min(1).max(5000).parse(transactionIds), id.parse(categoryId));
+    return null;
+  });
+}
+
+export async function acceptFiled() {
+  return run("save that", async (userId) => {
+    await filing.acceptFiled(userId);
+    return null;
+  });
+}
+
+export async function unfile() {
+  return run("put them back", async (userId) => {
+    await filing.unfile(userId);
+    return null;
+  });
+}
+
 export async function importStatement(accountId: string, csv: string) {
   return run("add the transactions", async (userId) => {
     const text = z.string().max(MOST_CSV, "That file is too big. Download fewer months at a time.").parse(csv);
@@ -162,13 +189,13 @@ export async function dismissEmail(emailId: string) {
 
 export async function saveCategory(
   categoryId: string | null,
-  input: { name: string; kind: "expense" | "income" | "transfer"; monthlyLimit: number | null },
+  input: { name: string; kind: store.Category["kind"]; monthlyLimit: number | null },
 ) {
   return run("save the category", async (userId) => {
     const values = z
       .object({
         name,
-        kind: z.enum(["expense", "income", "transfer"]),
+        kind: z.enum(["expense", "income", "transfer", "giving"]),
         monthlyLimit: z.number().positive("A budget has to be more than zero.").max(1e12).nullable(),
       })
       .parse(input);
@@ -222,6 +249,10 @@ export async function skipStep(step: "alerts" | "broker") {
 }
 
 /** Turns on alert forwarding: makes this person's address if they have none. */
+export async function startAlertTest() {
+  return run("start the test", startTest);
+}
+
 export async function startAlerts() {
   return run("turn on bank alerts", async (userId) => {
     const row = await ensureAddress(userId);

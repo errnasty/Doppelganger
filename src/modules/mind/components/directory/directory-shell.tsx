@@ -26,7 +26,7 @@ import {
   bulkMoveDirectoryItemsAction,
   createDirectoryFolderAction,
   createNoteAction,
-  deleteDirectoryItemAction,
+  discardEmptyNoteAction,
   fetchDirectoryItemByIdAction,
   loadMoreDirectoryItemsAction,
   renameDirectoryFolderAction,
@@ -492,7 +492,7 @@ export function DirectoryShell({
   const onLeftEmpty = useCallback((id: string) => {
     if (!createdIds.current.has(id) || (openId.current === id && !leaving.current)) return;
     createdIds.current.delete(id);
-    void deleteDirectoryItemAction(id).catch(() => {});
+    void discardEmptyNoteAction(id).catch(() => {});
   }, []);
 
   function newNote() {

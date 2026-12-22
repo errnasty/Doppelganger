@@ -27,6 +27,33 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-a",
+    date: "December 23, 2026",
+    tag: "improvement",
+    title: "Check that your bank alerts get through",
+    summary:
+      "Bank alerts now shows whether emails reach the app and whether Gmail forwards them by itself. Send a test to see how the app reads one, without adding anything.",
+    items: [
+      "If you made the Gmail filter earlier, replace its search text with the new one on that screen. The old text missed PayNow, NETS and money received.",
+      "The app now reads PayNow, NETS and incoming transfer alerts from DBS and POSB.",
+      "The latest emails and what became of each are listed there too.",
+    ],
+  },
+  {
+    id: "2026-12-23",
+    date: "December 23, 2026",
+    tag: "feature",
+    title: "Transactions that file themselves, and a place for tithes",
+    summary:
+      "The app now files most imported payments and bank alerts by the name of the place. Tithes have their own category and total, apart from your spending.",
+    items: [
+      "Already have a long list to review? Open Review and tap File for me.",
+      "Everything it files is listed under Filed for you, where you can check it, change it or put it all back.",
+      "Payments to a church go to Tithes. Money shows this month, this year and the share of what came in.",
+      "Small PayNow payments to and from friends go to Split with friends, so what they pay back lowers what you spent.",
+    ],
+  },
+  {
     id: "2026-12-22-v",
     date: "December 22, 2026",
     tag: "improvement",

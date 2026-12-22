@@ -22,22 +22,23 @@ export async function aboutMoney(userId: string): Promise<AboutSection[]> {
   ]);
   const { currency } = totals;
   const whole = (n: number) => money(n, currency, true);
-  const known = totals.months.filter((m) => m.into || m.out);
+  const gave = (n: number) => (n ? `, given as tithes and the like (not in "out") ${whole(n)}` : "");
+  const known = totals.months.filter((m) => m.into || m.out || m.given);
 
   const now = totals.months.at(-1)!;
   const { left } = daily.spending;
   const thisMonth = [
-    `Money in ${whole(now.into)}, money out ${whole(now.out)}`,
+    `Money in ${whole(now.into)}, money out ${whole(now.out)}${gave(now.given)}`,
     ...totals.budgets.map(
       (b) => `- ${b.name}: ${whole(b.spent)} of a ${whole(b.limit)} budget (${Math.round((b.spent / b.limit) * 100)}%)`,
     ),
     ...(left === null ? [] : [left < 0 ? `Over today's share of the budgets by ${whole(-left)}` : `Left to spend today within the budgets: ${whole(left)}`]),
   ];
   const byMonth = [...known].reverse().map((m) => {
-    const saved = m.into > 0 ? `, ${Math.round(((m.into - m.out) / m.into) * 100)}% of income kept` : "";
+    const saved = m.into > 0 ? `, ${Math.round(((m.into - m.out - m.given) / m.into) * 100)}% of income kept` : "";
     const parts = totals.byCategory.filter((c) => c.month === m.month && c.spent > 0).map((c) => `${c.name} ${whole(c.spent)}`);
     const sofar = m.month === monthOf(today) ? " so far" : "";
-    return `- ${monthLabel(m.month)}${sofar}: in ${whole(m.into)}, out ${whole(m.out)}${saved}${parts.length ? `. Spent on: ${parts.join(", ")}` : ""}`;
+    return `- ${monthLabel(m.month)}${sofar}: in ${whole(m.into)}, out ${whole(m.out)}${gave(m.given)}${saved}${parts.length ? `. Spent on: ${parts.join(", ")}` : ""}`;
   });
 
   const lastDay = daily.investments.days.at(-1);

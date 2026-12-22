@@ -51,7 +51,20 @@ Then each person:
 3. In Gmail on a computer: Settings → Forwarding and POP/IMAP → Add a forwarding address, and paste the app's.
 4. Gmail writes to that address. Its link or code appears on the Bank alerts screen: open the link or type the code.
 5. Leave general forwarding off. Search Gmail for the text the screen shows, choose Create filter, and tick
-   **Forward it to** that address.
+   **Forward it to** that address. The text lists the subjects DBS gives payments. The same sender mails one-time
+   passwords, so never forward everything it sends.
+
+### Checking that it works
+
+Bank alerts → **Is it working?** shows the two halves apart:
+
+- **Emails reach the app** is proven by anything that arrives: Gmail's confirmation, a test or an alert.
+- **Gmail forwards by itself** is proven only by an email whose sender is the bank. Gmail doesn't forward mail that
+  was there before the filter, so it takes a new payment.
+
+**Send a test** listens for 30 minutes. Forward any alert by hand to the address: the screen shows what was read and
+which account it would go into. A test is never booked (`ingestEmail` answers `test`), because anyone could type a
+forwarded message.
 
 ### What gets booked
 
@@ -59,8 +72,8 @@ An email is booked only when it comes from a
 known bank, reads as an ordinary completed payment, and names exactly one open account. Everything else
 waits in the review queue and is in no balance.
 
-**Adding a bank:** add a parser to `PARSERS` in `lib/email/parsers.ts` and a fixture test. Check the DBS one
-against your own first alerts: its formats come from public descriptions, not from a real email.
+**Adding a bank:** add a parser to `PARSERS` in `lib/email/parsers.ts` and a fixture test. The DBS one reads
+card, PayNow and NETS payments and transfers received, in the wording DBS used in December 2026.
 
 ## Bank files
 
@@ -76,9 +89,28 @@ website. The file is read in the browser for a preview, then again on the server
   estimated from another currency, the bank's exact amount replaces it.
 - **Balances.** The file's own balance is kept for its date, unless one was already set for that day. Today's balance
   doesn't change.
-- **Categories.** A rule comes first, then what the same place was filed under last, then a short list of well-known
-  names (`lib/bank-file/guess.ts`). The rest wait in Review, where one answer files everything at that place.
+- **Categories.** A rule comes first, then what the same place was filed under last, then a guess (see "Filing by
+  itself"). The rest wait in Review, where one answer files everything at that place.
 - **Undo.** Each file can be removed again on the same screen, with the balance it set and the card endings it added.
+
+## Filing by itself
+
+`lib/filing.ts` files imported payments, bank alerts, and anything waiting when someone taps "File for me" in Review. It
+asks a rule first, then what its owner chose for the same place, then `lib/bank-file/guess.ts`: well-known names, words
+that say what a place is ("noodles", "dental", "church"), and PayNow to or from a person. These are fixed rules in the
+app. No payment is sent to an AI.
+
+- A guess is marked (`filed_by_app`) and listed under "Filed for you" until its owner says it is right, changes it or
+  puts it back. A guess never counts as an answer for the next payment; a change does.
+- PayNow with a person goes to "Split with friends" under 200; from there on it may be rent or a loan, so it waits. DBS
+  hides the names of people paid ("JANXX DOX"), which is how they are told from shops.
+- An amount estimated from another currency always waits.
+
+## Tithes and other giving
+
+A category of the kind "giving" is in neither spending, budgets nor "left to spend today". Money shows it on its own card
+(this month, this year, and the share of money in), and as a column in Cash flow, where "Left" is what remains after it.
+Ask gets the monthly total, like the other totals.
 
 ## IBKR
 

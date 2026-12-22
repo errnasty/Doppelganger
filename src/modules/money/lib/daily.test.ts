@@ -6,6 +6,7 @@ const FOOD = { id: "food", name: "Food", kind: "expense" as const, monthlyLimit:
 const RENT = { id: "rent", name: "Rent", kind: "expense" as const, monthlyLimit: null };
 const PAY = { id: "pay", name: "Salary", kind: "income" as const, monthlyLimit: null };
 const MOVE = { id: "move", name: "Transfer", kind: "transfer" as const, monthlyLimit: null };
+const GIVE = { id: "give", name: "Tithes", kind: "giving" as const, monthlyLimit: null };
 const row = (day: string, categoryId: string | null, out: number, into = 0) => ({ day, categoryId, out, into });
 
 describe("daily spending", () => {
@@ -17,10 +18,11 @@ describe("daily spending", () => {
         row("2026-12-20", "food", 30, 10), // part of it came back
         row("2026-12-21", "pay", 0, 5000),
         row("2026-12-21", "move", 400),
+        row("2026-12-21", "give", 300),
         row(TODAY, "food", 4.1),
         row(TODAY, null, 4.2, 50), // money in without a category isn't a refund
       ],
-      [FOOD, RENT, PAY, MOVE],
+      [FOOD, RENT, PAY, MOVE, GIVE],
       TODAY,
     );
     expect(days.map((d) => d.spent)).toEqual([1000, 0, 0, 0, 20, 0, 8.3]);

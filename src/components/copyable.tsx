@@ -9,7 +9,7 @@ export function Copyable({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-center gap-2 rounded-md bg-muted py-1 pl-3 pr-1">
-      <code className="min-w-0 flex-1 break-all text-sm">{text}</code>
+      <code className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{text}</code>
       <Button
         label={copied ? "Copied" : "Copy"}
         size="sm"

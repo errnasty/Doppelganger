@@ -3,7 +3,7 @@ import { addDays, dayIn, daysBetween, isDay, monthStart } from "@/lib/days";
 import { amountText } from "../format";
 import { dailyBalances } from "./balances";
 import { addressTokens, readInbound, type InboundEmail } from "./email/message";
-import { gmailConfirmation, readAlert } from "./email/parsers";
+import { gmailConfirmation, insideForward, readAlert } from "./email/parsers";
 import { convert, parseEcb } from "./fx";
 import { fetchStatement, parseFlex } from "./ibkr/flex";
 import { matchRule, tidyMerchant } from "./rules";
@@ -128,6 +128,55 @@ If unauthorised, please call our hotline.`;
       kind: "alert",
       alert: { amount: 88, last4: "5678", description: "TAN AH KOW" },
     });
+  });
+
+  it("reads PayNow, by the name of who was paid", () => {
+    const text = `| Dear Customer, We refer to your PAYNOW dated 10 May. We are pleased to confirm that the transaction was completed. |
+| Date & Time: | 10 May 08:21 (SGT) |
+| Amount: | SGD2.20 |
+| From: | My Savings A/C ending 5678 |
+| To: | CORNER COFFEE & TOAST (UEN ending 123A) |
+
+If unauthorised, please call our DBS hotline.`;
+    expect(readAlert(email(text, { subject: "iBanking Alerts" }))).toEqual({
+      kind: "alert",
+      alert: { ...booked, amount: -2.2, last4: "5678", description: "CORNER COFFEE & TOAST", paynow: true },
+    });
+  });
+
+  it("reads a NETS payment, in bold and with S$", () => {
+    const text = `Dear Customer, Your NETS Scan & Pay transaction on 10 May 18:56 SGT was successful. |
+| *Date & Time: *10 May 18:56 SGT |
+| *Amount: *S$13.00 |
+| *From: *DBS/POSB Account ending 5678 |
+| *To: *HAPPY NOODLES |`;
+    expect(readAlert(email(text, { subject: "digibank Alert - Successful NETS Scan & Pay" }))).toEqual({
+      kind: "alert",
+      alert: { ...booked, amount: -13, last4: "5678", description: "HAPPY NOODLES" },
+    });
+  });
+
+  it("reads a transfer received, dated in its sentence", () => {
+    const text = `Dear Customer, You have received SGD 3.20 via PayNow on 09 May 2026 07:59 SGT. * From:* TAN AH KOW *To:* Your DBS/ POSB account ending 5678 Didn't expect these funds?`;
+    const want = { ...booked, day: "2026-05-09", amount: 3.2, last4: "5678", description: "TAN AH KOW", paynow: true };
+    expect(readAlert(email(text, { subject: "digibank Alerts - You've received a transfer" }))).toEqual({ kind: "alert", alert: want });
+  });
+
+  it("never takes a password or a limit change for a payment", () => {
+    for (const subject of ["digibank Alert - Email OTP", "digibank Alert: Limit increased", "Manage Card Alert"])
+      expect(readAlert(email(card, { subject })).kind).toBe("other");
+  });
+
+  it("finds the alert inside one forwarded by hand", () => {
+    const head = "Subject: Card Transaction Alert\nTo: <me@example.com>\n";
+    const gmail = `---------- Forwarded message ---------\nFrom: <ibanking.alert@dbs.com>\nDate: Sun, 10 May 2026 at 19:22\n${head}\n\n${card}`;
+    const phone = `Sent from my phone\n\n> *From:* DBS [mailto:ibanking.alert@dbs.com]\n> *Sent:* Sunday\n> *To:* me\n> *Subject:* Alert\n${card}`;
+    for (const text of [gmail, phone]) {
+      const inside = insideForward(email(text, { from: "me@example.com" }))!;
+      expect(inside.from).toBe("ibanking.alert@dbs.com");
+      expect(readAlert(inside)).toEqual({ kind: "alert", alert: booked });
+    }
+    expect(insideForward(email("just a note"))).toBeNull();
   });
 
   it("puts a December payment read in January in the right year", () => {

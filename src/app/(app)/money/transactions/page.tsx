@@ -2,6 +2,8 @@ import { requireUser } from "@/lib/auth";
 import { monthOf, monthStart } from "@/lib/days";
 import { todayFor } from "@/lib/profile/timezone";
 import {
+  countFileable,
+  countFiled,
   countToReview,
   listAccounts,
   listCategories,
@@ -27,11 +29,13 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         month: month(q.month),
       };
   const page = Math.min(1000, Math.max(0, Math.trunc(Number(text(q.page)) || 0)));
-  const [{ transactions, more }, waitingFor, waiting, toReview, accounts, categories, today] = await Promise.all([
+  const [{ transactions, more }, waitingFor, waiting, toReview, fileable, filed, accounts, categories, today] = await Promise.all([
     review ? { transactions: [], more: false } : listTransactions(user.id, filter, page),
     review ? listReview(user.id) : null,
     review ? listWaitingEmails(user.id) : [],
     countToReview(user.id),
+    review ? countFileable(user.id) : 0,
+    countFiled(user.id),
     listAccounts(user.id),
     listCategories(user.id),
     todayFor(user.id),
@@ -42,6 +46,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       waiting={waiting}
       review={waitingFor}
       toReview={toReview}
+      fileable={fileable}
+      filed={filed}
       more={more}
       page={page}
       filter={filter}

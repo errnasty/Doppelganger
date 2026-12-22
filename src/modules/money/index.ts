@@ -3,6 +3,7 @@ export { AccountForm } from "./components/account-form";
 export { AlertsScreen } from "./components/alerts-screen";
 export { BudgetsScreen } from "./components/budgets-screen";
 export { HoldingScreen } from "./components/holding-screen";
+export { FiledScreen } from "./components/filed-screen";
 export { InvestmentsScreen } from "./components/investments-screen";
 export { OverviewScreen } from "./components/overview-screen";
 export { ImportScreen } from "./components/import-screen";
@@ -13,15 +14,16 @@ export { forwardingAddress, ingestEmail } from "./lib/email/ingest";
 export { readInbound } from "./lib/email/message";
 export { money, percent, signed } from "./format";
 export { listImports } from "./lib/bank-file/import";
+export { classify, countFileable, countFiled, listFiled } from "./lib/filing";
 export { refreshRates } from "./lib/fx";
 export { syncAllBrokers } from "./lib/brokers";
 export {
   accountBalance,
-  classify,
   countToReview,
   ensureCategories,
   findTransaction,
   findWaitingEmail,
+  checkAlerts,
   getAlerts,
   getBrokers,
   getSettings,

@@ -102,13 +102,42 @@ it("dates a December purchase that settles in January to last year", () => {
   expect(purchaseDay({ ...e, refs: [e.refs[0], "", ""] }, "2026-01-03")).toBeNull();
 });
 
-it("only guesses a category for what is certain", () => {
-  expect(guessCategory("Bus/Mrt", "MST", -2)).toBe("Transport");
-  expect(guessCategory("Grab Food", "MST", -20)).toBe("Food & drink");
-  expect(guessCategory("Interactive Br Sg", "ICT", -500)).toBe("Transfer");
-  expect(guessCategory("Employer", "SAL", 4000)).toBe("Salary");
-  expect(guessCategory("A Friend", "ICT", 20)).toBeNull();
-  expect(guessCategory("Corner Shop", "POS", -6)).toBeNull();
+describe("filing by the name of a place", () => {
+  const guess = (place: string, amount: number, code = "", description = place) =>
+    guessCategory({ place, amount, code, description });
+
+  it("knows well-known names, and what a word says about a place", () => {
+    expect(guess("Bus/Mrt", -2)).toBe("Transport");
+    expect(guess("Grab Food", -20)).toBe("Food & drink");
+    expect(guess("7-Eleven-Some Mrt", -4)).toBe("Food & drink");
+    expect(guess("Uncle's Noodle House", -6)).toBe("Food & drink");
+    expect(guess("Happy Vending", -1)).toBe("Food & drink");
+    expect(guess("Smile Dental @ Mall", -90)).toBe("Health");
+    expect(guess("Interactive Br Sg", -500)).toBe("Transfer");
+    expect(guess("Employer", 4000, "SAL")).toBe("Salary");
+    expect(guess("Corner Shop", -6)).toBeNull();
+    expect(guess("Price Hardly", -6)).toBeNull();
+  });
+
+  it("knows tithes, but not a cafe on Church Street", () => {
+    expect(guess("Hillside Community Church", -100)).toBe("Tithes");
+    expect(guess("Hillside - Faith Pledges", -100)).toBe("Tithes");
+    expect(guess("Church Street Cafe", -8)).toBe("Food & drink");
+    expect(guess("Church Street Books", -8)).toBeNull();
+    // Money from a church isn't a tithe.
+    expect(guess("Hillside Community Church", 100)).toBeNull();
+  });
+
+  it("knows small PayNow payments to and from people, and leaves big ones", () => {
+    const to = (name: string) => `PayNow Transfer 1234567 To: ${name} OTHR PayNow Transfer`;
+    const from = (name: string) => `Incoming PayNow Ref 1234567 From: ${name} OTHR PayNow Transfer`;
+    expect(guess("Janxx Dox Exx", -12, "ICT", to("JANXX DOX EXX"))).toBe("Split with friends");
+    expect(guess("Janxx Dox Exx", -500, "ICT", to("JANXX DOX EXX"))).toBeNull();
+    expect(guess("Sample Shop", -12, "ICT", to("SAMPLE SHOP"))).toBeNull();
+    expect(guess("Jane Doe Example", 12, "ICT", from("JANE DOE EXAMPLE"))).toBe("Split with friends");
+    expect(guess("Jane Doe Example", 260, "ICT", from("JANE DOE EXAMPLE"))).toBeNull();
+    expect(guess("Sample Trading", 12, "ICT", from("SAMPLE TRADING PTE. LTD."))).toBeNull();
+  });
 });
 
 describe("what is already here", () => {

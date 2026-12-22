@@ -5,6 +5,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { FileInput } from "@astryxdesign/core/FileInput";
+import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { fullDay } from "@/lib/days";
@@ -17,7 +18,7 @@ import type { Account } from "@/modules/money/store";
 
 type Picked = { file: string; csv: string; statement: Statement; accountId: string | null };
 type Failure = { file: string; why: string };
-type Total = Pick<Imported, "added" | "here" | "toReview"> & { endings: string[]; failed: Failure[] };
+type Total = Pick<Imported, "added" | "here" | "toReview" | "filed"> & { endings: string[]; failed: Failure[] };
 type State =
   | { step: "choose"; failed: Failure[] }
   | { step: "looking" }
@@ -59,7 +60,7 @@ export function StatementImporter({ accounts }: { accounts: Account[] }) {
   }
 
   async function add(picked: Picked[]) {
-    const total: Total = { added: 0, here: 0, toReview: 0, endings: [], failed: [] };
+    const total: Total = { added: 0, here: 0, toReview: 0, filed: 0, endings: [], failed: [] };
     for (const [at, { file, csv, accountId }] of picked.entries()) {
       setState({ step: "adding", at: at + 1, of: picked.length });
       const result = await importStatement(accountId!, csv).catch((err) => ({
@@ -71,6 +72,7 @@ export function StatementImporter({ accounts }: { accounts: Account[] }) {
         total.added += result.data.added;
         total.here += result.data.here;
         total.toReview += result.data.toReview;
+        total.filed += result.data.filed;
         total.endings.push(...result.data.endings);
       }
     }
@@ -137,7 +139,7 @@ export function StatementImporter({ accounts }: { accounts: Account[] }) {
     );
   }
 
-  const { added, here, toReview, endings, failed } = state.total;
+  const { added, here, toReview, filed, endings, failed } = state.total;
   return (
     <Card padding={4}>
       <div className="flex flex-col gap-4">
@@ -145,6 +147,11 @@ export function StatementImporter({ accounts }: { accounts: Account[] }) {
           <Text weight="semibold">{added ? `Added ${count(added, "transaction")}` : "Nothing new to add"}</Text>
           {here > 0 && (
             <Text color="secondary">{count(here, "was", "were")} already in Money, so {here === 1 ? "it was" : "they were"} skipped.</Text>
+          )}
+          {filed > 0 && (
+            <Text color="secondary">
+              {count(filed, "was", "were")} filed by the name of the place. <Link href="/money/transactions/filed">Check {filed === 1 ? "it" : "them"}</Link>
+            </Text>
           )}
           {toReview > 0 && (
             <Text color="secondary">

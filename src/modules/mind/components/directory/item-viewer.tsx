@@ -280,7 +280,11 @@ export function ItemViewer({
       // Leaving a note that was actually edited: auto-tag it. Covers both
       // switching to a different item and closing the panel (item → null).
       const buf = editBufRef.current;
-      if (!buf) return;
+      // Left before it loaded. The server keeps any note with something in it.
+      if (buf?.id !== item.id) {
+        if (item.kind === "user_note") onLeftEmpty?.(item.id);
+        return;
+      }
       const untitled = ["", "Untitled note"].includes(buf.title.trim());
       if (buf.kind === "user_note" && untitled && !buf.content.trim()) onLeftEmpty?.(buf.id);
       else maybeAutoTag(buf.id, buf.kind, buf.content);

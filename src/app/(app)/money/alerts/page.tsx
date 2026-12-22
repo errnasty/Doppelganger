@@ -1,17 +1,17 @@
 import { requireUser } from "@/lib/auth";
-import { AlertsScreen, forwardingAddress, getAlerts } from "@/modules/money";
+import { getTimezone } from "@/lib/profile/timezone";
+import { AlertsScreen, checkAlerts, forwardingAddress } from "@/modules/money";
 
 export const metadata = { title: "Bank alerts" };
 
 export default async function AlertsPage() {
   const { user } = await requireUser();
-  const alerts = await getAlerts(user.id);
+  const [check, timezone] = await Promise.all([checkAlerts(user.id), getTimezone(user.id)]);
   return (
     <AlertsScreen
-      address={alerts && forwardingAddress(alerts.token)}
-      code={alerts?.gmailCode ?? null}
-      link={alerts?.gmailLink ?? null}
-      receiving={!!alerts?.lastReceivedAt}
+      address={check && forwardingAddress(check.token)}
+      check={check}
+      timezone={timezone}
       available={forwardingAddress("x") !== null}
     />
   );

@@ -27,8 +27,8 @@ import { DAILY_DAYS, dailyGains, dailySpending } from "@/modules/money/lib/daily
 import { waitingSignin } from "@/modules/money/lib/tiger/sync";
 import { convert, loadRates } from "@/modules/money/lib/fx";
 import { costFromTrades, heldSince, isAbout, priceHistory } from "@/modules/money/lib/holding";
+import { TEST_MINUTES } from "@/modules/money/lib/email/message";
 import { groupReview, type Review } from "@/modules/money/lib/review";
-import { matchRule, tidyMerchant } from "@/modules/money/lib/rules";
 
 /** Something the person can put right, worded for them. */
 export class MoneyError extends Error {}
@@ -44,6 +44,8 @@ const STARTERS: [string, CategoryKind][] = [
   ["Fun", "expense"],
   ["Travel", "expense"],
   ["Gifts & family", "expense"],
+  ["Split with friends", "expense"],
+  ["Tithes", "giving"],
   ["Salary", "income"],
   ["Other income", "income"],
   ["Transfer", "transfer"],
@@ -253,15 +255,22 @@ export async function saveRule(
       .set({
         categoryId: input.categoryId,
         needsReview: false,
+        filedByApp: false,
         ...(input.merchant ? { merchant: input.merchant } : {}),
       })
       .where(
         and(
           eq(transactions.userId, userId),
-          eq(transactions.needsReview, true),
-          isNull(transactions.categoryId),
-          // An estimated amount still wants a look, whatever the category.
-          or(isNull(transactions.originalAmount), ne(transactions.source, "email")),
+          or(
+            and(
+              eq(transactions.needsReview, true),
+              isNull(transactions.categoryId),
+              // An estimated amount still wants a look, whatever the category.
+              or(isNull(transactions.originalAmount), ne(transactions.source, "email")),
+            ),
+            // A rule is an answer, and the app's own filing was only a guess.
+            eq(transactions.filedByApp, true),
+          ),
           sql`position(lower(${input.contains}) in lower(${transactions.description})) > 0`,
         ),
       );
@@ -270,27 +279,6 @@ export async function saveRule(
 
 export async function deleteRule(userId: string, id: string) {
   await db.delete(rules).where(and(eq(rules.userId, userId), eq(rules.id, id)));
-}
-
-/** The name and category for a bank's text: a rule, else what was chosen last time. */
-export async function classify(userId: string, description: string) {
-  const rule = matchRule(description, await listRules(userId));
-  const merchant = rule?.merchant ?? tidyMerchant(description);
-  if (rule?.categoryId) return { merchant, categoryId: rule.categoryId };
-  const [last] = await db
-    .select({ categoryId: transactions.categoryId })
-    .from(transactions)
-    .where(
-      and(
-        eq(transactions.userId, userId),
-        eq(transactions.needsReview, false),
-        sql`${transactions.categoryId} is not null`,
-        sql`lower(${transactions.merchant}) = lower(${merchant})`,
-      ),
-    )
-    .orderBy(desc(transactions.day), desc(transactions.createdAt))
-    .limit(1);
-  return { merchant, categoryId: last?.categoryId ?? null };
 }
 
 // ------------------------------------------------------------ transactions
@@ -391,7 +379,7 @@ export type TransactionInput = {
   note: string | null;
 };
 
-async function assertCategory(userId: string, id: string | null) {
+export async function assertCategory(userId: string, id: string | null) {
   if (!id) return;
   const [mine] = await db
     .select({ id: categories.id })
@@ -419,7 +407,7 @@ export async function updateTransaction(userId: string, id: string, input: Trans
   await Promise.all([assertAccount(userId, input.accountId), assertCategory(userId, input.categoryId)]);
   const done = await db
     .update(transactions)
-    .set({ ...input, needsReview: false })
+    .set({ ...input, needsReview: false, filedByApp: false })
     .where(and(eq(transactions.userId, userId), eq(transactions.id, id)))
     .returning({ description: transactions.description });
   if (!done.length) throw new MoneyError("That transaction no longer exists.");
@@ -554,7 +542,7 @@ export async function loadOverview(userId: string, today: string, days: number) 
   }));
   // Before the first account there was nothing to know; don't draw zeros.
   const known = await firstKnownDay(userId);
-  const { months, spending } = await cashFlow(userId, today, inBase, cats);
+  const { months, spending, giving } = await cashFlow(userId, today, inBase, cats);
 
   return {
     currency: settings.currency,
@@ -562,6 +550,7 @@ export async function loadOverview(userId: string, today: string, days: number) 
     accounts: open.map((a) => ({ ...a, balance: history.get(a.id)?.at(-1)?.balance ?? 0 })),
     months,
     spending,
+    giving,
     review,
     unknownCurrencies: [...unknown],
   };
@@ -576,7 +565,13 @@ async function firstKnownDay(userId: string): Promise<string | null> {
   return row?.day ?? null;
 }
 
-/** Six months of money in and out, and this month's spending by category. */
+export type Giving = { categoryId: string; name: string; month: number; year: number };
+
+/**
+ * Six months of money in and out, and this month's spending by category. Tithes
+ * are in neither "out" nor the spending: they have a total of their own, for each
+ * month and since January.
+ */
 async function cashFlow(
   userId: string,
   today: string,
@@ -596,7 +591,7 @@ async function cashFlow(
     .where(
       and(
         eq(transactions.userId, userId),
-        gte(transactions.day, monthStart(today, -5)),
+        gte(transactions.day, [monthStart(today, -5), `${today.slice(0, 4)}-01-01`].sort()[0]),
         lte(transactions.day, today),
       ),
     )
@@ -607,15 +602,31 @@ async function cashFlow(
     month: monthOf(monthStart(today, i - 5)),
     into: 0,
     out: 0,
+    given: 0,
   }));
+  const given = new Map<string, { month: number; year: number }>();
+  let yearInto = 0;
   const spent = new Map<string | null, number>();
   const past: { month: string; categoryId: string | null; spent: number }[] = [];
   for (const r of rows) {
     const kind = r.categoryId ? byId.get(r.categoryId)?.kind : undefined;
     if (kind === "transfer") continue;
     const month = months.find((m) => m.month === r.month);
-    if (!month) continue;
+    const thisYear = r.month.slice(0, 4) === today.slice(0, 4);
+    if (!month && !thisYear) continue;
     const [into, out] = [inBase(r.into, r.currency), inBase(r.out, r.currency)];
+    if (thisYear && kind === "income") yearInto += into - out;
+    else if (thisYear && !kind) yearInto += into;
+    if (kind === "giving") {
+      const sum = given.get(r.categoryId!) ?? { month: 0, year: 0 };
+      given.set(r.categoryId!, {
+        month: sum.month + (r.month === monthOf(today) ? out - into : 0),
+        year: sum.year + (thisYear ? out - into : 0),
+      });
+      if (month) month.given += out - into;
+      continue;
+    }
+    if (!month) continue;
     // A refund lowers spending rather than counting as income, and the reverse.
     if (kind === "expense") month.out += out - into;
     else if (kind === "income") month.into += into - out;
@@ -638,7 +649,11 @@ async function cashFlow(
       ? [{ categoryId: null, name: "No category yet", spent: spent.get(null)!, limit: null }]
       : []),
   ].sort((a, b) => b.spent - a.spent);
-  return { months, spending, past };
+  const rowsGiven: Giving[] = cats.flatMap((c) => {
+    const sum = given.get(c.id);
+    return c.kind === "giving" && sum ? [{ categoryId: c.id, name: c.name, ...sum }] : [];
+  });
+  return { months, spending, past, giving: { rows: rowsGiven, yearInto } };
 }
 
 /** Six months of totals, by category as well. No accounts, payments or shops. */
@@ -1074,4 +1089,38 @@ export async function getAlerts(userId: string) {
   const [row] = await db.select().from(inboundAddresses).where(eq(inboundAddresses.userId, userId));
   return row ?? null;
 }
+
+/** How far a forwarded email is known to get, for the Bank alerts screen. */
+export async function checkAlerts(userId: string) {
+  const row = await getAlerts(userId);
+  if (!row) return null;
+  const recent = await db
+    .select({ id: emailIngestLog.id, subject: emailIngestLog.subject, status: emailIngestLog.status, receivedAt: emailIngestLog.receivedAt })
+    .from(emailIngestLog)
+    .where(eq(emailIngestLog.userId, userId))
+    .orderBy(desc(emailIngestLog.receivedAt))
+    .limit(5);
+  const { testStartedAt, testedAt, testReading: reading, lastReceivedAt: bankAt } = row;
+  // Exactly one open account, as when a real alert is booked.
+  const matches = reading?.last4
+    ? await db
+        .select({ name: accounts.name })
+        .from(accounts)
+        .where(and(eq(accounts.userId, userId), eq(accounts.closed, false), sql`${reading.last4} = any(${accounts.last4})`))
+    : [];
+  const times = [testedAt, bankAt, recent[0]?.receivedAt].filter((t) => t != null).map(Number);
+  return {
+    token: row.token,
+    code: row.gmailCode,
+    link: row.gmailLink,
+    /** Gmail's confirmation came the same way, though its time isn't kept. */
+    confirmed: !!(row.gmailCode || row.gmailLink),
+    reachedAt: times.length ? new Date(Math.max(...times)) : null,
+    bankAt,
+    waiting: !testedAt && !!testStartedAt && Date.now() - testStartedAt.getTime() < TEST_MINUTES * 60_000,
+    test: testedAt ? { at: testedAt, reading, account: matches.length === 1 ? matches[0].name : null } : null,
+    recent,
+  };
+}
+export type AlertCheck = NonNullable<Awaited<ReturnType<typeof checkAlerts>>>;
 

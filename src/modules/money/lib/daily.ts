@@ -30,7 +30,7 @@ export function dailySpending(rows: DayRow[], categories: Budgeted[], today: str
   const byId = new Map(categories.map((c) => [c.id, c]));
   const net = (r: DayRow) => {
     const kind = r.categoryId ? byId.get(r.categoryId)?.kind : undefined;
-    if (kind === "transfer" || kind === "income") return 0;
+    if (kind && kind !== "expense") return 0;
     // A refund lowers what was spent. Money in without a category may be anything.
     return kind === "expense" ? r.out - r.into : r.out;
   };

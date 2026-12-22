@@ -51,7 +51,8 @@ export const accountBalances = pgTable(
   (t) => [primaryKey({ columns: [t.accountId, t.day] })],
 );
 
-export type CategoryKind = "expense" | "income" | "transfer";
+/** "giving" is money given, such as tithes: neither spending nor a move between accounts. */
+export type CategoryKind = "expense" | "income" | "transfer" | "giving";
 
 export const categories = pgTable("categories", {
   id: id(),
@@ -89,6 +90,8 @@ export const transactions = pgTable("transactions", {
   externalId: text("external_id"),
   needsReview: boolean("needs_review").default(false).notNull(),
   importId: uuid("import_id"),
+  /** Filed by the app's own rules, and not checked by its owner yet. */
+  filedByApp: boolean("filed_by_app").default(false).notNull(),
   createdAt: when("created_at").defaultNow().notNull(),
 });
 
@@ -106,7 +109,12 @@ export const inboundAddresses = pgTable("inbound_addresses", {
   token: text("token").notNull(),
   gmailCode: text("gmail_code"),
   gmailLink: text("gmail_link"),
+  /** The last email from the bank itself. */
   lastReceivedAt: when("last_received_at"),
+  testStartedAt: when("test_started_at"),
+  testedAt: when("tested_at"),
+  /** What the test email said. Null when it wasn't an alert the app can read. */
+  testReading: jsonb("test_reading").$type<ParsedAlert>(),
 });
 
 export const emailIngestLog = pgTable("email_ingest_log", {

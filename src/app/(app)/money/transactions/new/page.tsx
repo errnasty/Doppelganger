@@ -27,7 +27,7 @@ export default async function NewTransactionPage({ searchParams }: { searchParam
   if (!accounts.length) redirect("/money/accounts/new?for=transaction");
 
   const parsed = email?.parsed ?? null;
-  const known = parsed && (await classify(user.id, parsed.description));
+  const known = parsed && (await classify(user.id, parsed.description, parsed.amount, parsed.paynow));
   const account = parsed ? accounts.find((a) => parsed.last4 && a.last4.includes(parsed.last4)) : accounts[0];
   const foreign = parsed && account && parsed.currency !== account.currency;
   return (

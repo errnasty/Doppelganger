@@ -423,6 +423,15 @@ test("a new note opens ready to name, and an untouched one leaves nothing behind
   await page.getByRole("link", { name: "Home", exact: true }).first().click();
   await page.waitForURL(/\/home/);
   await expect.poll(async () => (await untitled())[0].n).toBe(before);
+
+  // Nor does one left before it has loaded.
+  await page.route("**/api/directory/*", (route) => setTimeout(() => void route.continue().catch(() => {}), 4000));
+  await page.goto("/directory?scope=all");
+  await page.getByRole("button", { name: "New note" }).first().click();
+  await page.waitForURL(/item=/);
+  await page.getByRole("link", { name: "Home", exact: true }).first().click();
+  await page.waitForURL(/\/home/);
+  await expect.poll(async () => (await untitled())[0].n).toBe(before);
 });
 
 test.describe("on a phone", () => {

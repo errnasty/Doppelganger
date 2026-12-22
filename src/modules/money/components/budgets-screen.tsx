@@ -20,6 +20,7 @@ import type { Category } from "@/modules/money/store";
 
 const KINDS = [
   { value: "expense", label: "Spending" },
+  { value: "giving", label: "Giving" },
   { value: "income", label: "Income" },
   { value: "transfer", label: "Between accounts" },
 ];
@@ -53,6 +54,7 @@ export function BudgetsScreen({ categories, currency }: { categories: Category[]
             <div className="flex flex-col">
               <Heading level={2}>{k.label}</Heading>
               {k.value === "expense" && <Text color="secondary">Set a monthly limit where you want one.</Text>}
+              {k.value === "giving" && <Text color="secondary">Not counted as spending. It has its own total.</Text>}
               {k.value === "transfer" && <Text color="secondary">Not counted as income or spending.</Text>}
             </div>
             <Card padding={0}>

@@ -1,5 +1,8 @@
 import { htmlToText } from "@/modules/money/lib/email/text";
 
+/** How long a started test takes the next email that isn't the bank's as its own. */
+export const TEST_MINUTES = 30;
+
 export type InboundEmail = {
   to: string[];
   from: string;

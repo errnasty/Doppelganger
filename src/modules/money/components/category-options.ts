@@ -1,10 +1,10 @@
 import type { Category } from "@/modules/money/store";
 
-const TITLES = { expense: "Spending", income: "Income", transfer: "Between accounts" } as const;
+const TITLES = { expense: "Spending", income: "Income", giving: "Giving", transfer: "Between accounts" } as const;
 
 /** Categories for a Selector, grouped by what they mean. */
 export function categoryOptions(categories: Category[]) {
-  return (["expense", "income", "transfer"] as const)
+  return (["expense", "giving", "income", "transfer"] as const)
     .map((kind) => ({
       type: "section" as const,
       title: TITLES[kind],
