@@ -17,6 +17,7 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 - [x] In Supabase → Authentication → URL Configuration, set the Site URL to the new address, add
       `https://doppelganger-production.up.railway.app/**` to the redirect URLs and remove any other address.
 - [x] The one-off `copy-job` service and the old Vitals dashboard (`web`) are deleted.
+- [x] The Vitals server has no public address any more. The app reaches it inside Railway.
 
 Nothing in Supabase was changed or deleted. Sign-in keeps using it, so the project must stay active.
 

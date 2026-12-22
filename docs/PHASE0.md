@@ -45,13 +45,14 @@ The shorter route was run on production, in the `vitals` Railway project:
 - **Vitals:** `api` and `sync` run `claude/loving-rubin-x59y29`, pinned to one commit.
   All 22 tables moved to `vitals`; 88,176 rows re-keyed to the Supabase user id. The
   Supabase project signs with ES256, so the JWKS URL is enough. `api` listens on
-  `PORT=8000` for the private address. The old `VITALS_AUTH_JWT_SECRET` is still set, for
-  the way back; remove it from both services once the switch has settled.
+  `PORT=8000` and has a private address only. Its own token secret and public domain
+  were removed on 2026-12-22.
 - **Web app:** the `doppelganger` service, also pinned to one commit, runs
   `node scripts/db/migrate.mjs` before each deploy. `ALLOWED_EMAILS` and
   `VITALS_SERVICE_KEY` are references to the `api` service's values.
 - **Way back for Vitals:** restore from `vitals_before_switch` and point both services at
-  `claude/affectionate-allen-bkb5m8` again, with the two `VITALS_AUTH_*` URLs removed.
+  `claude/affectionate-allen-bkb5m8` again, with the two `VITALS_AUTH_*` URLs removed and
+  a new `VITALS_AUTH_JWT_SECRET`.
 - The old 2nd-Brain (`grateful-wonder`) was not touched.
 
 A pinned service ignores pushes: connect its source again with a newer commit to deploy.
