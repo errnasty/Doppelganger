@@ -36,6 +36,26 @@ It can be the shared database itself, which replaces sections 1–3:
 The live Supabase tables were compared with `0001_app_baseline.sql` the same day: no
 column would be lost. The target only adds `rate_limits` and two `profiles` columns.
 
+### Done on 2026-12-22
+
+The shorter route was run on production, in the `vitals` Railway project:
+
+- **Backups:** `vitals_before_move` and, just before the move, `vitals_before_switch`
+  (`BACKUP_ONLY` on `copy-job`). Both sit on the same server as the live database.
+- **Vitals:** `api` and `sync` run `claude/loving-rubin-x59y29`, pinned to one commit.
+  All 22 tables moved to `vitals`; 88,176 rows re-keyed to the Supabase user id. The
+  Supabase project signs with ES256, so the JWKS URL is enough. `api` listens on
+  `PORT=8000` for the private address. The old `VITALS_AUTH_JWT_SECRET` is still set, for
+  the way back; remove it from both services once the switch has settled.
+- **Web app:** the `doppelganger` service, also pinned to one commit, runs
+  `node scripts/db/migrate.mjs` before each deploy. `ALLOWED_EMAILS` and
+  `VITALS_SERVICE_KEY` are references to the `api` service's values.
+- **Way back for Vitals:** restore from `vitals_before_switch` and point both services at
+  `claude/affectionate-allen-bkb5m8` again, with the two `VITALS_AUTH_*` URLs removed.
+- The old 2nd-Brain (`grateful-wonder`) was not touched.
+
+A pinned service ignores pushes: connect its source again with a newer commit to deploy.
+
 ## What you need
 
 - `psql`, `pg_dump` and `pg_restore` at least as new as the **newest** server involved
