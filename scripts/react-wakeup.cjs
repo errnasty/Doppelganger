@@ -1,5 +1,5 @@
 /**
- * A webpack loader that applies three upstream React fixes to the React inside
+ * A webpack loader that applies upstream React fixes to the React inside
  * Next 15.5. Next 16's React has them all, so delete this file and its rule in
  * next.config.ts then.
  */
@@ -28,6 +28,22 @@ const FIXES = [
       }
     default:
 `,
+  ],
+  // The last two concern a part that fails, as a missing page does, while a
+  // tapped link is still loading. React tries again, has to wait for the link,
+  // and shows the half it has. Next's router is in that half with most of its
+  // hooks missing, so its next update takes down the whole app (error 310).
+  [
+    "            if (2 !== JSCompiler_inline_result) {\n",
+    `            if (6 === JSCompiler_inline_result)
+              wasRootDehydrated ||
+                (root.errorRecoveryDisabledLanes |= renderWasConcurrent | workInProgressDeferredLane);
+            else if (2 !== JSCompiler_inline_result) {
+`,
+  ],
+  [
+    "            if ((lanes & 4194048) !== lanes) break;\n",
+    "            if ((lanes & 4194048) !== lanes && (lanes & 62914560) !== lanes) break;\n",
   ],
 ];
 

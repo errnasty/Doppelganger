@@ -64,3 +64,42 @@ it.each([
   const props = (n: Element) => (n as never)[Object.keys(n).find((k) => k.startsWith("__reactProps"))!] as { id: string };
   expect(nodes.map((n) => props(n).id)).toEqual(before);
 });
+
+it("survives a missing page while a tapped link is still loading", async () => {
+  type Screen = { name: string };
+  let show!: (next: Screen | Promise<Screen>) => void;
+  let missing!: (why: Error) => void;
+  const page = new Promise<string>((_, reject) => (missing = reject));
+  const Page = () => h("p", null, React.use(page));
+  class NotFound extends React.Component<{ children: React.ReactNode }> {
+    state = { missing: false };
+    static getDerivedStateFromError = () => ({ missing: true });
+    render = () => (this.state.missing ? "Nothing here" : this.props.children);
+  }
+  // Like Next's router: a state that may still be on its way, then more hooks.
+  function Router() {
+    const [state, setState] = React.useState<Screen | Promise<Screen>>({ name: "bad link" });
+    show = setState;
+    const screen = state instanceof Promise ? React.use(state) : state;
+    const name = React.useMemo(() => screen.name, [screen]);
+    const bad = name === "bad link";
+    return h("main", null, name, bad && h(NotFound, null, h(React.Suspense, null, h(Page))));
+  }
+
+  const errors: unknown[] = [];
+  const box = document.createElement("div");
+  const settle = () => new Promise((r) => setTimeout(r, 30));
+  browserReact()
+    .createRoot(box, { onUncaughtError: (e) => errors.push(e), onCaughtError() {} })
+    .render(h(Router));
+  await expect.poll(() => box.textContent).toBe("bad link");
+
+  let arrive!: (next: Screen) => void;
+  React.startTransition(() => show(new Promise<Screen>((r) => (arrive = r))));
+  await settle();
+  missing(new Error("404"));
+  await settle();
+  arrive({ name: "Home" });
+  await expect.poll(() => box.textContent).toBe("Home");
+  expect(errors).toEqual([]);
+});

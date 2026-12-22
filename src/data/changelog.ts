@@ -40,6 +40,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Review counts the cards you actually did, and brings back the ones you got wrong.",
       "Empty screens now have a button for the next step, and budgets come with starter categories.",
       "Finding and adding feeds works properly on a phone, and accepts any way of writing an address.",
+      "Tapping a link while a missing page was still loading could crash the whole app. It now opens the link.",
       "In Today, Desks are now called Topics, and the reading time says what it is.",
       "The calendar starts on Monday.",
     ],
