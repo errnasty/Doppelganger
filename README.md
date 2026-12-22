@@ -67,7 +67,7 @@ Actions cron.
 
 ## Prerequisites
 
-- **Node.js 20 LTS** — pinned in `.nvmrc`, and what the hosts build with.
+- **Node.js 22 LTS** — pinned in `.nvmrc`, and what the hosts build with.
   Minimum is 18.18 (Next 15).
 - A **Supabase** project, for sign-in only.
 - A **Postgres** with `pgvector` 0.7 or newer.

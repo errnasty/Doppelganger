@@ -3,20 +3,23 @@
 // OpenRouter account without credit. The app reaches the last three through redirect-apis.mjs.
 import { createServer } from "node:http";
 import { mockVitals } from "./mock-vitals.mjs";
-import { ANSWER, MOCK_PORT, PASSWORD, USER } from "./fixtures.mjs";
+import { ANSWER, MOCK_PORT, MONEY_USER, PASSWORD, USER } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const user = {
-  id: USER.id,
-  aud: "authenticated",
-  role: "authenticated",
-  email: USER.email,
-  app_metadata: {},
-  user_metadata: {},
-  created_at: "2026-01-01T00:00:00Z",
-};
 const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
-const token = `${b64({ alg: "none", typ: "JWT" })}.${b64({ sub: user.id, email: user.email, exp: expiresAt() })}.x`;
+const accounts = [USER, MONEY_USER].map(({ id, email }) => ({
+  token: `${b64({ alg: "none", typ: "JWT" })}.${b64({ sub: id, email, exp: expiresAt() })}.x`,
+  user: {
+    id,
+    aud: "authenticated",
+    role: "authenticated",
+    email,
+    app_metadata: {},
+    user_metadata: {},
+    created_at: "2026-01-01T00:00:00Z",
+  },
+}));
+const signedIn = (req) => accounts.find((a) => req.headers.authorization === `Bearer ${a.token}`);
 
 async function body(req) {
   let raw = "";
@@ -39,21 +42,23 @@ createServer(async (req, res) => {
 
   if (url.pathname === "/auth/v1/token") {
     const { email, password } = await body(req);
-    if (email !== USER.email || password !== PASSWORD) {
+    const account = accounts.find((a) => a.user.email === email);
+    if (!account || password !== PASSWORD) {
       return json(400, { code: "invalid_credentials", msg: "Invalid login credentials" });
     }
     return json(200, {
-      access_token: token,
+      access_token: account.token,
       refresh_token: "e2e-refresh",
       token_type: "bearer",
       expires_in: 3600,
       expires_at: expiresAt(),
-      user,
+      user: account.user,
     });
   }
   if (url.pathname === "/auth/v1/user") {
-    return req.headers.authorization === `Bearer ${token}`
-      ? json(200, user)
+    const account = signedIn(req);
+    return account
+      ? json(200, account.user)
       : json(401, { code: "bad_jwt", msg: "invalid JWT" });
   }
   if (url.pathname === "/auth/v1/logout") return res.writeHead(204).end();
@@ -106,7 +111,7 @@ createServer(async (req, res) => {
 
   // Vitals, under its own prefix. Like the real one, it wants the user's token.
   if (url.pathname.startsWith("/vitals/")) {
-    if (req.headers.authorization !== `Bearer ${token}`) return json(401, { detail: "no token" });
+    if (!signedIn(req)) return json(401, { detail: "no token" });
     const [status, data] =
       mockVitals(req.method, url.pathname.slice("/vitals".length), await body(req), url.searchParams) ?? [404, null];
     return status === 204 ? res.writeHead(204).end() : json(status, data);

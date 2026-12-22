@@ -1,6 +1,8 @@
 /** Shared by the mock backend, the seed and the specs. */
 export const MOCK_PORT = 54399;
 export const USER = { id: "e2e00000-0000-4000-8000-000000000001", email: "e2e@example.com" };
+/** Money's tests have their own account, so Home's level-up can't cover their screen. */
+export const MONEY_USER = { id: "e2e00000-0000-4000-8000-000000000002", email: "e2e-money@example.com" };
 export const PASSWORD = "e2e-password";
 
 export const ARTICLE = {

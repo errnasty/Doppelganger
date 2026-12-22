@@ -16,16 +16,16 @@ Railway runs the app as a long-lived Node server rather than as serverless funct
 
 ## 0. Upgrade Node first (one-time)
 
-Next.js 15 needs **Node 18.18+**. The repo pins **Node 20** in `.nvmrc`, which is what Railway builds with — match that locally.
+Next.js 15 needs **Node 18.18+**. The repo pins **Node 22** in `.nvmrc`, which is what Railway builds with — match that locally.
 
 **Option A — Node installer (simplest, Windows):**
-1. Go to https://nodejs.org/en/download — download the **20.x LTS** Windows installer.
+1. Go to https://nodejs.org/en/download — download the **22.x LTS** Windows installer.
 2. Run it. Accept defaults. It replaces the existing Node.
-3. Open a fresh PowerShell window and check: `node -v` → should print `v20.x.x`.
+3. Open a fresh PowerShell window and check: `node -v` → should print `v22.x.x`.
 
 **Option B — nvm-windows (lets you switch versions):**
 1. Download from https://github.com/coreybutler/nvm-windows/releases (`nvm-setup.exe`).
-2. Install. Open a new shell as admin: `nvm install 20.11.1` then `nvm use 20.11.1`.
+2. Install. Open a new shell as admin: `nvm install 22` then `nvm use 22`.
 
 ---
 
@@ -191,7 +191,7 @@ timeout, and restart on failure with 3 retries.
 1. https://railway.com → **New Project → Deploy from GitHub repo** → authorize
    Railway on your GitHub account → pick this repo.
 2. Railway detects Node and honours
-   `.nvmrc` (Node 20). The first build fails until env vars exist — expected,
+   `.nvmrc` (Node 22). The first build fails until env vars exist — expected,
    fix it in the next step and redeploy.
 
 ### 2. Environment variables
@@ -272,8 +272,8 @@ magic link and confirm you land on `/today`.
 
 ### 5. Cron
 
-Unchanged — GitHub Actions (step 8) drives it. Set the `APP_URL` repo secret to
-the Railway domain and `CRON_SECRET` to the same value you put in Railway.
+Unchanged — GitHub Actions (step 8) drives it. Set `APP_URL` in the workflow files
+to the Railway domain, and the `CRON_SECRET` repo secret to the same value you put in Railway.
 Railway's own cron feature isn't used: it would need a second service, and
 GitHub Actions keeps cron portable across hosts.
 
@@ -326,8 +326,9 @@ The workflow lives at `.github/workflows/sync-feeds.yml` and runs every 2 hours.
 **Setup:**
 
 1. In GitHub → your repo → **Settings → Secrets and variables → Actions → New repository secret**:
-   - `APP_URL` = `https://your-app.up.railway.app`
    - `CRON_SECRET` = the same value you set in Railway's service variables
+
+   Then set `APP_URL` at the top of each scheduled workflow to your app's address.
 2. Push at least one commit so the workflow file exists on the default branch.
 3. Go to **Actions** tab → **Sync RSS feeds** → **Run workflow** → pick your branch → **Run workflow**. This fires it once manually so you can verify it works.
 4. After the first successful manual run, GitHub will schedule the recurring run automatically.
@@ -346,7 +347,7 @@ makes the Feeds "Trending" sort and the Daily Brief's ranking mean anything —
 without it `trend_score` stays 0 everywhere and both quietly fall back to
 newest-first, which is the old behaviour and not an error.
 
-It uses the **same two secrets** as the feed sync (`APP_URL`, `CRON_SECRET`), so
+It uses the **same secret** as the feed sync (`CRON_SECRET`), so
 if that one is already set up there is nothing further to configure — just run
 it once manually from the Actions tab (**Score trending stories → Run
 workflow**) to confirm it returns HTTP 200.
@@ -420,14 +421,12 @@ Phase 5 adds a service worker for offline reading.
 - **`Invalid path specified in request URL`** during magic-link sign-in → `NEXT_PUBLIC_SUPABASE_URL` has `/rest/v1/` appended. Remove it.
 - **Magic-link 401** after click → your `Site URL` / `Redirect URLs` in Supabase don't include the URL you clicked from. Add it.
 - **GitHub Actions cron returns 401** → `CRON_SECRET` mismatch between Railway's service variables and the GitHub Actions secret. The 401 body carries a `diagnostic` field that says which mismatch it is, without printing either value:
-  - `receivedToken: "missing"` → **the request never carried the header, so this is not a secret mismatch at all — stop re-pasting the values.** `APP_URL` points at a URL that redirects, and curl drops `Authorization` across *any* origin change: a different host, **or the same host over `http` vs `https`**. The workflows no longer pass `-L`, so this now surfaces as `HTTP 301` with the redirect target printed rather than as a silent 401.
+  - `receivedToken: "missing"` → **the request never carried the header, so this is not a secret mismatch at all — stop re-pasting the values.** `APP_URL` points at a URL that redirects, and curl drops `Authorization` across *any* origin change: a different host, **or the same host over `http` vs `https`**. The workflows don't pass `-L`, so this now surfaces as `HTTP 301` with the redirect target printed rather than as a silent 401.
   - the two `chars` counts differ → the values really are different. Re-paste both.
   - the counts are equal but it still 401s → the values differ invisibly, or **the running container predates the variable change**. Railway injects env vars at container start and stages variable edits until you press **Deploy**, so a secret you "already fixed" is not live until the service redeploys. Trigger a redeploy and re-run the workflow.
 
   Stray leading/trailing whitespace on either side is tolerated (`src/lib/cron-auth.ts` trims both), so a value pasted with a trailing newline is no longer a mismatch.
-- **GitHub Actions cron reports `HTTP 301` + `APP_URL redirects to: …`** → `APP_URL` is missing its scheme, or uses `http://`. A bare host like `your-app.up.railway.app` makes curl default to `http://`, the host 301s to `https://`, and that scheme change costs the `Authorization` header. The workflows now force `https://` themselves, so this should self-correct, but set the secret to the full `https://your-app.up.railway.app` anyway.
-
-  The redirect target prints as `https://***/api/…` because `APP_URL` is stored as an Actions **secret**, and GitHub masks a secret's value anywhere it appears in a log — including inside a URL it is a substring of. The `***` *is* your host; it is not a second, hidden domain.
+- **GitHub Actions cron reports `HTTP 301` + `APP_URL redirects to: …`** → `APP_URL` is missing its scheme, or uses `http://`. A bare host like `your-app.up.railway.app` makes curl default to `http://`, the host 301s to `https://`, and that scheme change costs the `Authorization` header. Write the full `https://your-app.up.railway.app` in the workflow.
 - **GitHub Actions cron doesn't fire on schedule** → GitHub's scheduled workflows only run if the repo has had a push in the last 60 days. Push a commit (or run it manually once a month) to keep it alive.
 - **Feed adds but no articles appear** → check `feeds.last_error` in Supabase (Table Editor) — common causes: blocked user agents, non-XML responses.
 - **Readability returns nothing for some sites** → some pages need JS to render; Readability needs static HTML. We fall back to the RSS excerpt.

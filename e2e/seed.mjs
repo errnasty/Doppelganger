@@ -1,7 +1,7 @@
-// Resets the e2e user in the test database: one feed, article, note and due
+// Resets the e2e users in the test database: one feed, article, note and due
 // flashcard. Only ever runs against a database on this machine.
 import postgres from "postgres";
-import { ARTICLE, CARD, FORWARD_TOKEN, NOTE, SPARE_CARD, TAG, USER } from "./fixtures.mjs";
+import { ARTICLE, CARD, FORWARD_TOKEN, MONEY_USER, NOTE, SPARE_CARD, TAG, USER } from "./fixtures.mjs";
 
 export async function seed(url) {
   const host = new URL(url).hostname;
@@ -39,8 +39,15 @@ export async function seed(url) {
       // Read 25 minutes today: hours a skill linked to the tag should pick up.
       await tx`insert into reading_sessions (user_id, item_kind, item_id, day, active_seconds, title)
                values (${u}, 'directory_item', ${NOTE.id}, (now() at time zone 'UTC')::date, 1500, ${NOTE.title})`;
+
       // Money starts empty; only the forwarding address is known in advance.
-      await tx`insert into inbound_addresses (user_id, token) values (${u}, ${FORWARD_TOKEN})`;
+      const m = MONEY_USER.id;
+      await tx`delete from profiles where id = ${m}`;
+      await tx`insert into profiles (id, email, display_name, timezone) values (${m}, ${MONEY_USER.email}, 'Bo', 'UTC')`;
+      await tx`insert into user_settings (user_id, settings)
+               values (${m}, ${tx.json({ onboardingDone: true, lastSeenChangelog: "9999" })})`;
+      await tx`insert into home_settings (user_id, set_up_at) values (${m}, now())`;
+      await tx`insert into inbound_addresses (user_id, token) values (${m}, ${FORWARD_TOKEN})`;
     });
   } finally {
     await sql.end();

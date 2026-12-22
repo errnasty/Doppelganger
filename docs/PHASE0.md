@@ -64,7 +64,7 @@ A pinned service ignores pushes: connect its source again with a newer commit to
   tools). If your laptop's are older, run them from a `postgres:18` container.
 - The Supabase project **running**. A free project that has been paused must be
   restored from the Supabase dashboard first; sign-in is down until it is.
-- Node 20 and `npm ci` in this repo; `uv sync` in `vitals/backend`.
+- Node 22 and `npm ci` in this repo; `uv sync` in `vitals/backend`.
 - The public (proxy) URLs of the databases. From a laptop, use Railway's
   `DATABASE_PUBLIC_URL`. For Supabase, use the **direct** or **session pooler** URL
   (port 5432), never the transaction pooler (6543).

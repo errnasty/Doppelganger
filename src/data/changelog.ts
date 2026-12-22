@@ -27,6 +27,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-n",
+    date: "December 22, 2026",
+    tag: "fix",
+    title: "Activities opens again",
+    summary:
+      "Activities in Body showed an error instead of your Garmin history. It now lists everything, and the app also runs on newer, safer versions of the software underneath it.",
+  },
+  {
     id: "2026-12-22-m",
     date: "December 22, 2026",
     tag: "feature",

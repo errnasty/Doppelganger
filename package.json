@@ -19,13 +19,13 @@
   "comments": {
     "overrides": [
       "Transitive security bumps that the dependency owners pin below the patched version. Each is a PATCH/MINOR lift within the same major — no API change — and the full suite (tsc, lint, unit, build, e2e) is the gate for keeping them.",
-      "postcss: next 15.5.22 pins postcss 8.4.31 exactly. Everything else in the tree already resolves to 8.5.x; this makes Next's nested copy match, clearing the sourceMappingURL path-traversal/file-read advisories (GHSA high) that npm audit otherwise 'fixes' by DOWNGRADING next to 14.",
-      "sharp: next declares sharp ^0.34.3 for runtime image optimization; the libvips CVEs (CVE-2026-33327/33328/35590/35591) are patched in 0.35.0. This is the one advisory with genuine production reach, since image optimization parses remote image bytes."
+      "postcss: next 15.5 pins postcss 8.4.31 exactly. Everything else in the tree already resolves to 8.5.x; this makes Next's nested copy match, clearing the sourceMappingURL path-traversal/file-read advisories (GHSA high) that npm audit otherwise 'fixes' by DOWNGRADING next to 14.",
+      "sharp: next declares sharp ^0.34.3 for runtime image optimization; the libvips CVEs (CVE-2026-33327/33328/35590/35591) are patched in 0.35.0, later libheif and librsvg ones in 0.35.5. This is the one advisory with genuine production reach, since image optimization parses remote image bytes."
     ]
   },
   "overrides": {
     "postcss": "$postcss",
-    "sharp": "^0.35.3"
+    "sharp": "^0.35.5"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^1.0.0",
@@ -74,7 +74,7 @@
     "jsdom": "^25.0.1",
     "jszip": "^3.10.1",
     "lucide-react": "^0.456.0",
-    "next": "^15.0.3",
+    "next": "^15.5.31",
     "next-themes": "^0.4.3",
     "officeparser": "^7.1.0",
     "pdf-parse": "^1.1.1",
@@ -108,7 +108,7 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "drizzle-kit": "^0.28.0",
     "eslint": "^9",
-    "eslint-config-next": "^15.0.3",
+    "eslint-config-next": "^15.5.31",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.14",
     "tsx": "^4.19.2",

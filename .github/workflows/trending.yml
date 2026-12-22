@@ -1,8 +1,7 @@
 name: Score trending stories
 
 # GitHub-Actions-backed cron — works on any host (Railway, your own VPS).
-# Uses the same two secrets as the feed sync workflow:
-#   APP_URL      = https://your-site.up.railway.app
+# APP_URL below is the app's address. Uses the same secret as the feed sync:
 #   CRON_SECRET  = the same value you set in your hosting platform's env vars
 #
 # Runs hourly, more often than the 2-hourly feed sync, because trending is a
@@ -21,28 +20,12 @@ jobs:
     steps:
       - name: Trigger trending pass
         env:
-          APP_URL: ${{ secrets.APP_URL }}
+          APP_URL: https://doppelganger-production.up.railway.app
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
-            echo "Missing APP_URL or CRON_SECRET secret"; exit 1
+          if [ -z "$CRON_SECRET" ]; then
+            echo "Missing CRON_SECRET secret"; exit 1
           fi
-          # Trim stray whitespace and trailing slashes. Either one turns the
-          # URL below into something that redirects, and a redirect is fatal
-          # here for the reason in the next comment.
-          APP_URL="$(printf '%s' "$APP_URL" | tr -d '[:space:]' | sed 's:/*$::')"
-          # Force https. A host copied out of a dashboard usually arrives with
-          # no scheme at all, and curl then defaults it to http:// — which the
-          # host answers with a 301 to https, and that scheme change is itself
-          # an origin change, so the Authorization header is dropped exactly as
-          # it would be for a different domain. Upgrade rather than fail: this
-          # is the single most common way the secret gets set, and there is no
-          # case where we would rather send a cron token over plaintext http.
-          case "$APP_URL" in
-            https://*) ;;
-            http://*)  APP_URL="https://${APP_URL#http://}" ;;
-            *)         APP_URL="https://$APP_URL" ;;
-          esac
           # Deliberately no -L. curl drops the Authorization header across any
           # origin change — a different host, or the same host over http vs
           # https — so following a redirect silently converts an authorised
@@ -58,7 +41,7 @@ jobs:
           case "$code" in
             3*)
               echo "APP_URL redirects to: ${redirect:-<unknown>}"
-              echo "Set the APP_URL secret to that final URL (scheme included)."
+              echo "Set APP_URL in this file to that final URL (scheme included)."
               echo "curl strips the Authorization header across a redirect, so the"
               echo "server receives no token and reports it as a secret mismatch."
               exit 1

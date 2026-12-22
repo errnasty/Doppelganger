@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { FORWARD_TOKEN, INBOUND_EMAIL_SECRET, PASSWORD, USER } from "./fixtures.mjs";
+import { FORWARD_TOKEN, INBOUND_EMAIL_SECRET, MONEY_USER, PASSWORD } from "./fixtures.mjs";
 
 // Money from first open to a filed bank alert, in order: each step needs the last.
 test.describe.configure({ mode: "serial" });
@@ -11,7 +11,7 @@ test.beforeAll(async ({ browser }) => {
   // Kept in the log: after a crash the page only says that there was one.
   page.on("pageerror", (err) => console.log(`page error at ${page.url()}: ${err.stack}`));
   await page.goto("/login");
-  await page.getByLabel("Email").fill(USER.email);
+  await page.getByLabel("Email").fill(MONEY_USER.email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/\/home/);
