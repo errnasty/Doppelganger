@@ -78,7 +78,7 @@ export function DangerZone() {
                 autoComplete="off"
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 variant="destructive"
                 disabled={confirmation !== "DELETE" || deleting}

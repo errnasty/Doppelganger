@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { addDays, dayIn, daysBetween, isDay, monthStart } from "@/lib/days";
+import { amountText } from "../format";
 import { dailyBalances } from "./balances";
 import { addressTokens, readInbound, type InboundEmail } from "./email/message";
 import { gmailConfirmation, readAlert } from "./email/parsers";
@@ -256,4 +257,9 @@ describe("IBKR reports", () => {
     await expect(fetchStatement("tok", "q", { get: never as unknown as typeof fetch, pause: 0, attempts: 3 })).rejects.toThrow(/ready in time/);
     expect(never).toHaveBeenCalledTimes(3);
   });
+});
+
+it("writes an amount with the decimals its currency has", () => {
+  expect(amountText(12.4, "SGD")).toBe("12.40");
+  expect(amountText(1200, "JPY")).toBe("1,200");
 });

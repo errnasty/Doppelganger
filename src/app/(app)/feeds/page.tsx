@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles, feeds, itemTags, storyClusters, tags } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
+import { followsFeeds } from "@/modules/mind/lib/feeds/follows";
 import { FeedsShell } from "@/modules/mind/components/feeds/feeds-shell";
 import { parseFeedSort, type FeedSort } from "@/modules/mind/lib/feeds/sort";
 
@@ -72,6 +73,7 @@ export default async function FeedsPage({ searchParams }: { searchParams: Search
   let rows: Row[] = [];
   let articleTagsById: Record<string, string[]> = {};
   let missing: string | null = null;
+  let hasFeeds = true;
   try {
     // The tag lookup targets exactly the page's article ids. Instead of
     // waiting for the article rows and issuing a second round-trip, both
@@ -135,6 +137,7 @@ export default async function FeedsPage({ searchParams }: { searchParams: Search
         ),
     ]);
     rows = articleRows;
+    if (!rows.length) hasFeeds = await followsFeeds(user.id);
 
     // Collapsing duplicate coverage happens on the CLIENT now
     // (`src/modules/mind/lib/feeds/stories.ts`), for two reasons. It groups on the story
@@ -157,6 +160,7 @@ export default async function FeedsPage({ searchParams }: { searchParams: Search
       <LoadNotice code={missing} />
       <FeedsShell
         items={rows}
+        hasFeeds={hasFeeds}
         itemTagsById={articleTagsById}
         view={view}
         feedId={sp.feed ?? null}

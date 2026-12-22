@@ -473,7 +473,7 @@ async function sectionBrief(userId: string, body: PostBody, req: Request): Promi
   });
   if (rows.length === 0) {
     return new Response(
-      "No unread articles to brief on. Add some feeds and sync them, then come back.",
+      "No unread articles to write about yet.",
       { status: 422, headers: { "content-type": "text/plain; charset=utf-8" } },
     );
   }

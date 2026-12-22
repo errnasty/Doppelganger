@@ -86,6 +86,10 @@ import {
 import { useBriefReading } from "@/modules/mind/components/today/use-brief-reading";
 import { BriefProgressBar } from "@/modules/mind/components/today/brief-progress-bar";
 import { toast } from "@/lib/toast";
+import { DiscoverFeedsButton } from "@/modules/mind/components/feeds/discover-feeds-button";
+
+const NOTHING_UNREAD =
+  "There’s nothing unread to write about. Your brief is made from the feeds you follow, so add a few, or come back when they have something new.";
 
 type BriefSource = {
   n: number;
@@ -796,7 +800,7 @@ export function DailyBrief({
         if (!plan.sections || plan.sections.length === 0) {
           producedRef.current = false;
           setBlocks([]);
-          setNote("No unread articles to brief on. Add some feeds and sync them, then come back.");
+          setNote(NOTHING_UNREAD);
           return;
         }
         setBlocks(
@@ -1918,6 +1922,11 @@ export function DailyBrief({
       {note && !error && (
         <div className="not-prose mb-7 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
           {note}
+          {note === NOTHING_UNREAD && (
+            <div className="mt-3">
+              <DiscoverFeedsButton />
+            </div>
+          )}
         </div>
       )}
       {modelNote && !error && <p className="not-prose mb-7 text-sm text-muted-foreground">{modelNote}</p>}
@@ -2168,7 +2177,7 @@ export function DailyBrief({
       {!initialLoading && <RecallCheck />}
 
       {/* ── Weekly synthesis ────────────────────────────────────── */}
-      {!initialLoading && <WeeklySynthesisSection />}
+      {!initialLoading && note !== NOTHING_UNREAD && <WeeklySynthesisSection />}
 
       {/* ── Sources ─────────────────────────────────────────────── */}
       {sources.length > 0 && (

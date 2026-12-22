@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Check, Download, Layers, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -158,8 +159,13 @@ export function CardsTab() {
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
           <Layers className="h-8 w-8 text-muted-foreground/40" />
           <p className="max-w-sm text-sm italic text-muted-foreground">
-            {query ? "No cards match that search." : "No flashcards yet — make some from a document in the Directory."}
+            {query ? "No cards match that search." : "No flashcards yet. Open a note or document, then choose Make flashcards from its menu."}
           </p>
+          {!query && (
+            <Button asChild size="sm" variant="outline">
+              <Link href="/directory">Open the Directory</Link>
+            </Button>
+          )}
         </div>
       ) : (
         <ul className="space-y-2">

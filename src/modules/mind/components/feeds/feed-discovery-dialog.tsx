@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Image from "next/image";
 import { Loader2, Plus, Search, Users } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { count } from "@/lib/ui/count";
 import { cn } from "@/lib/utils";
 import { FEED_DIRECTORY } from "@/modules/mind/data/feed-directory";
 import { addFeedAction, searchFeedsAction, type FeedSearchResult } from "@/modules/mind/actions/feeds";
@@ -109,7 +110,7 @@ export function FeedDiscoveryDialog({
       });
       if (result.ok) {
         setAdded((prev) => new Set(prev).add(url));
-        toast.success(`Feed added — ${result.inserted} article${result.inserted === 1 ? "" : "s"} synced`);
+        toast.success(`Feed added, with ${count(result.inserted, "article")}`);
       } else {
         toast.error(result.error ?? "Failed to add feed");
       }
@@ -120,12 +121,13 @@ export function FeedDiscoveryDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[min(600px,90dvh)] max-w-3xl flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="shrink-0 border-b border-border px-5 pt-5 pb-4">
-          <DialogTitle className="text-base font-semibold">Discover Feeds</DialogTitle>
+          <DialogTitle className="text-base font-semibold">Discover feeds</DialogTitle>
           <div className="relative mt-2">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               className="pl-9"
-              placeholder="Search the web for feeds — try “Stratechery”, “Verge”, “astrophysics”…"
+              aria-label="Search for feeds"
+              placeholder="A site, a writer or a topic"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               autoFocus
@@ -134,25 +136,24 @@ export function FeedDiscoveryDialog({
               <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
             )}
           </div>
-          <p className="mt-1.5 text-[11px] text-muted-foreground">
-            {isSearching
-              ? "Live results from Feedly · feeds you already follow are hidden"
-              : "Browse curated picks · feeds you already follow are hidden"}
-          </p>
+          <DialogDescription className="mt-1.5 text-xs">
+            {isSearching ? "Results come from Feedly." : "Pick a topic, or search. Ones you already follow are hidden."}
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="flex min-h-0 flex-1">
-          {/* Category sidebar — hidden while searching */}
+        <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+          {/* Topics: a strip above the list on phones, a column beside it on
+              computers. Hidden while searching. */}
           {!isSearching && (
-            <div className="w-44 shrink-0 border-r border-border">
-              <ScrollArea className="h-full">
-                <div className="space-y-0.5 p-2">
+            <div className="shrink-0 overflow-auto border-b border-border [scrollbar-width:none] sm:w-44 sm:border-b-0 sm:border-r">
+                <div className="flex gap-1 p-2 sm:flex-col sm:gap-0.5">
                   {FEED_DIRECTORY.map((cat) => (
                     <button
                       key={cat.id}
                       onClick={() => setSelectedCategory(cat.id)}
+                      aria-pressed={selectedCategory === cat.id}
                       className={cn(
-                        "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors",
+                        "flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors",
                         selectedCategory === cat.id
                           ? "bg-accent text-accent-foreground"
                           : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
@@ -163,12 +164,11 @@ export function FeedDiscoveryDialog({
                     </button>
                   ))}
                 </div>
-              </ScrollArea>
             </div>
           )}
 
           {/* Feed list */}
-          <ScrollArea className="flex-1">
+          <ScrollArea className="min-h-0 flex-1">
             <div className="space-y-0.5 p-3">
               {isSearching && searching && displayFeeds.length === 0 && (
                 <div className="py-12 text-center text-sm text-muted-foreground">
@@ -180,7 +180,7 @@ export function FeedDiscoveryDialog({
                   {isSearching ? (
                     <>No feeds match &ldquo;{query}&rdquo;.</>
                   ) : (
-                    <>You already follow every curated feed in this category. Try searching above.</>
+                    <>You follow everything here. Try another topic, or search above.</>
                   )}
                 </div>
               )}
@@ -222,15 +222,16 @@ export function FeedDiscoveryDialog({
                     variant={added.has(feed.url) ? "secondary" : "outline"}
                     disabled={adding.has(feed.url) || added.has(feed.url)}
                     className="h-8 shrink-0"
+                    aria-label={`${added.has(feed.url) ? "Added" : "Add"} ${feed.title}`}
                     onClick={() => handleAdd(feed.url)}
                   >
                     {adding.has(feed.url) ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : added.has(feed.url) ? (
-                      "Added ✓"
+                      "Added"
                     ) : (
                       <>
-                        <Plus className="mr-1 h-3.5 w-3.5" />
+                        <Plus className="h-3.5 w-3.5" />
                         Add
                       </>
                     )}

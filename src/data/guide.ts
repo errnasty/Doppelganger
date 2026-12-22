@@ -82,7 +82,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     title: "Money",
     what: "Net worth, spending against your budgets, transactions and investments from IBKR or Tiger.",
     why: "Know where it went without keeping a spreadsheet. An AI only ever gets monthly totals and percentages, and only when you ask about money.",
-    how: "Add your accounts, then forward your bank's alert emails. Clear Review once a week.",
+    how: "Add your accounts, then forward your bank's alert emails. Give what lands in Review a category once a week.",
     href: "/money",
   },
   {
@@ -112,7 +112,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     title: "Directory — your permanent library",
     what: "Every saved article, note, and document, in folders and tags.",
     why: "Your durable knowledge base — a reading board with limits keeps you focused.",
-    how: "Drag items between folders, tag them, and hit Distill to pin an AI summary or make flashcards.",
+    how: "Drag items between folders, tag them, and choose Distill to pin an AI summary, or make flashcards.",
     href: "/directory",
   },
   {

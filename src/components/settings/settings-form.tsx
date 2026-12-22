@@ -298,20 +298,20 @@ export function SettingsForm({ serverAiModel = null }: { serverAiModel?: string 
         </h2>
         <Row
           title="Default AI model"
-          desc="Used for Ask and every AI feature across the app — decks, quizzes, flashcards, summaries, tagging."
+          desc="Writes your answers in Ask, your brief, quizzes, flashcards, summaries and tags."
         >
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-col gap-1 sm:items-end">
             {CHAT_MODELS.map((m) => (
               <button
                 key={m.id}
                 onClick={() => chooseModel(m.id)}
                 aria-pressed={model === m.id}
                 className={cn(
-                  "flex items-center gap-1.5 rounded px-2 py-0.5 text-xs transition-colors [@media(pointer:coarse)]:min-h-10",
-                  model === m.id ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                  "flex items-center gap-2 rounded px-2 py-1 text-left text-[13px] transition-colors [@media(pointer:coarse)]:min-h-10 max-sm:pl-0",
+                  model === m.id ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {model === m.id && <Check className="h-3 w-3" />}
+                <Check aria-hidden className={cn("h-3.5 w-3.5 shrink-0 text-brand", model !== m.id && "invisible")} />
                 {m.label}
               </button>
             ))}
@@ -321,9 +321,9 @@ export function SettingsForm({ serverAiModel = null }: { serverAiModel?: string 
 
       {/* Reset */}
       <section className="pt-4">
-        <Row title="Reset" desc="Restore all preferences above to defaults.">
+        <Row title="Reset preferences" desc="Puts everything on this page above here back to how it started.">
           <Button size="sm" variant="outline" onClick={resetAll}>
-            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            <RotateCcw className="h-3.5 w-3.5" />
             Reset
           </Button>
         </Row>

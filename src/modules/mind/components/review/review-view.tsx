@@ -1,7 +1,8 @@
 "use client";
 
 import { count } from "@/lib/ui/count";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Brain, Check, Loader2, RotateCcw, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,10 @@ export function ReviewView({
   const [queue, setQueue] = useState<DueCard[]>(cards);
   const [showAnswer, setShowAnswer] = useState(false);
   const [reviewed, setReviewed] = useState(0);
+  /** Graded since the server last counted what's due. */
+  const [uncounted, setUncounted] = useState(0);
+  /** Passed cards an answer already on its way may still list as due. */
+  const passed = useRef(new Set<string>());
   const [, startTransition] = useTransition();
 
   // In embedded mode, hand control back to the session runner once the queue is
@@ -54,20 +59,22 @@ export function ReviewView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onComplete, current0]);
 
-  // "Load next batch"/"Check again" call router.refresh(), which feeds a new
-  // `cards` prop — but useState seeded once would ignore it, leaving an empty
-  // queue. Re-seed the session whenever the server sends a fresh batch.
+  // The server sends a fresh batch after every grade, and for "Load next
+  // batch". It only fills an empty queue: replacing one mid-session would drop
+  // the failed cards waiting at the back for another try.
   useEffect(() => {
-    setQueue(cards);
-    setReviewed(0);
-    setShowAnswer(false);
+    setQueue((q) => (q.length ? q : cards.filter((c) => !passed.current.has(c.id))));
+    setUncounted(0);
   }, [cards]);
+  function loadMore() {
+    passed.current.clear();
+    router.refresh();
+  }
 
   const current = queue[0];
   // Time on each card: taken (and so reset) at every grade.
   const clockRef = useActiveClock(current ? "review" : null);
-  // Live backlog: the true due count minus what we've graded this session.
-  const remainingDue = Math.max(0, due - reviewed);
+  const remainingDue = Math.max(queue.length, due - uncounted);
 
   // Anki-style keyboard review: Space/Enter reveals the answer, 1–4 grades.
   // Keeps the whole session hands-on-keyboard — no mouse round-trips between
@@ -131,7 +138,11 @@ export function ReviewView({
     // tomorrow). Only successful grades count toward the session tally.
     setQueue((q) => (lapse ? [...q.slice(1), card] : q.slice(1)));
     setShowAnswer(false);
-    if (!lapse) setReviewed((n) => n + 1);
+    if (!lapse) {
+      passed.current.add(card.id);
+      setReviewed((n) => n + 1);
+      setUncounted((n) => n + 1);
+    }
     startTransition(async () => {
       try {
         const r = await gradeCardAction({ id: card.id, quality, seconds });
@@ -139,7 +150,11 @@ export function ReviewView({
           // Server rejected the grade — put the card back so it isn't silently
           // lost from the session, and undo the optimistic counters.
           setQueue((q) => [card, ...q.filter((c) => c.id !== card.id)]);
-          if (!lapse) setReviewed((n) => Math.max(0, n - 1));
+          if (!lapse) {
+            passed.current.delete(card.id);
+            setReviewed((n) => Math.max(0, n - 1));
+            setUncounted((n) => Math.max(0, n - 1));
+          }
           setShowAnswer(true);
           toast.error(r.error);
         }
@@ -165,7 +180,12 @@ export function ReviewView({
     return (
       <Empty
         title="No flashcards yet"
-        body="Open a note or document in the Directory and hit “Make flashcards” to start building your review deck."
+        body="Open a note or document, then choose Make flashcards from its menu."
+        action={
+          <Button asChild variant="outline">
+            <Link href="/directory">Open the Directory</Link>
+          </Button>
+        }
       />
     );
   }
@@ -181,14 +201,16 @@ export function ReviewView({
       <div className="flex h-full flex-col">
         <div className="min-h-0 flex-1">
           <Empty
-            title={moreDue ? "Batch done" : "All caught up 🎉"}
+            title={moreDue ? "Batch done" : "All caught up"}
             body={
               moreDue
-                ? `Reviewed ${reviewed}. ${remainingDue} more due — load the next batch.`
-                : `Reviewed ${reviewed} card${reviewed === 1 ? "" : "s"}. Nothing else is due right now.`
+                ? `You reviewed ${count(reviewed, "card")}. ${remainingDue} more are due.`
+                : reviewed > 0
+                  ? `You reviewed ${count(reviewed, "card")}. Nothing else is due right now.`
+                  : "Nothing is due right now."
             }
             action={
-              <Button variant="outline" onClick={() => router.refresh()} className="gap-1.5">
+              <Button variant="outline" onClick={loadMore} className="gap-1.5">
                 <RotateCcw className="h-3.5 w-3.5" /> {moreDue ? "Load next batch" : "Check again"}
               </Button>
             }

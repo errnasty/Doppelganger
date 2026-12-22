@@ -9,7 +9,8 @@ import { fetchTasks, type TaskRow } from "@/modules/mind/actions/tasks";
 import { fetchDueCards, fetchCardStats, fetchLeeches, type DueCard, type StudyScope, type LeechCard } from "@/modules/mind/actions/review";
 import { fetchQuizzesAction, type QuizListItem } from "@/modules/mind/actions/quiz";
 import { composeTodaySession, type SessionPlan } from "@/modules/mind/actions/study-session";
-import { StudyShell, type StudyTab } from "@/modules/mind/components/study/study-shell";
+import { StudyShell } from "@/modules/mind/components/study/study-shell";
+import { isStudyTab } from "@/modules/mind/lib/study/tabs";
 
 export const metadata = { title: "Study" };
 
@@ -17,11 +18,9 @@ export const dynamic = "force-dynamic";
 
 type Search = Promise<{ tab?: string; folder?: string; item?: string; quiz?: string }>;
 
-const TABS = ["overview", "tasks", "review", "quiz", "calendar"];
-
 export default async function StudyPage({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
-  const tab = (TABS.includes(sp.tab ?? "") ? sp.tab : "overview") as StudyTab;
+  const tab = isStudyTab(sp.tab) ? sp.tab : "overview";
   const { user } = await requireUser();
 
   // Optional review scope: "study this folder/note". Review uses the scoped due

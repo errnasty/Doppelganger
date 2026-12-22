@@ -14,6 +14,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
 import { deleteTransaction, saveTransaction } from "@/modules/money/actions";
+import { amountText } from "@/modules/money/format";
 import { categoryOptions } from "@/modules/money/components/category-options";
 import { fullDay } from "@/lib/days";
 import { useSave } from "@/components/use-save";
@@ -84,7 +85,7 @@ export function TransactionEditor({
           <SegmentedControlItem value="out" label="Money out" />
           <SegmentedControlItem value="in" label="Money in" />
         </SegmentedControl>
-        <NumberInput label="Amount" size="lg" units={currency} min={0} step={0.01} value={size} onChange={setSize} />
+        <NumberInput label="Amount" size="lg" units={currency} min={0} step={0.01} formatValue={(n) => amountText(n, currency ?? "SGD")} value={size} onChange={setSize} />
         <TextInput
           label={out ? "Paid to" : "From"}
           size="lg"
@@ -108,7 +109,7 @@ export function TransactionEditor({
             onChange={setAlways}
           />
         )}
-        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
+        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 max-[430px]:grid-cols-1">
           <Selector
             label="Account"
             placeholder="Pick one"

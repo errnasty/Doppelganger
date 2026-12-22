@@ -4,4 +4,5 @@ export { aboutStudy } from "./lib/activity/about";
 export { getDueCards } from "./lib/activity/due";
 export { getKnowledge } from "./lib/activity/knowledge";
 export { getStudyTime, listTags, type StudyTime } from "./lib/activity/study-time";
+export { followsFeeds } from "./lib/feeds/follows";
 export { getMindWeek, type MindWeek } from "./lib/activity/week";

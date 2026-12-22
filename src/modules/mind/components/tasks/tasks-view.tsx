@@ -30,6 +30,7 @@ const BUCKET_ORDER = ["Overdue", "Today", "Upcoming", "No date"] as const;
 
 export function TasksView({ tasks }: { tasks: TaskRow[] }) {
   const router = useRouter();
+  const inAWeek = localKey(new Date(Date.now() + 7 * 86_400_000));
   const [filter, setFilter] = useState<Filter>("open");
   const [, startTransition] = useTransition();
   // Optimistic done overrides so the checkbox flips instantly.
@@ -118,9 +119,9 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
             <Square className="h-8 w-8 opacity-30" />
             <p>
-              No tasks here. Add{" "}
-              <code className="rounded bg-muted px-1">- [ ] something (due: 2026-06-30)</code> to any
-              note.
+              No tasks here. A checkbox in any note becomes one:
+              <br />
+              <code className="mt-2 inline-block rounded bg-muted px-1.5 py-0.5">- [ ] Read chapter 3 (due: {inAWeek})</code>
             </p>
           </div>
         ) : (

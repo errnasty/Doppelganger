@@ -5,11 +5,9 @@ import { safeRedirectPath } from "@/lib/auth-redirect";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { BrandMark } from "@/components/shell/brand-mark";
-import { toast } from "@/lib/toast";
+import { AuthAlert, AuthCard } from "@/components/auth/auth-card";
+import { AuthField } from "@/components/auth/auth-field";
+import { authProblem, emailError, focusFirst, type AuthProblem } from "@/lib/auth-errors";
 
 function LoginForm() {
   const router = useRouter();
@@ -19,19 +17,15 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  function validate(): string | null {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email address.";
-    if (password.length < 1) return "Enter your password.";
-    return null;
-  }
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [problem, setProblem] = useState<AuthProblem | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const err = validate();
-    if (err) {
-      toast.warning(err);
-      return;
-    }
+    const found = { email: emailError(email), password: password ? undefined : "Enter your password." };
+    setErrors(found);
+    setProblem(null);
+    if (focusFirst(found)) return;
     setSubmitting(true);
     try {
       // Loaded at submit time: supabase-js + dexie are ~half this page's JS
@@ -41,7 +35,7 @@ function LoginForm() {
         import("@/modules/mind/lib/offline/db"),
       ]);
       const supabase = createSupabaseBrowserClient();
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;
       // Drop any previous user's offline sidebar mirror so this session never
       // paints stale cross-account folders/tags.
@@ -55,82 +49,73 @@ function LoginForm() {
       router.replace(redirectTo);
       router.refresh();
     } catch (err) {
-      toast.failure(err, "Sign in failed");
+      setProblem(authProblem("Signing in", err));
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-background p-6">
-      <div className="w-full max-w-sm">
-        <div className="mb-5 text-center">
-          <div className="flex items-center justify-center gap-2.5">
-            <BrandMark className="h-6 w-[29px] text-foreground" />
-            <div className="editorial-display text-2xl font-semibold">Doppelgänger</div>
-          </div>
-        </div>
-      <Card className="w-full">
-        <CardHeader>
-          <CardTitle as="h1" className="editorial-display text-2xl">Sign in</CardTitle>
-          <CardDescription className="italic">Welcome back.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {searchParams.get("error") === "auth_callback_failed" && (
-            <p role="alert" className="mb-4 rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">
-              That link has expired or was already used.{" "}
+    <AuthCard title="Sign in" text="Welcome back.">
+      {searchParams.get("error") === "auth_callback_failed" && !problem && (
+        <AuthAlert>
+          That link has expired or was already used.{" "}
+          <Link href="/forgot-password" className="underline underline-offset-4">
+            Get a new one
+          </Link>
+        </AuthAlert>
+      )}
+      {problem && (
+        <AuthAlert>
+          {problem.text}
+          {problem.kind === "credentials" && (
+            <>
+              {" "}
+              Try again, or{" "}
               <Link href="/forgot-password" className="underline underline-offset-4">
-                Get a new one
+                reset your password
               </Link>
-            </p>
+              .
+            </>
           )}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-              />
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs text-muted-foreground hover:text-foreground"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <Input
-                id="password"
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-              />
-            </div>
-            <Button type="submit" disabled={submitting} className="w-full">
-              {submitting ? "Signing in…" : "Sign in"}
-            </Button>
-          </form>
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            No account?{" "}
-            <Link href="/signup" className="font-medium text-foreground hover:underline">
-              Create one
+        </AuthAlert>
+      )}
+      <form noValidate onSubmit={handleSubmit} className="space-y-4">
+        <AuthField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={setEmail}
+          error={errors.email}
+          placeholder="you@example.com"
+        />
+        <AuthField
+          id="password"
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={setPassword}
+          error={errors.password}
+          aside={
+            <Link href="/forgot-password" className="tap-area text-xs text-muted-foreground hover:text-foreground">
+              Forgot password?
             </Link>
-          </p>
-        </CardContent>
-      </Card>
-      </div>
-    </div>
+          }
+        />
+        <Button type="submit" disabled={submitting} className="w-full">
+          {submitting ? "Signing in…" : "Sign in"}
+        </Button>
+      </form>
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        No account?{" "}
+        <Link href="/signup" className="font-medium text-foreground hover:underline">
+          Create one
+        </Link>
+      </p>
+    </AuthCard>
   );
 }
 

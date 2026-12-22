@@ -1038,7 +1038,8 @@ export function AskShell({
               variant="ghost"
               onClick={refreshMemory}
               disabled={refreshing}
-              title="Re-index your library so Ask can reference new notes, docs, and articles"
+              title="Re-read your notes, documents and articles so Ask knows the latest"
+              aria-label="Refresh memory"
             >
               {refreshing ? <Loader2 className="h-3.5 w-3.5 animate-spin sm:mr-1.5" /> : <RefreshCw className="h-3.5 w-3.5 sm:mr-1.5" />}
               <span className="hidden sm:inline">Refresh memory</span>
@@ -1784,7 +1785,7 @@ const MessageBubble = memo(function MessageBubble({
       {message.usage && message.usage.totalTokens > 0 && (
         <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">
           <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5">
-            Tokens consumed: {message.usage.totalTokens.toLocaleString()}
+            AI use: {message.usage.totalTokens.toLocaleString()} tokens
           </span>
           <span className="opacity-60">
             ({message.usage.promptTokens.toLocaleString()} in · {message.usage.completionTokens.toLocaleString()} out)

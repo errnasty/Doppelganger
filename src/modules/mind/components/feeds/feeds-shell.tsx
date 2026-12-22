@@ -48,7 +48,9 @@ export function FeedsShell({
   feedId,
   folderId,
   orderedIds,
+  hasFeeds,
 }: {
+  hasFeeds: boolean;
   items: ArticleListItem[];
   itemTagsById: Record<string, string[]>;
   view: "unread" | "all" | "starred" | "readlater";
@@ -135,6 +137,7 @@ export function FeedsShell({
       {!selectedId && <h1 className="sr-only">Feeds</h1>}
       <ArticleList
         items={items}
+        hasFeeds={hasFeeds}
         itemTagsById={itemTagsById}
         selectedId={selectedId}
         view={view}

@@ -7,6 +7,8 @@ export type Facts = {
   daysSinceGym: number | null;
   cards: { due: number; minutes: number };
   toSort: number;
+  /** Without feeds there is no brief to open. */
+  hasFeeds: boolean;
   skills: { id: string; name: string; level: number; left: number; idleDays: number | null }[];
 };
 export type Suggestion = { id: string; text: string; action: string; href: string };
@@ -25,7 +27,7 @@ const within = (n: number | null, [from, to]: number[]) => n !== null && n >= fr
  * Things worth doing now, from all four tabs, the most useful first. Plain
  * rules, so nothing here is sent to an AI. There is always at least one.
  */
-export function suggest({ readiness, daysSinceGym, cards, toSort, skills }: Facts): Suggestion[] {
+export function suggest({ readiness, daysSinceGym, cards, toSort, hasFeeds, skills }: Facts): Suggestion[] {
   const all: Suggestion[] = [];
   const strained = readiness !== null && readiness < STRAINED;
   if (strained) {
@@ -73,6 +75,15 @@ export function suggest({ readiness, daysSinceGym, cards, toSort, skills }: Fact
       action: `Open ${idle.name}`,
       href: `/home/skills/${idle.id}`,
     });
+  }
+  if (!hasFeeds) {
+    all.push({
+      id: "feeds",
+      text: "Follow a few sites you like, and Mind writes you a brief from them each day.",
+      action: "Find feeds",
+      href: "/feeds",
+    });
+    return all;
   }
   all.push({
     id: "brief",

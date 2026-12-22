@@ -13,11 +13,16 @@ import { fetchAndParseFeed } from "@/modules/mind/lib/rss/parser";
 import { bustUnreadCounts, syncFeed, syncUserFeeds } from "@/modules/mind/lib/rss/sync";
 import { parseOpml } from "@/modules/mind/lib/opml/import";
 import { generateTags, tagSlug } from "@/modules/mind/lib/ai/tagging";
+import { feedAddress } from "@/modules/mind/lib/feeds/address";
 import { parseFeedSort, type FeedSort } from "@/modules/mind/lib/feeds/sort";
 import { routeToFolder } from "@/modules/mind/lib/ai/routing";
 
 const AddFeedSchema = z.object({
-  url: z.string().url(),
+  url: z.string().transform((typed, ctx) => {
+    const url = feedAddress(typed);
+    if (!url) ctx.addIssue({ code: "custom", message: "That isn't a web address. Try one like example.com/feed." });
+    return url ?? z.NEVER;
+  }),
   folderId: z.string().uuid().nullish(),
 });
 
@@ -67,7 +72,9 @@ export async function addFeedAction(input: { url: string; folderId?: string | nu
     revalidatePath("/feeds");
     return { ok: true, feedId: inserted.id, inserted: sync.inserted };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Failed to add feed" };
+    // The site's fault nearly always: no feed there, or it turned us away.
+    console.warn("addFeedAction:", err instanceof Error ? err.message : err);
+    return { ok: false, error: "There's no feed at that address. Check it, or search for the site in Discover feeds." };
   }
 }
 

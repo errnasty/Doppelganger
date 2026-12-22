@@ -38,14 +38,12 @@ export function QuickCaptureImpl({ initialOpen = false }: { initialOpen?: boolea
     return () => window.removeEventListener("open-quick-capture", onOpen);
   }, []);
 
-  // Reset fields each time it opens.
-  useEffect(() => {
-    if (open) {
-      setTitle("");
-      setBody("");
-      setSaving(false);
-    }
-  }, [open]);
+  /** Closes once it's saved. Closing any other way keeps what was typed for next time. */
+  function finish() {
+    setOpen(false);
+    setTitle("");
+    setBody("");
+  }
 
   // A pasted single bare URL (nothing else typed) captures the whole page
   // instead of a note — "grab the idea" extends naturally to "grab the page".
@@ -64,7 +62,7 @@ export function QuickCaptureImpl({ initialOpen = false }: { initialOpen?: boolea
       // completes server-side.
       if (isSeveredResponse(err)) {
         toast.message("Still saving in the background — the page will appear in your Directory shortly.");
-        setOpen(false);
+        finish();
       } else {
         toast.failure(err, "Couldn't save this page");
       }
@@ -75,7 +73,7 @@ export function QuickCaptureImpl({ initialOpen = false }: { initialOpen?: boolea
       toast.error(r.error);
       return;
     }
-    setOpen(false);
+    finish();
     if (thenOpen) {
       router.push(`/directory?item=${r.itemId}`);
     } else {
@@ -91,13 +89,20 @@ export function QuickCaptureImpl({ initialOpen = false }: { initialOpen?: boolea
     const t = title.trim() || body.trim().split("\n")[0]?.slice(0, 80) || "Untitled note";
     if (!body.trim() && !title.trim()) return;
     setSaving(true);
-    const r = await createNoteAction({ title: t, content: body, folderId: null });
-    setSaving(false);
+    let r: Awaited<ReturnType<typeof createNoteAction>>;
+    try {
+      r = await createNoteAction({ title: t, content: body, folderId: null });
+    } catch (err) {
+      toast.failure(err, "Couldn't save the note. It's still here, so try again");
+      return;
+    } finally {
+      setSaving(false);
+    }
     if (!r.ok) {
       toast.error(r.error);
       return;
     }
-    setOpen(false);
+    finish();
     // A capture is a finished note — tag it now rather than waiting for the
     // user to open and re-close it in the Directory. Same length gate as the
     // viewer's auto-tag-on-finish so trivial one-liners aren't sent to the AI.
@@ -105,7 +110,7 @@ export function QuickCaptureImpl({ initialOpen = false }: { initialOpen?: boolea
     if (thenOpen) {
       router.push(`/directory?item=${r.itemId}`);
     } else {
-      toast.success("Captured to Unsorted", {
+      toast.success("Saved to Unsorted in your Directory", {
         action: { label: "Open", onClick: () => router.push(`/directory?item=${r.itemId}`) },
       });
     }
@@ -130,40 +135,45 @@ export function QuickCaptureImpl({ initialOpen = false }: { initialOpen?: boolea
             titleRef.current?.focus();
           }}
           onKeyDown={onKeyDown}
-          className="fixed left-[50%] top-[15%] z-50 w-full max-w-xl translate-x-[-50%] overflow-hidden rounded-xl border border-border bg-background shadow-lg duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          className="fixed left-[50%] top-[15%] z-50 w-[calc(100%-2rem)] max-w-xl translate-x-[-50%] overflow-hidden rounded-xl border border-border bg-background shadow-lg duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
-          <DialogPrimitive.Title className="editorial-eyebrow-brand flex items-center gap-2 border-b border-border px-4 py-3">
-            <NotebookPen className="h-3.5 w-3.5" /> Quick capture
+          <DialogPrimitive.Title className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-semibold">
+            <NotebookPen className="h-4 w-4 text-brand" /> New note
           </DialogPrimitive.Title>
+          <DialogPrimitive.Description className="sr-only">
+            Goes to Unsorted in your Directory. Closing keeps what you typed.
+          </DialogPrimitive.Description>
           <div className="space-y-2 p-3">
             <Input
               ref={titleRef}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              aria-label="Title"
               placeholder="Title (optional)"
-              className="border-0 px-1 text-base font-medium shadow-none focus-visible:ring-0"
+              className="border-0 px-1 text-base font-medium shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
             />
             <Textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="Capture a thought, quote, or link… paste a bare URL to save the whole page."
-              className="min-h-[40vh] resize-none border-0 px-1 text-sm leading-relaxed shadow-none focus-visible:ring-0"
+              aria-label="Note"
+              placeholder="A thought, a quote… or paste a link to save the whole page."
+              className="min-h-[40vh] resize-none border-0 px-1 text-sm leading-relaxed shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
             />
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
             <span>
               {urlToSave ? (
-                "Link detected — saves the full page"
+                "This link's whole page will be saved"
               ) : (
-                <>
+                <span className="hidden sm:inline">
                   <kbd className="rounded border border-border bg-muted px-1">⌘/Ctrl ⏎</kbd> save ·{" "}
                   <kbd className="rounded border border-border bg-muted px-1">⇧⌘ ⏎</kbd> save &amp; open
-                </>
+                </span>
               )}
             </span>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="ghost" onClick={() => setOpen(false)} disabled={saving}>
-                Cancel
+                Close
               </Button>
               <LoadingButton
                 size="sm"
@@ -172,7 +182,7 @@ export function QuickCaptureImpl({ initialOpen = false }: { initialOpen?: boolea
                 onClick={() => (urlToSave ? saveUrl(false) : save(false))}
                 disabled={!body.trim() && !title.trim()}
               >
-                {urlToSave ? "Save page" : "Capture"}
+                {urlToSave ? "Save page" : "Save note"}
               </LoadingButton>
             </div>
           </div>

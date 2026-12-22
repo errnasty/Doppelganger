@@ -93,7 +93,7 @@ export async function saveSkill(
     const all = await tx.select().from(masterySkills).where(eq(masterySkills.userId, userId));
     const same = all.find((s) => s.name.toLowerCase() === name.toLowerCase() && s.id !== id);
     if (same && (id || !same.archived)) {
-      throw new HomeError(same.archived ? `You stopped tracking a skill called ${name}. Pick another name.` : `You already have ${name}.`);
+      throw new HomeError(same.archived ? `You stopped tracking a skill called ${name}. Pick another name.` : `You already track ${name}.`);
     }
     let skillId = id ?? same?.id;
     if (!id && all.filter((s) => !s.archived).length >= MAX_SKILLS) {

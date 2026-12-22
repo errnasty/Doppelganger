@@ -6,6 +6,8 @@ const NOISE = /ResizeObserver loop|AbortError|aborted|^Script error\.?$|NEXT_(RE
 const OFFLINE = /Failed to fetch|NetworkError|Load failed|network connection was lost/i;
 /** What Next sends instead of a server error's own words. */
 const MASKED = /Server Components render|omitted in production/i;
+/** Nobody is signed in on these, so there is no list to file a problem in. */
+const SIGNED_OUT = /^\/(login|signup|forgot-password|reset-password)?$/;
 const MAX_PER_PAGE = 20;
 const recent = new Map<string, string>();
 
@@ -24,7 +26,7 @@ export type Known = { message: string; detail: string | null };
  */
 export function reportFromBrowser(place: string, err: unknown, onKnown?: (known: Known) => void): string | null {
   const text = textOf(err);
-  if (NOISE.test(text) || OFFLINE.test(text)) return null;
+  if (NOISE.test(text) || OFFLINE.test(text) || SIGNED_OUT.test(location.pathname)) return null;
   // The same thing again is the same problem.
   const digest = digestOf(err);
   const known = recent.get(digest ?? text);

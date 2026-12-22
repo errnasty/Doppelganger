@@ -6,6 +6,7 @@ import { ArrowRightCircle, Brain, ChevronDown, Tag, ChevronLeft, ChevronRight, C
 import { useRouter } from "next/navigation";
 import { Markdown } from "@/components/ui/markdown";
 import { Button } from "@/components/ui/button";
+import { isEnter } from "@/lib/ui/keys";
 import { useReadingTime } from "@/modules/mind/lib/activity/use-reading-time";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -89,12 +90,19 @@ function linkifyWikilinks(md: string, links: ResolvedLink[]): string {
   });
 }
 
+const KINDS: Record<DirectoryListItem["kind"], string> = {
+  user_note: "Note",
+  uploaded_document: "Document",
+  saved_article: "Article",
+};
+
 export function ItemViewer({
   item,
   onClose,
   onRequestDelete,
   startInEdit = false,
   onStartInEditConsumed,
+  onLeftEmpty,
   listCollapsed = false,
   onToggleList,
 }: {
@@ -108,6 +116,8 @@ export function ItemViewer({
    *  onStartInEditConsumed once handled so it doesn't refire. */
   startInEdit?: boolean;
   onStartInEditConsumed?: () => void;
+  /** Called when a note is left with no title of its own and no text. */
+  onLeftEmpty?: (id: string) => void;
   /** Whether the Directory list (third bar) is collapsed. */
   listCollapsed?: boolean;
   /** Toggle the Directory list open/closed (desktop). */
@@ -270,10 +280,13 @@ export function ItemViewer({
       // Leaving a note that was actually edited: auto-tag it. Covers both
       // switching to a different item and closing the panel (item → null).
       const buf = editBufRef.current;
-      if (buf) maybeAutoTag(buf.id, buf.kind, buf.content);
+      if (!buf) return;
+      const untitled = ["", "Untitled note"].includes(buf.title.trim());
+      if (buf.kind === "user_note" && untitled && !buf.content.trim()) onLeftEmpty?.(buf.id);
+      else maybeAutoTag(buf.id, buf.kind, buf.content);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed on the item ID only; the `item` object identity churns on every parent render
-  }, [item?.id, flushSave, maybeAutoTag]);
+  }, [item?.id, flushSave, maybeAutoTag, onLeftEmpty]);
 
   // Flush a pending edit if the tab/window is closing.
   useEffect(() => {
@@ -289,8 +302,9 @@ export function ItemViewer({
     const raf = requestAnimationFrame(() => {
       titleInputRef.current?.focus();
       titleInputRef.current?.select();
+      // Not before: clearing the flag re-runs this effect, which cancels the frame.
+      onStartInEditConsumed?.();
     });
-    onStartInEditConsumed?.();
     return () => cancelAnimationFrame(raf);
     // onStartInEditConsumed intentionally omitted: it's a fresh closure from the
     // parent every render, and including it would refire this on every render
@@ -660,7 +674,7 @@ export function ItemViewer({
               {title}
             </span>
           ) : (
-            <span className="block truncate first-letter:uppercase">{item.kind.replace("_", " ")}</span>
+            <span className="block truncate">{KINDS[item.kind]}</span>
           )}
           <span className="hidden sm:inline">·</span>
           <span className="hidden sm:inline">{formatRelativeTime(item.updatedAt)}</span>
@@ -705,11 +719,11 @@ export function ItemViewer({
           </div>
         )}
 
-        {/* Outline: a rail at xl+, a dropdown everywhere below that. */}
+        {/* Outline: a rail where there is room beside the list (2xl), a dropdown below that. */}
         {isNote && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" title="Outline" className="xl:hidden">
+              <Button size="icon" variant="ghost" title="Outline" className="2xl:hidden">
                 <List className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -899,7 +913,13 @@ export function ItemViewer({
                 if (item.kind === "user_note") editedRef.current = true;
                 editBufRef.current = { id: item.id, kind: item.kind, title: e.target.value, content };
               }}
-              className="editorial-display border-0 px-0 text-2xl font-bold tracking-tight shadow-none focus-visible:ring-0 sm:text-3xl"
+              onKeyDown={(e) => {
+                if (!isEnter(e)) return;
+                e.preventDefault();
+                scrollRootRef.current?.querySelector<HTMLElement>(".cm-content")?.focus();
+              }}
+              aria-label="Title"
+              className="editorial-display border-0 px-0 text-2xl font-bold tracking-tight shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-3xl"
               placeholder="Title"
             />
           ) : (
@@ -983,7 +1003,7 @@ export function ItemViewer({
                   onSelectionChange={setSelRange}
                   searchTitles={searchTitles}
                   onDone={leaveEdit}
-                  placeholder={"Start writing…  ⌘B bold · ⌘I italic · ⌘K link · [[ to link a note"}
+                  placeholder="Start writing. Type [[ to link another note."
                 />
               </div>
             </>
@@ -1087,7 +1107,7 @@ export function ItemViewer({
           bodyEl={noteBodyEl}
           scrollEl={viewportEl}
           variant="rail"
-          className="hidden xl:flex"
+          className="hidden 2xl:flex"
         />
       )}
       </div>

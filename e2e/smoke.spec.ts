@@ -74,7 +74,7 @@ test("signing in before the page is ready keeps what was typed", async ({ page }
   await page.getByLabel("Email").fill("someone@example.com");
   await page.getByLabel("Password").fill("not the password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByText(/Invalid login|incorrect|wrong/i)).toBeVisible();
+  await expect(page.getByText("That email and password don't match.")).toBeVisible();
   await expect(page.getByLabel("Email")).toHaveValue("someone@example.com");
 });
 
@@ -83,6 +83,23 @@ test("/signup hydrates and renders the form", async ({ page }) => {
   await page.goto("/signup");
   await expect(page.getByLabel("Email")).toBeVisible({ timeout: 10_000 });
   expect(realErrors(errors)).toEqual([]);
+});
+
+test("a reset link that no longer works offers a new one", async ({ page }) => {
+  await page.goto("/reset-password");
+  await expect(page.getByRole("heading", { name: "This link doesn't work" })).toBeVisible();
+  await page.getByRole("link", { name: "Get a new link" }).click();
+  await expect(page).toHaveURL(/\/forgot-password$/);
+});
+
+test("signing up says what to fix beside each field", async ({ page }) => {
+  await page.goto("/signup");
+  await page.getByLabel("Email").fill("someone@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("short");
+  await page.getByLabel("Confirm password").fill("different");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("Use at least 8 characters.")).toBeVisible();
+  await expect(page.getByText("This doesn't match the password above.")).toBeVisible();
 });
 
 test("PWA assets are served without auth redirects", async ({ request }) => {

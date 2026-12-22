@@ -4,36 +4,36 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { BrandMark } from "@/components/shell/brand-mark";
-import { toast } from "@/lib/toast";
+import { AuthAlert, AuthCard } from "@/components/auth/auth-card";
+import { AuthField } from "@/components/auth/auth-field";
+import { authProblem, confirmError, emailError, focusFirst, passwordError, type AuthProblem } from "@/lib/auth-errors";
 import { inviteSignupAction } from "./actions";
 
 function SignupFormInner({ requiresInvite }: { requiresInvite: boolean }) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [typed, setTyped] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  function validate(): string | null {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email address.";
-    if (password.length < 8) return "Password must be at least 8 characters.";
-    if (password !== confirm) return "Passwords don't match.";
-    if (requiresInvite && !inviteCode.trim()) return "An invite code is required.";
-    return null;
-  }
+  const [errors, setErrors] = useState<{ email?: string; password?: string; confirm?: string; invite?: string }>({});
+  const [problem, setProblem] = useState<AuthProblem | null>(null);
+  /** Where the confirmation link went, once the account is waiting on it. */
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const err = validate();
-    if (err) {
-      toast.warning(err);
-      return;
-    }
+    const found = {
+      email: emailError(typed),
+      password: passwordError(password),
+      confirm: confirmError(password, confirm),
+      invite: requiresInvite && !inviteCode.trim() ? "Enter your invite code." : undefined,
+    };
+    setErrors(found);
+    setProblem(null);
+    if (focusFirst(found)) return;
+    const email = typed.trim();
     setSubmitting(true);
     try {
       // Loaded at submit time: supabase-js + dexie are ~half this page's JS
@@ -76,100 +76,103 @@ function SignupFormInner({ requiresInvite }: { requiresInvite: boolean }) {
         router.replace("/");
         router.refresh();
       } else {
-        toast.success("Account created. Check your email to confirm, then sign in.");
-        router.replace("/login");
+        setSentTo(email);
       }
     } catch (err) {
-      toast.failure(err, "Sign up failed");
+      setProblem(authProblem("Creating the account", err));
     } finally {
       setSubmitting(false);
     }
   }
 
+  if (sentTo) {
+    return (
+      <AuthCard title="Check your email" text="One step left.">
+        <p className="text-sm text-muted-foreground">
+          We sent a link to <span className="font-medium text-foreground">{sentTo}</span>. Open it to confirm your
+          address, then sign in. If it isn&apos;t there in a few minutes, look in spam.
+        </p>
+        <Button asChild className="mt-4 w-full">
+          <Link href="/login">Go to sign in</Link>
+        </Button>
+      </AuthCard>
+    );
+  }
+
   return (
-    <div className="grid min-h-dvh place-items-center bg-background p-6">
-      <div className="w-full max-w-sm">
-        <div className="mb-5 text-center">
-          <div className="flex items-center justify-center gap-2.5">
-            <BrandMark className="h-6 w-[29px] text-foreground" />
-            <div className="editorial-display text-2xl font-semibold">Doppelgänger</div>
-          </div>
-        </div>
-      <Card className="w-full">
-        <CardHeader>
-          <CardTitle as="h1" className="editorial-display text-2xl">Create account</CardTitle>
-          <CardDescription className="italic">
-            {requiresInvite
-              ? "This server is invite-only. Enter your invite code to join."
-              : "Create your double."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 8 characters"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirm">Confirm password</Label>
-              <Input
-                id="confirm"
-                type="password"
-                required
-                autoComplete="new-password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                placeholder="••••••••"
-              />
-            </div>
-            {requiresInvite && (
-              <div className="space-y-2">
-                <Label htmlFor="invite">Invite code</Label>
-                <Input
-                  id="invite"
-                  type="text"
-                  required
-                  autoComplete="off"
-                  value={inviteCode}
-                  onChange={(e) => setInviteCode(e.target.value)}
-                  placeholder="Your invite code"
-                />
-              </div>
-            )}
-            <Button type="submit" disabled={submitting} className="w-full">
-              {submitting ? "Creating…" : "Create account"}
-            </Button>
-          </form>
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            Already have an account?{" "}
-            <Link href="/login" className="font-medium text-foreground hover:underline">
-              Sign in
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-      </div>
-    </div>
+    <AuthCard
+      title="Create account"
+      text={requiresInvite ? "You need an invite code to join." : "It takes a minute. Setting up your double comes next."}
+    >
+      {problem && (
+        <AuthAlert>
+          {problem.text}
+          {problem.kind === "taken" && (
+            <>
+              {" "}
+              <Link href="/login" className="underline underline-offset-4">
+                Sign in
+              </Link>{" "}
+              or{" "}
+              <Link href="/forgot-password" className="underline underline-offset-4">
+                reset your password
+              </Link>
+              .
+            </>
+          )}
+        </AuthAlert>
+      )}
+      <form noValidate onSubmit={handleSubmit} className="space-y-4">
+        <AuthField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          value={typed}
+          onChange={setTyped}
+          error={errors.email}
+          placeholder="you@example.com"
+        />
+        <AuthField
+          id="password"
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={setPassword}
+          error={errors.password}
+          placeholder="At least 8 characters"
+        />
+        <AuthField
+          id="confirm"
+          label="Confirm password"
+          type="password"
+          autoComplete="new-password"
+          value={confirm}
+          onChange={setConfirm}
+          error={errors.confirm}
+        />
+        {requiresInvite && (
+          <AuthField
+            id="invite"
+            label="Invite code"
+            autoComplete="off"
+            value={inviteCode}
+            onChange={setInviteCode}
+            error={errors.invite}
+          />
+        )}
+        <Button type="submit" disabled={submitting} className="w-full">
+          {submitting ? "Creating…" : "Create account"}
+        </Button>
+      </form>
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        Already have an account?{" "}
+        <Link href="/login" className="font-medium text-foreground hover:underline">
+          Sign in
+        </Link>
+      </p>
+    </AuthCard>
   );
 }
 

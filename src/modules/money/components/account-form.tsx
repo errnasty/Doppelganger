@@ -19,11 +19,14 @@ export function AccountForm({
   account,
   balance,
   currency: defaultCurrency,
+  forTransaction = false,
 }: {
   account: Account | null;
   /** Today's worked-out balance, for an existing account. */
   balance: number | null;
   currency: string;
+  /** Sent here from "Add a transaction", which goes on once there's an account. */
+  forTransaction?: boolean;
 }) {
   const confirm = useConfirm();
   const { error, pending, save } = useSave();
@@ -46,7 +49,7 @@ export function AccountForm({
     } else {
       save(
         () => createAccount({ name, kind: kind as Account["kind"], currency, last4, balance: signedBalance ?? 0 }),
-        "/money",
+        forTransaction ? "/money/transactions/new" : "/money",
       );
     }
   }
@@ -65,6 +68,7 @@ export function AccountForm({
   return (
     <Screen>
       <Heading level={1}>{account ? account.name : "Add an account"}</Heading>
+      {forTransaction && <Text color="secondary">Every transaction belongs to an account, so add one first. Then you go on to the transaction.</Text>}
       {account && balance !== null && (
         <Text type="display-3" hasTabularNumbers>
           {money(balance, account.currency)}

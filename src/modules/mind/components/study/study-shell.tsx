@@ -34,17 +34,18 @@ import type { DueCard, LeechCard } from "@/modules/mind/actions/review";
 import type { QuizListItem } from "@/modules/mind/actions/quiz";
 import type { SessionPlan } from "@/modules/mind/actions/study-session";
 import { replaceUrl } from "@/lib/ui/replace-url";
+import { STUDY_TABS, type StudyTab } from "@/modules/mind/lib/study/tabs";
 
-export type StudyTab = "overview" | "tasks" | "review" | "calendar" | "quiz" | "cards";
 
-const TABS: { id: StudyTab; label: string; icon: React.ReactNode }[] = [
-  { id: "overview", label: "Overview", icon: <BarChart3 className="h-3.5 w-3.5" /> },
-  { id: "tasks", label: "Tasks", icon: <CheckSquare className="h-3.5 w-3.5" /> },
-  { id: "review", label: "Review", icon: <Brain className="h-3.5 w-3.5" /> },
-  { id: "quiz", label: "Quiz", icon: <HelpCircle className="h-3.5 w-3.5" /> },
-  { id: "cards", label: "Cards", icon: <Layers className="h-3.5 w-3.5" /> },
-  { id: "calendar", label: "Calendar", icon: <CalendarDays className="h-3.5 w-3.5" /> },
-];
+const LOOKS: Record<StudyTab, { label: string; icon: React.ReactNode }> = {
+  overview: { label: "Overview", icon: <BarChart3 className="h-3.5 w-3.5" /> },
+  tasks: { label: "Tasks", icon: <CheckSquare className="h-3.5 w-3.5" /> },
+  review: { label: "Review", icon: <Brain className="h-3.5 w-3.5" /> },
+  quiz: { label: "Quiz", icon: <HelpCircle className="h-3.5 w-3.5" /> },
+  cards: { label: "Cards", icon: <Layers className="h-3.5 w-3.5" /> },
+  calendar: { label: "Calendar", icon: <CalendarDays className="h-3.5 w-3.5" /> },
+};
+const TABS = STUDY_TABS.map((id) => ({ id, ...LOOKS[id] }));
 
 export function StudyShell({
   defaultTab,

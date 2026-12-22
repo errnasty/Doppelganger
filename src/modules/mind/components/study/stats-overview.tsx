@@ -1,6 +1,7 @@
 "use client";
 
 import { count } from "@/lib/ui/count";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Brain, CheckSquare, FileText, Layers, NotebookPen, Play, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -84,7 +85,9 @@ export function StatsOverview({
       ? `${count(stats.cardsReviewedWeek, "review")} this week.`
       : stats.dueToday > 0
         ? `${stats.dueToday} ${stats.dueToday === 1 ? "card" : "cards"} waiting.`
-        : "Caught up on review.";
+        : stats.totalCards > 0
+          ? "Caught up on review."
+          : "No flashcards yet.";
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
       {/* ── Editorial masthead ──────────────────────────────────── */}
@@ -95,6 +98,15 @@ export function StatsOverview({
         >
           {headline}
         </h1>
+        {stats.totalCards === 0 && (
+          <p className="mt-3 max-w-[60ch] text-[15px] leading-snug text-muted-foreground">
+            Open a note or document in the{" "}
+            <Link href="/directory" className="text-foreground underline underline-offset-4">
+              Directory
+            </Link>{" "}
+            and choose Make flashcards from its menu. They come back here for review just before you&apos;d forget them.
+          </p>
+        )}
         {stats.dueToday > 0 && stats.cardsReviewedWeek > 0 && (
           <p className="mt-3 max-w-[60ch] text-[15px] leading-snug text-muted-foreground">
             {stats.dueToday} {stats.dueToday === 1 ? "card is" : "cards are"} due now, and{" "}

@@ -3,22 +3,24 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { toast } from "@/lib/toast";
+import { AuthAlert, AuthCard } from "@/components/auth/auth-card";
+import { AuthField } from "@/components/auth/auth-field";
+import { authProblem, emailError, focusFirst } from "@/lib/auth-errors";
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState("");
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [problem, setProblem] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      toast.warning("Enter a valid email address.");
-      return;
-    }
+    const found = emailError(typed);
+    setError(found);
+    setProblem(null);
+    if (focusFirst({ email: found })) return;
+    const email = typed.trim();
     setSubmitting(true);
     try {
       // supabase-js loads at submit time — it's most of this page's JS.
@@ -33,52 +35,42 @@ export default function ForgotPasswordPage() {
       if (error) throw error;
       setSent(true);
     } catch (err) {
-      toast.failure(err, "Failed to send reset email");
+      setProblem(authProblem("Sending the reset email", err).text);
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-background p-6">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle as="h1" className="editorial-display text-2xl">Reset password</CardTitle>
-          <CardDescription>We&apos;ll email you a reset link.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {sent ? (
-            <p className="text-sm text-muted-foreground">
-              If an account exists for{" "}
-              <span className="font-medium text-foreground">{email}</span>, a reset link is on its
-              way. Open it on this device to set a new password.
-            </p>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                />
-              </div>
-              <Button type="submit" disabled={submitting} className="w-full">
-                {submitting ? "Sending…" : "Send reset link"}
-              </Button>
-            </form>
-          )}
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            <Link href="/login" className="font-medium text-foreground hover:underline">
-              Back to sign in
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthCard title="Reset password" text="We'll email you a link to set a new one.">
+      {problem && <AuthAlert>{problem}</AuthAlert>}
+      {sent ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          If there&apos;s an account for <span className="font-medium text-foreground">{typed.trim()}</span>, a reset
+          link is on its way. Open it on this device. If it isn&apos;t there in a few minutes, look in spam.
+        </p>
+      ) : (
+        <form noValidate onSubmit={handleSubmit} className="space-y-4">
+          <AuthField
+            id="email"
+            label="Email"
+            type="email"
+            autoComplete="email"
+            value={typed}
+            onChange={setTyped}
+            error={error}
+            placeholder="you@example.com"
+          />
+          <Button type="submit" disabled={submitting} className="w-full">
+            {submitting ? "Sending…" : "Send reset link"}
+          </Button>
+        </form>
+      )}
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        <Link href="/login" className="font-medium text-foreground hover:underline">
+          Back to sign in
+        </Link>
+      </p>
+    </AuthCard>
   );
 }

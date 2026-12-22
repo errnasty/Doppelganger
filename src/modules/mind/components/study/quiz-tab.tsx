@@ -105,8 +105,8 @@ export function QuizTab({
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
           <Brain className="h-8 w-8 text-muted-foreground/40" />
           <p className="max-w-sm text-sm italic text-muted-foreground">
-            Pick one or more documents and generate a mixed multiple-choice / open-ended quiz
-            to test yourself.
+            Pick your notes or documents, and get a quiz on them with multiple-choice and written
+            answers.
           </p>
           <Button variant="outline" onClick={() => setPickerOpen(true)} className="gap-1.5">
             <Plus className="h-3.5 w-3.5" /> New quiz

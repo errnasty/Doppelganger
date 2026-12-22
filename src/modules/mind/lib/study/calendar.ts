@@ -25,13 +25,13 @@ export function utcKey(d: Date): string {
 }
 
 /**
- * 6×7 month grid (Sunday-first) covering `month` (0-based) of `year`, padded
+ * 6×7 month grid (Monday-first, like the rest of the app) covering `month` (0-based) of `year`, padded
  * with the trailing/leading days of adjacent months.
  */
 export function buildMonthGrid(year: number, month: number, today: Date = new Date()): CalDay[][] {
   const first = new Date(year, month, 1);
   const start = new Date(first);
-  start.setDate(1 - first.getDay()); // back up to the Sunday on/before the 1st
+  start.setDate(1 - ((first.getDay() + 6) % 7)); // back up to the Monday on/before the 1st
 
   const todayKey = localKey(today);
   const weeks: CalDay[][] = [];
@@ -57,4 +57,4 @@ export const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-export const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];

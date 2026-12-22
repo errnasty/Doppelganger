@@ -49,6 +49,7 @@ import { trendReason } from "@/modules/mind/lib/feeds/trend-reason";
 
 const FEED_PAGE_SIZE = 100;
 import { toast } from "@/lib/toast";
+import { DiscoverFeedsButton } from "@/modules/mind/components/feeds/discover-feeds-button";
 import { useShortcuts } from "@/modules/mind/components/reader/use-shortcuts";
 import Image from "next/image";
 
@@ -114,7 +115,10 @@ export function ArticleList({
   onSelect,
   onOrderChange,
   collapsed = false,
+  hasFeeds,
 }: {
+  /** False until a first feed is followed: there is nothing to sync or switch to. */
+  hasFeeds: boolean;
   items: ArticleListItem[];
   itemTagsById: Record<string, string[]>;
   selectedId: string | null;
@@ -638,7 +642,9 @@ export function ArticleList({
             <>
               <Inbox className="h-8 w-8 text-muted-foreground/40" />
               <p className="editorial-display text-base">
-                {view === "unread"
+                {!hasFeeds
+                  ? "You don't follow any feeds yet"
+                  : view === "unread"
                   ? "You're all caught up"
                   : view === "readlater"
                     ? "Nothing to read later"
@@ -647,7 +653,9 @@ export function ArticleList({
                       : "No articles here"}
               </p>
               <p className="max-w-xs text-xs italic text-muted-foreground">
-                {view === "unread"
+                {!hasFeeds
+                  ? "Follow the sites you read, and their new articles arrive here."
+                  : view === "unread"
                   ? "No unread articles in this view. Switch to All, or sync your feeds for more."
                   : view === "readlater"
                     ? "Save articles from your Daily Brief (bookmark icon) to queue them here."
@@ -655,6 +663,7 @@ export function ArticleList({
                       ? "Star articles you want to keep handy."
                       : "Try syncing your feeds to pull in new articles."}
               </p>
+              {!hasFeeds && <DiscoverFeedsButton />}
             </>
           )}
         </div>

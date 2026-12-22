@@ -1,91 +1,26 @@
-"use client";
-
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { AuthCard } from "@/components/auth/auth-card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { toast } from "@/lib/toast";
+import { getApiUser } from "@/lib/auth";
+import { ResetForm } from "./reset-form";
 
 /**
- * Reached after the user clicks the reset link → /auth/callback exchanges the
- * recovery code for a session → redirects here. The recovery session lets us
- * call updateUser({ password }) without the old password.
+ * Reached from the emailed link, which /auth/callback turns into a session.
+ * Without one a new password can't be saved, so the form isn't offered.
  */
-export default function ResetPasswordPage() {
-  const router = useRouter();
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (password.length < 8) {
-      toast.warning("Password must be at least 8 characters.");
-      return;
-    }
-    if (password !== confirm) {
-      toast.warning("Passwords don't match.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      // supabase-js loads at submit time — it's most of this page's JS.
-      const { createSupabaseBrowserClient } = await import("@/lib/supabase/client");
-      const supabase = createSupabaseBrowserClient();
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
-      toast.success("Password updated. You're signed in.");
-      router.replace("/");
-      router.refresh();
-    } catch (err) {
-      toast.failure(err, "Couldn't update password. Try the reset link again",
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
+export default async function ResetPasswordPage() {
+  const { user } = await getApiUser();
+  if (user) return <ResetForm />;
   return (
-    <div className="grid min-h-dvh place-items-center bg-background p-6">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle as="h1" className="editorial-display text-2xl">Set a new password</CardTitle>
-          <CardDescription>Enter and confirm your new password.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="password">New password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 8 characters"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirm">Confirm new password</Label>
-              <Input
-                id="confirm"
-                type="password"
-                required
-                autoComplete="new-password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                placeholder="••••••••"
-              />
-            </div>
-            <Button type="submit" disabled={submitting} className="w-full">
-              {submitting ? "Updating…" : "Update password"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthCard title="This link doesn't work" text="It has expired or was already used.">
+      <Button asChild className="w-full">
+        <Link href="/forgot-password">Get a new link</Link>
+      </Button>
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        <Link href="/login" className="font-medium text-foreground hover:underline">
+          Back to sign in
+        </Link>
+      </p>
+    </AuthCard>
   );
 }

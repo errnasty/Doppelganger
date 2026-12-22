@@ -94,22 +94,22 @@ export async function listAccounts(userId: string): Promise<Account[]> {
 
 export type AccountInput = { name: string; kind: AccountKind; currency: string; last4: string[] };
 
+/** Gives someone without categories the usual ones, so there is something to budget and file under. */
+export async function ensureCategories(userId: string, on: Pick<typeof db, "select" | "insert"> = db) {
+  const [any] = await on.select({ id: categories.id }).from(categories).where(eq(categories.userId, userId)).limit(1);
+  if (any) return;
+  await on
+    .insert(categories)
+    .values(STARTERS.map(([name, kind]) => ({ userId, name, kind })))
+    .onConflictDoNothing();
+}
+
 /** A first account also gives its owner the starter categories. */
 export async function createAccount(userId: string, input: AccountInput, balance: number, today: string) {
   return db.transaction(async (tx) => {
     const [account] = await tx.insert(accounts).values({ userId, ...input }).returning({ id: accounts.id });
     await tx.insert(accountBalances).values({ userId, accountId: account.id, day: today, balance });
-    const [any] = await tx
-      .select({ id: categories.id })
-      .from(categories)
-      .where(eq(categories.userId, userId))
-      .limit(1);
-    if (!any) {
-      await tx
-        .insert(categories)
-        .values(STARTERS.map(([name, kind]) => ({ userId, name, kind })))
-        .onConflictDoNothing();
-    }
+    await ensureCategories(userId, tx);
     return account.id;
   });
 }

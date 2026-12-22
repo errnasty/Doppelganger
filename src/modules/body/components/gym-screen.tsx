@@ -28,6 +28,7 @@ export function GymScreen({ workouts, more }: { workouts: Workout[]; more: boole
           title="No workouts here"
           description="Strength sessions from your watch appear by themselves. You can also log one by hand."
           icon={<Dumbbell className="h-8 w-8" />}
+          actions={<Button label="Log a workout" variant="secondary" href="/body/gym/new" />}
         />
       )}
       {workouts.map((w) => (

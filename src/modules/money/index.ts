@@ -19,6 +19,7 @@ export {
   accountBalance,
   classify,
   countToReview,
+  ensureCategories,
   findTransaction,
   findWaitingEmail,
   getAlerts,

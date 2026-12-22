@@ -24,7 +24,7 @@ export default async function NewTransactionPage({ searchParams }: { searchParam
   ]);
   if (emailId && !email) notFound();
   const accounts = all.filter((a) => !a.closed && !a.fromBroker);
-  if (!accounts.length) redirect("/money/accounts/new");
+  if (!accounts.length) redirect("/money/accounts/new?for=transaction");
 
   const parsed = email?.parsed ?? null;
   const known = parsed && (await classify(user.id, parsed.description));

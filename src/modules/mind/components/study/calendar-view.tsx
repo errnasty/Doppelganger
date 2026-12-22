@@ -140,7 +140,9 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
       {/* Selected day detail */}
       <div className="mt-6">
         <div className="editorial-section-row mb-2">
-          <span className="editorial-eyebrow-brand">{selected}</span>
+          <h2 className="text-sm font-semibold">
+            {new Date(`${selected}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+          </h2>
           <span className="editorial-section-rule" />
         </div>
         {selectedEntries.length === 0 ? (

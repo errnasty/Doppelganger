@@ -4,7 +4,7 @@ import { attempt, BodyProblem, loadNewWorkout, WorkoutEditor } from "@/modules/b
 export const metadata = { title: "Log a workout" };
 
 export default async function NewWorkoutPage() {
-  await requireUser();
+  const { user } = await requireUser();
   const { data, error } = await attempt(loadNewWorkout);
-  return data ? <WorkoutEditor workout={null} {...data} /> : <BodyProblem message={error} />;
+  return data ? <WorkoutEditor workout={null} draftFor={user.id} {...data} /> : <BodyProblem message={error} />;
 }

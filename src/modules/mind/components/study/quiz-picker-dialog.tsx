@@ -96,8 +96,7 @@ export function QuizPickerDialog({
         <DialogHeader>
           <DialogTitle>New quiz</DialogTitle>
           <DialogDescription>
-            Pick one or more documents — the quiz mixes multiple-choice and open-ended
-            questions across all of them.
+            The quiz mixes multiple-choice and written questions from everything you pick.
           </DialogDescription>
         </DialogHeader>
 

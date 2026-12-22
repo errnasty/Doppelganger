@@ -44,7 +44,7 @@ export function ExportMemoryButton() {
       ) : (
         <Download className="mr-1.5 h-3.5 w-3.5" />
       )}
-      Export Knowledge Base
+      Export everything
     </Button>
   );
 }

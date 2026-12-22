@@ -40,7 +40,7 @@ export function UploadZone({ folderId }: { folderId?: string | null }) {
         if (folderId) fd.append("folderId", folderId);
         const result = await uploadDocumentAction(fd);
         if (result.ok) {
-          toast.success(`${file.name} — ${result.chunkCount} chunks indexed`);
+          toast.success(`${file.name} uploaded`);
         } else {
           toast.error(`${file.name}: ${result.error}`);
         }

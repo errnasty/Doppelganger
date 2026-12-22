@@ -83,7 +83,8 @@ export default async function SearchPage({
             type="search"
             name="q"
             defaultValue={q}
-            placeholder="Search articles, notes, and documents…"
+            aria-label="Search articles, notes and documents"
+            placeholder="Search everything in Mind"
             autoFocus
             className="h-10"
           />
@@ -117,8 +118,8 @@ export default async function SearchPage({
 
         {!results ? (
           <p className="mt-10 text-center text-sm text-muted-foreground">
-            Type at least two characters to search your whole library — keyword matches plus
-            semantic (&ldquo;about this topic&rdquo;) matches when embeddings are available.
+            Type two letters or more. You get what contains those words, and what is about the same
+            topic.
           </p>
         ) : results.keyword.length === 0 && results.semantic.length === 0 ? (
           <p className="mt-10 text-center text-sm text-muted-foreground">

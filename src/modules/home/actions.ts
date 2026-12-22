@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { LATEST_CHANGELOG_ID } from "@/data/changelog";
 import { isDay } from "@/lib/days";
 import { updateDisplayNameAction } from "@/lib/profile/actions";
 import { runAction, type Result } from "@/lib/problems/action";
@@ -61,7 +62,8 @@ export async function finishSetup(input: { name: string; skills: SkillInput[] })
     // Already there after a half-finished try: leave it as it is.
     for (const s of skills) if (!have.has(s.name.toLowerCase())) await store.saveSkill(userId, null, s, tags);
     await store.saveSettings(userId, { setUpAt: new Date() });
-    await updateUserSettingsAction({ onboardingDone: true });
+    // Nothing in "What's new" is news to someone who has only just arrived.
+    await updateUserSettingsAction({ onboardingDone: true, lastSeenChangelog: LATEST_CHANGELOG_ID ?? undefined });
     await countHours(userId);
     return null;
   });

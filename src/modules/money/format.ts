@@ -13,6 +13,10 @@ export function money(amount: number, currency: string, whole = false): string {
   }
 }
 
+/** The amount alone, with the decimals its currency has: "12.40", or "1,200" yen. */
+export const amountText = (amount: number, currency: string) =>
+  money(amount, currency).replace(/[^\d.,−]/g, "");
+
 export const signed = (amount: number, currency: string, whole = false) =>
   `${amount > 0 ? "+" : ""}${money(amount, currency, whole)}`;
 

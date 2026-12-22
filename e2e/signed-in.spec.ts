@@ -72,7 +72,7 @@ base.describe("sign-in", () => {
     await page.getByLabel("Email").fill(USER.email);
     await page.getByLabel("Password").fill("wrong");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByText("Invalid login credentials")).toBeVisible();
+    await expect(page.getByText("That email and password don't match.")).toBeVisible();
   });
 });
 
@@ -321,6 +321,51 @@ test("reading time cannot be reported for someone else's item", async ({ page })
   });
   expect(res.status()).toBe(200);
   expect(await sql`select 1 from reading_sessions where item_id = ${id}`).toHaveLength(0);
+});
+
+// What someone typed must survive a stray tap.
+test("a note half typed in quick capture is still there when it opens again", async ({ page }) => {
+  await page.goto("/today");
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  const note = page.getByLabel("Note", { exact: true });
+  await expect(async () => {
+    await page.keyboard.press("c");
+    await expect(note).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await note.fill("Half a thought");
+  await page.keyboard.press("Escape");
+  await expect(note).toBeHidden();
+  await page.keyboard.press("c");
+  await expect(note).toHaveValue("Half a thought");
+});
+
+test("sets typed before saving are still there after leaving the screen", async ({ page }) => {
+  await page.goto("/body/gym/new");
+  await expect(page.getByText("Checking Garmin")).toBeHidden({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Add an exercise" }).click();
+  await page.getByRole("option").first().click();
+  const reps = page.getByLabel("Set 1 reps").last();
+  await reps.fill("7");
+  await reps.blur();
+  await page.goto("/home");
+  await page.goto("/body/gym/new");
+  await expect(page.getByText("Picked up where you left off")).toBeVisible();
+  await expect(page.getByLabel("Set 1 reps").last()).toHaveValue(/7/);
+  await page.getByRole("button", { name: "Start over" }).click();
+  await expect(page.getByLabel("Set 1 reps")).toHaveCount(0);
+});
+
+test("a new note opens ready to name, and an untouched one leaves nothing behind", async ({ page }) => {
+  const untitled = () => sql`select count(*)::int as n from directory_items where user_id = ${USER.id} and title = 'Untitled note'`;
+  const [{ n: before }] = await untitled();
+  await page.goto("/directory?scope=all");
+  await page.getByRole("button", { name: "New note" }).first().click();
+  await page.waitForURL(/item=/);
+  await expect(page.locator('input[aria-label="Title"]')).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Home", exact: true }).first().click();
+  await page.waitForURL(/\/home/);
+  await expect.poll(async () => (await untitled())[0].n).toBe(before);
 });
 
 test.describe("on a phone", () => {

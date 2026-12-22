@@ -1,7 +1,7 @@
 "use client";
 
 import { markdownPreview } from "@/lib/ui/plain-markdown";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -26,6 +26,7 @@ import {
   bulkMoveDirectoryItemsAction,
   createDirectoryFolderAction,
   createNoteAction,
+  deleteDirectoryItemAction,
   fetchDirectoryItemByIdAction,
   loadMoreDirectoryItemsAction,
   renameDirectoryFolderAction,
@@ -135,6 +136,7 @@ export function DirectoryShell({
   // edit mode with the title selected, so typing replaces "Untitled note"
   // instead of requiring a rename + mode-switch first.
   const [freshItemId, setFreshItemId] = useState<string | null>(null);
+  const createdIds = useRef(new Set<string>());
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [view, setView] = useState<"list" | "board">("list");
   const [listCollapsed, toggleListCollapsed] = useListCollapse("directory.listCollapsed.v1");
@@ -367,6 +369,8 @@ export function DirectoryShell({
   const deleteItemsWithUndo = useCallback(
     (ids: string[]) => {
       if (ids.length === 0) return;
+      // Undo must find it again, so it's no longer thrown away for being empty.
+      ids.forEach((id) => createdIds.current.delete(id));
       setPendingRemovedIds((prev) => new Set([...prev, ...ids]));
       if (selectedId && ids.includes(selectedId)) selectItem(null);
       setCheckedIds((prev) => {
@@ -473,6 +477,24 @@ export function DirectoryShell({
 
   const targetFolderId = activeFolder && activeFolder !== "unsorted" ? activeFolder : null;
 
+  const openId = useRef(selectedId);
+  const leaving = useRef(false);
+  useLayoutEffect(() => {
+    openId.current = selectedId;
+  }, [selectedId]);
+  useEffect(() => {
+    leaving.current = false;
+    return () => {
+      leaving.current = true;
+    };
+  }, []);
+  /** A note made just now and left with nothing in it is thrown away. */
+  const onLeftEmpty = useCallback((id: string) => {
+    if (!createdIds.current.has(id) || (openId.current === id && !leaving.current)) return;
+    createdIds.current.delete(id);
+    void deleteDirectoryItemAction(id).catch(() => {});
+  }, []);
+
   function newNote() {
     startTransition(async () => {
       const r = await createNoteAction({
@@ -481,8 +503,13 @@ export function DirectoryShell({
         folderId: targetFolderId,
       });
       if (r.ok) {
+        createdIds.current.add(r.itemId);
         setFreshItemId(r.itemId);
-        selectItem(r.itemId);
+        setSelectedId(r.itemId);
+        // Not replaceUrl: the refresh this action brings back would undo it.
+        const params = new URLSearchParams(window.location.search);
+        params.set("item", r.itemId);
+        router.replace(`/directory?${params}`, { scroll: false });
       } else {
         toast.error(r.error);
       }
@@ -767,13 +794,23 @@ export function DirectoryShell({
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
               <FileText className="h-8 w-8 text-muted-foreground/40" />
               <p className="editorial-display text-base">
-                {activeTagIds.length > 0 ? "Nothing matches" : "Empty shelf"}
+                {activeTagIds.length > 0 ? "Nothing matches" : "Nothing here yet"}
               </p>
               <p className="max-w-xs text-xs italic text-muted-foreground">
                 {activeTagIds.length > 0
                   ? "No items match the selected tags."
-                  : "Create a note, upload a PDF, or save articles from your feeds."}
+                  : "Notes, files and pages you save are kept here."}
               </p>
+              {activeTagIds.length === 0 && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button size="sm" variant="brand" onClick={newNote}>
+                    <Plus className="h-3.5 w-3.5" /> New note
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setSaveUrlOpen(true)}>
+                    <Link2 className="h-3.5 w-3.5" /> Save a web page
+                  </Button>
+                </div>
+              )}
             </div>
           )
         ) : (
@@ -838,6 +875,7 @@ export function DirectoryShell({
           onRequestDelete={(id) => deleteItemsWithUndo([id])}
           startInEdit={selectedItem.id === freshItemId}
           onStartInEditConsumed={() => setFreshItemId(null)}
+          onLeftEmpty={onLeftEmpty}
           listCollapsed={listCollapsed}
           onToggleList={toggleListCollapsed}
         />

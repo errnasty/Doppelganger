@@ -10,6 +10,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { Screen } from "@/components/screen";
 import { useSave } from "@/components/use-save";
+import { count } from "@/lib/ui/count";
 import { finishSetup } from "@/modules/home/actions";
 import type { Sources } from "@/modules/home/lib/detect";
 import { SourcePicker, type SourceChoices } from "./source-picker";
@@ -80,7 +81,8 @@ export function FirstRun({ name: saved, choices }: { name: string | null; choice
     if (skill && !has(skill)) toggle(skill);
     setOwn("");
   }
-  const finish = (picked: typeof skills) => save(() => finishSetup({ name, skills: picked }), "/home");
+  const picked = skills.length + (own.trim() && !has(own.trim()) ? 1 : 0);
+  const finish = (chosen: typeof skills) => save(() => finishSetup({ name, skills: chosen }), "/home");
   const skip = <Button label="Skip for now" variant="ghost" isDisabled={pending} onClick={() => finish([])} />;
 
   return (
@@ -122,7 +124,7 @@ export function FirstRun({ name: saved, choices }: { name: string | null; choice
           }}
         >
           <Title title="Create your double" text="It grows as you do. First, a name: yours, or one you like better." />
-          <TextInput label="Name" value={name} onChange={(v) => setName(v.slice(0, 60))} />
+          <TextInput label="Name" isOptional value={name} onChange={(v) => setName(v.slice(0, 60))} />
           <div className="flex flex-col gap-2">
             <Button type="submit" label="Next" variant="primary" />
             {skip}
@@ -135,7 +137,10 @@ export function FirstRun({ name: saved, choices }: { name: string | null; choice
           <Title title="What do you want to master?" text="Three to five is a good start. You can change them any time." />
           <div className="flex flex-wrap gap-2">
             {[...Object.keys(SUGGESTED), ...skills.map((s) => s.name).filter((n) => !(n in SUGGESTED))].map((s) => (
-              <ToggleButton key={s} label={s} isPressed={has(s)} onPressedChange={() => toggle(s)} />
+              <ToggleButton
+                key={s}
+                className="!border !border-solid !border-border aria-pressed:!border-brand"
+                label={s} isPressed={has(s)} onPressedChange={() => toggle(s)} />
             ))}
           </div>
           <form
@@ -152,11 +157,16 @@ export function FirstRun({ name: saved, choices }: { name: string | null; choice
           </form>
           <div className="flex flex-col gap-2">
             <Button
-              label={skills.length ? `Next with ${skills.length} ${skills.length === 1 ? "skill" : "skills"}` : "Pick at least one"}
+              label={picked ? `Next with ${count(picked, "skill")}` : "Pick at least one"}
               variant="primary"
-              isDisabled={!skills.length}
-              onClick={() => setStep("sources")}
+              isDisabled={!picked}
+              onClick={() => {
+                // Typed but not added yet still counts as picked.
+                addOwn();
+                setStep("sources");
+              }}
             />
+            <Button label="Back" variant="ghost" onClick={() => setStep("name")} />
             {skip}
           </div>
         </>
@@ -167,9 +177,13 @@ export function FirstRun({ name: saved, choices }: { name: string | null; choice
           <Title
             title="Where do the hours come from?"
             text={
-              choices.body
+              choices.body && choices.tags.length
                 ? "Link a skill to activities in Body or to tags in Mind and it counts by itself."
-                : "Link a skill to tags in Mind and it counts by itself."
+                : choices.body
+                  ? "Link a skill to activities in Body and it counts by itself. For the rest, you log the time in a daily check-in."
+                  : choices.tags.length
+                    ? "Link a skill to tags in Mind and it counts by itself."
+                    : "You log the time in a short daily check-in. Once you tag notes and articles in Mind, those can count by themselves."
             }
           />
           {skills.map((s) => (

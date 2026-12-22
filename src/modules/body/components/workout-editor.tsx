@@ -18,6 +18,7 @@ import { useSave } from "@/components/use-save";
 import type { Exercise, TodaySync, Workout } from "@/lib/vitals/types";
 import { checkGarminForToday, deleteWorkout, saveWorkout } from "@/modules/body/actions";
 import { dayLabel, fullDay } from "@/lib/days";
+import { dropDraft, keepDraft, readDraft } from "@/modules/body/draft";
 import { localToday } from "@/modules/body/format";
 import {
   addSet,
@@ -40,10 +41,13 @@ export function WorkoutEditor({
   workout,
   exercises,
   hasWatch = false,
+  draftFor,
 }: {
   workout: Workout | null;
   exercises: Exercise[];
   hasWatch?: boolean;
+  /** Whose unfinished workout to keep in this browser. Only for a new one. */
+  draftFor?: string;
 }) {
   const confirm = useConfirm();
   const [source, setSource] = useState(workout);
@@ -56,6 +60,7 @@ export function WorkoutEditor({
   const { error, pending, save, setError } = useSave();
   // Read when Garmin answers, which can be many seconds after typing began.
   const touched = useRef(false);
+  const [resumed, setResumed] = useState(false);
 
   function open(draft: Workout) {
     setSource(draft);
@@ -82,13 +87,47 @@ export function WorkoutEditor({
     if (workout || started.current) return;
     started.current = true;
     // Set here, not during render: the server doesn't know the browser's day.
-    setDate(localToday());
+    const today = localToday();
+    const draft = draftFor ? readDraft(draftFor, today) : null;
+    if (draft) {
+      touched.current = true;
+      setSource(draft.source);
+      setBlocks(draft.blocks);
+      setDate(draft.date);
+      setMinutes(draft.minutes);
+      setResumed(true);
+    } else setDate(today);
     if (hasWatch) void check();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
   }, []);
 
+  useEffect(() => {
+    if (!draftFor || !touched.current) return;
+    if (blocks.length) keepDraft(draftFor, { day: localToday(), source, blocks, date, minutes });
+    else dropDraft(draftFor);
+  }, [draftFor, source, blocks, date, minutes]);
+
+  function startOver() {
+    if (draftFor) dropDraft(draftFor);
+    touched.current = false;
+    setResumed(false);
+    setSource(null);
+    setBlocks([]);
+    setDate(localToday());
+    setMinutes(null);
+    setError(null);
+  }
+
+  /** Once the workout is stored, or gone, there is nothing left to come back to. */
+  async function thenForget<T extends { ok: boolean }>(work: Promise<T>): Promise<T> {
+    const result = await work;
+    if (result.ok && draftFor) dropDraft(draftFor);
+    return result;
+  }
+
   function edit(change: (blocks: Block[]) => Block[]) {
     touched.current = true;
+    setError(null);
     setBlocks(change);
   }
   const editBlock = (key: number, change: (b: Block) => Block) =>
@@ -112,12 +151,14 @@ export function WorkoutEditor({
     }
     save(
       () =>
-        saveWorkout(source?.id ?? null, {
-          date,
-          name: source?.name ?? null,
-          minutes,
-          sets: fromBlocks(blocks),
-        }),
+        thenForget(
+          saveWorkout(source?.id ?? null, {
+            date,
+            name: source?.name ?? null,
+            minutes,
+            sets: fromBlocks(blocks),
+          }),
+        ),
       workout ? `/body/gym/${workout.id}` : "/body/gym",
     );
   }
@@ -133,7 +174,7 @@ export function WorkoutEditor({
       destructive: true,
     });
     if (!sure) return;
-    save(() => deleteWorkout(source.id), "/body/gym");
+    save(() => thenForget(deleteWorkout(source.id)), "/body/gym");
   }
 
   return (
@@ -150,6 +191,14 @@ export function WorkoutEditor({
         )}
       </div>
 
+      {resumed && (
+        <Banner
+          status="info"
+          title="Picked up where you left off"
+          description="These sets aren't saved yet."
+          endContent={<Button label="Start over" variant="ghost" onClick={startOver} />}
+        />
+      )}
       {garmin && (
         <GarminNotice
           state={garmin}

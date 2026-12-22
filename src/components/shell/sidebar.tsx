@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
+import { useModKey } from "@/components/shell/use-mod-key";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
@@ -32,11 +33,7 @@ export function Sidebar({
 }) {
   const { pathname, params } = useAddress();
   const activeTab = tabFor(pathname);
-  // ⌘ on macOS, Ctrl elsewhere. Resolved after mount to avoid a hydration mismatch.
-  const [mod, setMod] = useState("⌘");
-  useEffect(() => {
-    setMod(/mac|iphone|ipad|ipod/i.test(navigator.userAgent) ? "⌘" : "Ctrl ");
-  }, []);
+  const mod = useModKey();
 
   return (
     <div className="hidden h-full w-60 shrink-0 border-r border-border lg:block">
@@ -57,7 +54,7 @@ export function Sidebar({
             size="sm"
             width="100%"
             icon={<Search className="h-3.5 w-3.5" />}
-            endContent={<Kbd keys={`${mod}K`} />}
+            endContent={<Kbd keys={mod === "⌘" ? "⌘K" : `${mod} K`} />}
             onClick={() => window.dispatchEvent(new CustomEvent("open-command-palette"))}
           />
         }

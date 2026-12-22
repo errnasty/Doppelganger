@@ -1,5 +1,6 @@
 "use client";
 
+import { useModKey } from "@/components/shell/use-mod-key";
 import { tabFor, type TabId } from "@/components/shell/nav";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -18,9 +19,9 @@ export const SHORTCUT_GROUPS: Group[] = [
   {
     title: "Global",
     items: [
-      { keys: ["⌘", "K"], label: "Open command palette / search" },
-      { keys: ["c"], label: "Quick capture a note" },
-      { keys: ["?"], label: "Show this shortcuts reference" },
+      { keys: ["⌘", "K"], label: "Search, or go to a screen" },
+      { keys: ["c"], label: "New note" },
+      { keys: ["?"], label: "Show these shortcuts" },
     ],
   },
   {
@@ -143,6 +144,7 @@ export function ShortcutsDialog({
   onOpenChange: (v: boolean) => void;
   hidden?: TabId[];
 }) {
+  const mod = useModKey();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPortal>
@@ -167,7 +169,7 @@ export function ShortcutsDialog({
                             key={i}
                             className="rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] font-medium"
                           >
-                            {k}
+                            {k === "⌘" ? mod : k}
                           </kbd>
                         ))}
                       </span>

@@ -31,7 +31,7 @@ describe("skills and hours", () => {
   it("adds skills once per name", async () => {
     run = await store.saveSkill(ADA, null, { name: "Running", sources: { activities: ["running"], tagIds: [] } }, []);
     guitar = await store.saveSkill(ADA, null, { name: "Guitar", sources: none }, []);
-    await expect(store.saveSkill(ADA, null, { name: "running", sources: none }, [])).rejects.toThrow("already have");
+    await expect(store.saveSkill(ADA, null, { name: "running", sources: none }, [])).rejects.toThrow("already track");
     await expect(store.saveSkill(ADA, null, { name: "X", sources: { activities: [], tagIds: [randomUUID()] } }, [])).rejects.toThrow("tag");
     expect((await store.listSkills(ADA)).map((s) => s.name)).toEqual(["Running", "Guitar"]);
   });

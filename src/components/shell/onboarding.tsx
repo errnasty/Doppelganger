@@ -1,11 +1,11 @@
 "use client";
 
+import { useModKey } from "@/components/shell/use-mod-key";
 import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   GraduationCap,
   House,
-  Keyboard,
   Library,
   Lightbulb,
   MessageCircle,
@@ -64,6 +64,10 @@ function Kbd({ children }: { children: React.ReactNode }) {
 }
 
 // Condensed informational tour (after the interactive steps).
+function SearchKeys() {
+  return <Kbd>{useModKey()} K</Kbd>;
+}
+
 const TOUR_STEPS = [
   {
     eyebrow: "The five tabs",
@@ -79,52 +83,48 @@ const TOUR_STEPS = [
     ),
   },
   {
-    eyebrow: "Mind · Capture",
+    eyebrow: "Mind: Capture",
     title: "Grab ideas before they vanish.",
     icon: <NotebookPen className="h-6 w-6" style={brass} />,
     body: (
       <>
-        Press <Kbd>c</Kbd> anywhere to jot a quick note. Upload PDFs/docs in the Directory, or save
-        any article from Feeds. Everything lands in your <strong>Unsorted</strong> inbox to organize
-        later.
+        Press <Kbd>c</Kbd>, or the pen button on a phone, to jot a note. Add files in the Directory, or
+        save any article from Feeds. It all waits in <strong>Unsorted</strong> until you sort it.
       </>
     ),
   },
   {
-    eyebrow: "Mind · Today & Feeds",
+    eyebrow: "Mind: Today and Feeds",
     title: "Your reading, triaged daily.",
     icon: <Rss className="h-6 w-6" style={brass} />,
     body: (
       <>
-        Subscribe to RSS feeds and read distraction-free. Each day, <strong>Today</strong> turns
-        your unread pile into a punchy brief — what to read now, what to skim, what to skip.
+        Follow the sites you like and read without distractions. Each day, <strong>Today</strong> turns
+        what you haven&apos;t read into a short brief: what to read now, what to skim and what to skip.
       </>
     ),
   },
   {
-    eyebrow: "Mind · Directory & Study",
-    title: "Capture → Organize → Distill → Learn.",
+    eyebrow: "Mind: Directory and Study",
+    title: "Keep it, sort it, remember it.",
     icon: <Library className="h-6 w-6" style={brass} />,
     body: (
       <>
-        The Directory is your permanent library — sort into folders and tags, hit{" "}
+        The Directory is your library. Sort it into folders and tags, hit{" "}
         <Wand2 className="inline h-3.5 w-3.5 align-text-bottom" /> <strong>Distill</strong> for an
-        AI essence, and turn anything into flashcards. <GraduationCap className="inline h-3.5 w-3.5 align-text-bottom" />{" "}
+        AI summary, and turn anything into flashcards. <GraduationCap className="inline h-3.5 w-3.5 align-text-bottom" />{" "}
         <strong>Study</strong> brings each card back just before you&apos;d forget it.
       </>
     ),
   },
   {
-    eyebrow: "Mind · Ask & Shortcuts",
-    title: "Chat with your knowledge. Move fast.",
+    eyebrow: "Ask, and shortcuts",
+    title: "Ask anything about yourself.",
     icon: <MessageCircle className="h-6 w-6" style={brass} />,
     body: (
       <>
-        <strong>Ask</strong> answers in plain language, grounded in <em>your</em> library with
-        citations. <Kbd>⌘K</Kbd> opens search, <Kbd>c</Kbd> captures, <Kbd>g</Kbd> then a letter
-        jumps between sections, <Kbd>?</Kbd> shows every shortcut.{" "}
-        <Keyboard className="inline h-3.5 w-3.5 align-text-bottom" /> That&apos;s the tour — enjoy
-        building your double.
+        <strong>Ask</strong> answers from your own data and shows where it looked. <SearchKeys /> opens search, <Kbd>c</Kbd> captures, <Kbd>g</Kbd> then a letter
+        jumps between sections, <Kbd>?</Kbd> shows every shortcut.
       </>
     ),
   },
@@ -231,7 +231,7 @@ export function Onboarding({
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card">
         {icon}
       </div>
-      <div className="editorial-eyebrow-brand">{eyebrow}</div>
+      <div className="text-sm font-medium text-muted-foreground">{eyebrow}</div>
     </div>
   );
 
@@ -247,7 +247,7 @@ export function Onboarding({
       <DialogPortal>
         <DialogOverlay />
         <DialogPrimitive.Content
-          className="fixed left-[50%] top-[50%] z-50 w-full max-w-md translate-x-[-50%] translate-y-[-50%] overflow-hidden rounded-2xl border border-border bg-background shadow-2xl duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          className="fixed left-[50%] top-[50%] z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md translate-x-[-50%] translate-y-[-50%] overflow-hidden rounded-2xl border border-border bg-background shadow-2xl duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
           <div className="p-6">
             {i === 0 && (
@@ -265,13 +265,12 @@ export function Onboarding({
 
             {i === 1 && (
               <>
-                {header("1 · You", <UserRound className="h-6 w-6" style={brass} />)}
+                {header("You", <UserRound className="h-6 w-6" style={brass} />)}
                 <DialogPrimitive.Title className="editorial-display mt-4 text-2xl" style={{ letterSpacing: "-0.018em" }}>
                   What should we call you?
                 </DialogPrimitive.Title>
                 <DialogPrimitive.Description className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
-                  Your name personalizes the daily brief and your workspace. Optional — skip if you
-                  like.
+                  Home and your daily brief use it. You can leave it empty.
                 </DialogPrimitive.Description>
                 <Input
                   autoFocus
@@ -287,13 +286,12 @@ export function Onboarding({
 
             {i === 2 && (
               <>
-                {header("2 · Interests", <Lightbulb className="h-6 w-6" style={brass} />)}
+                {header("Interests", <Lightbulb className="h-6 w-6" style={brass} />)}
                 <DialogPrimitive.Title className="editorial-display mt-4 text-2xl" style={{ letterSpacing: "-0.018em" }}>
                   What do you want to learn?
                 </DialogPrimitive.Title>
                 <DialogPrimitive.Description className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
-                  Pick a few topics — stories about them rank higher in Trending. You can
-                  change these anytime in Settings.
+                  Stories about these rank higher in Trending. You can change them in Settings.
                 </DialogPrimitive.Description>
                 <div className="mt-4 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
                   {[...SUGGESTED_INTERESTS, ...interests.filter((t) => !SUGGESTED_INTERESTS.includes(t))].map(
@@ -340,13 +338,12 @@ export function Onboarding({
 
             {i === 3 && (
               <>
-                {header("3 · Look", <Palette className="h-6 w-6" style={brass} />)}
+                {header("Look", <Palette className="h-6 w-6" style={brass} />)}
                 <DialogPrimitive.Title className="editorial-display mt-4 text-2xl" style={{ letterSpacing: "-0.018em" }}>
                   Make it yours.
                 </DialogPrimitive.Title>
                 <DialogPrimitive.Description className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
-                  Pick a colour palette — it applies immediately. Fonts, text size, and dark mode
-                  live in Settings.
+                  Pick a colour palette. Fonts, text size and dark mode are in Settings.
                 </DialogPrimitive.Description>
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   {PALETTE_OPTIONS.map((p) => (

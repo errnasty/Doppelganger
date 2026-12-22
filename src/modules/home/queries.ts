@@ -5,7 +5,7 @@ import { getDisplayName } from "@/lib/profile/store";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured } from "@/lib/vitals/client";
 import { garminStatusSchema, statsSchema, todaySchema, workoutsSchema } from "@/lib/vitals/types";
-import { getDueCards, getKnowledge, getMindWeek, listTags } from "@/modules/mind";
+import { followsFeeds, getDueCards, getKnowledge, getMindWeek, listTags } from "@/modules/mind";
 import { loadDailyMoney } from "@/modules/money";
 import { progress } from "@/modules/home/lib/levels";
 import { daysToGo, PACE_DAYS } from "@/modules/home/lib/pace";
@@ -51,7 +51,7 @@ const count = (userId: string) =>
 export async function loadHome(userId: string) {
   const today = await todayFor(userId);
   const then = addDays(today, -OUTLINE_DAYS);
-  const [name, body, knowledge, snapshot, settings, cards, money] = await Promise.all([
+  const [name, body, knowledge, snapshot, settings, cards, money, hasFeeds] = await Promise.all([
     getDisplayName(userId),
     loadBody(userId, then),
     getKnowledge(userId),
@@ -59,6 +59,7 @@ export async function loadHome(userId: string) {
     store.getSettings(userId),
     getDueCards(userId),
     loadDailyMoney(userId, today).catch(without(userId, "reading Money")),
+    followsFeeds(userId),
     count(userId),
   ]);
   const [skills, practice, levelUps, confirmed] = await Promise.all([
@@ -95,6 +96,7 @@ export async function loadHome(userId: string) {
     daysSinceGym: lastGym ? daysBetween(lastGym, today) : null,
     cards,
     toSort: money?.toSort ?? 0,
+    hasFeeds,
     skills: paced,
   });
   return {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { daysToGo, roughly } from "./pace";
 import { suggest, type Facts } from "./suggest";
 
-const quiet: Facts = { readiness: null, daysSinceGym: null, cards: { due: 0, minutes: 1 }, toSort: 0, skills: [] };
+const quiet: Facts = { readiness: null, daysSinceGym: null, cards: { due: 0, minutes: 1 }, toSort: 0, hasFeeds: true, skills: [] };
 const skill = (over: Partial<Facts["skills"][number]>) => ({ id: "s", name: "Guitar", level: 6, left: 600, idleDays: 0, ...over });
 const ids = (facts: Partial<Facts>) => suggest({ ...quiet, ...facts }).map((s) => s.id);
 const first = (facts: Partial<Facts>) => suggest({ ...quiet, ...facts })[0];
@@ -17,6 +17,11 @@ describe("suggestions", () => {
   it("always has something to say", () => {
     expect(suggest(quiet)).toHaveLength(1);
     expect(first({}).text).toContain("Nothing is due");
+  });
+
+  it("doesn't offer a brief to someone who follows nothing", () => {
+    expect(ids({ hasFeeds: false })).toEqual(["feeds"]);
+    expect(first({ hasFeeds: false }).href).toBe("/feeds");
   });
 
   it("never sends a strained body to the gym", () => {

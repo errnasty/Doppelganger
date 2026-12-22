@@ -40,9 +40,9 @@ describe("buildMonthGrid", () => {
     expect(g.every((w) => w.length === 7)).toBe(true);
   });
 
-  it("starts on a Sunday and contains the 1st in-month", () => {
+  it("starts on a Monday and contains the 1st in-month", () => {
     const g = buildMonthGrid(2026, 5, D("2026-06-06"));
-    expect(g[0][0].date.getDay()).toBe(0);
+    expect(g[0][0].date.getDay()).toBe(1);
     const flat = g.flat();
     const first = flat.find((d) => d.inMonth && d.date.getDate() === 1)!;
     expect(first.inMonth).toBe(true);
