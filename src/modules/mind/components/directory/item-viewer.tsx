@@ -6,6 +6,7 @@ import { ArrowRightCircle, Brain, ChevronDown, Tag, ChevronLeft, ChevronRight, C
 import { useRouter } from "next/navigation";
 import { Markdown } from "@/components/ui/markdown";
 import { Button } from "@/components/ui/button";
+import { useReadingTime } from "@/modules/mind/lib/activity/use-reading-time";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
@@ -116,6 +117,8 @@ export function ItemViewer({
   const confirm = useConfirm();
   const [, startTransition] = useTransition();
   const [mode, setMode] = useState<"preview" | "edit">("preview");
+  // Reading only: time spent writing a note isn't time spent reading it.
+  useReadingTime(item && mode === "preview" ? { kind: "directory_item", id: item.id } : null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [dirty, setDirty] = useState(false);

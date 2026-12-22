@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useActiveClock } from "@/modules/mind/lib/activity/use-active-clock";
 import { Brain, Check, ChevronRight, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +33,8 @@ export function QuizRunner({
   exitLabel?: string;
 }) {
   const [index, setIndex] = useState(0);
+  const clockRef = useActiveClock(quiz.id);
+  const secondsRef = useRef(0);
   const [answers, setAnswers] = useState<QuizAnswer[]>([]);
   const [mcSelected, setMcSelected] = useState<number | null>(null);
   const [openRevealed, setOpenRevealed] = useState(false);
@@ -106,7 +109,13 @@ export function QuizRunner({
 
   function submit(finalAnswers: QuizAnswer[]) {
     setSubmitPhase("submitting");
-    submitQuizAttemptAction({ quizId: quiz.id, answers: finalAnswers })
+    // Added up, not replaced: a retry after a failed save keeps the time so far.
+    secondsRef.current += clockRef.current?.take(Date.now()) ?? 0;
+    submitQuizAttemptAction({
+      quizId: quiz.id,
+      answers: finalAnswers,
+      seconds: secondsRef.current,
+    })
       .then((r) => {
         if (r.ok) {
           setSubmitPhase("idle");
@@ -156,6 +165,8 @@ export function QuizRunner({
   }
 
   function retake() {
+    secondsRef.current = 0;
+    clockRef.current?.take(Date.now());
     setIndex(0);
     setAnswers([]);
     setMcSelected(null);

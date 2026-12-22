@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { directoryFlashcards, directoryItems } from "@/modules/mind/db/schema";
+import { directoryFlashcards, directoryItems, flashcardReviews } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
 import { generateFlashcards, rewriteFlashcard } from "@/modules/mind/lib/ai/flashcards";
 import { aiAvailable } from "@/lib/ai/provider";
@@ -127,12 +127,19 @@ export async function generateFlashcardsAction(itemId: string) {
   }
 }
 
-const GradeSchema = z.object({ id: z.string().uuid(), quality: z.number().int().min(0).max(5) });
+const GradeSchema = z.object({
+  id: z.string().uuid(),
+  quality: z.number().int().min(0).max(5),
+  /** Active seconds spent on the card. Left out where they aren't measured. */
+  seconds: z.number().int().min(0).max(86_400).optional(),
+  /** When a review saved offline was really answered. */
+  reviewedAt: z.string().datetime().optional(),
+});
 
 /** Grade a card (0-5 quality, mapped to FSRS Again/Hard/Good/Easy) and
  *  reschedule via FSRS. Cards from before migration 0018 have NULL stability;
  *  their SM-2 state seeds the FSRS state on this first FSRS review. */
-export async function gradeCardAction(input: { id: string; quality: number }) {
+export async function gradeCardAction(input: z.input<typeof GradeSchema>) {
   const parsed = GradeSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "Invalid input" };
   const { user } = await requireUser();
@@ -183,20 +190,32 @@ export async function gradeCardAction(input: { id: string; quality: number }) {
     // the card sooner than last time — otherwise the same cards come back every
     // single day no matter how often they're reviewed.
     const next = scheduleFsrs(state, rating, elapsedDays, now, card.intervalDays);
-    await db
-      .update(directoryFlashcards)
-      .set({
-        stability: next.stability,
-        difficulty: next.difficulty,
-        lapses: card.lapses + (next.lapsed ? 1 : 0),
-        lastReviewedAt: now,
-        // Legacy columns kept current for stats + any un-migrated readers.
-        intervalDays: next.intervalDays,
-        repetitions: next.lapsed ? 0 : card.repetitions + 1,
-        dueDate: next.dueDate,
-        updatedAt: now,
-      })
-      .where(and(eq(directoryFlashcards.id, parsed.data.id), eq(directoryFlashcards.userId, user.id)));
+    // An offline review keeps its own time, unless the device clock is ahead.
+    const answeredAt = parsed.data.reviewedAt ? new Date(parsed.data.reviewedAt) : now;
+    await db.transaction(async (tx) => {
+      await tx
+        .update(directoryFlashcards)
+        .set({
+          stability: next.stability,
+          difficulty: next.difficulty,
+          lapses: card.lapses + (next.lapsed ? 1 : 0),
+          lastReviewedAt: now,
+          // Legacy columns kept current for stats + any un-migrated readers.
+          intervalDays: next.intervalDays,
+          repetitions: next.lapsed ? 0 : card.repetitions + 1,
+          dueDate: next.dueDate,
+          updatedAt: now,
+        })
+        .where(and(eq(directoryFlashcards.id, parsed.data.id), eq(directoryFlashcards.userId, user.id)));
+      await tx.insert(flashcardReviews).values({
+        userId: user.id,
+        cardId: parsed.data.id,
+        itemId: card.itemId,
+        rating,
+        durationSeconds: parsed.data.seconds ?? null,
+        reviewedAt: answeredAt < now ? answeredAt : now,
+      });
+    });
 
     // A grade reschedules the card (changes "Due now" + "Reviewed this week" on the
     // Overview). Without this the dashboard stats stayed frozen at page-load values.

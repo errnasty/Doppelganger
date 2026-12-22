@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useReadingTime } from "@/modules/mind/lib/activity/use-reading-time";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -149,6 +150,7 @@ export function ArticleReader({
 }) {
   const router = useRouter();
   const prefs = useReaderPrefs();
+  useReadingTime(selectedId ? { kind: "article", id: selectedId } : null);
 
   const [article, setArticle] = useState<ArticleData | null>(null);
   const [loadingMeta, setLoadingMeta] = useState(false);

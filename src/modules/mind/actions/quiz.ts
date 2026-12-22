@@ -329,11 +329,17 @@ const AnswerSchema = z.discriminatedUnion("type", [
 const SubmitSchema = z.object({
   quizId: z.string().uuid(),
   answers: z.array(AnswerSchema).min(1),
+  /** Active seconds spent on the quiz. */
+  seconds: z.number().int().min(0).max(86_400).optional(),
 });
 
 /** Grade a completed attempt (mc auto-graded by correctIndex, open self-graded
  *  by the taker) and save it to history. */
-export async function submitQuizAttemptAction(input: { quizId: string; answers: QuizAnswer[] }) {
+export async function submitQuizAttemptAction(input: {
+  quizId: string;
+  answers: QuizAnswer[];
+  seconds?: number;
+}) {
   const parsed = SubmitSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "Invalid answers" };
   const { user } = await requireUser();
@@ -364,9 +370,9 @@ export async function submitQuizAttemptAction(input: { quizId: string; answers: 
         answers: parsed.data.answers,
         score,
         total,
+        durationSeconds: parsed.data.seconds ?? null,
       })
       .returning({ id: quizAttempts.id });
-
 
     revalidatePath("/study");
     return { ok: true as const, attemptId: row.id, score, total };

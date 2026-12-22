@@ -4,7 +4,7 @@
 
 const KEY = "review.pendingGrades.v1";
 
-export type PendingGrade = { id: string; quality: number; at: string };
+export type PendingGrade = { id: string; quality: number; at: string; seconds?: number };
 
 function read(): PendingGrade[] {
   try {
@@ -24,8 +24,8 @@ function write(grades: PendingGrade[]): void {
   }
 }
 
-export function enqueueGrade(id: string, quality: number): void {
-  write([...read(), { id, quality, at: new Date().toISOString() }]);
+export function enqueueGrade(id: string, quality: number, seconds?: number): void {
+  write([...read(), { id, quality, seconds, at: new Date().toISOString() }]);
 }
 
 export function pendingGradeCount(): number {
@@ -39,14 +39,19 @@ export function pendingGradeCount(): number {
  * queue forever. Returns how many synced.
  */
 export async function flushGrades(
-  gradeFn: (g: { id: string; quality: number }) => Promise<{ ok: boolean }>,
+  gradeFn: (g: {
+    id: string;
+    quality: number;
+    seconds?: number;
+    reviewedAt: string;
+  }) => Promise<{ ok: boolean }>,
 ): Promise<number> {
   let queue = read();
   let synced = 0;
   while (queue.length > 0) {
     const g = queue[0];
     try {
-      await gradeFn({ id: g.id, quality: g.quality });
+      await gradeFn({ id: g.id, quality: g.quality, seconds: g.seconds, reviewedAt: g.at });
       synced++;
     } catch {
       break; // network — retry on next flush
