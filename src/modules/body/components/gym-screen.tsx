@@ -8,7 +8,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Screen } from "@/components/screen";
 import type { Workout } from "@/lib/vitals/types";
-import { dayLabel } from "@/modules/body/format";
+import { dayLabel } from "@/lib/days";
 import { summarise, toBlocks } from "@/modules/body/sets";
 
 export function GymScreen({ workouts, more }: { workouts: Workout[]; more: boolean }) {

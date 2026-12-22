@@ -1,0 +1,724 @@
+// Reads and writes for the Money tab. Every function takes the owner's ID,
+// which callers get from the session, and every query filters on it.
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { addDays, daysBetween, monthOf, monthStart } from "@/lib/days";
+import {
+  accountBalances,
+  accounts,
+  brokerConnections,
+  categories,
+  emailIngestLog,
+  holdings,
+  inboundAddresses,
+  investmentFlows,
+  moneySettings,
+  rules,
+  trades,
+  transactions,
+  type AccountKind,
+  type CategoryKind,
+} from "@/modules/money/db/schema";
+import { dailyBalances, type Anchor } from "@/modules/money/lib/balances";
+import { convert, loadRates } from "@/modules/money/lib/fx";
+import { matchRule, tidyMerchant } from "@/modules/money/lib/rules";
+
+/** Something the person can put right, worded for them. */
+export class MoneyError extends Error {}
+
+const STARTERS: [string, CategoryKind][] = [
+  ["Food & drink", "expense"],
+  ["Groceries", "expense"],
+  ["Transport", "expense"],
+  ["Shopping", "expense"],
+  ["Bills", "expense"],
+  ["Home", "expense"],
+  ["Health", "expense"],
+  ["Fun", "expense"],
+  ["Travel", "expense"],
+  ["Gifts & family", "expense"],
+  ["Salary", "income"],
+  ["Other income", "income"],
+  ["Transfer", "transfer"],
+];
+
+// ---------------------------------------------------------------- settings
+
+export async function getSettings(userId: string) {
+  const [row] = await db.select().from(moneySettings).where(eq(moneySettings.userId, userId));
+  return row ?? { userId, currency: "SGD", skipped: [] as string[] };
+}
+
+export async function saveSettings(userId: string, change: { currency?: string; skipped?: string[] }) {
+  await db
+    .insert(moneySettings)
+    .values({ userId, ...change })
+    .onConflictDoUpdate({ target: moneySettings.userId, set: change });
+}
+
+// ---------------------------------------------------------------- accounts
+
+export type Account = {
+  id: string;
+  name: string;
+  kind: AccountKind;
+  currency: string;
+  last4: string[];
+  fromBroker: boolean;
+  closed: boolean;
+};
+
+export async function listAccounts(userId: string): Promise<Account[]> {
+  const rows = await db
+    .select()
+    .from(accounts)
+    .where(eq(accounts.userId, userId))
+    .orderBy(asc(accounts.closed), asc(accounts.createdAt));
+  return rows.map((a) => ({
+    id: a.id,
+    name: a.name,
+    kind: a.kind,
+    currency: a.currency,
+    last4: a.last4,
+    fromBroker: a.brokerAccountId !== null,
+    closed: a.closed,
+  }));
+}
+
+export type AccountInput = { name: string; kind: AccountKind; currency: string; last4: string[] };
+
+/** A first account also gives its owner the starter categories. */
+export async function createAccount(userId: string, input: AccountInput, balance: number, today: string) {
+  return db.transaction(async (tx) => {
+    const [account] = await tx.insert(accounts).values({ userId, ...input }).returning({ id: accounts.id });
+    await tx.insert(accountBalances).values({ userId, accountId: account.id, day: today, balance });
+    const [any] = await tx
+      .select({ id: categories.id })
+      .from(categories)
+      .where(eq(categories.userId, userId))
+      .limit(1);
+    if (!any) {
+      await tx
+        .insert(categories)
+        .values(STARTERS.map(([name, kind]) => ({ userId, name, kind })))
+        .onConflictDoNothing();
+    }
+    return account.id;
+  });
+}
+
+const myAccount = (userId: string, id: string) => and(eq(accounts.userId, userId), eq(accounts.id, id));
+
+export async function updateAccount(
+  userId: string,
+  id: string,
+  change: { name?: string; last4?: string[]; closed?: boolean },
+) {
+  const done = await db.update(accounts).set(change).where(myAccount(userId, id)).returning({ id: accounts.id });
+  if (!done.length) throw new MoneyError("That account no longer exists.");
+}
+
+export async function deleteAccount(userId: string, id: string) {
+  await db.delete(accounts).where(myAccount(userId, id));
+}
+
+/** "It actually holds this much now." Later transactions count on from here. */
+export async function setBalance(userId: string, accountId: string, balance: number, today: string) {
+  const [mine] = await db.select({ broker: accounts.brokerAccountId }).from(accounts).where(myAccount(userId, accountId));
+  if (!mine) throw new MoneyError("That account no longer exists.");
+  if (mine.broker) throw new MoneyError("This balance comes from your broker.");
+  await db
+    .insert(accountBalances)
+    .values({ userId, accountId, day: today, balance })
+    .onConflictDoUpdate({
+      target: [accountBalances.accountId, accountBalances.day],
+      set: { balance, setAt: sql`now()` },
+    });
+}
+
+/** Each account's balance on every day from `from` to `to`. */
+export async function balanceHistory(userId: string, from: string, to: string): Promise<Map<string, Anchor[]>> {
+  const [mine, known, moved] = await Promise.all([
+    db.select({ id: accounts.id }).from(accounts).where(eq(accounts.userId, userId)),
+    // What moved after a balance was set, on that same day, comes on top of it.
+    db
+      .select({
+        accountId: accountBalances.accountId,
+        day: accountBalances.day,
+        // Names spelled out: Drizzle leaves the table off, and t has the same ones.
+        balance: sql<number>`(account_balances.balance + coalesce((
+          select sum(t.amount) from transactions t
+          where t.account_id = account_balances.account_id and t.day = account_balances.day
+            and t.created_at > account_balances.set_at), 0))::float8`,
+      })
+      .from(accountBalances)
+      .where(eq(accountBalances.userId, userId)),
+    db
+      .select({
+        accountId: transactions.accountId,
+        day: transactions.day,
+        amount: sql<number>`sum(${transactions.amount})::float8`,
+      })
+      .from(transactions)
+      .where(eq(transactions.userId, userId))
+      .groupBy(transactions.accountId, transactions.day),
+  ]);
+  return new Map(
+    mine.map(({ id }) => {
+      const own = (r: { accountId: string }) => r.accountId === id;
+      return [id, dailyBalances(known.filter(own), moved.filter(own), from, to)];
+    }),
+  );
+}
+
+export async function accountBalance(userId: string, accountId: string, today: string): Promise<number> {
+  return (await balanceHistory(userId, today, today)).get(accountId)?.at(-1)?.balance ?? 0;
+}
+
+// -------------------------------------------------------------- categories
+
+export type Category = { id: string; name: string; kind: CategoryKind; monthlyLimit: number | null };
+
+export async function listCategories(userId: string): Promise<Category[]> {
+  return db
+    .select({
+      id: categories.id,
+      name: categories.name,
+      kind: categories.kind,
+      monthlyLimit: categories.monthlyLimit,
+    })
+    .from(categories)
+    .where(eq(categories.userId, userId))
+    .orderBy(asc(categories.kind), asc(categories.name));
+}
+
+export async function saveCategory(
+  userId: string,
+  id: string | null,
+  input: { name: string; kind: CategoryKind; monthlyLimit: number | null },
+) {
+  const [taken] = await db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(and(eq(categories.userId, userId), sql`lower(${categories.name}) = lower(${input.name})`));
+  if (taken && taken.id !== id) throw new MoneyError(`You already have a category called ${input.name}.`);
+  if (!id) await db.insert(categories).values({ userId, ...input });
+  else {
+    await db
+      .update(categories)
+      .set(input)
+      .where(and(eq(categories.userId, userId), eq(categories.id, id)));
+  }
+}
+
+/** Its transactions stay, without a category; its rules go. */
+export async function deleteCategory(userId: string, id: string) {
+  await db.delete(categories).where(and(eq(categories.userId, userId), eq(categories.id, id)));
+}
+
+// ------------------------------------------------------------------- rules
+
+export type RuleRow = { id: string; contains: string; merchant: string | null; categoryId: string | null };
+
+export async function listRules(userId: string): Promise<RuleRow[]> {
+  return db
+    .select({ id: rules.id, contains: rules.contains, merchant: rules.merchant, categoryId: rules.categoryId })
+    .from(rules)
+    .where(eq(rules.userId, userId))
+    .orderBy(asc(rules.contains));
+}
+
+/** Adds the rule, or replaces the one for the same text, and files what waits. */
+export async function saveRule(
+  userId: string,
+  input: { contains: string; merchant: string | null; categoryId: string | null },
+) {
+  await assertCategory(userId, input.categoryId);
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(rules)
+      .where(and(eq(rules.userId, userId), sql`lower(${rules.contains}) = lower(${input.contains})`));
+    await tx.insert(rules).values({ userId, ...input });
+    if (!input.categoryId) return;
+    await tx
+      .update(transactions)
+      .set({
+        categoryId: input.categoryId,
+        needsReview: false,
+        ...(input.merchant ? { merchant: input.merchant } : {}),
+      })
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.needsReview, true),
+          isNull(transactions.categoryId),
+          // An estimated amount still wants a look, whatever the category.
+          isNull(transactions.originalAmount),
+          sql`position(lower(${input.contains}) in lower(${transactions.description})) > 0`,
+        ),
+      );
+  });
+}
+
+export async function deleteRule(userId: string, id: string) {
+  await db.delete(rules).where(and(eq(rules.userId, userId), eq(rules.id, id)));
+}
+
+/** The name and category for a bank's text: a rule, else what was chosen last time. */
+export async function classify(userId: string, description: string) {
+  const rule = matchRule(description, await listRules(userId));
+  const merchant = rule?.merchant ?? tidyMerchant(description);
+  if (rule?.categoryId) return { merchant, categoryId: rule.categoryId };
+  const [last] = await db
+    .select({ categoryId: transactions.categoryId })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        eq(transactions.needsReview, false),
+        sql`${transactions.categoryId} is not null`,
+        sql`lower(${transactions.merchant}) = lower(${merchant})`,
+      ),
+    )
+    .orderBy(desc(transactions.day), desc(transactions.createdAt))
+    .limit(1);
+  return { merchant, categoryId: last?.categoryId ?? null };
+}
+
+// ------------------------------------------------------------ transactions
+
+export type Transaction = {
+  id: string;
+  accountId: string;
+  day: string;
+  amount: number;
+  currency: string;
+  originalAmount: number | null;
+  originalCurrency: string | null;
+  description: string;
+  merchant: string;
+  categoryId: string | null;
+  note: string | null;
+  needsReview: boolean;
+  source: "manual" | "email";
+};
+
+const transactionColumns = {
+  id: transactions.id,
+  accountId: transactions.accountId,
+  day: transactions.day,
+  amount: transactions.amount,
+  currency: accounts.currency,
+  originalAmount: transactions.originalAmount,
+  originalCurrency: transactions.originalCurrency,
+  description: transactions.description,
+  merchant: transactions.merchant,
+  categoryId: transactions.categoryId,
+  note: transactions.note,
+  needsReview: transactions.needsReview,
+  source: transactions.source,
+};
+
+export type TransactionFilter = {
+  search?: string;
+  accountId?: string;
+  /** A category's ID, or "none". */
+  categoryId?: string;
+  month?: string;
+  review?: boolean;
+};
+
+const PAGE = 100;
+
+export async function listTransactions(userId: string, filter: TransactionFilter, page = 0) {
+  const like = filter.search && `%${filter.search.replace(/[\\%_]/g, "\\$&")}%`;
+  const rows = await db
+    .select(transactionColumns)
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        filter.review ? eq(transactions.needsReview, true) : undefined,
+        filter.accountId ? eq(transactions.accountId, filter.accountId) : undefined,
+        filter.categoryId === "none"
+          ? isNull(transactions.categoryId)
+          : filter.categoryId
+            ? eq(transactions.categoryId, filter.categoryId)
+            : undefined,
+        filter.month
+          ? and(
+              gte(transactions.day, `${filter.month}-01`),
+              lt(transactions.day, monthStart(`${filter.month}-01`, 1)),
+            )
+          : undefined,
+        like
+          ? or(
+              ilike(transactions.merchant, like),
+              ilike(transactions.description, like),
+              ilike(transactions.note, like),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(desc(transactions.day), desc(transactions.createdAt))
+    .limit(PAGE + 1)
+    .offset(page * PAGE);
+  return { transactions: rows.slice(0, PAGE) as Transaction[], more: rows.length > PAGE };
+}
+
+export async function findTransaction(userId: string, id: string): Promise<Transaction | null> {
+  const [row] = await db
+    .select(transactionColumns)
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(and(eq(transactions.userId, userId), eq(transactions.id, id)));
+  return row ?? null;
+}
+
+export type TransactionInput = {
+  accountId: string;
+  day: string;
+  amount: number;
+  merchant: string;
+  categoryId: string | null;
+  note: string | null;
+};
+
+async function assertCategory(userId: string, id: string | null) {
+  if (!id) return;
+  const [mine] = await db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(and(eq(categories.userId, userId), eq(categories.id, id)));
+  if (!mine) throw new MoneyError("That category no longer exists.");
+}
+
+async function assertAccount(userId: string, id: string) {
+  const [mine] = await db.select().from(accounts).where(myAccount(userId, id));
+  if (!mine) throw new MoneyError("That account no longer exists.");
+  if (mine.brokerAccountId) throw new MoneyError("This account is kept by your broker's reports.");
+  return mine;
+}
+
+export async function addTransaction(userId: string, input: TransactionInput) {
+  await Promise.all([assertAccount(userId, input.accountId), assertCategory(userId, input.categoryId)]);
+  await db
+    .insert(transactions)
+    .values({ userId, ...input, description: input.merchant, source: "manual" });
+}
+
+/** Saving is also what reviews it. */
+export async function updateTransaction(userId: string, id: string, input: TransactionInput) {
+  await Promise.all([assertAccount(userId, input.accountId), assertCategory(userId, input.categoryId)]);
+  const done = await db
+    .update(transactions)
+    .set({ ...input, needsReview: false })
+    .where(and(eq(transactions.userId, userId), eq(transactions.id, id)))
+    .returning({ description: transactions.description });
+  if (!done.length) throw new MoneyError("That transaction no longer exists.");
+  return done[0];
+}
+
+export async function deleteTransaction(userId: string, id: string) {
+  await db.delete(transactions).where(and(eq(transactions.userId, userId), eq(transactions.id, id)));
+}
+
+// ------------------------------------------------------------------ review
+
+export async function listWaitingEmails(userId: string) {
+  return db
+    .select({
+      id: emailIngestLog.id,
+      sender: emailIngestLog.sender,
+      subject: emailIngestLog.subject,
+      parsed: emailIngestLog.parsed,
+      excerpt: emailIngestLog.excerpt,
+      receivedAt: emailIngestLog.receivedAt,
+    })
+    .from(emailIngestLog)
+    .where(and(eq(emailIngestLog.userId, userId), eq(emailIngestLog.status, "waiting")))
+    .orderBy(desc(emailIngestLog.receivedAt))
+    .limit(100);
+}
+export type WaitingEmail = Awaited<ReturnType<typeof listWaitingEmails>>[number];
+
+export async function findWaitingEmail(userId: string, id: string): Promise<WaitingEmail | null> {
+  return (await listWaitingEmails(userId)).find((e) => e.id === id) ?? null;
+}
+
+export async function countToReview(userId: string): Promise<number> {
+  const [[a], [b]] = await Promise.all([
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), eq(transactions.needsReview, true))),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(emailIngestLog)
+      .where(and(eq(emailIngestLog.userId, userId), eq(emailIngestLog.status, "waiting"))),
+  ]);
+  return a.n + b.n;
+}
+
+export async function dismissEmail(userId: string, id: string) {
+  await db
+    .update(emailIngestLog)
+    .set({ status: "dismissed", excerpt: null, parsed: null })
+    .where(and(eq(emailIngestLog.userId, userId), eq(emailIngestLog.id, id)));
+}
+
+/** Books a waiting email as the person read it, and learns the card's ending. */
+export async function bookEmail(userId: string, id: string, input: TransactionInput) {
+  const account = await assertAccount(userId, input.accountId);
+  await assertCategory(userId, input.categoryId);
+  await db.transaction(async (tx) => {
+    const [email] = await tx
+      .update(emailIngestLog)
+      .set({ status: "booked", excerpt: null })
+      .where(
+        and(eq(emailIngestLog.userId, userId), eq(emailIngestLog.id, id), eq(emailIngestLog.status, "waiting")),
+      )
+      .returning();
+    if (!email) throw new MoneyError("That email was already dealt with.");
+    await tx.insert(transactions).values({
+      userId,
+      ...input,
+      description: email.parsed?.description ?? input.merchant,
+      source: "email",
+      externalId: `email:${email.messageId}`,
+    });
+    const ending = email.parsed?.last4;
+    if (ending && !account.last4.includes(ending)) {
+      await tx.update(accounts).set({ last4: [...account.last4, ending] }).where(myAccount(userId, account.id));
+    }
+  });
+}
+
+// ---------------------------------------------------------------- overview
+
+export type SpendRow = { categoryId: string | null; name: string; spent: number; limit: number | null };
+
+export async function loadOverview(userId: string, today: string, days: number) {
+  const from = addDays(today, -days);
+  const [settings, list, history, rates, cats, review] = await Promise.all([
+    getSettings(userId),
+    listAccounts(userId),
+    balanceHistory(userId, from, today),
+    loadRates(),
+    listCategories(userId),
+    countToReview(userId),
+  ]);
+  const open = list.filter((a) => !a.closed);
+  const unknown = new Set<string>();
+  const inBase = (amount: number, currency: string) => {
+    const value = convert(amount, currency, settings.currency, rates);
+    if (value === null) unknown.add(currency);
+    return value ?? 0;
+  };
+
+  const netWorth = Array.from({ length: daysBetween(from, today) + 1 }, (_, i) => ({
+    date: addDays(from, i),
+    value: list.reduce((sum, a) => sum + inBase(history.get(a.id)?.[i]?.balance ?? 0, a.currency), 0),
+  }));
+  // Before the first account there was nothing to know; don't draw zeros.
+  const known = await firstKnownDay(userId);
+  const { months, spending } = await cashFlow(userId, today, inBase, cats);
+
+  return {
+    currency: settings.currency,
+    netWorth: netWorth.filter((p) => known !== null && p.date >= known),
+    accounts: open.map((a) => ({ ...a, balance: history.get(a.id)?.at(-1)?.balance ?? 0 })),
+    months,
+    spending,
+    review,
+    unknownCurrencies: [...unknown],
+  };
+}
+export type Overview = Awaited<ReturnType<typeof loadOverview>>;
+
+async function firstKnownDay(userId: string): Promise<string | null> {
+  const [row] = await db.execute<{ day: string | null }>(sql`
+    select least(
+      (select min(day) from account_balances where user_id = ${userId}),
+      (select min(day) from transactions where user_id = ${userId}))::text as day`);
+  return row?.day ?? null;
+}
+
+/** Six months of money in and out, and this month's spending by category. */
+async function cashFlow(
+  userId: string,
+  today: string,
+  inBase: (amount: number, currency: string) => number,
+  cats: Category[],
+) {
+  const rows = await db
+    .select({
+      month: sql<string>`to_char(${transactions.day}, 'YYYY-MM')`,
+      currency: accounts.currency,
+      categoryId: transactions.categoryId,
+      into: sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} > 0), 0)::float8`,
+      out: sql<number>`coalesce(-sum(${transactions.amount}) filter (where ${transactions.amount} < 0), 0)::float8`,
+    })
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        gte(transactions.day, monthStart(today, -5)),
+        lte(transactions.day, today),
+      ),
+    )
+    .groupBy(sql`1`, accounts.currency, transactions.categoryId);
+
+  const byId = new Map(cats.map((c) => [c.id, c]));
+  const months = Array.from({ length: 6 }, (_, i) => ({
+    month: monthOf(monthStart(today, i - 5)),
+    into: 0,
+    out: 0,
+  }));
+  const spent = new Map<string | null, number>();
+  for (const r of rows) {
+    const kind = r.categoryId ? byId.get(r.categoryId)?.kind : undefined;
+    if (kind === "transfer") continue;
+    const month = months.find((m) => m.month === r.month);
+    if (!month) continue;
+    const [into, out] = [inBase(r.into, r.currency), inBase(r.out, r.currency)];
+    // A refund lowers spending rather than counting as income, and the reverse.
+    if (kind === "expense") month.out += out - into;
+    else if (kind === "income") month.into += into - out;
+    else {
+      month.into += into;
+      month.out += out;
+    }
+    if (r.month === monthOf(today) && kind !== "income") {
+      const net = kind === "expense" ? out - into : out;
+      spent.set(r.categoryId, (spent.get(r.categoryId) ?? 0) + net);
+    }
+  }
+  const spending: SpendRow[] = [
+    ...cats
+      .filter((c) => c.kind === "expense" && (c.monthlyLimit !== null || (spent.get(c.id) ?? 0) > 0))
+      .map((c) => ({ categoryId: c.id, name: c.name, spent: Math.max(0, spent.get(c.id) ?? 0), limit: c.monthlyLimit })),
+    ...((spent.get(null) ?? 0) > 0
+      ? [{ categoryId: null, name: "No category yet", spent: spent.get(null)!, limit: null }]
+      : []),
+  ].sort((a, b) => b.spent - a.spent);
+  return { months, spending };
+}
+
+// ------------------------------------------------------------- investments
+
+export async function getBroker(userId: string) {
+  const [row] = await db
+    .select({
+      queryId: brokerConnections.queryId,
+      expiresOn: brokerConnections.expiresOn,
+      lastSyncAt: brokerConnections.lastSyncAt,
+      lastError: brokerConnections.lastError,
+    })
+    .from(brokerConnections)
+    .where(eq(brokerConnections.userId, userId));
+  return row ?? null;
+}
+export type Broker = NonNullable<Awaited<ReturnType<typeof getBroker>>>;
+
+/** Stops the daily sync and forgets the token. What was synced stays. */
+export async function disconnectBroker(userId: string) {
+  await db.delete(brokerConnections).where(eq(brokerConnections.userId, userId));
+}
+
+export async function loadInvestments(userId: string, today: string, days: number) {
+  const from = addDays(today, -days);
+  const [settings, list, history, rates, held, recent, flows, broker] = await Promise.all([
+    getSettings(userId),
+    listAccounts(userId),
+    balanceHistory(userId, from, today),
+    loadRates(),
+    db.select().from(holdings).where(eq(holdings.userId, userId)),
+    db.select().from(trades).where(eq(trades.userId, userId)).orderBy(desc(trades.day)).limit(20),
+    db
+      .select()
+      .from(investmentFlows)
+      .where(and(eq(investmentFlows.userId, userId), gte(investmentFlows.day, from))),
+    getBroker(userId),
+  ]);
+  const mine = list.filter((a) => a.kind === "investment");
+  const ids = mine.map((a) => a.id);
+  const currencyOf = new Map(mine.map((a) => [a.id, a.currency]));
+  const base = (amount: number, accountId: string) =>
+    convert(amount, currencyOf.get(accountId) ?? settings.currency, settings.currency, rates) ?? 0;
+
+  const first = await firstBalanceDay(userId, ids);
+  const start = first && first > from ? first : from;
+  const values = Array.from({ length: daysBetween(start, today) + 1 }, (_, i) => {
+    const day = addDays(start, i);
+    return {
+      date: day,
+      value: ids.reduce(
+        (sum, id) => sum + base(history.get(id)?.[daysBetween(from, day)]?.balance ?? 0, id),
+        0,
+      ),
+    };
+  });
+  const value = values.at(-1)?.value ?? 0;
+  // The first value already includes that day's deposits.
+  const added = flows
+    .filter((f) => f.kind === "deposit" && f.day > start)
+    .reduce((sum, f) => sum + base(f.amount, f.accountId), 0);
+  const dividends = flows
+    .filter((f) => f.kind === "dividend")
+    .reduce((sum, f) => sum + base(f.amount, f.accountId), 0);
+
+  return {
+    currency: settings.currency,
+    connected: broker !== null,
+    broker,
+    value,
+    added,
+    gain: value - (values[0]?.value ?? 0) - added,
+    dividends,
+    history: first ? values : [],
+    holdings: held
+      .map((h) => ({
+        id: `${h.accountId}:${h.externalId}`,
+        symbol: h.symbol,
+        name: h.name,
+        currency: h.currency,
+        quantity: h.quantity,
+        price: h.price,
+        value: base(h.value * h.fxToAccount, h.accountId),
+        gain: h.cost === null ? null : base((h.value - h.cost) * h.fxToAccount, h.accountId),
+        gainShare: h.cost ? (h.value - h.cost) / Math.abs(h.cost) : null,
+        day: h.day,
+      }))
+      .sort((a, b) => b.value - a.value),
+    trades: recent.map((t) => ({
+      id: `${t.accountId}:${t.externalId}`,
+      day: t.day,
+      symbol: t.symbol,
+      side: t.side,
+      quantity: t.quantity,
+      price: t.price,
+      currency: t.currency,
+    })),
+  };
+}
+export type Investments = Awaited<ReturnType<typeof loadInvestments>>;
+
+async function firstBalanceDay(userId: string, ids: string[]): Promise<string | null> {
+  if (!ids.length) return null;
+  const [row] = await db
+    .select({ day: sql<string | null>`min(${accountBalances.day})::text` })
+    .from(accountBalances)
+    .where(and(eq(accountBalances.userId, userId), inArray(accountBalances.accountId, ids)));
+  return row?.day ?? null;
+}
+
+// ------------------------------------------------------------- setup state
+
+export async function getAlerts(userId: string) {
+  const [row] = await db.select().from(inboundAddresses).where(eq(inboundAddresses.userId, userId));
+  return row ?? null;
+}
+

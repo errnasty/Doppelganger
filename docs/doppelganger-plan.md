@@ -193,7 +193,7 @@ A stat whose coverage is under a set threshold shows as "calibrating".
 | Gym logger | The user opens the logger (and the nightly sync) | The app calls Vitals `POST /sync/today`, rate-limited to once per user per 10 minutes; Vitals fetches today's strength activities and their exercise sets as a draft workout; the user corrects weights and saves | Sets keyed by activity ID and set number; a manual workout in the same time window is attached, not duplicated |
 | Skill detection | The check-in opens, and nightly | Sum each skill's sources for the day: Garmin moving time from Vitals `GET /activities?date=`, and Mind's flashcard review, reading and quiz time per tag | Recomputed per user, skill and day; rows the user corrected are left alone |
 | Bank emails | Email-to-webhook service posts to `/api/inbound/email` with a shared secret | Recipient address identifies the user; the sender picks the bank parser; rules set category and merchant; low-confidence results wait for review | Email message ID as `external_id` |
-| IBKR | GitHub Actions calls `/api/cron/ibkr` daily | Request the Flex report with the user's token and query ID, collect the XML, update holdings, trades, dividends and cash | Trades keyed by IBKR's trade ID; holdings replaced per day |
+| IBKR | GitHub Actions calls `/api/cron/money` daily | Request the Flex report with the user's token and query ID, collect the XML, update holdings, trades, dividends and cash | Trades keyed by IBKR's trade ID; holdings replaced per day |
 | Check-in reminder | GitHub Actions calls `/api/cron/checkin` every 15 minutes | Send a web push to users whose chosen time falls in the window and who haven't confirmed today | One reminder per user per day |
 | Nightly snapshot | GitHub Actions calls `/api/cron/snapshot` | Read Vitals `/stats` and Mind's Knowledge function, write one row per user, record level-ups | Keyed on user and date |
 
@@ -227,34 +227,34 @@ Six phases, done strictly in order, each ending in a check you can see working. 
 
 ### Phase 2: Complete the Garmin data
 
-- [ ] Upgrade `garminconnect` from 0.3.11 to the current release, and re-run Vitals' Garmin tests.
-- [ ] Add a `vitals coverage` command: for each data type, which days exist and which are missing. Spot-check a week against the Garmin Connect app.
-- [ ] Backfill history for the eight day-only types (readiness, training status, detailed sleep, stress, SpO2, respiration, Body Battery events, daily summary). Use `get_training_readiness_range` where a range call now exists, and spread the rest over several nights within the rate governor.
-- [ ] Add a nightly repair pass that re-fetches any missing day in the last 30 days.
-- [ ] Add the missing types the stats need: strength exercise sets, one-rep-max history, personal records, lactate threshold, and heart-rate zones per activity.
+- [x] Upgrade `garminconnect` from 0.3.11 to the current release, and re-run Vitals' Garmin tests.
+- [x] Add a `vitals coverage` command: for each data type, which days exist and which are missing. Spot-check a week against the Garmin Connect app.
+- [x] Backfill history for the eight day-only types (readiness, training status, detailed sleep, stress, SpO2, respiration, Body Battery events, daily summary). Use `get_training_readiness_range` where a range call now exists, and spread the rest over several nights within the rate governor.
+- [x] Add a nightly repair pass that re-fetches any missing day in the last 30 days.
+- [x] Add the missing types the stats need: strength exercise sets, one-rep-max history, personal records, lactate threshold, and heart-rate zones per activity.
 - [ ] Optional, later: FIT file download for per-second data (Vitals' unfinished phase 3b).
 
 **Done when:** the coverage report shows no unexplained gaps for two weeks, and spot checks match Garmin Connect.
 
 ### Phase 3: Body
 
-- [ ] Multi-user sync: loop over connected users, give each a rate budget, and space the syncs apart.
-- [ ] The gym logger: draft workouts from Garmin's exercise sets, quick weight fixes, manual workouts too.
-- [ ] Strength (estimated one-rep maxes relative to bodyweight, plus a rolling volume load) and Stamina (VO2max trend, 42-day fitness, race prediction against the user's goal), both with coverage, plus `GET /stats`.
-- [ ] `POST /sync/today` (on-demand pull for the gym logger) and `GET /activities?date=` (for skill detection).
-- [ ] Body's first-open setup: connect Garmin, race goal, bodyweight.
-- [ ] Body screens in Astryx: Today, Gym log, Trends. Retire the Vitals frontend.
+- [x] Multi-user sync: loop over connected users, give each a rate budget, and space the syncs apart.
+- [x] The gym logger: draft workouts from Garmin's exercise sets, quick weight fixes, manual workouts too.
+- [x] Strength (estimated one-rep maxes relative to bodyweight, plus a rolling volume load) and Stamina (VO2max trend, 42-day fitness, race prediction against the user's goal), both with coverage, plus `GET /stats`.
+- [x] `POST /sync/today` (on-demand pull for the gym logger) and `GET /activities?date=` (for skill detection).
+- [x] Body's first-open setup: connect Garmin, race goal, bodyweight.
+- [x] Body screens in Astryx: Today, Gym log, Trends. Retire the Vitals frontend.
 
 **Done when:** your Strength and Stamina look right for two weeks, and a test proves one user can't read another's body data.
 
 ### Phase 4: Money
 
-- [ ] Study Sure's dashboard, transactions, rules, budgets and investments screens, and its account and transaction model. Write down what to borrow; copy no code.
-- [ ] Build the Money tables: accounts, balances, transactions, categories, merchants, rules, budgets, holdings, trades.
-- [ ] Overview (net worth, cash flow, spending by category, budgets), Transactions (review queue, rules edited in place) and Investments, in Astryx.
-- [ ] Bank email ingestion: the forwarding address, a parser registry starting with DBS/POSB, rules applied on arrival.
-- [ ] IBKR: token and query ID stored encrypted, a daily Flex sync, and an expiry warning two weeks ahead.
-- [ ] Money's first-open setup (accounts, forwarding, IBKR), and the review queue as a weekly pass with a nudge past 20 items.
+- [x] Study Sure's dashboard, transactions, rules, budgets and investments screens, and its account and transaction model. Write down what to borrow; copy no code.
+- [x] Build the Money tables: accounts, balances, transactions, categories, merchants, rules, budgets, holdings, trades.
+- [x] Overview (net worth, cash flow, spending by category, budgets), Transactions (review queue, rules edited in place) and Investments, in Astryx.
+- [x] Bank email ingestion: the forwarding address, a parser registry starting with DBS/POSB, rules applied on arrival.
+- [x] IBKR: token and query ID stored encrypted, a daily Flex sync, and an expiry warning two weeks ahead.
+- [x] Money's first-open setup (accounts, forwarding, IBKR), and the review queue as a weekly pass with a nudge past 20 items.
 - [ ] Retire Aureus once a month of your data is in Money.
 
 **Done when:** a month of your money is tracked with no manual entry beyond clearing the review queue.

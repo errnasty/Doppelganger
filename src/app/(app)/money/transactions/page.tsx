@@ -1,0 +1,48 @@
+import { requireUser } from "@/lib/auth";
+import { monthOf, monthStart } from "@/lib/days";
+import { todayFor } from "@/lib/profile/timezone";
+import {
+  countToReview,
+  listAccounts,
+  listCategories,
+  listTransactions,
+  listWaitingEmails,
+  TransactionsScreen,
+} from "@/modules/money";
+import { month, text, uuid, type Query } from "../params";
+
+export default async function TransactionsPage({ searchParams }: { searchParams: Query }) {
+  const { user } = await requireUser();
+  const q = await searchParams;
+  const review = q.review === "1";
+  const filter = review
+    ? { review }
+    : {
+        search: text(q.q)?.slice(0, 100),
+        accountId: uuid(q.account),
+        categoryId: q.category === "none" ? "none" : uuid(q.category),
+        month: month(q.month),
+      };
+  const page = Math.min(1000, Math.max(0, Math.trunc(Number(text(q.page)) || 0)));
+  const [{ transactions, more }, waiting, toReview, accounts, categories, today] = await Promise.all([
+    listTransactions(user.id, filter, page),
+    review ? listWaitingEmails(user.id) : [],
+    countToReview(user.id),
+    listAccounts(user.id),
+    listCategories(user.id),
+    todayFor(user.id),
+  ]);
+  return (
+    <TransactionsScreen
+      transactions={transactions}
+      waiting={waiting}
+      toReview={toReview}
+      more={more}
+      page={page}
+      filter={filter}
+      accounts={accounts}
+      categories={categories}
+      months={Array.from({ length: 24 }, (_, i) => monthOf(monthStart(today, -i)))}
+    />
+  );
+}

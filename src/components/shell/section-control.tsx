@@ -34,7 +34,7 @@ export function SectionControl({ tab, active }: { tab: Tab; active: string | und
       }}
     >
       {sections.map((s) => (
-        <SegmentedControlItem key={s.id} value={s.id} label={s.label} />
+        <SegmentedControlItem key={s.id} value={s.id} label={s.short ?? s.label} />
       ))}
     </SegmentedControl>
   );

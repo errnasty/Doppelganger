@@ -9,7 +9,7 @@ describe("navigation", () => {
   });
 
   it("leaves out the tabs a server hides", () => {
-    expect(visibleTabs(["body", "money"]).map((t) => t.id)).toEqual(["home", "mind"]);
+    expect(visibleTabs(["body"]).map((t) => t.id)).toEqual(["home", "mind", "money"]);
     expect(visibleTabs([])).toHaveLength(4);
   });
 

@@ -19,3 +19,6 @@ export const CARD = {
 /** Due like CARD, but no test reviews it, so something is always due. */
 export const SPARE_CARD = { question: "What is a neap tide?", answer: "The smallest tide." };
 export const ANSWER = "Spring tides happen when the sun and moon **line up** [1].";
+
+export const INBOUND_EMAIL_SECRET = "e2e-inbound-secret";
+export const FORWARD_TOKEN = "e2etoken";

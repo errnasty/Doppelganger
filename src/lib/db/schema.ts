@@ -16,6 +16,7 @@ export const profiles = pgTable("profiles", {
   id: uuid("id").primaryKey().notNull(),
   email: text("email"),
   displayName: text("display_name"),
+  timezone: text("timezone").default("Asia/Singapore").notNull(),
   systemPrompt: text("system_prompt"),
   llmConfig: jsonb("llm_config").$type<{
     provider?: "anthropic" | "openai" | "ollama";

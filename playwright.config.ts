@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { MOCK_PORT, USER } from "./e2e/fixtures.mjs";
+import { INBOUND_EMAIL_SECRET, MOCK_PORT, USER } from "./e2e/fixtures.mjs";
 
 /**
  * E2E smoke suite (e2e/). Runs against a production build:
@@ -58,7 +58,9 @@ export default defineConfig({
         EMBEDDINGS_PROVIDER: "voyage",
         VOYAGE_API_KEY: "e2e",
         VITALS_API_URL: `http://localhost:${MOCK_PORT}/vitals`,
-        SHOW_UNFINISHED_TABS: "true",
+        APP_ENCRYPTION_KEY: "e2e-only-key-e2e-only-key-e2e-only-key",
+        INBOUND_EMAIL_ADDRESS: "hook@example.com",
+        INBOUND_EMAIL_SECRET,
       },
     },
   ],

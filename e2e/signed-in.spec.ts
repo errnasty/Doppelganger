@@ -36,10 +36,11 @@ const test = base.extend<object, { session: string }>({
 
 test.skip(!DB, "set E2E_DATABASE_URL to run the signed-in tests");
 
-const sql = DB ? postgres(DB, { max: 2, connection: { search_path: "app,public" } }) : null!;
-test.afterAll(async () => {
-  await sql?.end();
-});
+// Not closed after the tests: a worker can come back to this file, so ending it
+// would break the next one. Idle connections close themselves.
+const sql = DB
+  ? postgres(DB, { max: 2, idle_timeout: 5, connection: { search_path: "app,public" } })
+  : null!;
 
 /** Page errors and console errors, minus failed loads of outside images. */
 function watchErrors(page: Page): string[] {
@@ -77,7 +78,7 @@ base.describe("sign-in", () => {
 
 test("every tab and screen opens without errors", async ({ page }) => {
   const errors = watchErrors(page);
-  for (const path of ["/home", "/body", "/body/gym", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/settings"]) {
+  for (const path of ["/home", "/body", "/body/gym", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/investments", "/settings"]) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     await expect(page.locator("main"), path).not.toBeEmpty();
@@ -118,7 +119,7 @@ test("a flashcard review is saved with the time it took", async ({ page }) => {
       const [r] = await sql`select rating, duration_seconds as s from flashcard_reviews
                             where card_id = ${CARD.id}`;
       return r && r.rating === 3 && r.s >= 1;
-    })
+    }, { timeout: 15_000 })
     .toBe(true);
   const [card] = await sql`select due_date > now() as later from directory_flashcards where id = ${CARD.id}`;
   expect(card.later).toBe(true);
@@ -189,7 +190,7 @@ test.describe("on a phone", () => {
   });
 
   test("no screen scrolls sideways", async ({ page }) => {
-    for (const path of ["/home", "/body", "/body/gym", "/body/gym/new", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money"]) {
+    for (const path of ["/home", "/body", "/body/gym", "/body/gym/new", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money", "/money/transactions", "/money/budgets", "/money/rules", "/money/alerts", "/money/investments"]) {
       await page.goto(path);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,

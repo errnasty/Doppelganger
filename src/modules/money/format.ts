@@ -1,0 +1,43 @@
+/** "$1,234.50" for Singapore dollars, "US$1,234.50" for American ones. */
+export function money(amount: number, currency: string, whole = false): string {
+  try {
+    return new Intl.NumberFormat("en-SG", {
+      style: "currency",
+      currency,
+      ...(whole ? { maximumFractionDigits: 0 } : {}),
+    })
+      .format(amount)
+      .replace("-", "−");
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`;
+  }
+}
+
+export const signed = (amount: number, currency: string, whole = false) =>
+  `${amount > 0 ? "+" : ""}${money(amount, currency, whole)}`;
+
+export const percent = (share: number) =>
+  `${share > 0 ? "+" : ""}${(share * 100).toFixed(1)}%`.replace("-", "−");
+
+/** "2026-12" → "Dec 2026" */
+export const monthLabel = (month: string) =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+/** Endings typed as "1234, 5678". */
+export const splitEndings = (text: string) => text.split(/[\s,]+/).filter(Boolean);
+
+export const CURRENCIES = ["SGD", "USD", "EUR", "GBP", "MYR", "JPY", "AUD", "HKD", "IDR", "THB", "CNY", "INR", "KRW", "PHP", "CHF", "CAD", "NZD"];
+
+export const KINDS = [
+  { value: "cash", label: "Bank account or cash" },
+  { value: "card", label: "Credit card" },
+  { value: "investment", label: "Investment" },
+  { value: "loan", label: "Loan" },
+];
+
+/** Cards and loans are typed as what is owed, and kept as a negative balance. */
+export const isOwed = (kind: string) => kind === "card" || kind === "loan";

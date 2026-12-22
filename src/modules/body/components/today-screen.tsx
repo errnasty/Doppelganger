@@ -6,7 +6,7 @@ import { Screen } from "@/components/screen";
 import { GarminConnect } from "@/modules/body/components/garmin-connect";
 import { StatCard } from "@/modules/body/components/stat-card";
 import { TimezoneSync } from "@/modules/body/components/timezone-sync";
-import { dayLabel } from "@/modules/body/format";
+import { dayLabel } from "@/lib/days";
 import type { loadToday } from "@/modules/body/queries";
 
 export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToday>> }) {

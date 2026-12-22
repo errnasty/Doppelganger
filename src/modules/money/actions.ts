@@ -1,0 +1,234 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth";
+import { addDays, isDay } from "@/lib/days";
+import { todayFor } from "@/lib/profile/timezone";
+import { canSeal } from "@/lib/secrets";
+import { ensureAddress, forwardingAddress } from "@/modules/money/lib/email/ingest";
+import { saveConnection, syncBroker } from "@/modules/money/lib/ibkr/sync";
+import * as store from "@/modules/money/store";
+
+export type Result<T = null> = { ok: true; data: T } | { ok: false; error: string };
+
+/** Runs `work` as the signed-in user, and refreshes Money when it's done. */
+async function run<T>(work: (userId: string) => Promise<T>): Promise<Result<T>> {
+  const { user } = await requireUser();
+  try {
+    const data = await work(user.id);
+    revalidatePath("/money", "layout");
+    return { ok: true, data };
+  } catch (err) {
+    if (err instanceof store.MoneyError) return { ok: false, error: err.message };
+    if (err instanceof z.ZodError) {
+      return { ok: false, error: err.issues[0]?.message ?? "Check the values and try again." };
+    }
+    console.error("money action failed:", err instanceof Error ? err.message : err);
+    return { ok: false, error: "That didn't save. Try again." };
+  }
+}
+
+const id = z.string().uuid();
+const amount = z.number().finite().min(-1e12).max(1e12).transform((n) => Math.round(n * 100) / 100);
+const currency = z.string().regex(/^[A-Z]{3}$/, "Pick a currency.");
+const last4 = z.array(z.string().regex(/^\d{4}$/, "Card and account endings are 4 digits.")).max(10);
+const name = z.string().trim().min(1, "Give it a name.").max(80);
+const day = z.string().refine(isDay, "Pick a date.");
+
+const accountInput = z.object({
+  name,
+  kind: z.enum(["cash", "card", "investment", "loan"]),
+  currency,
+  last4,
+});
+
+export async function createAccount(input: z.input<typeof accountInput> & { balance: number }) {
+  return run(async (userId) => {
+    const { balance, ...account } = accountInput.extend({ balance: amount }).parse(input);
+    return store.createAccount(userId, account, balance, await todayFor(userId));
+  });
+}
+
+export async function updateAccount(
+  accountId: string,
+  input: { name: string; last4: string[]; closed: boolean; balance: number | null },
+) {
+  return run(async (userId) => {
+    const change = z
+      .object({ name, last4, closed: z.boolean(), balance: amount.nullable() })
+      .parse(input);
+    const { balance, ...rest } = change;
+    await store.updateAccount(userId, id.parse(accountId), rest);
+    if (balance !== null) await store.setBalance(userId, accountId, balance, await todayFor(userId));
+    return null;
+  });
+}
+
+export async function deleteAccount(accountId: string) {
+  return run(async (userId) => {
+    await store.deleteAccount(userId, id.parse(accountId));
+    return null;
+  });
+}
+
+const transactionInput = z.object({
+  accountId: z.string().uuid("Pick an account."),
+  day,
+  amount: amount.refine((n) => n !== 0, "Enter an amount."),
+  merchant: z.string().trim().min(1, "Say who it was with.").max(120),
+  categoryId: id.nullable(),
+  note: z.string().trim().max(500).nullable().transform((n) => n || null),
+});
+export type TransactionForm = z.input<typeof transactionInput>;
+
+/** `from` says what is being saved: nothing yet, a transaction, or a waiting email. */
+export async function saveTransaction(
+  from: { transaction?: string; email?: string },
+  input: TransactionForm,
+  always: boolean,
+) {
+  return run(async (userId) => {
+    const values = transactionInput.parse(input);
+    if (values.day > addDays(await todayFor(userId), 1)) {
+      throw new store.MoneyError("That date hasn't happened yet.");
+    }
+    let bankText: string | null = null;
+    if (from.transaction) {
+      const saved = await store.updateTransaction(userId, id.parse(from.transaction), values);
+      bankText = saved.description;
+    } else if (from.email) await store.bookEmail(userId, id.parse(from.email), values);
+    else await store.addTransaction(userId, values);
+    if (always && bankText && values.categoryId) {
+      await store.saveRule(userId, {
+        contains: ruleText(bankText),
+        merchant: values.merchant,
+        categoryId: values.categoryId,
+      });
+    }
+    return null;
+  });
+}
+
+/** The steady part of a bank's text: "GRAB* A-7QX2 SGP" is always "GRAB*…". */
+function ruleText(description: string): string {
+  const steady = description.split("*")[0].trim();
+  return (steady.length >= 3 ? steady : description).slice(0, 120);
+}
+
+export async function deleteTransaction(transactionId: string) {
+  return run(async (userId) => {
+    await store.deleteTransaction(userId, id.parse(transactionId));
+    return null;
+  });
+}
+
+export async function dismissEmail(emailId: string) {
+  return run(async (userId) => {
+    await store.dismissEmail(userId, id.parse(emailId));
+    return null;
+  });
+}
+
+export async function saveCategory(
+  categoryId: string | null,
+  input: { name: string; kind: "expense" | "income" | "transfer"; monthlyLimit: number | null },
+) {
+  return run(async (userId) => {
+    const values = z
+      .object({
+        name,
+        kind: z.enum(["expense", "income", "transfer"]),
+        monthlyLimit: z.number().positive("A budget has to be more than zero.").max(1e12).nullable(),
+      })
+      .parse(input);
+    await store.saveCategory(userId, id.nullable().parse(categoryId), values);
+    return null;
+  });
+}
+
+export async function deleteCategory(categoryId: string) {
+  return run(async (userId) => {
+    await store.deleteCategory(userId, id.parse(categoryId));
+    return null;
+  });
+}
+
+export async function saveRule(input: { contains: string; merchant: string | null; categoryId: string | null }) {
+  return run(async (userId) => {
+    const values = z
+      .object({
+        contains: z.string().trim().min(2, "Use at least 2 letters to match on.").max(120),
+        merchant: z.string().trim().max(120).nullable().transform((m) => m || null),
+        categoryId: id.nullable(),
+      })
+      .refine((r) => r.merchant || r.categoryId, "Pick a category or a name.")
+      .parse(input);
+    await store.saveRule(userId, values);
+    return null;
+  });
+}
+
+export async function deleteRule(ruleId: string) {
+  return run(async (userId) => {
+    await store.deleteRule(userId, id.parse(ruleId));
+    return null;
+  });
+}
+
+export async function saveCurrency(value: string) {
+  return run(async (userId) => {
+    await store.saveSettings(userId, { currency: currency.parse(value) });
+    return null;
+  });
+}
+
+export async function skipStep(step: "alerts" | "broker") {
+  return run(async (userId) => {
+    const { skipped } = await store.getSettings(userId);
+    await store.saveSettings(userId, { skipped: [...new Set([...skipped, z.enum(["alerts", "broker"]).parse(step)])] });
+    return null;
+  });
+}
+
+/** Turns on alert forwarding: makes this person's address if they have none. */
+export async function startAlerts() {
+  return run(async (userId) => {
+    const row = await ensureAddress(userId);
+    const address = forwardingAddress(row.token);
+    if (!address) throw new store.MoneyError("Email forwarding isn't set up on the server yet.");
+    return address;
+  });
+}
+
+export async function connectBroker(input: { token: string; queryId: string; expiresOn: string }) {
+  return run(async (userId) => {
+    if (!canSeal()) throw new store.MoneyError("The server isn't ready to keep broker tokens yet.");
+    const values = z
+      .object({
+        token: z.string().trim().regex(/^\d{10,40}$/, "The token is a long number."),
+        queryId: z.string().trim().regex(/^\d{3,12}$/, "The query ID is a short number."),
+        expiresOn: day,
+      })
+      .parse(input);
+    await saveConnection(userId, values);
+    const result = await syncBroker(userId);
+    if (!result.ok) throw new store.MoneyError(result.error!);
+    return null;
+  });
+}
+
+export async function syncBrokerNow() {
+  return run(async (userId) => {
+    const result = await syncBroker(userId);
+    if (!result.ok) throw new store.MoneyError(result.error!);
+    return null;
+  });
+}
+
+export async function disconnectBroker() {
+  return run(async (userId) => {
+    await store.disconnectBroker(userId);
+    return null;
+  });
+}

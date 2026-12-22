@@ -3,6 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { hiddenTabs } from "@/lib/flags";
 import { getUserSettings } from "@/lib/settings/store";
 import { getDisplayName } from "@/lib/profile/store";
+import { getTimezone } from "@/lib/profile/timezone";
+import { TimezoneSync } from "@/components/shell/timezone-sync";
 import { Sidebar } from "@/components/shell/sidebar";
 import { AstryxProvider } from "@/components/shell/astryx-provider";
 import { ScreenRow, TabBar, TopBar } from "@/components/shell/mobile-chrome";
@@ -30,9 +32,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let onboardingDone = true;
   let interests: string[] = [];
   let displayName: string | null = null;
-  const [settingsResult, nameResult] = await Promise.allSettled([
+  const [settingsResult, nameResult, timezoneResult] = await Promise.allSettled([
     getUserSettings(user.id),
     getDisplayName(user.id),
+    getTimezone(user.id),
   ]);
   if (settingsResult.status === "fulfilled") {
     lastSeenChangelog = settingsResult.value.lastSeenChangelog ?? null;
@@ -70,6 +73,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Re-applies prefs from the signed-in account's scoped keys (the root
           layout's instance runs before the user is known). */}
       <SettingsEffects userId={user.id} />
+      {timezoneResult.status === "fulfilled" && <TimezoneSync saved={timezoneResult.value} />}
       <RouteProgress />
       <GenerationStatus />
       <BackgroundSort />

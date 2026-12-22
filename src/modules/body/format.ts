@@ -1,12 +1,3 @@
-/** "Mon 22 Dec". Dates arrive as YYYY-MM-DD in the person's own timezone. */
-export function dayLabel(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
-}
 
 /** Today as YYYY-MM-DD where the browser is. */
 export function localToday(now = new Date()): string {

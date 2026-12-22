@@ -49,7 +49,7 @@ export function checkCronAuth(request: Request): NextResponse | null {
   );
 }
 
-function equalsConstantTime(a: string, b: string): boolean {
+export function equalsConstantTime(a: string, b: string): boolean {
   const ab = Buffer.from(a, "utf8");
   const bb = Buffer.from(b, "utf8");
   // timingSafeEqual throws on a length mismatch, so that has to be checked

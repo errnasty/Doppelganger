@@ -92,7 +92,7 @@ export function RaceGoalForm({ settings }: { settings: BodySettings }) {
       >
         <Text weight="semibold">Race goal</Text>
         {error && <Banner status="error" title={error} />}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <Selector label="Distance" options={DISTANCES} value={distance} onChange={setDistance} />
           <TextInput
             label="Goal time"

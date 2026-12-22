@@ -1,7 +1,7 @@
 // Resets the e2e user in the test database: one feed, article, note and due
 // flashcard. Only ever runs against a database on this machine.
 import postgres from "postgres";
-import { ARTICLE, CARD, NOTE, SPARE_CARD, USER } from "./fixtures.mjs";
+import { ARTICLE, CARD, FORWARD_TOKEN, NOTE, SPARE_CARD, USER } from "./fixtures.mjs";
 
 export async function seed(url) {
   const host = new URL(url).hostname;
@@ -33,6 +33,8 @@ export async function seed(url) {
                values (${CARD.id}, ${u}, ${NOTE.id}, ${CARD.question}, ${CARD.answer}, now() - interval '1 day')`;
       await tx`insert into directory_flashcards (user_id, item_id, question, answer, due_date)
                values (${u}, ${NOTE.id}, ${SPARE_CARD.question}, ${SPARE_CARD.answer}, now() - interval '1 hour')`;
+      // Money starts empty; only the forwarding address is known in advance.
+      await tx`insert into inbound_addresses (user_id, token) values (${u}, ${FORWARD_TOKEN})`;
     });
   } finally {
     await sql.end();

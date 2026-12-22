@@ -1,0 +1,180 @@
+// Money's tables (db/migrations/0004_money.sql). No other module imports this.
+import {
+  boolean,
+  date,
+  jsonb,
+  numeric,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type { ParsedAlert } from "@/modules/money/lib/email/parsers";
+
+const money = (name: string) => numeric(name, { precision: 18, scale: 2, mode: "number" });
+const exact = (name: string) => numeric(name, { precision: 24, scale: 8, mode: "number" });
+const when = (name: string) => timestamp(name, { withTimezone: true });
+const id = () => uuid("id").primaryKey().defaultRandom();
+const owner = () => uuid("user_id").notNull();
+const account = () => uuid("account_id").notNull();
+
+export const moneySettings = pgTable("money_settings", {
+  userId: uuid("user_id").primaryKey(),
+  currency: text("currency").default("SGD").notNull(),
+  skipped: text("skipped").array().default([]).notNull(),
+});
+
+export type AccountKind = "cash" | "card" | "investment" | "loan";
+
+export const accounts = pgTable("accounts", {
+  id: id(),
+  userId: owner(),
+  name: text("name").notNull(),
+  kind: text("kind").$type<AccountKind>().notNull(),
+  currency: text("currency").notNull(),
+  last4: text("last4").array().default([]).notNull(),
+  brokerAccountId: text("broker_account_id"),
+  closed: boolean("closed").default(false).notNull(),
+  createdAt: when("created_at").defaultNow().notNull(),
+});
+
+export const accountBalances = pgTable(
+  "account_balances",
+  {
+    userId: owner(),
+    accountId: account(),
+    day: date("day").notNull(),
+    balance: money("balance").notNull(),
+    setAt: when("set_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.day] })],
+);
+
+export type CategoryKind = "expense" | "income" | "transfer";
+
+export const categories = pgTable("categories", {
+  id: id(),
+  userId: owner(),
+  name: text("name").notNull(),
+  kind: text("kind").$type<CategoryKind>().notNull(),
+  monthlyLimit: money("monthly_limit"),
+});
+
+export const transactions = pgTable("transactions", {
+  id: id(),
+  userId: owner(),
+  accountId: account(),
+  day: date("day").notNull(),
+  amount: money("amount").notNull(),
+  originalAmount: money("original_amount"),
+  originalCurrency: text("original_currency"),
+  description: text("description").notNull(),
+  merchant: text("merchant").notNull(),
+  categoryId: uuid("category_id"),
+  note: text("note"),
+  source: text("source").$type<"manual" | "email">().notNull(),
+  externalId: text("external_id"),
+  needsReview: boolean("needs_review").default(false).notNull(),
+  createdAt: when("created_at").defaultNow().notNull(),
+});
+
+export const rules = pgTable("rules", {
+  id: id(),
+  userId: owner(),
+  contains: text("contains").notNull(),
+  merchant: text("merchant"),
+  categoryId: uuid("category_id"),
+  createdAt: when("created_at").defaultNow().notNull(),
+});
+
+export const inboundAddresses = pgTable("inbound_addresses", {
+  userId: uuid("user_id").primaryKey(),
+  token: text("token").notNull(),
+  gmailCode: text("gmail_code"),
+  lastReceivedAt: when("last_received_at"),
+});
+
+export const emailIngestLog = pgTable("email_ingest_log", {
+  id: id(),
+  userId: owner(),
+  messageId: text("message_id").notNull(),
+  sender: text("sender").notNull(),
+  subject: text("subject").notNull(),
+  status: text("status").$type<"booked" | "waiting" | "ignored" | "dismissed">().notNull(),
+  parsed: jsonb("parsed").$type<ParsedAlert>(),
+  excerpt: text("excerpt"),
+  receivedAt: when("received_at").defaultNow().notNull(),
+});
+
+export const brokerConnections = pgTable("broker_connections", {
+  userId: uuid("user_id").primaryKey(),
+  tokenEncrypted: text("token_encrypted").notNull(),
+  queryId: text("query_id").notNull(),
+  expiresOn: date("expires_on").notNull(),
+  lastSyncAt: when("last_sync_at"),
+  lastError: text("last_error"),
+});
+
+export const holdings = pgTable(
+  "holdings",
+  {
+    userId: owner(),
+    accountId: account(),
+    externalId: text("external_id").notNull(),
+    symbol: text("symbol").notNull(),
+    name: text("name").notNull(),
+    currency: text("currency").notNull(),
+    quantity: exact("quantity").notNull(),
+    price: exact("price").notNull(),
+    value: money("value").notNull(),
+    cost: money("cost"),
+    fxToAccount: numeric("fx_to_account", { precision: 24, scale: 10, mode: "number" }).notNull(),
+    day: date("day").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.externalId] })],
+);
+
+export const trades = pgTable(
+  "trades",
+  {
+    userId: owner(),
+    accountId: account(),
+    externalId: text("external_id").notNull(),
+    day: date("day").notNull(),
+    symbol: text("symbol").notNull(),
+    name: text("name").notNull(),
+    side: text("side").$type<"buy" | "sell">().notNull(),
+    quantity: exact("quantity").notNull(),
+    price: exact("price").notNull(),
+    fee: money("fee").default(0).notNull(),
+    currency: text("currency").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.externalId] })],
+);
+
+export type FlowKind = "deposit" | "dividend" | "interest" | "tax" | "fee";
+
+export const investmentFlows = pgTable(
+  "investment_flows",
+  {
+    userId: owner(),
+    accountId: account(),
+    externalId: text("external_id").notNull(),
+    day: date("day").notNull(),
+    kind: text("kind").$type<FlowKind>().notNull(),
+    amount: money("amount").notNull(),
+    description: text("description").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.externalId] })],
+);
+
+export const fxRates = pgTable(
+  "fx_rates",
+  {
+    currency: text("currency").notNull(),
+    day: date("day").notNull(),
+    perEuro: numeric("per_euro", { precision: 24, scale: 10, mode: "number" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.currency, t.day] })],
+);

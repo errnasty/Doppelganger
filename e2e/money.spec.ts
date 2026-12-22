@@ -1,0 +1,103 @@
+import { expect, test, type Page } from "@playwright/test";
+import { FORWARD_TOKEN, INBOUND_EMAIL_SECRET, PASSWORD, USER } from "./fixtures.mjs";
+
+// Money from first open to a filed bank alert, in order: each step needs the last.
+test.describe.configure({ mode: "serial" });
+test.skip(!process.env.E2E_DATABASE_URL, "needs E2E_DATABASE_URL");
+
+let page: Page;
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage();
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(USER.email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL("**/today");
+});
+test.afterAll(() => page.close());
+
+const now = new Date();
+const when = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
+const mail = (id: string, text: string) => ({
+  envelope: { to: `hook+${FORWARD_TOKEN}@example.com`, from: "someone@gmail.com" },
+  headers: {
+    from: "DBS <ibanking.alert@dbs.com>",
+    subject: "Transaction Alerts",
+    message_id: `<${id}@dbs>`,
+    date: now.toUTCString(),
+  },
+  plain: text,
+});
+const post = (data: unknown, secret = INBOUND_EMAIL_SECRET) =>
+  page.request.post("/api/inbound/email", {
+    data,
+    headers: { Authorization: `Basic ${Buffer.from(`money:${secret}`).toString("base64")}` },
+  });
+const paid = (amount: string, card: string) =>
+  `Date & Time: ${when} 00:01 (SGT)\nAmount: SGD${amount}\nFrom: DBS/POSB card ending ${card}\nTo: YA KUN SINGAPORE SGP`;
+const account = () => page.getByRole("link", { name: /DBS card/ });
+
+test("setup asks for accounts first, then offers alerts", async () => {
+  await page.goto("/money");
+  await expect(page.getByRole("heading", { name: "Set up Money" })).toBeVisible();
+  await page.getByRole("link", { name: "Add an account" }).click();
+  await page.getByLabel("Name").fill("DBS card");
+  await page.getByLabel("Balance today").fill("1000");
+  await page.getByLabel("Last 4 digits").fill("1234");
+  await page.getByRole("button", { name: "Add account" }).click();
+  await page.waitForURL("**/money");
+  await expect(account()).toContainText("$1,000.00");
+  await page.getByRole("link", { name: "Set up", exact: true }).click();
+  await expect(page.getByText(`hook+${FORWARD_TOKEN}@example.com`)).toBeVisible();
+});
+
+test("the inbound address needs its secret", async () => {
+  expect((await post(mail("x", "Amount: SGD1.00"), "wrong")).status()).toBe(401);
+  expect((await post({ hello: 1 })).status()).toBe(400);
+});
+
+test("a bank alert becomes a transaction, and one tap files it", async () => {
+  // Sent twice, booked once.
+  for (let i = 0; i < 2; i++) expect((await post(mail("one", paid("12.50", "1234")))).status()).toBe(200);
+
+  await page.goto("/money/transactions?review=1");
+  const row = page.getByRole("region", { name: "Ya Kun" });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("12.50");
+  await row.getByRole("button", { name: /^Category for/ }).click();
+  await page.getByRole("option", { name: "Food & drink" }).click();
+  await expect(page.getByText("All clear.")).toBeVisible();
+
+  await page.goto("/money");
+  await expect(account()).toContainText("$987.50");
+  await expect(page.getByRole("link", { name: "Food & drink" })).toBeVisible();
+});
+
+test("an alert for an unknown card waits, and changes no balance", async () => {
+  await post(mail("two", paid("5.00", "9999")));
+  await page.goto("/money");
+  await expect(account()).toContainText("$987.50");
+  await page.goto("/money/transactions?review=1");
+  await expect(page.getByText("Which account ends in 9999?")).toBeVisible();
+  await page.getByRole("link", { name: "Add it" }).click();
+  await expect(page.getByLabel("Paid to")).toHaveValue("Ya Kun");
+  await page.getByRole("combobox", { name: "Account" }).click();
+  await page.getByRole("option", { name: "DBS card" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("All clear.")).toBeVisible();
+  await page.goto("/money");
+  await expect(account()).toContainText("$982.50");
+});
+
+test("a transaction can be added by hand and deleted", async () => {
+  await page.goto("/money/transactions/new");
+  await page.getByLabel("Amount").fill("20");
+  await page.getByLabel("Paid to").fill("Hawker stall");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.waitForURL("**/money/transactions");
+  await page.getByRole("link", { name: /Hawker stall/ }).click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await page.waitForURL("**/money/transactions");
+  await expect(page.getByRole("link", { name: /Hawker stall/ })).toHaveCount(0);
+});

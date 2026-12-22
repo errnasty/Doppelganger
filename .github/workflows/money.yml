@@ -1,0 +1,49 @@
+name: Update money
+
+# Once a day: exchange rates, then everyone's IBKR report. Uses the same two
+# secrets as the other schedules, APP_URL and CRON_SECRET (trending.yml explains
+# why the address is cleaned up and redirects are refused).
+#
+# 06:40 UTC is mid-afternoon in Singapore, after IBKR has closed the US day.
+
+on:
+  schedule:
+    - cron: "40 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  money:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update money
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Missing APP_URL or CRON_SECRET secret"; exit 1
+          fi
+          APP_URL="$(printf '%s' "$APP_URL" | tr -d '[:space:]' | sed 's:/*$::')"
+          case "$APP_URL" in
+            https://*) ;;
+            http://*)  APP_URL="https://${APP_URL#http://}" ;;
+            *)         APP_URL="https://$APP_URL" ;;
+          esac
+          response=$(curl -sS -o /tmp/money.json -w "%{http_code} %{redirect_url}" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            --max-time 290 \
+            "$APP_URL/api/cron/money")
+          code="${response%% *}"
+          redirect="${response#* }"
+          echo "HTTP $code"
+          case "$code" in
+            3*)
+              echo "APP_URL redirects to: ${redirect:-<unknown>}"
+              echo "Set the APP_URL secret to that final URL (scheme included)."
+              echo "curl strips the Authorization header across a redirect, so the"
+              echo "server receives no token and reports it as a secret mismatch."
+              exit 1
+              ;;
+          esac
+          cat /tmp/money.json
+          if [ "$code" != "200" ]; then exit 1; fi

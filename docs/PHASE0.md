@@ -122,6 +122,10 @@ It backs up the old database, restores it into the shared one, moves the tables 
 |---|---|
 | `DATABASE_URL` | `${{postgres-shared.DATABASE_URL}}` if it is in the same project, else the public proxy URL |
 | `ALLOWED_EMAILS` | your email, plus the two invited ones when they join |
+| `VITALS_API_URL` | the Vitals API's private address, `http://<service>.railway.internal:<port>`; the Body tab is hidden without it |
+| `VITALS_SERVICE_KEY` | a new random value of 32+ characters, the same on the Vitals `api` service |
+| `APP_ENCRYPTION_KEY` | a new random value of 32+ characters (`openssl rand -hex 32`); seals IBKR tokens |
+| `INBOUND_EMAIL_ADDRESS`, `INBOUND_EMAIL_SECRET` | optional, for bank alerts; see `docs/money.md` |
 
 `railway.json` is gone (Railway stops reading it on 2027-01-01). Before deploying this
 code, set on the web service: healthcheck path `/api/health`, timeout 300 seconds,

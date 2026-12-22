@@ -1,0 +1,198 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { inArray } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { profiles } from "@/lib/db/schema";
+import { addDays } from "@/lib/days";
+import { ensureAddress, forwardingAddress, ingestEmail } from "./lib/email/ingest";
+import type { InboundEmail } from "./lib/email/message";
+import { parseFlex } from "./lib/ibkr/flex";
+import { saveConnection, storeStatement, syncBroker } from "./lib/ibkr/sync";
+import { brokerConnections } from "./db/schema";
+import * as store from "./store";
+
+const [ADA, BOB] = [randomUUID(), randomUUID()];
+const TODAY = new Date().toISOString().slice(0, 10);
+const [YEAR, MONTH, DAY] = TODAY.split("-");
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+beforeAll(async () => {
+  await db.insert(profiles).values([{ id: ADA }, { id: BOB }]);
+});
+afterAll(async () => {
+  await db.delete(profiles).where(inArray(profiles.id, [ADA, BOB]));
+});
+
+const alert = (token: string, id: string, amount: string, more = ""): InboundEmail => ({
+  to: [`hook+${token}@example.com`],
+  from: "ibanking.alert@dbs.com",
+  subject: "Transaction Alerts",
+  messageId: id,
+  sent: TODAY,
+  text: `Date & Time: ${DAY} ${MONTHS[Number(MONTH) - 1]} ${YEAR} 00:01 (SGT)\nAmount: ${amount}\nFrom: DBS/POSB card ending 1234\nTo: YA KUN SINGAPORE SGP\n${more}`,
+});
+
+describe("one person's money", () => {
+  let card: string;
+  let food: string;
+
+  it("starts with an account and starter categories", async () => {
+    card = await store.createAccount(ADA, { name: "Card", kind: "card", currency: "SGD", last4: ["1234"] }, -100, TODAY);
+    const cats = await store.listCategories(ADA);
+    food = cats.find((c) => c.name === "Food & drink")!.id;
+    expect(cats.length).toBeGreaterThan(10);
+  });
+
+  it("books a bank alert once, and counts it on top of the balance set earlier that day", async () => {
+    const { token } = await ensureAddress(ADA);
+    expect((await ensureAddress(ADA)).token).toBe(token);
+    expect(await ingestEmail(alert(token, "a1", "SGD4.50"))).toBe("booked");
+    expect(await ingestEmail(alert(token, "a1", "SGD4.50"))).toBe("duplicate");
+    const { transactions } = await store.listTransactions(ADA, { review: true });
+    expect(transactions).toHaveLength(1);
+    expect(transactions[0]).toMatchObject({ amount: -4.5, merchant: "Ya Kun", categoryId: null, day: TODAY });
+    const overview = await store.loadOverview(ADA, TODAY, 30);
+    expect(overview.accounts[0].balance).toBe(-104.5);
+    expect(overview.netWorth.at(-1)?.value).toBe(-104.5);
+    expect(overview.spending).toEqual([{ categoryId: null, name: "No category yet", spent: 4.5, limit: null }]);
+  });
+
+  it("files later ones by the rule, and clears what waited for it", async () => {
+    await store.saveRule(ADA, { contains: "ya kun", merchant: "Ya Kun", categoryId: food });
+    expect(await store.countToReview(ADA)).toBe(0);
+    const { token } = await ensureAddress(ADA);
+    await ingestEmail(alert(token, "a2", "SGD5.50"));
+    expect(await store.countToReview(ADA)).toBe(0);
+    const { spending, months } = await store.loadOverview(ADA, TODAY, 30);
+    expect(spending).toEqual([{ categoryId: food, name: "Food & drink", spent: 10, limit: null }]);
+    expect(months.at(-1)).toMatchObject({ into: 0, out: 10 });
+  });
+
+  it("keeps an uncertain email out of every balance until its owner books it", async () => {
+    const { token } = await ensureAddress(ADA);
+    const declined = alert(token, "a3", "SGD70.00", "This was declined.");
+    expect(await ingestEmail(declined)).toBe("waiting");
+    expect(await ingestEmail({ ...alert(token, "a4", "SGD9.00"), text: alert(token, "", "SGD9.00").text.replace("1234", "9999") })).toBe("waiting");
+    expect((await store.loadOverview(ADA, TODAY, 30)).accounts[0].balance).toBe(-110);
+    const waiting = await store.listWaitingEmails(ADA);
+    expect(waiting).toHaveLength(2);
+    const other = waiting.find((w) => w.parsed?.last4 === "9999")!;
+    await store.bookEmail(ADA, other.id, { accountId: card, day: TODAY, amount: -9, merchant: "Ya Kun", categoryId: food, note: null });
+    // Its card is recognised from now on.
+    expect((await store.listAccounts(ADA))[0].last4).toEqual(["1234", "9999"]);
+    await expect(store.bookEmail(ADA, other.id, { accountId: card, day: TODAY, amount: -9, merchant: "x", categoryId: null, note: null })).rejects.toThrow(/already/);
+    await store.dismissEmail(ADA, waiting.find((w) => w !== other)!.id);
+    expect(await store.countToReview(ADA)).toBe(0);
+  });
+
+  it("doesn't count moving money between accounts as spending", async () => {
+    const transfer = (await store.listCategories(ADA)).find((c) => c.kind === "transfer")!.id;
+    const before = (await store.loadOverview(ADA, TODAY, 30)).months.at(-1);
+    await store.addTransaction(ADA, { accountId: card, day: TODAY, amount: 50, merchant: "Card payment", categoryId: transfer, note: null });
+    expect((await store.loadOverview(ADA, TODAY, 30)).months.at(-1)).toEqual(before);
+  });
+
+  it("setting the balance again corrects it from here on", async () => {
+    await store.setBalance(ADA, card, -20, TODAY);
+    expect((await store.loadOverview(ADA, TODAY, 30)).accounts[0].balance).toBe(-20);
+  });
+
+  it("says which currency has no rate instead of guessing", async () => {
+    const id = await store.createAccount(ADA, { name: "Odd", kind: "cash", currency: "XTS", last4: [] }, 5, TODAY);
+    const o = await store.loadOverview(ADA, TODAY, 30);
+    expect(o.unknownCurrencies).toEqual(["XTS"]);
+    await store.deleteAccount(ADA, id);
+  });
+});
+
+describe("IBKR", () => {
+  const report = (total: number, position: string) =>
+    parseFlex(`<FlexQueryResponse><FlexStatements><FlexStatement accountId="U777"><AccountInformation currency="SGD"/>
+      <EquitySummaryInBase><EquitySummaryByReportDateInBase reportDate="${addDays(TODAY, -2)}" total="1000"/><EquitySummaryByReportDateInBase reportDate="${addDays(TODAY, -1)}" total="${total}"/></EquitySummaryInBase>
+      <OpenPositions>${position}</OpenPositions>
+      <Trades><Trade tradeID="1" symbol="A" quantity="2" tradePrice="3" tradeDate="${TODAY}" currency="SGD"/></Trades>
+      <CashTransactions><CashTransaction type="Deposits/Withdrawals" amount="200" transactionID="1" reportDate="${addDays(TODAY, -1)}"/></CashTransactions>
+      </FlexStatement></FlexStatements></FlexQueryResponse>`)[0];
+  const row = (conid: string) =>
+    `<OpenPosition conid="${conid}" symbol="${conid}" position="1" markPrice="10" positionValue="10" costBasisMoney="8" reportDate="${TODAY}"/>`;
+
+  it("replaces holdings, and adds trades and cash once", async () => {
+    await storeStatement(ADA, report(1300, row("A") + row("B")));
+    await storeStatement(ADA, report(1350, row("B")));
+    const i = await store.loadInvestments(ADA, TODAY, 30);
+    expect(i.holdings.map((h) => h.symbol)).toEqual(["B"]);
+    expect(i.holdings[0]).toMatchObject({ gain: 2, gainShare: 0.25 });
+    expect(i.trades).toHaveLength(1);
+    expect(i).toMatchObject({ value: 1350, added: 200, gain: 150 });
+    expect(i.history).toHaveLength(3);
+  });
+
+  it("keeps the token sealed, and shows its owner what went wrong", async () => {
+    await saveConnection(ADA, { token: "12345678901234", queryId: "42", expiresOn: TODAY });
+    const [raw] = await db.select().from(brokerConnections);
+    expect(raw.tokenEncrypted).not.toContain("12345678901234");
+    const get = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      expect(String(url)).toContain("t=12345678901234&q=42");
+      return new Response("<FlexStatementResponse><Status>Fail</Status><ErrorCode>1012</ErrorCode></FlexStatementResponse>");
+    });
+    expect((await syncBroker(ADA)).ok).toBe(false);
+    get.mockRestore();
+    expect((await store.getBroker(ADA))?.lastError).toMatch(/expired/);
+  });
+});
+
+describe("two people", () => {
+  it("never see or touch each other's money", async () => {
+    const [card] = await store.listAccounts(ADA);
+    const [food] = await store.listCategories(ADA);
+    const { transactions } = await store.listTransactions(ADA, {});
+    const [rule] = await store.listRules(ADA);
+    const before = JSON.stringify([await store.loadOverview(ADA, TODAY, 30), await store.loadInvestments(ADA, TODAY, 30), transactions]);
+
+    // Reading: Bob has nothing, even when he names Ada's rows.
+    expect(await store.listAccounts(BOB)).toEqual([]);
+    expect(await store.listCategories(BOB)).toEqual([]);
+    expect(await store.listRules(BOB)).toEqual([]);
+    expect(await store.listWaitingEmails(BOB)).toEqual([]);
+    expect(await store.getBroker(BOB)).toBeNull();
+    expect(await store.getAlerts(BOB)).toBeNull();
+    expect((await store.listTransactions(BOB, { accountId: card.id })).transactions).toEqual([]);
+    expect(await store.loadOverview(BOB, TODAY, 30)).toMatchObject({ accounts: [], netWorth: [], spending: [], review: 0 });
+    expect(await store.loadInvestments(BOB, TODAY, 30)).toMatchObject({ holdings: [], trades: [], history: [], value: 0 });
+
+    // Writing: refused, or without effect.
+    const input = { accountId: card.id, day: TODAY, amount: -1, merchant: "Bob", categoryId: null, note: null };
+    await expect(store.addTransaction(BOB, input)).rejects.toThrow();
+    await expect(store.updateTransaction(BOB, transactions[0].id, input)).rejects.toThrow();
+    await expect(store.updateAccount(BOB, card.id, { name: "Mine" })).rejects.toThrow();
+    await expect(store.setBalance(BOB, card.id, 0, TODAY)).rejects.toThrow();
+    await expect(store.saveRule(BOB, { contains: "ya kun", merchant: null, categoryId: food.id })).rejects.toThrow();
+    await store.deleteTransaction(BOB, transactions[0].id);
+    await store.deleteAccount(BOB, card.id);
+    await store.deleteCategory(BOB, food.id);
+    await store.deleteRule(BOB, rule.id);
+    await store.disconnectBroker(BOB);
+    // Bob naming his own account still can't use Ada's category.
+    const own = await store.createAccount(BOB, { name: "B", kind: "cash", currency: "SGD", last4: ["1234"] }, 0, TODAY);
+    await expect(store.addTransaction(BOB, { ...input, accountId: own, categoryId: food.id })).rejects.toThrow();
+
+    expect(JSON.stringify([await store.loadOverview(ADA, TODAY, 30), await store.loadInvestments(ADA, TODAY, 30), (await store.listTransactions(ADA, {})).transactions])).toBe(before);
+    expect(await store.listRules(ADA)).toHaveLength(1);
+    expect(await store.getBroker(ADA)).not.toBeNull();
+  });
+
+  it("get their own forwarding address, and mail to a wrong one goes nowhere", async () => {
+    const [ada, bob] = [await ensureAddress(ADA), await ensureAddress(BOB)];
+    expect(ada.token).not.toBe(bob.token);
+    vi.stubEnv("INBOUND_EMAIL_ADDRESS", "hook@example.com");
+    expect(forwardingAddress(bob.token)).toBe(`hook+${bob.token}@example.com`);
+    vi.unstubAllEnvs();
+    expect(await ingestEmail(alert("nobody", "z", "SGD1.00"))).toBe("unknown-address");
+    // Bob's card has the same ending as Ada's; the address decides.
+    expect(await ingestEmail(alert(bob.token, "b1", "SGD3.00"))).toBe("booked");
+    expect((await store.listTransactions(ADA, { search: "ya kun" })).transactions.some((t) => t.amount === -3)).toBe(false);
+    const code = { ...alert(bob.token, "g", ""), from: "forwarding-noreply@google.com", text: "Confirmation code: 987654321" };
+    expect(await ingestEmail(code)).toBe("code");
+    expect((await store.getAlerts(BOB))?.gmailCode).toBe("987654321");
+  });
+});

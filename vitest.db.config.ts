@@ -1,0 +1,19 @@
+import { defineConfig } from "vitest/config";
+import { fileURLToPath } from "node:url";
+
+// Tests that need a real Postgres: `TEST_DATABASE_URL=… npm run test:db`.
+// The migrations must already be applied. Each test makes its own users.
+const url = process.env.TEST_DATABASE_URL;
+if (!url) throw new Error("TEST_DATABASE_URL is not set");
+if (!["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname)) {
+  throw new Error("Database tests only run against a database on this machine.");
+}
+
+export default defineConfig({
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  test: {
+    environment: "node",
+    include: ["src/**/*.dbtest.ts"],
+    env: { DATABASE_URL: url, APP_ENCRYPTION_KEY: "test-only-key-test-only-key-test-only" },
+  },
+});

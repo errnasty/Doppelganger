@@ -1,0 +1,237 @@
+import { describe, expect, it, vi } from "vitest";
+import { addDays, dayIn, daysBetween, isDay, monthStart } from "@/lib/days";
+import { dailyBalances } from "./balances";
+import { addressTokens, readInbound, type InboundEmail } from "./email/message";
+import { gmailCode, readAlert } from "./email/parsers";
+import { convert, parseEcb } from "./fx";
+import { fetchStatement, parseFlex } from "./ibkr/flex";
+import { matchRule, tidyMerchant } from "./rules";
+
+describe("days", () => {
+  it("counts across months, years and leap days", () => {
+    expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+    expect(daysBetween("2026-12-30", "2027-01-02")).toBe(3);
+    expect(monthStart("2026-01-31", -1)).toBe("2025-12-01");
+    expect([isDay("2026-02-30"), isDay("2026-02-28"), isDay("x")]).toEqual([false, true, false]);
+    expect(dayIn("Asia/Singapore", new Date("2026-05-01T17:00:00Z"))).toBe("2026-05-02");
+  });
+});
+
+describe("balances", () => {
+  const read = (...args: Parameters<typeof dailyBalances>) => dailyBalances(...args).map((b) => b.balance);
+
+  it("counts forward from a known balance and back before it", () => {
+    const anchors = [{ day: "2026-05-03", balance: 100 }];
+    const flows = [
+      { day: "2026-05-02", amount: -10 },
+      { day: "2026-05-03", amount: -5 },
+      { day: "2026-05-05", amount: 20 },
+    ];
+    expect(read(anchors, flows, "2026-05-01", "2026-05-05")).toEqual([115, 105, 100, 100, 120]);
+  });
+
+  it("lets a later known balance correct the drift", () => {
+    const anchors = [
+      { day: "2026-05-01", balance: 50 },
+      { day: "2026-05-03", balance: 30 },
+    ];
+    expect(read(anchors, [{ day: "2026-05-02", amount: -5 }], "2026-05-01", "2026-05-04")).toEqual([50, 45, 30, 30]);
+  });
+
+  it("carries what happened before the window into it", () => {
+    expect(read([{ day: "2026-04-01", balance: 10 }], [{ day: "2026-04-20", amount: 5 }], "2026-05-01", "2026-05-02")).toEqual([15, 15]);
+    expect(read([], [], "2026-05-01", "2026-05-02")).toEqual([0, 0]);
+  });
+
+  it("winds back to a window that ends before the first known balance", () => {
+    expect(read([{ day: "2026-05-10", balance: 10 }], [{ day: "2026-05-08", amount: 4 }], "2026-05-01", "2026-05-02")).toEqual([6, 6]);
+  });
+});
+
+describe("rules and names", () => {
+  it("prefers the most specific rule", () => {
+    const rules = [
+      { contains: "grab", merchant: "Grab", categoryId: "transport" },
+      { contains: "Grab Food", merchant: null, categoryId: "food" },
+    ];
+    expect(matchRule("GRAB FOOD SG", rules)?.categoryId).toBe("food");
+    expect(matchRule("GRAB* RIDE", rules)?.categoryId).toBe("transport");
+    expect(matchRule("NTUC", rules)).toBeUndefined();
+  });
+
+  it("makes a bank's text readable without inventing anything", () => {
+    expect(tidyMerchant("GRAB* A-7QX2 SINGAPORE SGP")).toBe("Grab");
+    expect(tidyMerchant("BUS/MRT 12345 SINGAPORE SGP")).toBe("Bus/Mrt 12345");
+    expect(tidyMerchant("Ya Kun Kaya Toast")).toBe("Ya Kun Kaya Toast");
+    expect(tidyMerchant("SG")).toBe("Sg");
+  });
+});
+
+describe("exchange rates", () => {
+  const xml = `<?xml version="1.0"?><gesmes:Envelope xmlns:gesmes="x"><Cube><Cube time='2026-05-04'>
+    <Cube currency='USD' rate='1.1'/><Cube currency='SGD' rate='1.5'/></Cube></Cube></gesmes:Envelope>`;
+  it("reads the ECB file and converts through the euro", () => {
+    const { day, rates } = parseEcb(xml);
+    expect(day).toBe("2026-05-04");
+    const map = new Map([["EUR", 1], ...rates.map((r) => [r.currency, r.perEuro] as const)]);
+    expect(convert(110, "USD", "SGD", map)).toBeCloseTo(150);
+    expect(convert(5, "SGD", "SGD", new Map())).toBe(5);
+    expect(convert(5, "TWD", "SGD", map)).toBeNull();
+    expect(() => parseEcb("<html/>")).toThrow();
+  });
+});
+
+const email = (text: string, more: Partial<InboundEmail> = {}): InboundEmail => ({
+  to: ["hook+abc@example.com"],
+  from: "ibanking.alert@dbs.com",
+  subject: "Transaction Alerts",
+  messageId: "m1",
+  sent: "2026-05-10",
+  text,
+  ...more,
+});
+
+describe("DBS and POSB alerts", () => {
+  const card = `Dear Sir / Madam,
+We refer to your card transaction request dated 10/05/26. We are pleased to confirm that the transaction was completed.
+Date & Time: 10 MAY 19:21 (SGT)
+Amount: SGD4.50
+From: DBS/POSB card ending 1234
+To: BUS/MRT 12345 SINGAPORE SGP
+If unauthorised, please call our hotline.`;
+  const booked = {
+    bank: "DBS/POSB",
+    day: "2026-05-10",
+    amount: -4.5,
+    currency: "SGD",
+    last4: "1234",
+    description: "BUS/MRT 12345 SINGAPORE SGP",
+  };
+
+  it("reads a card payment, on lines or run together", () => {
+    expect(readAlert(email(card))).toEqual({ kind: "alert", alert: booked });
+    expect(readAlert(email(card.replace(/\n/g, " ")))).toEqual({ kind: "alert", alert: booked });
+  });
+
+  it("reads the one-sentence form, and thousands", () => {
+    const text = "A card txn of USD1,200.00 from DBS/POSB card ending 9884 to HOTEL TOKYO JPN on 07 May 04:23 (SGT) was completed.";
+    expect(readAlert(email(text))).toMatchObject({
+      kind: "alert",
+      alert: { amount: -1200, currency: "USD", last4: "9884", day: "2026-05-07", description: "HOTEL TOKYO JPN" },
+    });
+  });
+
+  it("reads money received as money in", () => {
+    const text = `You have received a transfer.\nDate & Time: 09 May 12:01 (SGT)\nAmount: SGD 88.00\nFrom: TAN AH KOW\nTo: Your DBS/POSB account ending 5678`;
+    expect(readAlert(email(text))).toMatchObject({
+      kind: "alert",
+      alert: { amount: 88, last4: "5678", description: "TAN AH KOW" },
+    });
+  });
+
+  it("puts a December payment read in January in the right year", () => {
+    const text = card.replace("10 MAY", "31 DEC");
+    expect(readAlert(email(text, { sent: "2027-01-01" }))).toMatchObject({ alert: { day: "2026-12-31" } });
+  });
+
+  it("asks about anything it isn't sure of", () => {
+    expect(readAlert(email(card.replace("was completed", "was declined"))).kind).toBe("unsure");
+    expect(readAlert(email("Your refund of SGD10.00 is on its way")).kind).toBe("unsure");
+    expect(readAlert(email(card, { from: "alerts@dbs.com.evil.example" }))).toEqual({ kind: "unsure", alert: null });
+    expect(readAlert(email("You signed in to digibank.")).kind).toBe("other");
+  });
+});
+
+describe("inbound email shapes", () => {
+  it("reads CloudMailin, Postmark and plain JSON alike", () => {
+    const want = {
+      to: ["hook+abc@example.com"],
+      from: "ibanking.alert@dbs.com",
+      subject: "Hi",
+      messageId: "m1@dbs",
+      sent: "2026-05-10",
+      text: "Amount: SGD1.00",
+    };
+    const date = "Sun, 10 May 2026 19:21:00 +0800";
+    const shapes = [
+      {
+        envelope: { to: "hook+abc@example.com", from: "bounce@gmail.com" },
+        headers: { from: "DBS <ibanking.alert@dbs.com>", subject: "Hi", message_id: "<m1@dbs>", date },
+        plain: "Amount: SGD1.00",
+      },
+      {
+        OriginalRecipient: "hook+abc@example.com",
+        From: "DBS <ibanking.alert@dbs.com>",
+        Subject: "Hi",
+        MessageID: "postmark-own-id",
+        Headers: [{ Name: "Message-ID", Value: "<m1@dbs>" }],
+        Date: date,
+        HtmlBody: "<style>x</style><table><tr><td>Amount:</td><td>SGD1.00</td></tr></table>",
+      },
+      { to: "hook+abc@example.com", from: "ibanking.alert@dbs.com", subject: "Hi", messageId: "m1@dbs", date, text: "Amount: SGD1.00" },
+    ];
+    for (const shape of shapes) expect(readInbound(shape)).toEqual(want);
+    expect(addressTokens(want.to)).toEqual(["abc"]);
+  });
+
+  it("refuses what isn't an email", () => {
+    for (const bad of [null, [], "x", {}, { to: "a@b.c" }]) expect(readInbound(bad)).toBeNull();
+  });
+
+  it("finds Gmail's confirmation code, from Google only", () => {
+    const text = "Confirmation code: 123456789";
+    expect(gmailCode(email(text, { from: "forwarding-noreply@google.com" }))).toBe("123456789");
+    expect(gmailCode(email(text))).toBeNull();
+  });
+});
+
+const FLEX = `<FlexQueryResponse queryName="D" type="AF"><FlexStatements count="1">
+<FlexStatement accountId="U1234567" fromDate="20260501" toDate="20260504">
+<AccountInformation accountId="U1234567" currency="SGD" name="Ada" />
+<EquitySummaryInBase><EquitySummaryByReportDateInBase reportDate="20260501" total="1000" /><EquitySummaryByReportDateInBase reportDate="20260504" total="1,100.5" /></EquitySummaryInBase>
+<OpenPositions><OpenPosition currency="USD" fxRateToBase="1.35" symbol="VWRA" description="VANG FTSE AW" conid="77" reportDate="20260504" position="5" markPrice="150" positionValue="750" costBasisMoney="700" levelOfDetail="SUMMARY" /><OpenPosition symbol="VWRA" conid="77" reportDate="20260504" position="5" markPrice="150" positionValue="750" levelOfDetail="LOT" /></OpenPositions>
+<Trades><Trade assetCategory="STK" currency="USD" symbol="VWRA" description="VANG FTSE AW" conid="77" tradeID="9" tradeDate="20260502" quantity="5" tradePrice="140" ibCommission="-1.7" buySell="BUY" levelOfDetail="EXECUTION" /><Trade assetCategory="CASH" symbol="USD.SGD" tradeID="10" tradeDate="20260502" quantity="100" tradePrice="1.35" /></Trades>
+<CashTransactions><CashTransaction type="Deposits/Withdrawals" currency="SGD" fxRateToBase="1" amount="500" dateTime="20260501;101500" transactionID="t1" levelOfDetail="DETAIL" /><CashTransaction type="Withholding Tax" currency="USD" fxRateToBase="1.35" amount="-10" dateTime="2026-05-03" transactionID="t2" /></CashTransactions>
+</FlexStatement></FlexStatements></FlexQueryResponse>`;
+
+describe("IBKR reports", () => {
+  it("reads values, holdings, trades and cash", () => {
+    const [s] = parseFlex(FLEX);
+    expect(s).toMatchObject({ accountId: "U1234567", currency: "SGD" });
+    expect(s.values).toEqual([{ day: "2026-05-01", value: 1000 }, { day: "2026-05-04", value: 1100.5 }]);
+    expect(s.positions).toHaveLength(1);
+    expect(s.positions![0]).toMatchObject({ symbol: "VWRA", value: 750, cost: 700, fxToAccount: 1.35 });
+    expect(s.trades).toHaveLength(1);
+    expect(s.trades[0]).toMatchObject({ externalId: "9", side: "buy", quantity: 5, fee: 1.7, day: "2026-05-02" });
+    expect(s.flows.map((f) => [f.kind, f.amount, f.day])).toEqual([["deposit", 500, "2026-05-01"], ["tax", -13.5, "2026-05-03"]]);
+  });
+
+  it("tells no holdings apart from a missing section", () => {
+    expect(parseFlex(FLEX.replace(/<OpenPositions>.*<\/OpenPositions>/s, "<OpenPositions />"))[0].positions).toEqual([]);
+    expect(() => parseFlex(FLEX.replace(/<OpenPositions>.*<\/OpenPositions>/s, ""))).toThrow(/Open Positions/);
+  });
+
+  const answers = (...bodies: string[]) => vi.fn(async () => new Response(bodies.shift()));
+  const reply = (inner: string) => `<FlexStatementResponse timestamp="x">${inner}</FlexStatementResponse>`;
+  const accepted = reply("<Status>Success</Status><ReferenceCode>55</ReferenceCode>");
+  const busy = reply("<Status>Warn</Status><ErrorCode>1019</ErrorCode>");
+
+  it("waits for the report to be ready", async () => {
+    const get = answers(accepted, busy, FLEX);
+    const got = await fetchStatement("tok", "q", { get: get as unknown as typeof fetch, pause: 0 });
+    expect(got).toHaveLength(1);
+    const urls = (get.mock.calls as unknown as [string][]).map(([u]) => u);
+    expect(urls[0]).toContain("/SendRequest?t=tok&q=q&v=3");
+    expect(urls[2]).toContain("/GetStatement?t=tok&q=55&v=3");
+  });
+
+  it("explains a refusal, and never repeats the token", async () => {
+    const expired = answers(reply("<Status>Fail</Status><ErrorCode>1012</ErrorCode>"));
+    await expect(fetchStatement("tok", "q", { get: expired as unknown as typeof fetch, pause: 0 })).rejects.toThrow(/expired/);
+    const down = vi.fn(async () => { throw new Error("failed https://x/?t=tok"); });
+    await expect(fetchStatement("tok", "q", { get: down as unknown as typeof fetch, pause: 0 })).rejects.toThrow(/^IBKR couldn't be reached\.$/);
+    const never = vi.fn(async () => new Response(busy));
+    await expect(fetchStatement("tok", "q", { get: never as unknown as typeof fetch, pause: 0, attempts: 3 })).rejects.toThrow(/ready in time/);
+    expect(never).toHaveBeenCalledTimes(3);
+  });
+});

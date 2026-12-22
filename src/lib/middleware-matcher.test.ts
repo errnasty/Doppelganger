@@ -25,9 +25,11 @@ const runsMiddleware = (path: string) => matcherRegex().test(path);
 
 /** Routes that authenticate themselves with a token header instead of a cookie. */
 const TOKEN_AUTHED = [
+  "/api/cron/money",
   "/api/cron/sync-feeds",
   "/api/cron/trending",
   "/api/embeddings/cron-backfill",
+  "/api/inbound/email",
   "/api/mcp",
 ];
 
@@ -73,7 +75,7 @@ describe("middleware matcher", () => {
         else if (entry.name === "route.ts") {
           const src = readFileSync(next, "utf8");
           const tokenAuthed =
-            /checkCronAuth|CRON_SECRET/.test(src) || /x-mcp-token|MCP_TOKEN/i.test(src);
+            /checkCronAuth|CRON_SECRET/.test(src) || /x-mcp-token|MCP_TOKEN|INBOUND_EMAIL_SECRET/i.test(src);
           if (tokenAuthed) routes.push(url);
         }
       }

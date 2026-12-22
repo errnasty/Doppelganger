@@ -1,12 +1,14 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Brain,
+  ChartLine,
   Dumbbell,
   FileText,
   GraduationCap,
   HeartPulse,
   House,
   Library,
+  ListChecks,
   MessageCircle,
   Plus,
   Rss,
@@ -21,7 +23,13 @@ export type TabId = "home" | "body" | "mind" | "money";
 export type Screen = { label: string; href: string; icon: LucideIcon };
 
 /** A choice in a tab's segmented control. `match` lists every path it owns. */
-export type Section = Screen & { id: string; match: string[]; screens?: Screen[] };
+export type Section = Screen & {
+  id: string;
+  match: string[];
+  /** Used where three names must fit across a phone. */
+  short?: string;
+  screens?: Screen[];
+};
 
 export type Tab = Screen & {
   id: TabId;
@@ -80,7 +88,33 @@ export const TABS: Tab[] = [
     ],
     action: { label: "Ask a question", href: "/ask", icon: MessageCircle },
   },
-  { id: "money", label: "Money", href: "/money", icon: Wallet, match: ["/money"] },
+  {
+    id: "money",
+    label: "Money",
+    href: "/money",
+    icon: Wallet,
+    match: ["/money"],
+    sections: [
+      { id: "overview", label: "Overview", href: "/money", icon: Wallet, match: ["/money"] },
+      {
+        id: "transactions",
+        label: "Transactions",
+        short: "Activity",
+        href: "/money/transactions",
+        icon: ListChecks,
+        match: ["/money/transactions", "/money/rules", "/money/alerts"],
+      },
+      {
+        id: "investments",
+        label: "Investments",
+        short: "Invest",
+        href: "/money/investments",
+        icon: ChartLine,
+        match: ["/money/investments"],
+      },
+    ],
+    action: { label: "Add a transaction", href: "/money/transactions/new", icon: Plus },
+  },
 ];
 
 /** Every tab but the ones this server hides (hiddenTabs in lib/flags). */

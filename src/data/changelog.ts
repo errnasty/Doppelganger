@@ -27,6 +27,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-c",
+    date: "December 22, 2026",
+    tag: "feature",
+    title: "The Money tab",
+    summary:
+      "Net worth, spending and investments in one place, private to you. Forward your bank's alert emails and payments arrive by themselves.",
+    items: [
+      "Overview shows net worth over time, cash flow, and this month's spending against your budgets",
+      "DBS and POSB alerts become transactions; anything uncertain waits for you and changes no balance",
+      "Pick a category once and the same place is filed for you next time, or write your own rules",
+      "Connect IBKR to see holdings, gains and dividends, updated every day",
+    ],
+  },
+  {
     id: "2026-12-22-b",
     date: "December 22, 2026",
     tag: "feature",

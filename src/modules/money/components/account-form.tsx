@@ -1,0 +1,135 @@
+"use client";
+
+import { useState } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { useConfirm } from "@/components/ui/app-dialogs";
+import { Screen } from "@/components/screen";
+import { createAccount, deleteAccount, updateAccount } from "@/modules/money/actions";
+import { useSave } from "@/modules/money/components/use-save";
+import { CURRENCIES, isOwed, KINDS, money, splitEndings } from "@/modules/money/format";
+import type { Account } from "@/modules/money/store";
+
+export function AccountForm({
+  account,
+  balance,
+  currency: defaultCurrency,
+}: {
+  account: Account | null;
+  /** Today's worked-out balance, for an existing account. */
+  balance: number | null;
+  currency: string;
+}) {
+  const confirm = useConfirm();
+  const { error, pending, save } = useSave();
+  const [name, setName] = useState(account?.name ?? "");
+  const [kind, setKind] = useState<string>(account?.kind ?? "cash");
+  const [currency, setCurrency] = useState(account?.currency ?? defaultCurrency);
+  const [endings, setEndings] = useState(account?.last4.join(", ") ?? "");
+  const [typed, setTyped] = useState<number | null>(null);
+  const owed = isOwed(kind);
+  const signedBalance = typed === null ? null : owed ? -typed : typed;
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const last4 = splitEndings(endings);
+    if (account) {
+      save(
+        () => updateAccount(account.id, { name, last4, closed: account.closed, balance: signedBalance }),
+        "/money",
+      );
+    } else {
+      save(
+        () => createAccount({ name, kind: kind as Account["kind"], currency, last4, balance: signedBalance ?? 0 }),
+        "/money",
+      );
+    }
+  }
+
+  async function remove() {
+    if (!account) return;
+    const sure = await confirm({
+      title: `Delete ${account.name}?`,
+      body: "Its transactions go with it, and your net worth history changes. If you only stopped using it, close it instead.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (sure) save(() => deleteAccount(account.id), "/money");
+  }
+
+  return (
+    <Screen>
+      <Heading level={1}>{account ? account.name : "Add an account"}</Heading>
+      {account && balance !== null && (
+        <Text type="display-3" hasTabularNumbers>
+          {money(balance, account.currency)}
+        </Text>
+      )}
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <TextInput label="Name" placeholder="DBS Multiplier" value={name} onChange={setName} />
+        {!account && (
+          <div className="grid grid-cols-[1fr_7rem] gap-3">
+            <Selector label="Type" options={KINDS} value={kind} onChange={setKind} />
+            <Selector label="Currency" options={CURRENCIES} value={currency} onChange={setCurrency} hasSearch />
+          </div>
+        )}
+        {!account?.fromBroker && (
+          <NumberInput
+            label={account ? "Correct the balance" : owed ? "Owed today" : "Balance today"}
+            description={
+              account
+                ? `Only if the figure above is wrong. Type what ${owed ? "you owe" : "it holds"} now.`
+                : undefined
+            }
+            isOptional={!!account}
+            units={currency}
+            hasClear
+            step={0.01}
+            value={typed}
+            onChange={setTyped}
+          />
+        )}
+        {(kind === "cash" || kind === "card") && (
+          <TextInput
+            label="Last 4 digits"
+            description="Of the card and the account, separated by a comma. This is how a bank alert finds its account."
+            isOptional
+            placeholder="1234, 5678"
+            value={endings}
+            onChange={setEndings}
+          />
+        )}
+        {error && <Banner status="error" title={error} />}
+        <Button type="submit" label={account ? "Save" : "Add account"} variant="primary" size="lg" isLoading={pending} />
+      </form>
+      {account && (
+        <div className="flex flex-wrap gap-2">
+          <Button label="See transactions" href={`/money/transactions?account=${account.id}`} />
+          <Button
+            label={account.closed ? "Reopen account" : "Close account"}
+            variant="ghost"
+            isDisabled={pending}
+            onClick={() =>
+              save(
+                () =>
+                  updateAccount(account.id, {
+                    name: account.name,
+                    last4: account.last4,
+                    closed: !account.closed,
+                    balance: null,
+                  }),
+                "/money",
+              )
+            }
+          />
+          <Button label="Delete" variant="ghost" isDisabled={pending} onClick={() => void remove()} />
+        </div>
+      )}
+    </Screen>
+  );
+}
