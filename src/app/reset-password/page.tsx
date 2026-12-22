@@ -51,7 +51,7 @@ export default function ResetPasswordPage() {
     <div className="grid min-h-dvh place-items-center bg-background p-6">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Set a new password</CardTitle>
+          <CardTitle as="h1" className="editorial-display text-2xl">Set a new password</CardTitle>
           <CardDescription>Enter and confirm your new password.</CardDescription>
         </CardHeader>
         <CardContent>

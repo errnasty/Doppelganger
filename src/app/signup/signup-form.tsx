@@ -97,7 +97,7 @@ function SignupFormInner({ requiresInvite }: { requiresInvite: boolean }) {
         </div>
       <Card className="w-full">
         <CardHeader>
-          <CardTitle className="editorial-display text-2xl">Create account</CardTitle>
+          <CardTitle as="h1" className="editorial-display text-2xl">Create account</CardTitle>
           <CardDescription className="italic">
             {requiresInvite
               ? "This server is invite-only. Enter your invite code to join."

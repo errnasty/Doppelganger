@@ -1,23 +1,30 @@
 # What only you can do
 
-The code for every phase is on `claude/loving-rubin-x59y29` in both repositories. Nothing is live yet.
+The new app is live at https://doppelganger-production.up.railway.app (Railway project `vitals`, service
+`doppelganger`). It runs beside the old 2nd-Brain, which still works at its own address on Supabase.
 
-## 1. Switch over
+## 1. Finish the switch-over
 
 - [x] Your own materials are in the new database. Copied on 2026-12-22, and every count matches Supabase: 59 documents,
       44 Directory items, 48 flashcards, 46 tags, 6 quizzes, 3 Ask conversations, 95 feeds, 32 articles, settings.
-- [ ] Give the go-ahead for the switch-over. The new app gets its own address beside the old one, which keeps working.
-      The old Vitals dashboard stops: the Body tab replaces it.
-- [ ] Copy five keys from the old project (`grateful-wonder` → `2nd-Brain` → Variables) to the new web service in
-      project `vitals`: `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `VOYAGE_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and
-      `CRON_SECRET`. Never paste them anywhere else.
+- [x] Vitals runs the new version, and all of its history belongs to your Supabase login. The Garmin sync works.
+- [ ] Copy five keys from the old project (`grateful-wonder` → `2nd-Brain` → Variables) to the new one (`vitals` →
+      `doppelganger` → Variables), then deploy: `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `VOYAGE_API_KEY`,
+      `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET`. Never paste them anywhere else.
+- [ ] Sign in with the same email and password as before. Check that your notes and your Garmin history are there.
+- [ ] In Supabase → Authentication → URL Configuration, set the Site URL to the new address and add
+      `https://doppelganger-production.up.railway.app/**` to the redirect URLs. Password-reset emails need it.
 
-Nothing in Supabase is changed or deleted. Sign-in keeps using it, so the project must stay active.
+Nothing in Supabase was changed or deleted. Sign-in keeps using it, so the project must stay active.
 
-## 2. After the switch-over
+## 2. Turn the scheduled jobs back on
 
-- [ ] Sign in, and check that your notes and your Garmin history are both there.
-- [ ] In GitHub → Settings → Secrets, update `APP_URL` if the app's address changed, then enable the workflows.
+GitHub switched them off after 60 days without activity, so feeds don't update by themselves.
+
+- [ ] In GitHub → Settings → Secrets → Actions, set `APP_URL` to the new address.
+- [ ] In GitHub → Actions, enable the feeds, trending and embeddings workflows.
+- [ ] Once you're happy with the new app, ask for the old one to be switched off and this branch merged into `main`.
+      The evening reminder and the nightly stats start then, because GitHub only runs schedules from `main`.
 - [ ] Rename the repository to `doppelganger`. It is public; if you make it private, the 15-minute reminder job
       uses more Actions minutes than the free allowance, so slow it down first.
 

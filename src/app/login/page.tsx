@@ -72,10 +72,18 @@ function LoginForm() {
         </div>
       <Card className="w-full">
         <CardHeader>
-          <CardTitle className="editorial-display text-2xl">Sign in</CardTitle>
+          <CardTitle as="h1" className="editorial-display text-2xl">Sign in</CardTitle>
           <CardDescription className="italic">Welcome back.</CardDescription>
         </CardHeader>
         <CardContent>
+          {searchParams.get("error") === "auth_callback_failed" && (
+            <p role="alert" className="mb-4 rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">
+              That link has expired or was already used.{" "}
+              <Link href="/forgot-password" className="underline underline-offset-4">
+                Get a new one
+              </Link>
+            </p>
+          )}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>

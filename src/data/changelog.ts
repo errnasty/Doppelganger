@@ -27,6 +27,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-k",
+    date: "December 22, 2026",
+    tag: "fix",
+    title: "Password reset links work again",
+    summary:
+      "The link in a password reset email now opens the right page. If it has expired or was already used, the sign-in page says so and offers a new one.",
+  },
+  {
     id: "2026-12-22-j",
     date: "December 22, 2026",
     tag: "improvement",

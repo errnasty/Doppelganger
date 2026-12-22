@@ -43,7 +43,7 @@ export default function ForgotPasswordPage() {
     <div className="grid min-h-dvh place-items-center bg-background p-6">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Reset password</CardTitle>
+          <CardTitle as="h1" className="editorial-display text-2xl">Reset password</CardTitle>
           <CardDescription>We&apos;ll email you a reset link.</CardDescription>
         </CardHeader>
         <CardContent>

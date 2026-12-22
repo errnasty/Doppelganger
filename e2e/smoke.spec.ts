@@ -51,6 +51,20 @@ test("/login hydrates and renders the form (no CSP/hydration errors)", async ({ 
   expect(realErrors(errors)).toEqual([]);
 });
 
+test("each sign-in page has one main heading", async ({ page }) => {
+  for (const path of ["/login", "/signup", "/forgot-password", "/reset-password"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }), path).toHaveCount(1);
+  }
+});
+
+test("an expired reset link says so, without naming the server's own address", async ({ page, request }) => {
+  const res = await request.get("/auth/callback", { maxRedirects: 0 });
+  expect(res.headers().location).toBe("/login?error=auth_callback_failed");
+  await page.goto("/auth/callback");
+  await expect(page.getByText("That link has expired or was already used.")).toBeVisible();
+});
+
 test("signing in before the page is ready keeps what was typed", async ({ page }) => {
   await page.route("**/_next/static/chunks/**", async (route) => {
     await new Promise((r) => setTimeout(r, 700));
