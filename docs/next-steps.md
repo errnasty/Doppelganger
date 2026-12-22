@@ -1,7 +1,7 @@
 # What only you can do
 
-The new app is live at https://doppelganger-production.up.railway.app (Railway project `vitals`, service
-`doppelganger`). It runs beside the old 2nd-Brain, which still works at its own address on Supabase.
+The app is live at https://doppelganger-production.up.railway.app (Railway project `vitals`, service
+`doppelganger`). The old 2nd-Brain app was deleted on 2026-12-22. Its data is still in Supabase.
 
 ## 1. Finish the switch-over
 
@@ -21,12 +21,13 @@ Nothing in Supabase was changed or deleted. Sign-in keeps using it, so the proje
 
 ## 2. Turn the scheduled jobs back on
 
-GitHub switched them off after 60 days without activity, so feeds don't update by themselves.
+The new code is in `main` since 2026-12-22, so GitHub runs the reminder and nightly stats (`home.yml`) and the daily
+IBKR and exchange rate update (`money.yml`) from there. They fail until `APP_URL` is right. GitHub had switched the
+other three off after 60 days without activity, so feeds don't update by themselves yet.
 
 - [ ] In GitHub → Settings → Secrets → Actions, set `APP_URL` to the new address.
 - [ ] In GitHub → Actions, enable the feeds, trending and embeddings workflows.
-- [ ] Once you're happy with the new app, ask for the old one to be switched off and this branch merged into `main`.
-      The evening reminder and the nightly stats start then, because GitHub only runs schedules from `main`.
+- [x] The old app is gone and the new code is in `main`.
 - [ ] Rename the repository to `doppelganger`. It is public; if you make it private, the 15-minute reminder job
       uses more Actions minutes than the free allowance, so slow it down first.
 
