@@ -23,7 +23,7 @@ import {
 import { dailyBalances, type Anchor } from "@/modules/money/lib/balances";
 import { DAILY_DAYS, dailyGains, dailySpending } from "@/modules/money/lib/daily";
 import { convert, loadRates } from "@/modules/money/lib/fx";
-import { heldSince, isAbout, priceHistory } from "@/modules/money/lib/holding";
+import { costFromTrades, heldSince, isAbout, priceHistory } from "@/modules/money/lib/holding";
 import { matchRule, tidyMerchant } from "@/modules/money/lib/rules";
 
 /** Something the person can put right, worded for them. */
@@ -633,13 +633,13 @@ export async function disconnectBroker(userId: string) {
 
 export async function loadInvestments(userId: string, today: string, days: number) {
   const from = addDays(today, -days);
-  const [settings, list, history, rates, held, recent, flows, broker] = await Promise.all([
+  const [settings, list, history, rates, held, traded, flows, broker] = await Promise.all([
     getSettings(userId),
     listAccounts(userId),
     balanceHistory(userId, from, today),
     loadRates(),
     db.select().from(holdings).where(eq(holdings.userId, userId)),
-    db.select().from(trades).where(eq(trades.userId, userId)).orderBy(desc(trades.day)).limit(20),
+    db.select().from(trades).where(eq(trades.userId, userId)).orderBy(desc(trades.day)),
     db
       .select()
       .from(investmentFlows)
@@ -683,6 +683,7 @@ export async function loadInvestments(userId: string, today: string, days: numbe
     dividends,
     history: first ? values : [],
     holdings: held
+      .map((row) => ({ ...row, cost: costOf(row, traded) }))
       .map((h) => ({
         id: holdingId(h),
         symbol: h.symbol,
@@ -696,7 +697,7 @@ export async function loadInvestments(userId: string, today: string, days: numbe
         day: h.day,
       }))
       .sort((a, b) => b.value - a.value),
-    trades: recent.map((t) => ({
+    trades: traded.slice(0, 20).map((t) => ({
       id: `${t.accountId}:${t.externalId}`,
       day: t.day,
       symbol: t.symbol,
@@ -709,6 +710,22 @@ export async function loadInvestments(userId: string, today: string, days: numbe
 }
 export type Investments = Awaited<ReturnType<typeof loadInvestments>>;
 
+type HeldRow = typeof holdings.$inferSelect;
+type TradeRow = typeof trades.$inferSelect;
+
+/**
+ * What a holding cost: what the broker says, or what its trades add up to. A
+ * stored zero is a report that left the figure out.
+ */
+function costOf(h: HeldRow, traded: TradeRow[]): number | null {
+  if (h.cost) return h.cost;
+  const own = traded.filter(
+    (t) => t.accountId === h.accountId && t.symbol === h.symbol && t.currency === h.currency,
+  );
+  const plain = h.quantity * h.price;
+  return costFromTrades(own, h.quantity, plain ? Math.round(h.value / plain) || 1 : 1);
+}
+
 /** A holding's address. The account's ID never has an underscore in it. */
 const holdingId = (h: { accountId: string; externalId: string }) => `${h.accountId}_${h.externalId}`;
 
@@ -720,8 +737,9 @@ export async function loadHolding(userId: string, accountId: string, externalId:
     db.select().from(holdings).where(eq(holdings.userId, userId)),
     listAccounts(userId),
   ]);
-  const h = held.find((r) => r.accountId === accountId && r.externalId === externalId);
-  if (!h) return null;
+  const found = held.find((r) => r.accountId === accountId && r.externalId === externalId);
+  if (!found) return null;
+  const h = { ...found };
   const currencyOf = new Map(list.map((a) => [a.id, a.currency]));
   const base = (amount: number, account = h.accountId) =>
     convert(amount, currencyOf.get(account) ?? settings.currency, settings.currency, rates) ?? 0;
@@ -763,6 +781,7 @@ export async function loadHolding(userId: string, accountId: string, externalId:
       .orderBy(desc(investmentFlows.day)),
   ]);
 
+  h.cost = costOf(h, traded);
   const paid = flows.filter((f) => isAbout(f.description, h.symbol));
   const dividends = base(paid.reduce((sum, f) => sum + f.amount, 0));
   const gain = h.cost === null ? null : base((h.value - h.cost) * h.fxToAccount);

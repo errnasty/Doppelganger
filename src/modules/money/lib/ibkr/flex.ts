@@ -76,6 +76,8 @@ export type FlexStatement = {
   values: { day: string; value: number }[];
   /** Null when the report leaves the section out, which isn't the same as none. */
   positions: Position[] | null;
+  /** How many holdings came with each figure a cost can be read from; for finding out why one is missing. */
+  costFields: Record<string, number>;
   trades: Trade[];
   flows: Flow[];
 };
@@ -125,6 +127,10 @@ function readStatement(s: Node): FlexStatement {
   if (!accountId || missing.length) {
     throw new FlexError(`The IBKR query is missing: ${missing.join(", ") || "the account ID"}. Add it to the query's sections.`);
   }
+  const open = rows(s, "OpenPositions", "OpenPosition");
+  // Lots repeat the summary row they belong to.
+  const held = open?.filter((r) => !r.levelOfDetail || r.levelOfDetail === "SUMMARY") ?? null;
+  const lots = Map.groupBy(open?.filter((r) => r.levelOfDetail === "LOT") ?? [], (r) => r.conid);
   return {
     accountId,
     currency: currency!,
@@ -133,27 +139,27 @@ function readStatement(s: Node): FlexStatement {
       return on && value !== null ? [{ day: on, value }] : [];
     }),
     positions:
-      rows(s, "OpenPositions", "OpenPosition")
-        // Lots repeat the summary row they belong to.
-        ?.filter((r) => !r.levelOfDetail || r.levelOfDetail === "SUMMARY")
-        .flatMap((r) => {
-          const [quantity, price, value, on] = [num(r.position), num(r.markPrice), num(r.positionValue), day(r.reportDate)];
-          if (quantity === null || price === null || value === null || !on || !r.conid) return [];
-          return [
-            {
-              externalId: r.conid,
-              symbol: r.symbol || r.conid,
-              name: r.description || r.symbol || r.conid,
-              currency: r.currency || currency!,
-              quantity,
-              price,
-              value,
-              cost: num(r.costBasisMoney),
-              fxToAccount: num(r.fxRateToBase) ?? 1,
-              day: on,
-            },
-          ];
-        }) ?? null,
+      held?.flatMap((r) => {
+        const [quantity, price, value, on] = [num(r.position), num(r.markPrice), num(r.positionValue), day(r.reportDate)];
+        if (quantity === null || price === null || value === null || !on || !r.conid) return [];
+        return [
+          {
+            externalId: r.conid,
+            symbol: r.symbol || r.conid,
+            name: r.description || r.symbol || r.conid,
+            currency: r.currency || currency!,
+            quantity,
+            price,
+            value,
+            cost: costOf(r, lots.get(r.conid) ?? [], quantity, value),
+            fxToAccount: num(r.fxRateToBase) ?? 1,
+            day: on,
+          },
+        ];
+      }) ?? null,
+    costFields: Object.fromEntries(
+      COST_FIELDS.map((name) => [name, held?.filter((r) => num(r[name])).length ?? 0]),
+    ),
     trades: (rows(s, "Trades", "Trade") ?? [])
       .filter((r) => !r.levelOfDetail || r.levelOfDetail === "EXECUTION")
       .flatMap((r) => {
@@ -190,6 +196,25 @@ function readStatement(s: Node): FlexStatement {
         ];
       }),
   };
+}
+
+const COST_FIELDS = ["costBasisMoney", "costBasisPrice", "openPrice", "fifoPnlUnrealized"] as const;
+
+/**
+ * What a holding cost, or null when the report doesn't say. IBKR fills in "0"
+ * where it has no figure, which isn't the same as paying nothing, so a zero is
+ * passed over for the next field that can tell.
+ */
+function costOf(r: Attrs, lots: Attrs[], quantity: number, value: number): number | null {
+  const each = num(r.costBasisPrice) || num(r.openPrice);
+  const gain = num(r.fifoPnlUnrealized);
+  return (
+    num(r.costBasisMoney) ||
+    (each && each * quantity * (num(r.multiplier) || 1)) ||
+    lots.reduce((sum, lot) => sum + (num(lot.costBasisMoney) ?? 0), 0) ||
+    (gain && value - gain) ||
+    null
+  );
 }
 
 function flowKind(type: string): FlowKind | null {

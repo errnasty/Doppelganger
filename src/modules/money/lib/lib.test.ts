@@ -211,6 +211,23 @@ describe("IBKR reports", () => {
     expect(s.flows.map((f) => [f.kind, f.amount, f.day])).toEqual([["deposit", 500, "2026-05-01"], ["tax", -13.5, "2026-05-03"]]);
   });
 
+  it("takes a zero cost for a missing one, and looks for it elsewhere", () => {
+    const cost = (fields: string) => {
+      const [s] = parseFlex(FLEX.replace('costBasisMoney="700"', fields));
+      return s.positions![0].cost;
+    };
+    expect(cost('costBasisMoney="0" costBasisPrice="141"')).toBe(705);
+    expect(cost('costBasisMoney="0" costBasisPrice="0" openPrice="1.4" multiplier="100"')).toBeCloseTo(700);
+    expect(cost('costBasisMoney="0" costBasisPrice="0" fifoPnlUnrealized="-50"')).toBe(800);
+    expect(cost('costBasisMoney="0" costBasisPrice="0" openPrice="0" fifoPnlUnrealized="0"')).toBeNull();
+    // Lots, when the query has them, add up to the holding.
+    const [s] = parseFlex(
+      FLEX.replace('costBasisMoney="700"', 'costBasisMoney="0"').replace('levelOfDetail="LOT"', 'costBasisMoney="690" levelOfDetail="LOT"'),
+    );
+    expect(s.positions![0].cost).toBe(690);
+    expect(s.costFields).toEqual({ costBasisMoney: 0, costBasisPrice: 0, openPrice: 0, fifoPnlUnrealized: 0 });
+  });
+
   it("tells no holdings apart from a missing section", () => {
     expect(parseFlex(FLEX.replace(/<OpenPositions>.*<\/OpenPositions>/s, "<OpenPositions />"))[0].positions).toEqual([]);
     expect(() => parseFlex(FLEX.replace(/<OpenPositions>.*<\/OpenPositions>/s, ""))).toThrow(/Open Positions/);

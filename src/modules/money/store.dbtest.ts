@@ -8,7 +8,7 @@ import { ensureAddress, forwardingAddress, ingestEmail } from "./lib/email/inges
 import type { InboundEmail } from "./lib/email/message";
 import { parseFlex } from "./lib/ibkr/flex";
 import { saveConnection, storeStatement, syncBroker } from "./lib/ibkr/sync";
-import { brokerConnections, holdingDays, investmentFlows, trades } from "./db/schema";
+import { brokerConnections, holdingDays, holdings, investmentFlows, trades } from "./db/schema";
 import * as store from "./store";
 
 const [ADA, BOB] = [randomUUID(), randomUUID()];
@@ -125,6 +125,20 @@ describe("IBKR", () => {
     expect(i.trades).toHaveLength(1);
     expect(i).toMatchObject({ value: 1350, added: 200, gain: 150 });
     expect(i.history).toHaveLength(3);
+  });
+
+  it("never takes an unknown cost for nothing paid", async () => {
+    // Stored as zero before the reader knew better; IBKR's zero means it has no figure.
+    await db.update(holdings).set({ cost: 0 }).where(eq(holdings.externalId, "B"));
+    const [h] = (await store.loadInvestments(ADA, TODAY, 30)).holdings;
+    expect(h).toMatchObject({ symbol: "B", gain: null, gainShare: null });
+    const [account, external] = h.id.split("_");
+    expect(await store.loadHolding(ADA, account, external)).toMatchObject({ cost: null, averageCost: null, gain: null });
+
+    await db.insert(trades).values({ userId: ADA, accountId: account, externalId: "c1", day: addDays(TODAY, -9), symbol: "B", name: "B", side: "buy", quantity: 1, price: 6, fee: 1, currency: "SGD" });
+    expect(await store.loadHolding(ADA, account, external)).toMatchObject({ cost: 7, averageCost: 7, gain: 3 });
+    expect((await store.loadInvestments(ADA, TODAY, 30)).holdings[0].gain).toBe(3);
+    await db.delete(trades).where(eq(trades.externalId, "c1"));
   });
 
   it("follows one holding through its reports, trades and dividends", async () => {

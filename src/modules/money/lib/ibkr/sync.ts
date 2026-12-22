@@ -40,6 +40,11 @@ export async function syncBroker(userId: string): Promise<{ ok: boolean; error?:
     const token = open(connection.tokenEncrypted, context(userId));
     for (const statement of await fetchStatement(token, connection.queryId)) {
       await storeStatement(userId, statement);
+      const unknown = statement.positions?.filter((p) => p.cost === null).length;
+      if (unknown) {
+        // Counts only: what someone owns doesn't belong in the log.
+        console.warn(`IBKR: no cost for ${unknown} of ${statement.positions!.length} holdings`, statement.costFields);
+      }
     }
   } catch (err) {
     // IBKR's own reasons, such as an expired token, are for the person to fix.

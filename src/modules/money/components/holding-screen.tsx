@@ -42,6 +42,11 @@ export function HoldingScreen({ holding: h }: { holding: Holding }) {
                 {h.gainShare !== null && ` (${percent(h.gainShare)})`} on what you paid
               </Text>
             )}
+            {h.gain === null && (
+              <Text color="secondary">
+                {h.account?.startsWith("IBKR") ? "IBKR’s" : "Your broker’s"} report doesn&apos;t say what you paid, so there&apos;s no gain to show.
+              </Text>
+            )}
             {h.change && (
               <Text color="secondary" hasTabularNumbers>
                 {signed(h.change.amount, currency, true)} ({percent(h.change.share)}) since {fullDay(h.change.since)}

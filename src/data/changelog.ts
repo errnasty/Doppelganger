@@ -27,6 +27,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-q",
+    date: "December 22, 2026",
+    tag: "fix",
+    title: "Average cost and gain are right again",
+    summary:
+      "Some holdings showed an average cost of 0.00 and counted their whole value as gain. The cost now comes from whichever figure your broker's report fills in, or from your own trades. When neither knows, the app says so instead of guessing.",
+  },
+  {
     id: "2026-12-22-p",
     date: "December 22, 2026",
     tag: "feature",

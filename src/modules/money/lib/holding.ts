@@ -44,6 +44,33 @@ export function heldSince(trades: HoldingTrade[], quantity: number): string | nu
   return Math.abs(held - quantity) < 1e-6 ? since : null;
 }
 
+/**
+ * What the shares held cost, fees included, going by the trades: a sale takes
+ * shares away at the average price paid so far. Null when the trades don't add
+ * up to what is held. `multiplier` is how many shares one contract stands for.
+ */
+export function costFromTrades(
+  trades: (HoldingTrade & { fee: number })[],
+  quantity: number,
+  multiplier: number,
+): number | null {
+  let held = 0;
+  let cost = 0;
+  const order = { buy: 0, sell: 1 };
+  for (const t of [...trades].sort((a, b) => a.day.localeCompare(b.day) || order[a.side] - order[b.side])) {
+    if (t.side === "buy") {
+      cost += t.quantity * t.price * multiplier + t.fee;
+      held += t.quantity;
+    } else {
+      // Selling more than was seen bought: the first purchase is missing.
+      if (t.quantity > held + 1e-6) return null;
+      cost -= (cost / held) * t.quantity;
+      held -= t.quantity;
+    }
+  }
+  return held > 0 && Math.abs(held - quantity) < 1e-6 ? cost : null;
+}
+
 /** IBKR names the holding first: "VWRA(IE00BK5BQT80) CASH DIVIDEND USD 0.5 PER SHARE". */
 export const isAbout = (description: string, symbol: string) => {
   const rest = description.toUpperCase().startsWith(symbol.toUpperCase()) ? description.slice(symbol.length) : null;
