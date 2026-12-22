@@ -1,15 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, CheckSquare, Brain, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   buildMonthGrid,
   localKey,
+  utcKey,
   MONTH_NAMES,
   WEEKDAY_LABELS,
 } from "@/modules/mind/lib/study/calendar";
+import { useToday } from "@/modules/mind/components/study/use-today";
 import { fetchCalendar, type CalendarEntry } from "@/modules/mind/actions/study";
 
 /** Month range [first day 00:00, last day 23:59] as ISO for a given year/month. */
@@ -21,15 +23,20 @@ function monthRange(year: number, month: number) {
 
 export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
   const router = useRouter();
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth());
+  const today = useToday();
+  // Until a month or a day is chosen, the calendar follows today.
+  const [shown, setShown] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = picked ?? today;
+  const shownMonth = shown ?? today.slice(0, 7);
+  const year = Number(shownMonth.slice(0, 4));
+  const month = Number(shownMonth.slice(5, 7)) - 1;
+  const loadedMonth = useRef(utcKey(new Date()).slice(0, 7));
   const [entries, setEntries] = useState<CalendarEntry[]>(initial);
-  const [selected, setSelected] = useState<string>(localKey(now));
   const [loadingMonth, setLoadingMonth] = useState(false);
   const [monthError, setMonthError] = useState(false);
 
-  const grid = useMemo(() => buildMonthGrid(year, month), [year, month]);
+  const grid = useMemo(() => buildMonthGrid(year, month, new Date(`${today}T12:00:00`)), [year, month, today]);
 
   // Bucket entries by day key. Tasks are date-only values stored at UTC
   // midnight, so bucket them by their UTC calendar date (the YYYY-MM-DD prefix)
@@ -58,6 +65,13 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
       .finally(() => setLoadingMonth(false));
   }
 
+  // The server fills in its own month, which on the 1st can be last month here.
+  useEffect(() => {
+    if (loadedMonth.current === shownMonth) return;
+    loadedMonth.current = shownMonth;
+    loadMonth(year, month);
+  }, [shownMonth, year, month]);
+
   function go(delta: number) {
     let y = year;
     let mo = month + delta;
@@ -68,12 +82,11 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
       mo = 0;
       y += 1;
     }
-    setYear(y);
-    setMonth(mo);
     // Reset the selected day to the new month's 1st so the detail panel doesn't
     // keep showing a day from the previous month.
-    setSelected(localKey(new Date(y, mo, 1)));
-    loadMonth(y, mo);
+    const first = localKey(new Date(y, mo, 1));
+    setPicked(first);
+    setShown(first.slice(0, 7));
   }
 
   const selectedEntries = byDay.get(selected) ?? [];
@@ -117,7 +130,7 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
           return (
             <button
               key={day.key}
-              onClick={() => setSelected(day.key)}
+              onClick={() => setPicked(day.key)}
               className={cn(
                 "flex aspect-square flex-col items-center justify-start rounded-md border p-1 text-xs transition-colors",
                 day.inMonth ? "border-border" : "border-transparent text-muted-foreground/40",

@@ -59,10 +59,12 @@ const config: Config = {
           foreground: "hsl(var(--card-foreground))",
         },
       },
+      // Astryx's corners: 12px for boxes, 10px for controls, 6px inside them.
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        sm: "calc(var(--radius) - 6px)",
+        DEFAULT: "calc(var(--radius) - 6px)",
       },
       // The same curve Astryx uses, so both halves of the app settle alike.
       transitionTimingFunction: { settle: "cubic-bezier(0.24, 1, 0.4, 1)" },

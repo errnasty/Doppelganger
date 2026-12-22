@@ -86,11 +86,10 @@ export default async function SearchPage({
             aria-label="Search articles, notes and documents"
             placeholder="Search everything in Mind"
             autoFocus
-            className="h-10"
           />
           {kind !== "all" && <input type="hidden" name="kind" value={kind} />}
-          <Button type="submit" className="h-10">
-            <Search className="mr-1.5 h-4 w-4" />
+          <Button type="submit">
+            <Search className="h-4 w-4" />
             Search
           </Button>
         </form>

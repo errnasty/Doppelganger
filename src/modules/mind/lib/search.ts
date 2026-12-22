@@ -1,6 +1,7 @@
 import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles, directoryItems } from "@/modules/mind/db/schema";
+import { plainPreview } from "@/modules/mind/lib/notes/markdown";
 
 /**
  * Full-library search backing /search. Two complementary passes:
@@ -127,10 +128,10 @@ export async function searchLibrary(
 /** First occurrence of the query with surrounding context, else the head. */
 function excerptAround(content: string, q: string, radius = 90): string {
   const i = content.toLowerCase().indexOf(q.toLowerCase());
-  if (i < 0) return content.slice(0, radius * 2);
+  if (i < 0) return plainPreview(content.slice(0, radius * 2));
   const start = Math.max(0, i - radius);
   const end = Math.min(content.length, i + q.length + radius);
-  return (start > 0 ? "…" : "") + content.slice(start, end) + (end < content.length ? "…" : "");
+  return (start > 0 ? "…" : "") + plainPreview(content.slice(start, end)) + (end < content.length ? "…" : "");
 }
 
 async function semanticSearch(userId: string, q: string): Promise<SearchHit[]> {
@@ -155,7 +156,7 @@ async function directorySemantic(userId: string, q: string): Promise<SearchHit[]
     id: s.directoryItemId,
     title: s.title,
     kind: s.kind,
-    snippet: s.snippet,
+    snippet: plainPreview(s.snippet),
     href: itemHref(s.kind, s.directoryItemId),
     similarity: s.similarity,
   }));
@@ -197,7 +198,7 @@ async function unsavedArticleSemantic(userId: string, q: string): Promise<Search
       id: r.id,
       title: r.title,
       kind: "article" as const,
-      snippet: r.snippet || null,
+      snippet: plainPreview(r.snippet) || null,
       href: itemHref("article", r.id),
       similarity: Number(r.similarity),
     }));

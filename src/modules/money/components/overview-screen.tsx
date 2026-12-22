@@ -84,7 +84,7 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
                     <li key={a.id}>
                       <NextLink
                         href={`/money/accounts/${a.id}`}
-                        className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 hover:bg-accent"
+                        className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 -outline-offset-2 hover:bg-accent"
                       >
                         <Text maxLines={1}>{a.name}</Text>
                         <span className="shrink-0">

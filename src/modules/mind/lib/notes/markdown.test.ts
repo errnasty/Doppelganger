@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractHeadings, slugify, toggleTaskAtLine, wordStats } from "./markdown";
+import { extractHeadings, plainPreview, slugify, toggleTaskAtLine, wordStats } from "./markdown";
 
 describe("slugify", () => {
   it("lowercases and hyphenates", () => {
@@ -110,5 +110,20 @@ describe("wordStats", () => {
 
   it("rounds reading time at ~220 wpm", () => {
     expect(wordStats("word ".repeat(660)).minutes).toBe(3);
+  });
+});
+
+describe("plainPreview", () => {
+  it("reads like the note does on screen", () => {
+    const md = "## Spring tides\n\nThe **sun and moon** [line up](https://example.com).\n- [ ] Read `chapter 3`\n> quoted";
+    expect(plainPreview(md)).toBe("Spring tides The sun and moon line up. Read chapter 3 quoted");
+  });
+
+  it("drops a mark whose other half was cut off", () => {
+    expect(plainPreview("moon** pulling in line, **and")).toBe("moon pulling in line, and");
+  });
+
+  it("leaves sums and sizes alone", () => {
+    expect(plainPreview("if 2 * 3 < 7 and 9 > 8 then #1")).toBe("if 2 * 3 < 7 and 9 > 8 then #1");
   });
 });

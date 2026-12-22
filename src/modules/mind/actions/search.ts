@@ -4,6 +4,7 @@ import { and, desc, eq, ilike, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles, directoryItems } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
+import { plainPreview } from "@/modules/mind/lib/notes/markdown";
 
 export type GlobalSearchHit = {
   id: string;
@@ -58,7 +59,7 @@ export async function globalSearchAction(query: string): Promise<GlobalSearchHit
     id: i.id,
     title: i.title,
     kind: i.kind,
-    snippet: i.content ? i.content.slice(0, 120) : null,
+    snippet: i.content ? plainPreview(i.content.slice(0, 160)) : null,
     href: `/directory?item=${i.id}`,
   }));
   const artHits: GlobalSearchHit[] = arts.map((a) => ({

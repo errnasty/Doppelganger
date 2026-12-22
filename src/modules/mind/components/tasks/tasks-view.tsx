@@ -6,7 +6,8 @@ import { CheckSquare, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/lib/toast";
-import { localKey, utcKey } from "@/modules/mind/lib/study/calendar";
+import { utcKey } from "@/modules/mind/lib/study/calendar";
+import { useToday } from "@/modules/mind/components/study/use-today";
 import { toggleTaskAction, type TaskRow } from "@/modules/mind/actions/tasks";
 
 type Filter = "today" | "open" | "done" | "all";
@@ -17,10 +18,9 @@ type Filter = "today" | "open" | "done" | "all";
  * user's local today) as YYYY-MM-DD strings — comparing raw timestamps shifts a
  * (due: 30th) task across the day boundary in the Americas.
  */
-function bucketOf(due: Date | null): "Overdue" | "Today" | "Upcoming" | "No date" {
+function bucketOf(due: Date | null, todayKey: string): "Overdue" | "Today" | "Upcoming" | "No date" {
   if (!due) return "No date";
   const dueKey = utcKey(new Date(due));
-  const todayKey = localKey(new Date());
   if (dueKey < todayKey) return "Overdue";
   if (dueKey === todayKey) return "Today";
   return "Upcoming";
@@ -30,7 +30,8 @@ const BUCKET_ORDER = ["Overdue", "Today", "Upcoming", "No date"] as const;
 
 export function TasksView({ tasks }: { tasks: TaskRow[] }) {
   const router = useRouter();
-  const inAWeek = localKey(new Date(Date.now() + 7 * 86_400_000));
+  const today = useToday();
+  const inAWeek = utcKey(new Date(Date.parse(today) + 7 * 86_400_000));
   const [filter, setFilter] = useState<Filter>("open");
   const [, startTransition] = useTransition();
   // Optimistic done overrides so the checkbox flips instantly.
@@ -52,18 +53,18 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
     if (filter === "all") return withDone;
     if (filter === "done") return withDone.filter((t) => t.done);
     if (filter === "today")
-      return withDone.filter((t) => !t.done && bucketOf(t.dueDate) !== "Upcoming" && t.dueDate);
+      return withDone.filter((t) => !t.done && bucketOf(t.dueDate, today) !== "Upcoming" && t.dueDate);
     return withDone.filter((t) => !t.done); // "open"
-  }, [withDone, filter]);
+  }, [withDone, filter, today]);
 
   const grouped = useMemo(() => {
     const m = new Map<string, typeof visible>();
     for (const t of visible) {
-      const key = filter === "done" ? "Done" : bucketOf(t.dueDate);
+      const key = filter === "done" ? "Done" : bucketOf(t.dueDate, today);
       (m.get(key) ?? m.set(key, []).get(key)!).push(t);
     }
     return m;
-  }, [visible, filter]);
+  }, [visible, filter, today]);
 
   function toggle(t: (typeof withDone)[number]) {
     const next = !t.done;

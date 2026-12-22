@@ -114,7 +114,7 @@ export function TransactionsScreen({
                   <li key={t.id}>
                     <NextLink
                       href={`/money/transactions/${t.id}`}
-                      className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 hover:bg-accent"
+                      className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 -outline-offset-2 hover:bg-accent"
                     >
                       <span className="flex min-w-0 flex-col">
                         <Text maxLines={1}>{t.merchant}</Text>

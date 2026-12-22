@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { BarChart3, Brain, CalendarDays, CheckSquare, HelpCircle, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useKeepInView } from "@/components/shell/use-keep-in-view";
-import { localKey, utcKey } from "@/modules/mind/lib/study/calendar";
+import { utcKey } from "@/modules/mind/lib/study/calendar";
+import { useToday } from "@/modules/mind/components/study/use-today";
 import dynamic from "next/dynamic";
 import { Spinner } from "@/components/ui/spinner";
 import { StatsOverview } from "./stats-overview";
@@ -21,7 +22,8 @@ function TabLoading() {
     </div>
   );
 }
-const CalendarView = dynamic(() => import("./calendar-view").then((m) => m.CalendarView), { loading: TabLoading });
+// Which day a card falls on depends on where you are, which the server can't know.
+const CalendarView = dynamic(() => import("./calendar-view").then((m) => m.CalendarView), { loading: TabLoading, ssr: false });
 const TasksView = dynamic(() => import("@/modules/mind/components/tasks/tasks-view").then((m) => m.TasksView), { loading: TabLoading });
 const ReviewView = dynamic(() => import("@/modules/mind/components/review/review-view").then((m) => m.ReviewView), { loading: TabLoading });
 const QuizTab = dynamic(() => import("./quiz-tab").then((m) => m.QuizTab), { loading: TabLoading });
@@ -100,7 +102,7 @@ export function StudyShell({
   }, []);
 
   // Due-today task count for the Tasks tab badge (overdue + due today).
-  const todayKey = localKey(new Date());
+  const todayKey = useToday();
   const taskDue = tasks.filter(
     (t) => !t.done && t.dueDate && utcKey(new Date(t.dueDate)) <= todayKey,
   ).length;

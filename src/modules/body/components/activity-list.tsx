@@ -14,7 +14,7 @@ export function ActivityList({ activities }: { activities: Activity[] }) {
           <li key={a.id}>
             <NextLink
               href={`/body/activities/${a.id}`}
-              className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-accent"
+              className="flex items-center justify-between gap-3 px-4 py-3 -outline-offset-2 hover:bg-accent"
             >
               <span className="flex min-w-0 flex-1 flex-col">
                 <Text weight="semibold" maxLines={1}>

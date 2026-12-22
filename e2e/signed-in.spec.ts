@@ -172,6 +172,43 @@ test("Ask answers about the person, and sends only what the question needs", asy
   await page.waitForURL("**/body");
 });
 
+test("Study goes by the person's own day, not the server's", async ({ page, browser }) => {
+  // Somewhere it is always a different date from the server's.
+  const timezoneId = new Date().getUTCHours() >= 10 ? "Pacific/Kiritimati" : "Etc/GMT+12";
+  const [before] = await sql`select timezone from app.profiles where id = ${USER.id}`;
+  const context = await browser.newContext({ timezoneId, storageState: await page.context().storageState() });
+  try {
+    const away = await context.newPage();
+    const errors = watchErrors(away);
+    // Leaving a page cuts off whatever it was still saving, which isn't what this is about.
+    const mismatches = () => errors.filter((e) => !/Failed to fetch/.test(e));
+    const day = new Intl.DateTimeFormat("en-GB", { timeZone: timezoneId, weekday: "long", day: "numeric", month: "long" });
+    await away.goto("/study?tab=tasks");
+    await expect(away.getByRole("heading", { name: "Tasks" })).toBeVisible();
+    await away.goto("/study?tab=calendar");
+    const [weekday, ...rest] = day.format(new Date()).replace(",", "").split(" ");
+    await expect(away.locator("main")).toContainText(new RegExp(`${weekday},? ${rest.join(" ")}`));
+    await away.getByTitle("Next month").click();
+    await expect(away.getByTitle("Previous month")).toBeVisible();
+    expect(mismatches()).toEqual([]);
+  } finally {
+    await context.close();
+    // Opening the app there also saved that timezone.
+    await sql`update app.profiles set timezone = ${before.timezone} where id = ${USER.id}`;
+  }
+});
+
+test("search shows a note as it reads, and a focused row keeps its outline", async ({ page }) => {
+  await page.goto("/search?q=moon");
+  await expect(page.locator("main")).toContainText(/sun and moon/);
+  await expect(page.locator("main")).not.toContainText("**");
+  await page.goto("/body");
+  const row = page.locator("main li a").first();
+  await row.focus();
+  // The card around the rows clips whatever is drawn outside them.
+  expect(await row.evaluate((e) => parseFloat(getComputedStyle(e).outlineOffset))).toBeLessThan(0);
+});
+
 test("a flashcard review is saved with the time it took", async ({ page }) => {
   await page.goto("/study?tab=review");
   await expect(page.getByText(CARD.question)).toBeVisible();

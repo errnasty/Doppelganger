@@ -36,6 +36,21 @@ function stripInline(text: string): string {
     .trim();
 }
 
+/**
+ * Note text as someone would read it aloud, for a one-line preview. The text may
+ * be a slice from the middle of a note, so a mark can be missing its other half.
+ */
+export function plainPreview(md: string): string {
+  return md
+    .split("\n")
+    .map((line) => stripInline(line.replace(/^\s*(?:#{1,6}|>|[-*+]|\d{1,2}[.)])\s+(?:\[[ xX]\]\s+)?/, "")))
+    .join(" ")
+    .replace(/<\/?[a-z][^>]*>/gi, " ")
+    .replace(/\*\*|__|~~|`/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function slugify(text: string): string {
   const base = text
     .toLowerCase()
