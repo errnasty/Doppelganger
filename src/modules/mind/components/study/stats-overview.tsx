@@ -67,7 +67,7 @@ export function StatsOverview({
   };
   const hasSession = canStartSession || summary.cards + summary.tasks > 0;
   const heroCount = summary.cards > 0 ? summary.cards : summary.tasks > 0 ? summary.tasks : 0;
-  const heroLabel = summary.cards > 0 ? "cards to review" : summary.tasks > 0 ? "tasks due" : "quiz ready";
+  const heroLabel = summary.cards > 0 ? (summary.cards === 1 ? "card to review" : "cards to review") : summary.tasks > 0 ? "tasks due" : "quiz ready";
   const sessionLine = (() => {
     const parts: string[] = [];
     if (summary.cards > 0) parts.push(`${summary.cards} ${summary.cards === 1 ? "card" : "cards"}`);
@@ -88,7 +88,7 @@ export function StatsOverview({
     stats.cardsReviewedWeek > 0
       ? `${stats.cardsReviewedWeek} reviews this week.`
       : stats.dueToday > 0
-        ? `${stats.dueToday} cards waiting.`
+        ? `${stats.dueToday} ${stats.dueToday === 1 ? "card" : "cards"} waiting.`
         : "Caught up on review.";
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">

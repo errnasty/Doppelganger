@@ -123,63 +123,34 @@ export default async function LandingPage() {
             </h1>
           </LandingReveal>
 
-          {/* pitch + publisher's note */}
-          <div className="mt-12 grid grid-cols-1 gap-8 sm:mt-14 sm:grid-cols-[1fr_1px_1fr] sm:gap-10">
-            <div>
-              <div className="editorial-eyebrow mb-3">The pitch</div>
-              <Reveal>
-                <p className="font-serif text-lg leading-relaxed">
-                  Your body, your mind and your money in one private place. Train, read and practise as you already do, and
-                  watch <em>your</em> double grow.
-                </p>
-              </Reveal>
-              <Reveal delay={120}>
-                <div className="mt-7 flex flex-wrap items-center gap-3">
-                  <Link
-                    href="/signup"
-                    className="landing-btn-primary inline-flex h-12 items-center gap-2 rounded-none px-6 text-sm font-semibold text-background"
-                    style={{ background: "hsl(var(--foreground))" }}
-                  >
-                    Create your double <ArrowRight className="landing-arr h-4 w-4" />
-                  </Link>
-                  <Link
-                    href="/guide"
-                    className="landing-btn-secondary inline-flex h-12 items-center gap-2 rounded-none border border-foreground px-5 text-sm font-medium"
-                  >
-                    <BookOpen className="h-4 w-4" /> See how it works
-                  </Link>
-                </div>
-              </Reveal>
-              <div className="mt-5 font-mono text-[11px] text-muted-foreground">
-                Free · Self-hostable · Yours, forever
+          {/* pitch */}
+          <div className="mt-12 max-w-xl sm:mt-14">
+            <div className="editorial-eyebrow mb-3">The pitch</div>
+            <Reveal>
+              <p className="font-serif text-lg leading-relaxed">
+                Your body, your mind and your money in one private place. Train, read and practise as you already do, and
+                watch <em>your</em> double grow.
+              </p>
+            </Reveal>
+            <Reveal delay={120}>
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/signup"
+                  className="landing-btn-primary inline-flex h-12 items-center gap-2 rounded-none px-6 text-sm font-semibold text-background"
+                  style={{ background: "hsl(var(--foreground))" }}
+                >
+                  Create your double <ArrowRight className="landing-arr h-4 w-4" />
+                </Link>
+                <Link
+                  href="/guide"
+                  className="landing-btn-secondary inline-flex h-12 items-center gap-2 rounded-none border border-foreground px-5 text-sm font-medium"
+                >
+                  <BookOpen className="h-4 w-4" /> See how it works
+                </Link>
               </div>
-            </div>
-
-            <div className="hidden bg-foreground sm:block" />
-
-            <div>
-              <div className="editorial-eyebrow mb-3">Publisher&apos;s note</div>
-              <Reveal>
-                <p className="font-serif text-base italic leading-relaxed">
-                  &ldquo;I built this because my bookmarks folder had 4,200 entries and I couldn&apos;t remember
-                  reading any of them. I wanted a quiet room to keep everything I&apos;d ever found interesting — and
-                  an assistant that had actually done the reading with me.
-                </p>
-              </Reveal>
-              <Reveal delay={120}>
-                <p className="mt-3 font-serif text-base italic leading-relaxed">
-                  If you also have too many open tabs, this might be for you.&rdquo;
-                </p>
-                <div className="mt-5 flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground font-serif text-base font-semibold text-background">
-                    C
-                  </div>
-                  <div>
-                    <div className="font-serif text-sm font-semibold">Cyrus H.</div>
-                    <div className="editorial-eyebrow text-[10px]">Maker · One human</div>
-                  </div>
-                </div>
-              </Reveal>
+            </Reveal>
+            <div className="mt-5 font-mono text-[11px] text-muted-foreground">
+              Free · Self-hostable · Yours, forever
             </div>
           </div>
         </div>
