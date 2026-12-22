@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+export const metadata = { title: "Search" };
+
 export const dynamic = "force-dynamic";
 
 const FILTERS: { value: SearchKindFilter; label: string }[] = [

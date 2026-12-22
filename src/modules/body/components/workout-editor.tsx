@@ -16,7 +16,7 @@ import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
 import type { Exercise, TodaySync, Workout } from "@/lib/vitals/types";
 import { checkGarminForToday, deleteWorkout, saveWorkout } from "@/modules/body/actions";
-import { dayLabel } from "@/lib/days";
+import { dayLabel, fullDay } from "@/lib/days";
 import { localToday } from "@/modules/body/format";
 import {
   addSet,
@@ -172,6 +172,8 @@ export function WorkoutEditor({
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
           <DateInput
             label="Date"
+            width="100%"
+            format={fullDay}
             value={(date || undefined) as IsoDate | undefined}
             onChange={(v) => v && setDate(v)}
             max={localToday() as IsoDate}

@@ -3,12 +3,13 @@
 import { useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FolderTree, Search } from "lucide-react";
+import { ChevronLeft, FolderTree, Search } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { AccountMenu } from "@/components/shell/account-menu";
 import {
   activeScreen,
+  parentOf,
   sectionFor,
   tabFor,
   visibleTabs,
@@ -21,13 +22,14 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { FolderDrawer } from "@/modules/mind/components/shell/folder-drawer";
 
-const TITLES: Record<string, string> = { "/settings": "Settings", "/search": "Search" };
+const TITLES: Record<string, string> = { "/search": "Search" };
 
-/** Phone top bar: the tab's sections (or its name), search and the account menu. */
+/** Phone top bar: Back or the tab's sections (or its name), search and the account menu. */
 export function TopBar({ accountName }: { accountName: string }) {
   const pathname = usePathname();
   const tab = tabFor(pathname);
   const section = tab && sectionFor(tab, pathname);
+  const parent = parentOf(pathname);
 
   return (
     <header
@@ -38,7 +40,13 @@ export function TopBar({ accountName }: { accountName: string }) {
       }}
     >
       <div className="min-w-0 flex-1">
-        {tab && section ? (
+        {parent ? (
+          <Link href={parent.href} className="-ml-2 inline-flex h-11 max-w-full items-center gap-0.5 pr-3 text-base font-semibold">
+            <ChevronLeft aria-hidden className="h-5 w-5 shrink-0" />
+            <span className="sr-only">Back to </span>
+            <span className="truncate">{parent.label}</span>
+          </Link>
+        ) : tab && section ? (
           <SectionControl tab={tab} active={section.id} />
         ) : (
           <span className="text-base font-semibold">
@@ -149,12 +157,12 @@ function TabIcon({ icon: Icon }: { icon: Screen["icon"] }) {
   return pending ? <Spinner className="h-5 w-5" /> : <Icon className="h-5 w-5" />;
 }
 
-/** The tab's one main action. Hidden while reading and on its own destination. */
+/** The tab's one main action. Hidden while reading and on screens with a task of their own. */
 function ActionButton({ action }: { action: Screen | undefined }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  if (!action || pathname === action.href || isReading(params)) return null;
+  if (!action || pathname === action.href || parentOf(pathname) || isReading(params)) return null;
   const Icon = action.icon;
   return (
     <div className="absolute bottom-full right-4 mb-4 rounded-full shadow-lg">

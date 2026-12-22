@@ -5,23 +5,23 @@ import Link from "next/link";
 import {
   ArrowRight,
   BookOpen,
-  GraduationCap,
-  Library,
-  MessageCircle,
-  Rss,
+  Brain,
+  Dumbbell,
+  House,
+  Wallet,
 } from "lucide-react";
 import { Reveal } from "@/components/landing/reveal";
 import { LandingReveal } from "@/components/landing/landing-reveal";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 
 export const metadata: Metadata = {
-  title: "Doppelgänger — read, remember, and think with your knowledge",
+  title: "Doppelgänger: your real life, levelled up",
   description:
-    "A private home for everything you read, write, and want to remember — with an AI that actually knows your stuff. RSS reader, knowledge library, spaced-repetition study, and grounded AI chat.",
+    "A character sheet for your real life: your body, your mind and your money, and the skills you're working on, in one private place.",
   openGraph: {
     title: "Doppelgänger",
     description:
-      "Read, organize, distill, and express. Your private knowledge base with an AI that knows your stuff.",
+      "A character sheet for your real life: your body, your mind and your money, and the skills you're working on, in one private place.",
     type: "website",
   },
 };
@@ -31,31 +31,31 @@ const VERIFIED_USER_HEADER = "x-sb-verified-user";
 const PILLARS = [
   {
     roman: "I",
-    label: "Read",
-    icon: Rss,
-    title: "Every feed, one calm river.",
-    blurb: "RSS + a daily brief. No algorithm. No infinite scroll. Just what you subscribed to, in the order it came out.",
+    label: "Home",
+    icon: House,
+    title: "Your double.",
+    blurb: "Strength, Stamina and Knowledge as three numbers, plus the skills you're working on. Every hour moves one up.",
   },
   {
     roman: "II",
-    label: "Organize",
-    icon: Library,
-    title: "A library, not a landfill.",
-    blurb: "Articles, PDFs, notes, ePubs. Folders, tags, and search that actually finds what you meant.",
+    label: "Body",
+    icon: Dumbbell,
+    title: "Trained, not guessed.",
+    blurb: "Garmin tells it how you slept, ran and lifted. It tells you how ready you are and whether you're getting stronger.",
   },
   {
     roman: "III",
-    label: "Study",
-    icon: GraduationCap,
-    title: "Distill. Then remember.",
-    blurb: "One-click flashcards from any article. Spaced repetition does the boring work of making it stick.",
+    label: "Mind",
+    icon: Brain,
+    title: "Read. Then remember.",
+    blurb: "Feeds, a daily brief and your own library, with flashcards that make it stick and answers footnoted to what you've read.",
   },
   {
     roman: "IV",
-    label: "Ask",
-    icon: MessageCircle,
-    title: "Chat with your own stuff.",
-    blurb: "An AI that only reads what you've read. Every answer footnoted to the exact source it came from.",
+    label: "Money",
+    icon: Wallet,
+    title: "Where it went.",
+    blurb: "Net worth, budgets and investments. Forwarded bank alerts file themselves, and no AI ever sees the numbers.",
   },
 ];
 
@@ -70,6 +70,8 @@ const COMPARE = [
 export default async function LandingPage() {
   const h = await headers();
   if (h.get(VERIFIED_USER_HEADER)) redirect("/home");
+
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Singapore" });
 
   return (
     <main className="min-h-dvh bg-background text-foreground">
@@ -104,9 +106,9 @@ export default async function LandingPage() {
         <div className="relative mx-auto w-full max-w-5xl px-5 py-16 sm:px-8 sm:py-20">
           {/* date / issue line */}
           <LandingReveal className="mb-8 flex items-baseline gap-4" delay={0} as="self">
-            <span className="editorial-eyebrow font-medium text-foreground">Saturday · July 18, 2026</span>
+            <span className="editorial-eyebrow font-medium text-foreground">{today}</span>
             <span className="landing-rule h-px flex-1 bg-foreground" />
-            <span className="editorial-eyebrow">The Reading Issue</span>
+            <span className="editorial-eyebrow">The Whole-Person Issue</span>
           </LandingReveal>
 
           {/* staggered headline */}
@@ -115,9 +117,9 @@ export default async function LandingPage() {
               className="lh-stagger editorial-display font-extrabold"
               style={{ fontSize: "clamp(2.6rem, 11vw, 8.5rem)", lineHeight: 0.92, letterSpacing: "-0.04em" }}
             >
-              <span className="lh-line">Everything</span>
-              <span className="lh-line">you read.</span>
-              <span className="lh-line font-medium italic">Actually remembered.</span>
+              <span className="lh-line">Your real life,</span>
+              <span className="lh-line">as a character</span>
+              <span className="lh-line font-medium italic">you level up.</span>
             </h1>
           </LandingReveal>
 
@@ -127,8 +129,8 @@ export default async function LandingPage() {
               <div className="editorial-eyebrow mb-3">The pitch</div>
               <Reveal>
                 <p className="font-serif text-lg leading-relaxed">
-                  A private home for your articles, notes, and documents — with an AI that answers from{" "}
-                  <em>your</em> knowledge, not the whole internet. Read, organize, distill, and ask.
+                  Your body, your mind and your money in one private place. Train, read and practise as you already do, and
+                  watch <em>your</em> double grow.
                 </p>
               </Reveal>
               <Reveal delay={120}>
@@ -188,7 +190,7 @@ export default async function LandingPage() {
         <LandingReveal className="mb-10 flex flex-wrap items-baseline gap-3" delay={0} as="self">
           <span className="editorial-eyebrow font-medium text-foreground">§ 01</span>
           <div className="editorial-display text-2xl font-semibold sm:text-[2rem]">
-            Four things it does. That&apos;s the whole app.
+            Four tabs. That&apos;s the whole app.
           </div>
           <span className="landing-rule h-px flex-1 bg-border" />
         </LandingReveal>
@@ -228,7 +230,7 @@ export default async function LandingPage() {
           <LandingReveal className="mb-10 flex flex-wrap items-baseline gap-3" delay={0} as="self">
             <span className="editorial-eyebrow font-medium text-foreground">§ 02</span>
             <div className="editorial-display text-2xl font-semibold sm:text-[2rem]">
-              What it actually looks like.
+              A closer look at Mind.
             </div>
             <span className="landing-rule h-px flex-1 bg-border" />
           </LandingReveal>
@@ -412,7 +414,7 @@ export default async function LandingPage() {
         <LandingReveal className="mb-9 flex flex-wrap items-baseline gap-3" delay={0} as="self">
           <span className="editorial-eyebrow font-medium text-foreground">§ 03</span>
           <div className="editorial-display text-2xl font-semibold sm:text-[2rem]">
-            Why not just use …?
+            Why not just use … for reading?
           </div>
           <span className="landing-rule h-px flex-1 bg-border" />
         </LandingReveal>
@@ -493,7 +495,7 @@ export default async function LandingPage() {
             <div className="editorial-display text-lg font-bold">Doppelgänger</div>
             <div className="editorial-eyebrow mt-1.5">Vol. III · Personal Edition</div>
             <p className="mt-3.5 font-serif text-sm leading-relaxed text-muted-foreground">
-              A private home for what you read.
+              A private home for the whole of you.
               <br />
               Built by one person. Open source. Yours.
             </p>

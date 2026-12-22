@@ -17,8 +17,8 @@ const lora = Lora({ subsets: ["latin"], display: "swap", variable: "--font-lora"
 const dmSans = DM_Sans({ subsets: ["latin"], display: "swap", variable: "--font-dm-sans" });
 
 export const metadata: Metadata = {
-  title: "Doppelgänger",
-  description: "Your RSS reader, knowledge base, and AI briefing engine.",
+  title: { default: "Doppelgänger", template: "%s · Doppelgänger" },
+  description: "A character sheet for your real life: your body, your mind and your money, and the skills you're working on, in one private place.",
   manifest: "/manifest.webmanifest",
   icons: {
     // SVG first (crisp at any size); PNG fallback for browsers without SVG

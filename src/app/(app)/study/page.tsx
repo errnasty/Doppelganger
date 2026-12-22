@@ -9,6 +9,8 @@ import { fetchQuizzesAction, type QuizListItem } from "@/modules/mind/actions/qu
 import { composeTodaySession, type SessionPlan } from "@/modules/mind/actions/study-session";
 import { StudyShell, type StudyTab } from "@/modules/mind/components/study/study-shell";
 
+export const metadata = { title: "Study" };
+
 export const dynamic = "force-dynamic";
 
 type Search = Promise<{ tab?: string; folder?: string; item?: string; quiz?: string }>;

@@ -2,6 +2,8 @@ import { requireUser } from "@/lib/auth";
 import { isDay } from "@/lib/days";
 import { CheckinScreen, loadCheckin, pushPublicKey } from "@/modules/home";
 
+export const metadata = { title: "Check in" };
+
 export default async function CheckinPage({ searchParams }: { searchParams: Promise<{ day?: string | string[] }> }) {
   const { user } = await requireUser();
   const { day } = await searchParams;

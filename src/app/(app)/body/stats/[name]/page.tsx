@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { attempt, BodyProblem, loadStat, StatScreen } from "@/modules/body";
 
+export const metadata = { title: "Body" };
+
 export default async function StatPage({ params }: { params: Promise<{ name: string }> }) {
   await requireUser();
   const { name } = await params;

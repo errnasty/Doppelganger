@@ -2,7 +2,6 @@ import type { LucideIcon } from "lucide-react";
 import {
   Brain,
   ChartLine,
-  Check,
   Dumbbell,
   FileText,
   GraduationCap,
@@ -48,7 +47,6 @@ export const TABS: Tab[] = [
     href: "/home",
     icon: House,
     match: ["/home"],
-    action: { label: "Check in", href: "/home/check-in", icon: Check },
   },
   {
     id: "body",
@@ -149,6 +147,25 @@ export function sectionFor(tab: Tab, pathname: string): Section | undefined {
 /** The tab a path belongs to; undefined for Settings, the Guide and the like. */
 export function tabFor(pathname: string): Tab | undefined {
   return TABS.find((t) => owns(t.match, pathname) || sectionFor(t, pathname));
+}
+
+/** Screens opened from another one, most specific first: what "Back" goes to. */
+const PARENTS: [RegExp, Screen["href"], string][] = [
+  [/^\/home\/skills\/(?!new)([^/]+)\/edit$/, "/home/skills/$1", "Skill"],
+  [/^\/home\/(?!setup).+/, "/home", "Home"],
+  [/^\/body\/stats\/.+/, "/body", "Body"],
+  [/^\/body\/gym\/.+/, "/body/gym", "Gym log"],
+  [/^\/money\/(transactions\/.+|rules|alerts)/, "/money/transactions", "Transactions"],
+  [/^\/money\/(accounts\/.+|budgets)/, "/money", "Money"],
+  [/^\/settings$/, "/home", "Home"],
+];
+
+/** Where "Back" leads from a screen, or undefined on a tab's own screens. */
+export function parentOf(pathname: string): { href: string; label: string } | undefined {
+  for (const [pattern, href, label] of PARENTS) {
+    const found = pattern.exec(pathname);
+    if (found) return { href: href.replace("$1", found[1] ?? ""), label };
+  }
 }
 
 /** The active screen inside a section. Trending is Feeds with a sort applied. */

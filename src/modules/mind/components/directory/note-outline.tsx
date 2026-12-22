@@ -117,7 +117,7 @@ export function NoteOutline({
       )}
 
       <div className="mt-auto border-t border-border pt-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
-        {stats.words.toLocaleString()} {stats.words === 1 ? "word" : "words"}
+        {stats.words.toLocaleString("en-GB")} {stats.words === 1 ? "word" : "words"}
         {stats.minutes > 0 && <> · {stats.minutes} min</>}
       </div>
     </nav>

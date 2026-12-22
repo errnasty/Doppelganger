@@ -174,7 +174,7 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
                           {t.dueDate && (
                             <span className="ml-2">
                               · due{" "}
-                              {new Date(t.dueDate).toLocaleDateString(undefined, { timeZone: "UTC" })}
+                              {new Date(t.dueDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}
                             </span>
                           )}
                         </button>

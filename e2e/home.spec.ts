@@ -100,6 +100,17 @@ test("a skill has its own page and can be stopped", async () => {
   await expect(page.getByRole("link", { name: /Guitar/ })).toHaveCount(0);
 });
 
+test("Back and bad links always lead somewhere", async () => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/home/skills/new");
+  await page.getByRole("link", { name: "Back to Home" }).click();
+  await page.waitForURL(/\/home$/);
+  await page.goto("/money/accounts/bogus");
+  await expect(page.getByRole("heading", { name: "Nothing here" })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Go to Home" }).click();
+  await page.waitForURL(/\/home$/);
+});
+
 test("the scheduled jobs want the secret", async () => {
   for (const job of ["checkin", "snapshot"]) {
     expect((await page.request.get(`/api/cron/${job}`)).status(), job).toBe(401);

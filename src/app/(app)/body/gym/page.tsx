@@ -1,6 +1,8 @@
 import { requireUser } from "@/lib/auth";
 import { attempt, BodyProblem, GymScreen, loadWorkouts } from "@/modules/body";
 
+export const metadata = { title: "Gym log" };
+
 export default async function GymPage({
   searchParams,
 }: {

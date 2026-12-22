@@ -11,6 +11,8 @@ import {
 } from "@/modules/money";
 import { month, text, uuid, type Query } from "../params";
 
+export const metadata = { title: "Transactions" };
+
 export default async function TransactionsPage({ searchParams }: { searchParams: Query }) {
   const { user } = await requireUser();
   const q = await searchParams;

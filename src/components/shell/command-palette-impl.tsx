@@ -2,24 +2,34 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { tabFor, type TabId } from "@/components/shell/nav";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   BookOpen,
   Brain,
+  CalendarDays,
+  ChartLine,
+  Check,
   CheckSquare,
+  Dumbbell,
   FileText,
   FolderTree,
   Gift,
   GraduationCap,
   Hash,
+  HeartPulse,
   House,
+  ListChecks,
   Loader2,
   Newspaper,
   NotebookPen,
+  Plus,
   Rss,
   Search,
   Settings,
   Sparkles,
+  TrendingUp,
+  Wallet,
 } from "lucide-react";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -51,8 +61,17 @@ const ACTIONS: ActionCommand[] = [
   },
 ];
 
+const NONE: TabId[] = [];
+
 const NAV: NavCommand[] = [
-  { label: "Home", href: "/home", icon: <House className="h-4 w-4" />, keywords: "character stats strength stamina knowledge" },
+  { label: "Home", href: "/home", icon: <House className="h-4 w-4" />, keywords: "character stats strength stamina knowledge double skills" },
+  { label: "Check in", href: "/home/check-in", icon: <Check className="h-4 w-4" />, keywords: "log hours skills evening day" },
+  { label: "Your week", href: "/home/week", icon: <CalendarDays className="h-4 w-4" />, keywords: "weekly review summary" },
+  { label: "Add a skill", href: "/home/skills/new", icon: <Plus className="h-4 w-4" />, keywords: "master level new" },
+  { label: "Body", href: "/body", icon: <HeartPulse className="h-4 w-4" />, keywords: "garmin readiness sleep recovery health" },
+  { label: "Gym log", href: "/body/gym", icon: <Dumbbell className="h-4 w-4" />, keywords: "workouts weights lifting training" },
+  { label: "Log a workout", href: "/body/gym/new", icon: <Plus className="h-4 w-4" />, keywords: "gym weights sets add" },
+  { label: "Body trends", href: "/body/trends", icon: <TrendingUp className="h-4 w-4" />, keywords: "hrv sleep weight steps fitness charts" },
   { label: "Today's Brief", href: "/today", icon: <Sparkles className="h-4 w-4" />, keywords: "daily brief ai" },
   { label: "Feeds", href: "/feeds", icon: <Rss className="h-4 w-4" />, keywords: "articles rss reader" },
   { label: "Directory", href: "/directory", icon: <FolderTree className="h-4 w-4" />, keywords: "notes docs folders" },
@@ -63,6 +82,11 @@ const NAV: NavCommand[] = [
   { label: "Ask", href: "/ask", icon: <Search className="h-4 w-4" />, keywords: "chat question rag" },
   { label: "Search library", href: "/search", icon: <Search className="h-4 w-4" />, keywords: "find full search everything" },
   { label: "Tags", href: "/tags", icon: <Hash className="h-4 w-4" />, keywords: "labels taxonomy" },
+  { label: "Money", href: "/money", icon: <Wallet className="h-4 w-4" />, keywords: "net worth spending accounts cash flow finance" },
+  { label: "Transactions", href: "/money/transactions", icon: <ListChecks className="h-4 w-4" />, keywords: "payments review expenses money" },
+  { label: "Add a transaction", href: "/money/transactions/new", icon: <Plus className="h-4 w-4" />, keywords: "expense payment spend money" },
+  { label: "Budgets", href: "/money/budgets", icon: <Wallet className="h-4 w-4" />, keywords: "limits categories spending money" },
+  { label: "Investments", href: "/money/investments", icon: <ChartLine className="h-4 w-4" />, keywords: "ibkr stocks holdings portfolio money" },
   { label: "Settings", href: "/settings", icon: <Settings className="h-4 w-4" />, keywords: "preferences account" },
   { label: "Guide", href: "/guide", icon: <BookOpen className="h-4 w-4" />, keywords: "help how to docs learn features manual" },
 ];
@@ -81,7 +105,7 @@ function hitIcon(kind: GlobalSearchHit["kind"]) {
  * Mounted lazily by `command-palette.tsx`; `initialOpen` is set when the mount
  * itself was the open signal (the trigger fired before this chunk existed).
  */
-export function CommandPaletteImpl({ initialOpen = false }: { initialOpen?: boolean }) {
+export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { initialOpen?: boolean; hidden?: TabId[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(initialOpen);
   const [query, setQuery] = useState("");
@@ -89,6 +113,7 @@ export function CommandPaletteImpl({ initialOpen = false }: { initialOpen?: bool
   const [searching, setSearching] = useState(false);
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const nav = useMemo(() => NAV.filter((n) => !hidden.some((t) => t === tabFor(n.href)?.id)), [hidden]);
 
   // Global ⌘K / Ctrl+K toggle, plus a custom event so touch UIs (the mobile
   // top-bar search button) can open the palette without a keyboard.
@@ -118,9 +143,9 @@ export function CommandPaletteImpl({ initialOpen = false }: { initialOpen?: bool
       setQuery("");
       setHits([]);
       setActive(0);
-      for (const { href } of NAV) router.prefetch(href);
+      for (const { href } of nav) router.prefetch(href);
     }
-  }, [open, router]);
+  }, [open, router, nav]);
 
   // Debounced cross-surface search.
   useEffect(() => {
@@ -154,11 +179,11 @@ export function CommandPaletteImpl({ initialOpen = false }: { initialOpen?: bool
 
   const navMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return NAV;
-    return NAV.filter(
+    if (!q) return nav;
+    return nav.filter(
       (n) => n.label.toLowerCase().includes(q) || (n.keywords ?? "").includes(q),
     );
-  }, [query]);
+  }, [query, nav]);
 
   // Flattened option list for keyboard nav: actions, then nav commands, then hits.
   const searchAllHref =

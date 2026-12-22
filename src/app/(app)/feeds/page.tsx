@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { FeedsShell } from "@/modules/mind/components/feeds/feeds-shell";
 import { parseFeedSort, type FeedSort } from "@/modules/mind/lib/feeds/sort";
 
+export const metadata = { title: "Feeds" };
+
 type Search = Promise<{
   feed?: string;
   folder?: string;

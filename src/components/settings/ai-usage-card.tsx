@@ -32,7 +32,7 @@ export async function AiUsageCard({ userId }: { userId: string }) {
       <CardContent>
         <div className="mb-1.5 flex items-baseline justify-between font-mono text-xs">
           <span>
-            {used.toLocaleString()} / {budget.toLocaleString()} tokens
+            {used.toLocaleString("en-GB")} / {budget.toLocaleString("en-GB")} tokens
           </span>
           <span className="text-muted-foreground">{pct}%</span>
         </div>

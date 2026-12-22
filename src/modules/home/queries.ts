@@ -3,19 +3,19 @@ import { addDays } from "@/lib/days";
 import { getDisplayName } from "@/lib/profile/store";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured } from "@/lib/vitals/client";
-import { bodySettingsSchema, garminStatusSchema, statsSchema } from "@/lib/vitals/types";
+import { garminStatusSchema, statsSchema } from "@/lib/vitals/types";
 import { getKnowledge, getMindWeek, listTags } from "@/modules/mind";
-import { countHours, statValues } from "@/modules/home/lib/sync";
+import { bodySettings, countHours, statValues } from "@/modules/home/lib/sync";
 import * as store from "@/modules/home/store";
 
 /** Body's side of Home. Null when Vitals can't be reached; Home still opens. */
-async function loadBody() {
+async function loadBody(userId: string) {
   if (!vitalsConfigured()) return null;
   try {
-    const [garmin, stats, settings] = await Promise.all([
+    const settings = await bodySettings(userId);
+    const [garmin, stats] = await Promise.all([
       vitals("/garmin/status", { schema: garminStatusSchema }),
       vitals("/stats", { schema: statsSchema }),
-      vitals("/body/settings", { schema: bodySettingsSchema }),
     ]);
     return { garmin, stats, settings };
   } catch (err) {
@@ -31,7 +31,7 @@ export async function loadHome(userId: string) {
   const today = await todayFor(userId);
   const [name, body, knowledge, before, settings] = await Promise.all([
     getDisplayName(userId),
-    loadBody(),
+    loadBody(userId),
     getKnowledge(userId),
     store.snapshotAt(userId, addDays(today, -7)),
     store.getSettings(userId),

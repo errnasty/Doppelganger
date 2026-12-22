@@ -4,9 +4,9 @@ import { ArrowRight } from "lucide-react";
 import { CORE_LOOP, GUIDE_SECTIONS, SHORTCUTS, GUIDE_ICON } from "@/data/guide";
 
 export const metadata: Metadata = {
-  title: "Guide — Doppelgänger",
+  title: "Guide",
   description:
-    "How to use Doppelgänger: capture, organize, distill, and express. A plain-English tour of every feature.",
+    "How to use Doppelgänger: Home, Body, Mind and Money. A plain-English tour of every feature.",
 };
 
 function Kbd({ children }: { children: React.ReactNode }) {
@@ -42,14 +42,14 @@ export default function GuidePage() {
             Doppelgänger, in plain English.
           </h1>
           <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
-            A private home for everything you read, write, and want to remember — with an AI that
-            actually knows your stuff. Here&rsquo;s the whole app in a few minutes.
+            A character sheet for your real life: your body, your mind and your money, and the skills
+            you&rsquo;re working on. Here&rsquo;s the whole app in a few minutes.
           </p>
         </header>
 
         {/* Core loop */}
         <section className="mt-10">
-          <div className="editorial-eyebrow mb-4">The core idea · one simple loop</div>
+          <div className="editorial-eyebrow mb-4">The core idea · four tabs</div>
           <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {CORE_LOOP.map((s) => {
               const Icon = s.icon;

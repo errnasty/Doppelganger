@@ -4,6 +4,8 @@ import { documents, folders } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
 import { DocumentsPanel } from "@/modules/mind/components/documents/documents-panel";
 
+export const metadata = { title: "Documents" };
+
 type Search = Promise<{ doc?: string }>;
 
 export default async function DocumentsPage({ searchParams }: { searchParams: Search }) {

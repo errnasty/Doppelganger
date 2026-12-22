@@ -3,6 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { todayFor } from "@/lib/profile/timezone";
 import { AccountForm, accountBalance, listAccounts } from "@/modules/money";
 
+export const metadata = { title: "Account" };
+
 export default async function AccountPage({ params }: { params: Promise<{ id: string }> }) {
   const { user } = await requireUser();
   const { id } = await params;

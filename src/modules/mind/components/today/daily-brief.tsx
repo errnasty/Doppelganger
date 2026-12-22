@@ -1,5 +1,7 @@
 "use client";
 
+import { useTimezone } from "@/components/shell/timezone";
+import { dayIn } from "@/lib/days";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CitedMarkdown, type Citation } from "@/components/ui/cited-markdown";
@@ -143,8 +145,8 @@ function isSameDay(a: Date, b: Date): boolean {
 }
 
 /** Time-of-day greeting. */
-function greetingFor(d: Date): string {
-  const h = d.getHours();
+function greetingFor(d: Date, timeZone: string): string {
+  const h = Number(d.toLocaleString("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone }));
   if (h < 5) return "Still up";
   if (h < 12) return "Good morning";
   if (h < 18) return "Good afternoon";
@@ -405,6 +407,7 @@ export function DailyBrief({
   instructions?: string;
 }) {
   const router = useRouter();
+  const timezone = useTimezone();
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [sources, setSources] = useState<BriefSource[]>([]);
   const [desks, setDesks] = useState<Desk[]>([]);
@@ -1284,7 +1287,7 @@ export function DailyBrief({
 
   const started = blocks.length > 0;
   const initialLoading = loading && !started;
-  const isStale = !loading && generatedAt != null && !isSameDay(generatedAt, new Date());
+  const isStale = !loading && generatedAt != null && dayIn(timezone, generatedAt) !== dayIn(timezone);
   const unreadSourceIds = sources.map((s) => s.id).filter((id) => !readIds.has(id));
   // Unread and not written up: what the level left out, plus what the queue's
   // budget never reached. Both are things the reader still has sitting there.
@@ -1311,9 +1314,9 @@ export function DailyBrief({
     if (generatedAt) setNow(new Date());
   }, [generatedAt]);
   const volumeNo = history.length + 1;
-  const weekday = now.toLocaleDateString([], { weekday: "long" });
-  const dateLine = now.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
-  const greeting = greetingFor(now);
+  const weekday = now.toLocaleDateString("en-GB", { weekday: "long", timeZone: timezone });
+  const dateLine = now.toLocaleDateString("en-GB", { month: "long", day: "numeric", year: "numeric", timeZone: timezone });
+  const greeting = greetingFor(now, timezone);
 
   // A section counts as read only after it has been genuinely dwelt on; see
   // use-brief-reading.ts.
@@ -1448,8 +1451,11 @@ export function DailyBrief({
       {/* ── Masthead ──────────────────────────────────────────────── */}
       <header className="editorial-rule mb-7 pb-4">
         <div className="mb-3 flex items-baseline justify-between gap-4 editorial-eyebrow">
-          <span>Vol. III · {weekday} Edition · No. {volumeNo}</span>
-          <span style={{ color: "hsl(var(--brand))" }}>{dateLine}</span>
+          <span>
+            <span className="hidden sm:inline">Vol. III · </span>
+            {weekday} Edition · No. {volumeNo}
+          </span>
+          <span className="shrink-0" style={{ color: "hsl(var(--brand))" }}>{dateLine}</span>
         </div>
         <h1
           className="editorial-display m-0"
@@ -1473,14 +1479,14 @@ export function DailyBrief({
               <span>
                 Generated{" "}
                 {isStale
-                  ? generatedAt.toLocaleDateString([], { month: "short", day: "numeric" })
-                  : generatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  ? generatedAt.toLocaleDateString("en-GB", { month: "short", day: "numeric", timeZone: timezone })
+                  : generatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: timezone })}
               </span>
               {usage && usage.totalTokens > 0 && (
                 <>
                   <span className="opacity-40">·</span>
                   <span className="tabular-nums">
-                    {usage.totalTokens.toLocaleString()} tokens
+                    {usage.totalTokens.toLocaleString("en-GB")} tokens
                   </span>
                 </>
               )}
@@ -1543,8 +1549,8 @@ export function DailyBrief({
                       className="flex items-center justify-between gap-2"
                     >
                       <span>
-                        {d.toLocaleDateString([], { month: "short", day: "numeric" })}{" "}
-                        {d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {d.toLocaleDateString("en-GB", { month: "short", day: "numeric", timeZone: timezone })}{" "}
+                        {d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: timezone })}
                       </span>
                       {generatedAt && d.getTime() === generatedAt.getTime() && (
                         <Check className="h-3.5 w-3.5" />
@@ -2249,8 +2255,8 @@ export function DailyBrief({
           <span>
             {usage && usage.totalTokens > 0 && (
               <>
-                <span className="tabular-nums">{usage.promptTokens.toLocaleString()}</span> in ·{" "}
-                <span className="tabular-nums">{usage.completionTokens.toLocaleString()}</span> out
+                <span className="tabular-nums">{usage.promptTokens.toLocaleString("en-GB")}</span> in ·{" "}
+                <span className="tabular-nums">{usage.completionTokens.toLocaleString("en-GB")}</span> out
               </>
             )}
           </span>

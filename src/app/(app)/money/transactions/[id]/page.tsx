@@ -4,6 +4,8 @@ import { todayFor } from "@/lib/profile/timezone";
 import { findTransaction, listAccounts, listCategories, TransactionEditor } from "@/modules/money";
 import { uuid, type Query } from "../../params";
 
+export const metadata = { title: "Transaction" };
+
 export default async function TransactionPage({
   params,
   searchParams,

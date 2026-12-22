@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { activeScreen, sectionFor, tabFor, TABS, visibleTabs } from "./nav";
+import { activeScreen, parentOf, sectionFor, tabFor, TABS, visibleTabs } from "./nav";
 
 describe("navigation", () => {
   it("has the four tabs, in order", () => {
@@ -28,6 +28,20 @@ describe("navigation", () => {
       "gym",
       "trends",
     ]);
+  });
+
+  it("knows where Back leads", () => {
+    const back = (p: string) => parentOf(p)?.href;
+    expect(back("/home/skills/abc/edit")).toBe("/home/skills/abc");
+    expect(back("/home/skills/new")).toBe("/home");
+    expect(back("/home/check-in")).toBe("/home");
+    expect(back("/body/stats/strength")).toBe("/body");
+    expect(back("/body/gym/new")).toBe("/body/gym");
+    expect(back("/money/rules")).toBe("/money/transactions");
+    expect(back("/money/budgets")).toBe("/money");
+    for (const p of ["/home", "/home/setup", "/body", "/body/gym", "/money/transactions", "/feeds"]) {
+      expect(back(p), p).toBeUndefined();
+    }
   });
 
   it("matches whole path segments only", () => {

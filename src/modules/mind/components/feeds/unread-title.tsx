@@ -2,14 +2,11 @@
 
 import { useEffect } from "react";
 
-const BASE = "Doppelgänger";
+const BASE = "Feeds · Doppelgänger";
 
 export function UnreadTitle({ count }: { count: number }) {
   useEffect(() => {
-    document.title = count > 0 ? `(${count.toLocaleString()}) ${BASE}` : BASE;
-    return () => {
-      document.title = BASE;
-    };
+    document.title = count > 0 ? `(${count.toLocaleString("en-GB")}) ${BASE}` : BASE;
   }, [count]);
   return null;
 }

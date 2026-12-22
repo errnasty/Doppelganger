@@ -1,5 +1,6 @@
 "use client";
 
+import { tabFor, type TabId } from "@/components/shell/nav";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -26,7 +27,11 @@ export const SHORTCUT_GROUPS: Group[] = [
     title: "Go to",
     items: [
       { keys: ["g", "h"], label: "Home", chord: "h", href: "/home" },
-      { keys: ["g", "t"], label: "Today", chord: "t", href: "/today" },
+      { keys: ["g", "i"], label: "Check in", chord: "i", href: "/home/check-in" },
+      { keys: ["g", "b"], label: "Body", chord: "b", href: "/body" },
+      { keys: ["g", "l"], label: "Gym log", chord: "l", href: "/body/gym" },
+      { keys: ["g", "m"], label: "Money", chord: "m", href: "/money" },
+      { keys: ["g", "t"], label: "Today's brief", chord: "t", href: "/today" },
       { keys: ["g", "a"], label: "Ask", chord: "a", href: "/ask" },
       { keys: ["g", "f"], label: "Feeds", chord: "f", href: "/feeds" },
       { keys: ["g", "d"], label: "Directory", chord: "d", href: "/directory" },
@@ -74,7 +79,7 @@ function isEditable(target: EventTarget | null) {
  * Always-mounted global handler: `g`-prefixed navigation chords + `?` to open
  * the reference. (⌘K lives in CommandPalette.) Ignores keys while typing.
  */
-export function GlobalShortcuts() {
+export function GlobalShortcuts({ hidden }: { hidden: TabId[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
@@ -104,7 +109,7 @@ export function GlobalShortcuts() {
         pending = false;
         if (timer) clearTimeout(timer);
         const href = CHORDS[key];
-        if (href) {
+        if (href && !hidden.some((t) => t === tabFor(href)?.id)) {
           e.preventDefault();
           router.push(href);
         }
@@ -124,17 +129,19 @@ export function GlobalShortcuts() {
       window.removeEventListener("keydown", onKey);
       if (timer) clearTimeout(timer);
     };
-  }, [router]);
+  }, [router, hidden]);
 
-  return <ShortcutsDialog open={open} onOpenChange={setOpen} />;
+  return <ShortcutsDialog open={open} onOpenChange={setOpen} hidden={hidden} />;
 }
 
 export function ShortcutsDialog({
   open,
   onOpenChange,
+  hidden = [],
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  hidden?: TabId[];
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -151,7 +158,7 @@ export function ShortcutsDialog({
                   {group.title}
                 </div>
                 <ul className="space-y-1.5">
-                  {group.items.map((s) => (
+                  {group.items.filter((s) => !s.href || !hidden.some((t) => t === tabFor(s.href!)?.id)).map((s) => (
                     <li key={s.label} className="flex items-center justify-between gap-4 text-sm">
                       <span className="text-foreground/90">{s.label}</span>
                       <span className="flex shrink-0 items-center gap-1">

@@ -76,7 +76,7 @@ function frame(sentinel: string, payload: unknown): string {
   return `${sentinel}${Buffer.from(JSON.stringify(payload)).toString("base64")}${FRAME_END}`;
 }
 
-const SYSTEM = `You are the user's personal Second Brain assistant.
+const SYSTEM = `You are the user's personal Doppelgänger assistant.
 
 You are given:
 1. A DIRECTORY MAP — the folder hierarchy and item titles in the user's

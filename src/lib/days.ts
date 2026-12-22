@@ -28,6 +28,10 @@ export const dayLabel = (day: string) =>
     timeZone: "UTC",
   });
 
+/** "22 Dec 2026" */
+export const fullDay = (day: string) =>
+  new Date(at(day)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
 export function isTimezone(name: string): boolean {
   try {
     new Intl.DateTimeFormat("en", { timeZone: name });

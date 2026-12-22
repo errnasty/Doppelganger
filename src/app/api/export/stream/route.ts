@@ -122,7 +122,7 @@ export async function GET(req: Request) {
                 ? `Tags: ${tagIds.map((id) => "#" + (tagNameById.get(id) ?? id)).join(", ")}`
                 : "Entire knowledge base";
 
-        send(`# Second Brain — Memory Export\n\n`);
+        send(`# Doppelgänger — Memory Export\n\n`);
         send(`> Generated ${new Date().toISOString()} · Scope: ${scope}\n\n`);
 
         let offset = 0;

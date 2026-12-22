@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import type { TabId } from "@/components/shell/nav";
 
 // The palette is ~360 lines of dialog, 20 icons and a search action that most
 // page views never open, yet it sat in the layout chunk every route pays for.
@@ -16,7 +17,7 @@ const CommandPaletteImpl = dynamic(() =>
  * mounts the real palette. The chunk is also warmed on idle, so opening it
  * still feels instant on a cold session.
  */
-export function CommandPalette() {
+export function CommandPalette({ hidden }: { hidden: TabId[] }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -52,5 +53,5 @@ export function CommandPalette() {
     return () => window.clearTimeout(handle);
   }, []);
 
-  return mounted ? <CommandPaletteImpl initialOpen /> : null;
+  return mounted ? <CommandPaletteImpl initialOpen hidden={hidden} /> : null;
 }

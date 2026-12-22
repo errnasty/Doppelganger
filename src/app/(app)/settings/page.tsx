@@ -13,6 +13,8 @@ import { ChangePassword } from "@/components/settings/change-password";
 import { getUserSettings } from "@/lib/settings/store";
 import type { UserSettingsData } from "@/lib/db/schema";
 
+export const metadata = { title: "Settings" };
+
 export default async function SettingsPage() {
   const { user } = await requireUser();
   // Parallel + fail soft: a read failure (transient DB issue, pending
@@ -41,7 +43,7 @@ export default async function SettingsPage() {
           <h1 className="editorial-display m-0" style={{ fontSize: "clamp(1.875rem, 3.6vw, 2.625rem)" }}>
             Settings
           </h1>
-          <p className="mt-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">{user.email}</p>
+          <p className="mt-2 font-mono text-[11px] text-muted-foreground">{user.email}</p>
         </header>
         <ProfileSettings initialName={displayName} initialInterests={settings.interests ?? []} />
         <SettingsForm serverAiModel={settings.aiModel ?? null} />

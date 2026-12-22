@@ -74,6 +74,7 @@ export function ReminderSettings({ minutes, pushKey }: { minutes: number | null;
         ) : (
           <Switch
             label="Remind me"
+            labelPosition="start"
             labelSpacing="spread"
             value={on}
             isDisabled={device === "unknown" || pending || busy}

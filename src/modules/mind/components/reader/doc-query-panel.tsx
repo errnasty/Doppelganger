@@ -454,7 +454,7 @@ export function DocQueryPanel({
             )}
             {usage && (
               <div className="mt-2 text-[10px] uppercase tracking-wider text-muted-foreground">
-                {usage.totalTokens.toLocaleString()} tokens
+                {usage.totalTokens.toLocaleString("en-GB")} tokens
               </div>
             )}
           </div>

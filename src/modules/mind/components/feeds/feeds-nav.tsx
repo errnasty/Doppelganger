@@ -320,7 +320,7 @@ export function FeedsNav({
             ) : (
               <>
                 <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  {folders.length > 0 ? "Folders" : ""}
+                  Folders
                 </span>
                 <button
                   onClick={startCreateFolder}

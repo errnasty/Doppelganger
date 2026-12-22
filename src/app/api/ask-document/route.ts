@@ -19,7 +19,7 @@ const MAX_CONTENT_CHARS = 24_000;
 // consts). The client splits on this and never renders it.
 const USAGE_SENTINEL = "<<<SB_USAGE:";
 
-const SYSTEM = `You are the user's Second Brain assistant, answering questions
+const SYSTEM = `You are the user's Doppelgänger assistant, answering questions
 about ONE specific document the user is currently reading.
 
 Rules:

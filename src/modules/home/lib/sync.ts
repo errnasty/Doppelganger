@@ -1,10 +1,11 @@
 import "server-only";
+import { cache } from "react";
 import { isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays } from "@/lib/days";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsAsService, vitalsConfigured } from "@/lib/vitals/client";
-import { activitiesSchema, statsSchema, type BodyStats } from "@/lib/vitals/types";
+import { activitiesSchema, bodySettingsSchema, statsSchema, type BodyStats } from "@/lib/vitals/types";
 import { homeSettings } from "@/modules/home/db/schema";
 import { getKnowledge, getStudyTime } from "@/modules/mind";
 import * as store from "@/modules/home/store";
@@ -14,6 +15,19 @@ const nothing = (what: string) => (err: unknown) => {
   console.error(`home: ${what} failed:`, err instanceof Error ? err.message : err);
   return null;
 };
+
+/**
+ * Body's settings, once Vitals counts days in the same timezone as this app.
+ * Otherwise a morning run is filed under the day before.
+ */
+export const bodySettings = cache(async (userId: string) => {
+  const [settings, timezone] = await Promise.all([
+    vitals("/body/settings", { schema: bodySettingsSchema }),
+    getTimezone(userId),
+  ]);
+  if (settings.timezone === timezone) return settings;
+  return vitals("/body/settings", { method: "PUT", body: { timezone }, schema: bodySettingsSchema });
+});
 
 /**
  * Brings the editable days up to date from Garmin and Mind, then records new
@@ -30,7 +44,10 @@ export async function countHours(userId: string, { asService = false } = {}) {
     const wantsMind = linked.some((s) => s.sources.tagIds.length);
     const [garmin, study] = await Promise.all([
       wantsGarmin
-        ? (asService ? vitalsAsService(userId, path, activitiesSchema) : vitals(path, { schema: activitiesSchema })).catch(
+        ? (asService
+            ? vitalsAsService(userId, path, activitiesSchema)
+            : bodySettings(userId).then(() => vitals(path, { schema: activitiesSchema }))
+          ).catch(
             nothing("reading Garmin activities"),
           )
         : null,

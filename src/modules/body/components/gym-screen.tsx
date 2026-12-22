@@ -33,26 +33,26 @@ export function GymScreen({ workouts, more }: { workouts: Workout[]; more: boole
       {workouts.map((w) => (
         <ClickableCard key={w.id} label={`${w.name}, ${dayLabel(w.date)}`} href={`/body/gym/${w.id}`} padding={4}>
           <div className="flex flex-col gap-2">
-            <div className="flex items-start justify-between gap-3">
-              <span className="flex min-w-0 flex-col">
+            <div className="flex flex-col">
+              <div className="flex items-center justify-between gap-3">
                 <Text weight="semibold" maxLines={1}>
                   {w.name}
                 </Text>
-                <Text type="supporting" color="secondary">
-                  {[
-                    dayLabel(w.date),
-                    w.minutes ? `${w.minutes} min` : null,
-                    w.volume_kg ? `${w.volume_kg.toLocaleString("en-GB")} kg` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </Text>
-              </span>
-              {!w.reviewed && w.date >= weekAgo && (
-                <span className="shrink-0">
-                  <Badge variant="info" label="Check weights" />
-                </span>
-              )}
+                {!w.reviewed && w.date >= weekAgo && (
+                  <span className="shrink-0">
+                    <Badge variant="info" label="Check weights" />
+                  </span>
+                )}
+              </div>
+              <Text type="supporting" color="secondary">
+                {[
+                  dayLabel(w.date),
+                  w.minutes ? `${w.minutes} min` : null,
+                  w.volume_kg ? `${w.volume_kg.toLocaleString("en-GB")} kg` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
             </div>
             <ul className="flex flex-col gap-0.5">
               {byExercise(w.sets).map(([label, sets]) => (

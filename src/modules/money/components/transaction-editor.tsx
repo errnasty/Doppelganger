@@ -15,6 +15,7 @@ import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
 import { deleteTransaction, saveTransaction } from "@/modules/money/actions";
 import { categoryOptions } from "@/modules/money/components/category-options";
+import { fullDay } from "@/lib/days";
 import { useSave } from "@/components/use-save";
 import type { Account, Category } from "@/modules/money/store";
 
@@ -115,7 +116,7 @@ export function TransactionEditor({
             value={value.accountId}
             onChange={(accountId) => set({ accountId })}
           />
-          <DateInput label="Date" value={value.day as IsoDate} max={today as IsoDate} onChange={(day) => day && set({ day })} />
+          <DateInput label="Date" width="100%" format={fullDay} value={value.day as IsoDate} max={today as IsoDate} onChange={(day) => day && set({ day })} />
         </div>
         <TextInput label="Note" isOptional value={value.note ?? ""} onChange={(note) => set({ note })} />
         {error && <Banner status="error" title={error} />}

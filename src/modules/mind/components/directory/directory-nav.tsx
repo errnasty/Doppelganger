@@ -426,7 +426,7 @@ export function DirectoryNav({
             ) : (
               <>
                 <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  {regularFolders.length > 0 ? "Folders" : ""}
+                  Folders
                 </span>
                 <button
                   onClick={() => setCreatingFolder(true)}

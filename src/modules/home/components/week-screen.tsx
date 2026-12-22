@@ -63,7 +63,7 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
       )}
 
       <section className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <Heading level={2}>{duration(total)} of practice</Heading>
           {before > 0 && <Text color="secondary">{duration(before)} the week before</Text>}
         </div>
@@ -78,7 +78,9 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
                     </Link>
                     <Text hasTabularNumbers>{duration(s.minutes)}</Text>
                   </div>
-                  <div aria-hidden className="h-2 rounded-r" style={{ width: `${(s.minutes / most) * 100}%`, background: "var(--color-accent)" }} />
+                  {s.minutes > 0 && (
+                    <div aria-hidden className="h-2 rounded-r" style={{ width: `${(s.minutes / most) * 100}%`, background: "var(--color-accent)" }} />
+                  )}
                 </li>
               ))}
             </ul>

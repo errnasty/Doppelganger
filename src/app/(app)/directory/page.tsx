@@ -13,6 +13,8 @@ import {
 } from "@/modules/mind/lib/directory/query";
 import { getFolderCounts } from "@/modules/mind/lib/directory/folder-counts";
 
+export const metadata = { title: "Directory" };
+
 type Search = Promise<{
   folder?: string;
   tags?: string;

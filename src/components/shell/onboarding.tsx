@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   GraduationCap,
+  House,
   Keyboard,
   Library,
   Lightbulb,
@@ -64,7 +65,19 @@ function Kbd({ children }: { children: React.ReactNode }) {
 // Condensed informational tour (after the interactive steps).
 const TOUR_STEPS = [
   {
-    eyebrow: "Capture",
+    eyebrow: "The four tabs",
+    title: "One double, four tabs.",
+    icon: <House className="h-6 w-6" style={brass} />,
+    body: (
+      <>
+        <strong>Home</strong> shows your stats and skills, and an evening check-in that is already
+        filled in. <strong>Body</strong> reads your Garmin and keeps the gym log. <strong>Mind</strong>{" "}
+        is for reading and remembering. <strong>Money</strong> stays in its own tab, and no AI sees it.
+      </>
+    ),
+  },
+  {
+    eyebrow: "Mind · Capture",
     title: "Grab ideas before they vanish.",
     icon: <NotebookPen className="h-6 w-6" style={brass} />,
     body: (
@@ -76,7 +89,7 @@ const TOUR_STEPS = [
     ),
   },
   {
-    eyebrow: "Today & Feeds",
+    eyebrow: "Mind · Today & Feeds",
     title: "Your reading, triaged daily.",
     icon: <Rss className="h-6 w-6" style={brass} />,
     body: (
@@ -87,7 +100,7 @@ const TOUR_STEPS = [
     ),
   },
   {
-    eyebrow: "Directory & Study",
+    eyebrow: "Mind · Directory & Study",
     title: "Capture → Organize → Distill → Learn.",
     icon: <Library className="h-6 w-6" style={brass} />,
     body: (
@@ -100,7 +113,7 @@ const TOUR_STEPS = [
     ),
   },
   {
-    eyebrow: "Ask & Shortcuts",
+    eyebrow: "Mind · Ask & Shortcuts",
     title: "Chat with your knowledge. Move fast.",
     icon: <MessageCircle className="h-6 w-6" style={brass} />,
     body: (
@@ -242,8 +255,8 @@ export function Onboarding({
                   Your double.
                 </DialogPrimitive.Title>
                 <DialogPrimitive.Description className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
-                  A private home for everything you read, write, and want to remember — with an AI
-                  that actually knows your stuff. Let&apos;s make it yours: about 90 seconds.
+                  A character sheet for your real life: your body, your mind and your money, and the skills
+                  you&apos;re working on. Let&apos;s make it yours: about 90 seconds.
                 </DialogPrimitive.Description>
               </>
             )}

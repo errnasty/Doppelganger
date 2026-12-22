@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { attempt, BodyProblem, loadExercises, loadWorkout, WorkoutEditor } from "@/modules/body";
 
+export const metadata = { title: "Workout" };
+
 /** /body/gym/new logs a workout; /body/gym/<id> opens a saved one. */
 export default async function WorkoutPage({ params }: { params: Promise<{ id: string }> }) {
   await requireUser();

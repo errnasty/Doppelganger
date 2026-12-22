@@ -8,7 +8,7 @@ import { DateInput, type DateInputProps } from "@astryxdesign/core/DateInput";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { addDays, dayLabel, daysBetween } from "@/lib/days";
+import { addDays, dayLabel, daysBetween, fullDay } from "@/lib/days";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { connectBroker, disconnectBroker, syncBrokerNow } from "@/modules/money/actions";
 import { useSave } from "@/components/use-save";
@@ -101,6 +101,7 @@ export function BrokerCard({ broker, today }: { broker: Broker | null; today: st
           <TextInput label="Query ID" value={queryId} onChange={setQueryId} />
           <DateInput
             label="Token expires"
+            format={fullDay}
             value={expiresOn as IsoDate}
             min={today as IsoDate}
             onChange={(d) => d && setExpiresOn(d)}

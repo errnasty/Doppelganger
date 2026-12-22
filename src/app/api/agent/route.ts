@@ -18,7 +18,7 @@ export const maxDuration = 120;
 
 type Message = { role: "user" | "assistant"; content: string };
 
-const SYSTEM = `You are the user's personal Second Brain agent. You can take multiple steps using tools to answer well.
+const SYSTEM = `You are the user's personal Doppelgänger agent. You can take multiple steps using tools to answer well.
 
 Read tools:
 - search_library: find relevant items in the user's own notes, articles, and documents (returns [n] citation numbers).

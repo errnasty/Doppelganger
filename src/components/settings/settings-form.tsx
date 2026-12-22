@@ -79,8 +79,8 @@ function PaletteSwatch({ id, swatches }: { id: PaletteId; swatches?: string[] })
 
 export function Row({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-4">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 py-4">
+      <div className="min-w-0 flex-1 basis-48">
         <div className="text-sm font-medium">{title}</div>
         {desc && <div className="mt-0.5 text-xs text-muted-foreground">{desc}</div>}
       </div>

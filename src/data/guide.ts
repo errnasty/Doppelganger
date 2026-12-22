@@ -1,9 +1,12 @@
 import {
   BookOpen,
   Brain,
+  Check,
+  Dumbbell,
   FileText,
   GraduationCap,
-  Layers,
+  HeartPulse,
+  House,
   Library,
   ListChecks,
   MessageCircle,
@@ -12,6 +15,7 @@ import {
   Settings as SettingsIcon,
   Sparkles,
   Tag,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -31,19 +35,59 @@ export type GuideSection = {
   href?: string; // deep link into the feature (for logged-in readers)
 };
 
-/** The app's core loop — shown up top as the mental model. */
+/** The four tabs: shown up top as the mental model. */
 export const CORE_LOOP: { step: string; label: string; blurb: string; icon: LucideIcon }[] = [
-  { step: "1", label: "Capture", icon: Sparkles, blurb: "Save articles, upload docs, jot notes — everything lands in one inbox." },
-  { step: "2", label: "Organize", icon: Layers, blurb: "Sort into folders and tags so your library stays findable." },
-  { step: "3", label: "Distill", icon: Brain, blurb: "Pull out the essence — summaries and flashcards you'll actually remember." },
-  { step: "4", label: "Express", icon: MessageCircle, blurb: "Ask questions, connect ideas, and put what you know to work." },
+  { step: "1", label: "Home", icon: House, blurb: "Your double: three stats, your skills, and the evening check-in." },
+  { step: "2", label: "Body", icon: Dumbbell, blurb: "Readiness, strength and stamina from your Garmin, and the gym log." },
+  { step: "3", label: "Mind", icon: Brain, blurb: "What you read, write and want to remember, with answers from your own library." },
+  { step: "4", label: "Money", icon: Wallet, blurb: "Net worth, spending and investments. It never leaves this tab." },
 ];
 
 export const GUIDE_SECTIONS: GuideSection[] = [
   {
+    id: "home",
+    icon: House,
+    eyebrow: "Every day",
+    title: "Home: your double",
+    what: "Strength, Stamina and Knowledge from 0 to 100, and a level for each skill you're working on.",
+    why: "See at a glance whether the effort you put in is adding up.",
+    how: "Add a skill and link it to a Garmin activity or a Mind tag, and its hours count by themselves. Level 1 takes one hour, level 10 a hundred, level 100 ten thousand.",
+    href: "/home",
+  },
+  {
+    id: "check-in",
+    icon: Check,
+    eyebrow: "Evening",
+    title: "The check-in",
+    what: "Today's hours for every skill, already filled in.",
+    why: "Ten seconds a day keeps the record honest.",
+    how: "Tap Confirm. If something is off, tap the skill and correct it; your number stays. You can go back seven days, and a reminder can be set in Settings.",
+    href: "/home/check-in",
+  },
+  {
+    id: "body",
+    icon: HeartPulse,
+    eyebrow: "Train",
+    title: "Body",
+    what: "How recovered you are today, how strong and how fit, and your trends.",
+    why: "Know when to push and when to rest.",
+    how: "Connect Garmin once. After training, open Log a workout: the session is filled in from your watch, so you only fix the weights.",
+    href: "/body",
+  },
+  {
+    id: "money",
+    icon: Wallet,
+    eyebrow: "Spend and save",
+    title: "Money",
+    what: "Net worth, spending against your budgets, transactions and IBKR investments.",
+    why: "Know where it went without keeping a spreadsheet. None of it is sent to an AI.",
+    how: "Add your accounts, then forward your bank's alert emails. Clear Review once a week.",
+    href: "/money",
+  },
+  {
     id: "today",
     icon: Sparkles,
-    eyebrow: "Start of day",
+    eyebrow: "Mind · Start of day",
     title: "Today — your Daily Brief",
     what: "An AI-triaged dashboard of your unread articles.",
     why: "Skip the firehose: see what's worth reading now, themes to skim, and what to skip.",
@@ -144,7 +188,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     icon: SettingsIcon,
     eyebrow: "Make it yours",
     title: "Settings",
-    what: "Theme, colour palette, fonts, text size, and study preferences.",
+    what: "Theme, colour palette, fonts, text size, the evening reminder, and study preferences.",
     why: "Tune the reading experience and how AI generates flashcards and quizzes.",
     how: "Open Settings to switch light/dark, pick a palette, or replay this tour.",
     href: "/settings",

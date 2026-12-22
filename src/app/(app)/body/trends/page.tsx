@@ -1,6 +1,8 @@
 import { requireUser } from "@/lib/auth";
 import { attempt, BodyProblem, loadTrends, TrendsScreen } from "@/modules/body";
 
+export const metadata = { title: "Trends" };
+
 export default async function TrendsPage({
   searchParams,
 }: {

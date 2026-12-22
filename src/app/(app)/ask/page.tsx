@@ -2,6 +2,8 @@ import { requireUser } from "@/lib/auth";
 import { AskShell } from "@/modules/mind/components/ask/ask-shell";
 import { listThreads, loadThread, type ThreadMessage } from "@/modules/mind/actions/ask-threads";
 
+export const metadata = { title: "Ask" };
+
 export const dynamic = "force-dynamic";
 
 type Search = Promise<{ thread?: string; prefill?: string; attach?: string }>;

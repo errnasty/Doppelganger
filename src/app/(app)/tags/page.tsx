@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { TagManager } from "@/modules/mind/components/tags/tag-manager";
 import { ExportMemoryButton } from "@/modules/mind/components/tags/export-memory-button";
 
+export const metadata = { title: "Tags" };
+
 export default async function TagsPage() {
   const { user } = await requireUser();
 
@@ -47,7 +49,7 @@ export default async function TagsPage() {
           <div className="mb-2.5 flex items-baseline justify-between gap-3 editorial-eyebrow">
             <span>Taxonomy · Vol. III</span>
             <span style={{ color: "hsl(var(--brand))" }}>
-              {allTags.length} {allTags.length === 1 ? "tag" : "tags"} · {totalLinks.toLocaleString()} links
+              {allTags.length} {allTags.length === 1 ? "tag" : "tags"} · {totalLinks.toLocaleString("en-GB")} links
             </span>
           </div>
           <div className="flex flex-wrap items-start justify-between gap-4">

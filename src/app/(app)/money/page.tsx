@@ -3,6 +3,8 @@ import { todayFor } from "@/lib/profile/timezone";
 import { forwardingAddress, getAlerts, getBroker, getSettings, loadOverview, OverviewScreen } from "@/modules/money";
 import { range, type Query } from "./params";
 
+export const metadata = { title: "Money" };
+
 export default async function MoneyPage({ searchParams }: { searchParams: Query }) {
   const { user } = await requireUser();
   const days = range((await searchParams).days);

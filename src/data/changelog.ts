@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-e",
+    date: "December 22, 2026",
+    tag: "improvement",
+    title: "Smoother to get around",
+    summary:
+      "A pass over the whole app to make the four tabs feel like one. Getting back, finding things and reading dates now work the same everywhere.",
+    items: [
+      "Screens opened from another one have a Back link at the top on phones",
+      "Search and keyboard shortcuts reach Home, Body and Money, not only Mind",
+      "Early-morning workouts count toward the right day from the very first visit",
+      "Several skills levelling up at once share one celebration",
+      "Settings, the gym log and forms fit a phone properly, and the guide and tour cover every tab",
+    ],
+  },
+  {
     id: "2026-12-22-d",
     date: "December 22, 2026",
     tag: "feature",

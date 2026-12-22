@@ -10,6 +10,8 @@ import {
 } from "@/modules/money";
 import { uuid, type Query } from "../../params";
 
+export const metadata = { title: "Add a transaction" };
+
 /** Adds a transaction by hand, or from an email that needs a person (?email=). */
 export default async function NewTransactionPage({ searchParams }: { searchParams: Query }) {
   const { user } = await requireUser();

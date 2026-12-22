@@ -15,6 +15,8 @@ import { briefSettingsHash, isSectionedBriefHash } from "@/modules/mind/lib/toda
 import { normalizeCustomDesks } from "@/modules/mind/lib/today/topics";
 import { normalizeBriefInstructions } from "@/modules/mind/lib/today/brief-prompts";
 
+export const metadata = { title: "Today" };
+
 /** Best-effort first name: chosen display name, profile/metadata name, else
  *  the email local part. */
 function firstNameOf(

@@ -59,11 +59,11 @@ export function ProfileSettings({
         Profile
       </h2>
 
-      <div className="flex items-start justify-between gap-4 py-4">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 py-4">
+        <div className="min-w-0 flex-1 basis-48">
           <div className="text-sm font-medium">Your name</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
-            Personalizes the daily brief and the sidebar. Leave empty to use your email.
+            Your double&apos;s name on Home, and how the daily brief greets you. Leave empty to use your email.
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">

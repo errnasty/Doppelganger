@@ -4,6 +4,7 @@ import { hiddenTabs } from "@/lib/flags";
 import { getUserSettings } from "@/lib/settings/store";
 import { getDisplayName } from "@/lib/profile/store";
 import { getTimezone } from "@/lib/profile/timezone";
+import { TimezoneProvider } from "@/components/shell/timezone";
 import { TimezoneSync } from "@/components/shell/timezone-sync";
 import { Sidebar } from "@/components/shell/sidebar";
 import { AstryxProvider } from "@/components/shell/astryx-provider";
@@ -62,7 +63,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <ScreenRow />
             </Suspense>
             <main className="app-content min-h-0 min-w-0 flex-1 overflow-hidden">
-              <PageTransition>{children}</PageTransition>
+              <TimezoneProvider value={timezoneResult.status === "fulfilled" ? timezoneResult.value : "Asia/Singapore"}>
+                <PageTransition>{children}</PageTransition>
+              </TimezoneProvider>
             </main>
             <Suspense>
               <TabBar hidden={hidden} />
@@ -77,7 +80,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <RouteProgress />
       <GenerationStatus />
       <BackgroundSort />
-      <CommandPalette />
+      <CommandPalette hidden={hidden} />
       <QuickCapture />
       <LazyShellExtras
         hasUnseenChangelog={unseenChangelog(lastSeenChangelog).length > 0}
@@ -86,7 +89,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         displayName={displayName}
         interests={interests}
       />
-      <GlobalShortcuts />
+      <GlobalShortcuts hidden={hidden} />
     </AppDialogProvider>
   );
 }

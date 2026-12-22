@@ -1,5 +1,6 @@
 "use client";
 
+import { useTimezone } from "@/components/shell/timezone";
 import { useRouter } from "next/navigation";
 import { Brain, CheckSquare, FileText, Layers, NotebookPen, Play, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -81,8 +82,7 @@ export function StatsOverview({
   const ranked = stats.retentionBySubject.filter((s) => s.cards >= 3);
   const weakest = ranked.length > 1 ? ranked[ranked.length - 1] : null;
 
-  const now = new Date();
-  const dateLine = now.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
+  const dateLine = new Date().toLocaleDateString("en-GB", { month: "long", day: "numeric", year: "numeric", timeZone: useTimezone() });
 
   const headline =
     stats.cardsReviewedWeek > 0

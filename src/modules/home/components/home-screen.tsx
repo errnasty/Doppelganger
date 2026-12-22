@@ -135,7 +135,7 @@ function statRows({ body, bodyOff, knowledge, before }: Data): StatRow[] {
 function bodySetup({ body }: Data): SetupItem[] {
   if (!body) return [];
   return [
-    { id: "garmin", label: "Connect Garmin", time: "1 minute", href: "/body", done: !body.garmin.needs_login },
+    { id: "garmin", label: body.stats.stamina.coverage ? "Sign in to Garmin again" : "Connect Garmin", time: "1 minute", href: "/body", done: !body.garmin.needs_login },
     { id: "weight", label: "Add your bodyweight", time: "10 seconds", href: "/body/stats/strength", done: body.settings.bodyweight_kg !== null },
     { id: "race", label: "Set a race goal", time: "30 seconds", href: "/body/stats/stamina", done: body.settings.race_distance !== null },
   ];
