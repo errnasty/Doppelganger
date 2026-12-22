@@ -182,14 +182,15 @@ Actions are already configured for 20 MB in `next.config.ts`). The trade is
 that it is not free — Hobby is $5/month of usage credit, and an always-on
 service eats into that continuously.
 
-`railway.json` in the repo root already pins the builder, build command, start
-command, and healthcheck, so the dashboard needs almost no configuration.
+Railway's default build (`npm run build`) and start (`npm start`) commands are right.
+Under **Settings → Deploy**, set the healthcheck path to `/api/health` with a 300-second
+timeout, and restart on failure with 3 retries.
 
 ### 1. Create the service
 
 1. https://railway.com → **New Project → Deploy from GitHub repo** → authorize
    Railway on your GitHub account → pick this repo.
-2. Railway reads `railway.json`, detects Node via Nixpacks, and honours
+2. Railway detects Node and honours
    `.nvmrc` (Node 20). The first build fails until env vars exist — expected,
    fix it in the next step and redeploy.
 
@@ -223,8 +224,8 @@ variable scope, not a shared project variable, unless you add more services.
 > add or change one, you must **redeploy**, not just restart — otherwise the
 > browser gets the old value and Supabase auth calls are blocked by CSP.
 
-> `PORT` is injected by Railway and passed through to `next start` by the start
-> command in `railway.json` (which also binds `0.0.0.0`, as Railway requires).
+> `PORT` is injected by Railway and read by `next start`, which listens on every
+> interface, as Railway requires.
 > You can leave it alone and let Railway auto-detect the port, **or** set
 > `PORT=8080` explicitly and use the same number as the domain's target port —
 > see step 3. A mismatch between the two is the usual cause of "Application

@@ -19,13 +19,14 @@ Checked on 2026-12-22: the Vitals Postgres is version 18, already has `vector` 0
 installed and offers `pg_trgm`, uses 71 MB of a 5 GB volume, and has no public address.
 It can be the shared database itself, which replaces sections 1–3:
 
-1. Back up the Vitals Postgres volume in Railway.
-2. Copy 2nd-Brain's data in with the one-off job in `scripts/db/copy-job.sh` (setup in
-   its header). It only adds the `app` schema; the Vitals tables are not touched. Pause
-   the GitHub Actions crons while it runs, or the row counts can differ.
+1. The one-off `copy-job` service (`scripts/db/copy-job.sh`) copies the Vitals database
+   to `vitals_before_move` on the same server. Railway's manual volume backups need the
+   Pro plan; this covers a bad move, not a lost server.
+2. Saving `SOURCE_DATABASE_URL` on that service makes it copy 2nd-Brain's data in. It
+   only adds the `app` schema; the Vitals tables are not touched.
 3. Move Vitals' own tables from `public` to `vitals` in place, together with deploying
    the new Vitals code: `vitals db adopt-schema`, then `alembic upgrade head`. This one
-   does change the live Vitals database; the way back is the backup from step 1.
+   does change the live Vitals database; the way back is the copy from step 1.
 4. Continue at section 4. The web app must join the Vitals Railway project, because the
    database is reachable only from there.
 
@@ -121,6 +122,10 @@ It backs up the old database, restores it into the shared one, moves the tables 
 |---|---|
 | `DATABASE_URL` | `${{postgres-shared.DATABASE_URL}}` if it is in the same project, else the public proxy URL |
 | `ALLOWED_EMAILS` | your email, plus the two invited ones when they join |
+
+`railway.json` is gone (Railway stops reading it on 2027-01-01). Before deploying this
+code, set on the web service: healthcheck path `/api/health`, timeout 300 seconds,
+restart on failure, 3 retries. The default build and start commands are right.
 
 Keep `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and
 `SUPABASE_SERVICE_ROLE_KEY`: sign-in and invite sign-up still use them.

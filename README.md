@@ -140,7 +140,7 @@ supabase/             # The old Supabase schema, kept for the data copy
 
 ## Hosting
 
-**Railway**, configured by `railway.json`. The app runs as a long-lived Node
+**Railway**; settings are in [DEPLOY.md](DEPLOY.md). The app runs as a long-lived Node
 server (`next start`), and the code assumes that rather than merely tolerating
 it:
 

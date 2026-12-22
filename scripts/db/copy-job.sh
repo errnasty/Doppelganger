@@ -1,44 +1,77 @@
 #!/usr/bin/env bash
-# The Phase 0 copy as a one-off job inside Railway, for when nobody's own machine can
-# reach both databases (the Vitals Postgres has no public address).
+# The Phase 0 copy as a one-off job inside Railway, because the Vitals Postgres has no
+# public address. Runs as the `copy-job` service in the Vitals project:
 #
-#   scripts/db/copy-job.sh pack    print the job as one base64 string
-#
-# Run it in the stock `postgres:18` image, as a service with restart policy NEVER, in
-# the same Railway project as the target:
-#
-#   COPY_JOB               the output of `pack`
+#   source                 this repo, pinned to one commit
+#   Dockerfile path        scripts/db/copy-job.Dockerfile
+#   restart policy         NEVER
 #   DATABASE_URL           ${{Postgres.DATABASE_URL}}
 #   SOURCE_DATABASE_URL    the Supabase session-pooler URL, entered by hand in Railway
-#   start command          bash -c 'echo "$COPY_JOB" | base64 -d | tar xz -C /tmp && bash /tmp/copy-job.sh'
 #
-# It only adds the `app` schema to the target and only reads the source. It creates
-# the old-shape tables (migration 0001), then runs copy-from-supabase.sh. Nothing is
-# dropped; 0002 is a separate, later step. Its backup file dies with the container,
-# so the untouched Supabase database is the backup.
+# 1. Copies the whole target database to `vitals_before_move` on the same server and
+#    compares row counts. This is the way back from the later, in-place Vitals move. It
+#    does not protect against losing the server.
+# 2. Without SOURCE_DATABASE_URL it stops there. Saving that variable redeploys the
+#    service, which skips step 1 and goes on.
+# 3. Creates the `app` schema (migration 0001) and runs copy-from-supabase.sh.
+#
+# It only reads Supabase and only adds to the target. It refuses to run when the app
+# tables already hold rows. Migration 0002, which drops tables, is a separate step.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BASELINE=0001_app_baseline.sql
+SAFETY=vitals_before_move
 
-if [ "${1:-}" = pack ]; then
-  tar cz --owner=0 --group=0 -C "$HERE" copy-job.sh copy-from-supabase.sh \
-    -C "$HERE/../../db/migrations" "$BASELINE" | base64 -w0
-  exit 0
-fi
-
-: "${SOURCE_DATABASE_URL:?Set SOURCE_DATABASE_URL to the Supabase session-pooler URL}"
 : "${DATABASE_URL:?Set DATABASE_URL to the target Postgres}"
-# Supabase's transaction pooler (6543) cannot serve pg_dump; the same host's 5432 can.
-export SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL/pooler.supabase.com:6543/pooler.supabase.com:5432}"
-export BACKUP_DIR=/tmp/db-backups
+SAFETY_URL="$(sed -E "s#^([^:]+://[^/]+/)[^?]*#\1$SAFETY#" <<<"$DATABASE_URL")"
 
 q() { psql "$DATABASE_URL" -X -At -v ON_ERROR_STOP=1 -c "$1"; }
 
-echo "Source: Postgres $(psql "$SOURCE_DATABASE_URL" -X -At -c 'show server_version')"
+counts() { # $1 = url; every table outside `app`, with its exact row count
+  psql "$1" -X -At -v ON_ERROR_STOP=1 -c "
+    select schemaname || '.' || tablename || ' ' ||
+      (xpath('/row/n/text()', query_to_xml(
+        format('select count(*) n from %I.%I', schemaname, tablename), false, true, '')))[1]
+    from pg_tables where schemaname not in ('pg_catalog', 'information_schema', 'app') order by 1"
+}
+
 echo "Target: Postgres $(q 'show server_version')"
+if [ "$(q "select count(*) from pg_database where datname = '$SAFETY'")" = 0 ]; then
+  echo "Copying the target database to $SAFETY …"
+  # Built under a temporary name, so a half-made copy is never mistaken for a good one.
+  PARTIAL="${SAFETY}_partial"
+  PARTIAL_URL="${SAFETY_URL/$SAFETY/$PARTIAL}"
+  q "drop database if exists $PARTIAL"
+  q "create database $PARTIAL"
+  pg_dump "$DATABASE_URL" -Fc --no-owner --no-acl -f /tmp/target.dump
+  pg_restore -d "$PARTIAL_URL" --no-owner --no-acl --exit-on-error /tmp/target.dump
+  counts "$PARTIAL_URL" > /tmp/copy_counts
+  counts "$DATABASE_URL" > /tmp/live_counts
+  if ! diff /tmp/live_counts /tmp/copy_counts; then
+    echo "The safety copy does not match (was a sync running?). Redeploy to retry." >&2
+    exit 1
+  fi
+  q "alter database $PARTIAL rename to $SAFETY"
+  sed 's/^/  ✓ /' /tmp/copy_counts
+  echo "SAFETY COPY FINISHED"
+else
+  echo "$SAFETY already exists; keeping it."
+fi
+
+if [ -z "${SOURCE_DATABASE_URL:-}" ]; then
+  echo "WAITING: save SOURCE_DATABASE_URL on this service to start the copy."
+  exit 0
+fi
+# Supabase's transaction pooler (6543) cannot serve pg_dump; the same host's 5432 can.
+export SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL/pooler.supabase.com:6543/pooler.supabase.com:5432}"
+export BACKUP_DIR=/tmp/db-backups
+echo "Source: Postgres $(psql "$SOURCE_DATABASE_URL" -X -At -v ON_ERROR_STOP=1 -c 'show server_version')"
 
 if [ "$(q "select to_regclass('app.schema_migrations') is not null")" = t ]; then
-  echo "The app schema is already there; not recreating it."
+  if [ "$(q 'select exists (select 1 from app.profiles)')" = t ]; then
+    echo "The app tables already hold data; not touching them." >&2
+    exit 1
+  fi
 else
   echo "Creating the app schema …"
   # Same bookkeeping as migrate.mjs, so later migrations continue from here.
@@ -50,6 +83,11 @@ else
   } | psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction >/dev/null
 fi
 
-bash "$HERE/copy-from-supabase.sh" --dry-run
-bash "$HERE/copy-from-supabase.sh"
+# The live app still writes to Supabase, so counts can move mid-copy. The tables were
+# empty when this run started, so starting them over is safe.
+bash "$HERE/copy-from-supabase.sh" || {
+  echo "Trying once more from the start …"
+  sleep 60
+  bash "$HERE/copy-from-supabase.sh" --replace
+}
 echo "COPY JOB FINISHED"
