@@ -9,6 +9,8 @@
 #   SOURCE_DATABASE_URL    the old web app's DATABASE_URL, entered by hand in Railway
 #   COPY_SCOPE             own (default): only the person's own materials;
 #                          all: every row, feed articles included
+#   BACKUP_ONLY            optional: a new name, such as vitals_before_switch. Takes a
+#                          safety copy under that name and stops.
 #
 # 1. Copies the whole target database to `vitals_before_move` on the same server and
 #    compares row counts. This is the way back from the later, in-place Vitals move. It
@@ -23,7 +25,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BASELINE=0001_app_baseline.sql
-SAFETY=vitals_before_move
+SAFETY="${BACKUP_ONLY:-vitals_before_move}"
+[[ "$SAFETY" =~ ^[a-z][a-z0-9_]{0,50}$ ]] || { echo "BACKUP_ONLY must be a plain lowercase name." >&2; exit 2; }
 case "${COPY_SCOPE:-own}" in
   own) COPY=copy-own-materials.sh ;;
   all) COPY=copy-from-supabase.sh ;;
@@ -66,6 +69,10 @@ else
   echo "$SAFETY already exists; keeping it."
 fi
 
+if [ -n "${BACKUP_ONLY:-}" ]; then
+  echo "BACKUP_ONLY is set, so the copy job stops here."
+  exit 0
+fi
 if [ -z "${SOURCE_DATABASE_URL:-}" ]; then
   echo "WAITING: save SOURCE_DATABASE_URL on this service to start the copy."
   exit 0
