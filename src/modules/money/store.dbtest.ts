@@ -191,8 +191,11 @@ describe("two people", () => {
     // Bob's card has the same ending as Ada's; the address decides.
     expect(await ingestEmail(alert(bob.token, "b1", "SGD3.00"))).toBe("booked");
     expect((await store.listTransactions(ADA, { search: "ya kun" })).transactions.some((t) => t.amount === -3)).toBe(false);
-    const code = { ...alert(bob.token, "g", ""), from: "forwarding-noreply@google.com", text: "Confirmation code: 987654321" };
+    const code = { ...alert(bob.token, "g", ""), from: "forwarding-noreply@google.com", text: "Confirmation code: 987654321\nhttps://mail-settings.google.com/mail/vf-abc" };
     expect(await ingestEmail(code)).toBe("code");
-    expect((await store.getAlerts(BOB))?.gmailCode).toBe("987654321");
+    expect(await store.getAlerts(BOB)).toMatchObject({
+      gmailCode: "987654321",
+      gmailLink: "https://mail-settings.google.com/mail/vf-abc",
+    });
   });
 });

@@ -10,6 +10,7 @@ export default async function AlertsPage() {
     <AlertsScreen
       address={alerts && forwardingAddress(alerts.token)}
       code={alerts?.gmailCode ?? null}
+      link={alerts?.gmailLink ?? null}
       receiving={!!alerts?.lastReceivedAt}
       available={forwardingAddress("x") !== null}
     />

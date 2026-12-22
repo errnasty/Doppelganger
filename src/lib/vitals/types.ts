@@ -43,6 +43,11 @@ export const activitySchema = z.object({
 });
 export const activitiesSchema = z.object({ activities: z.array(activitySchema) });
 export type Activity = z.infer<typeof activitySchema>;
+export const activityLogSchema = activitiesSchema.extend({
+  more: z.boolean(),
+  types: z.array(z.object({ type: z.string(), label: z.string(), count: z.number() })),
+});
+export type ActivityLog = z.infer<typeof activityLogSchema>;
 
 export const todaySchema = z.object({
   date: z.string().nullable(),

@@ -16,6 +16,7 @@ import {
   Tag,
   TrendingUp,
   Wallet,
+  Watch,
 } from "lucide-react";
 
 export type TabId = "home" | "body" | "mind" | "money";
@@ -57,6 +58,7 @@ export const TABS: Tab[] = [
     sections: [
       { id: "today", label: "Today", href: "/body", icon: HeartPulse, match: ["/body", "/body/stats"] },
       { id: "gym", label: "Gym log", href: "/body/gym", icon: Dumbbell, match: ["/body/gym"] },
+      { id: "activities", label: "Activities", short: "Activity", href: "/body/activities", icon: Watch, match: ["/body/activities"] },
       { id: "trends", label: "Trends", href: "/body/trends", icon: TrendingUp, match: ["/body/trends"] },
     ],
     action: { label: "Log a workout", href: "/body/gym/new", icon: Plus },

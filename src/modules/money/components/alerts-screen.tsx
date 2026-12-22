@@ -18,11 +18,14 @@ const FILTER = "from:(ibanking.alert@dbs.com) subject:(transaction alert)";
 export function AlertsScreen({
   address,
   code,
+  link,
   receiving,
   available,
 }: {
   address: string | null;
   code: string | null;
+  /** Gmail's own confirmation page. */
+  link: string | null;
   receiving: boolean;
   available: boolean;
 }) {
@@ -46,7 +49,7 @@ export function AlertsScreen({
       ) : (
         <Card padding={4}>
           <ol className="flex list-decimal flex-col gap-5 pl-5">
-            <li className="flex flex-col gap-2">
+            <li>
               <Text>In your bank&apos;s app, turn on email alerts for card payments and transfers of any amount.</Text>
             </li>
             <li>
@@ -60,10 +63,21 @@ export function AlertsScreen({
             </li>
             <li>
               <div className="flex flex-col gap-2">
-                <Text>Gmail sends a confirmation code here. Type it into Gmail:</Text>
-                {code ? (
-                  <Copyable text={code} />
-                ) : (
+                <Text>
+                  {link
+                    ? "Gmail has written back. Open its page and confirm, then reload Gmail:"
+                    : code
+                      ? "Gmail has written back. Type this code into Gmail:"
+                      : "Gmail writes back with a link or a code, which appears here within a minute or two."}
+                </Text>
+                {link && (
+                  <div>
+                    <Button label="Confirm in Gmail" size="sm" href={link} target="_blank" rel="noopener noreferrer" />
+                  </div>
+                )}
+                {link && code && <Text>Or type this code into Gmail:</Text>}
+                {code && <Copyable text={code} />}
+                {!link && !code && (
                   <div className="flex items-center gap-3">
                     <Text color="secondary">Not here yet.</Text>
                     <Button label="Check again" size="sm" onClick={() => router.refresh()} />

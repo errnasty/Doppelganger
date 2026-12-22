@@ -92,6 +92,7 @@ export const inboundAddresses = pgTable("inbound_addresses", {
   userId: uuid("user_id").primaryKey(),
   token: text("token").notNull(),
   gmailCode: text("gmail_code"),
+  gmailLink: text("gmail_link"),
   lastReceivedAt: when("last_received_at"),
 });
 

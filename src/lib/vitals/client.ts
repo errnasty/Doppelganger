@@ -37,6 +37,33 @@ export function vitalsConfigured(): boolean {
   return Boolean(process.env.VITALS_API_URL);
 }
 
+/** How long to keep knocking, and how often. Asleep, the server needs 2 to 10 seconds. */
+const WAKE_MS = 14_000;
+const KNOCK_MS = 700;
+const NEVER_CONNECTED = /^(ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|UND_ERR_CONNECT_TIMEOUT)$/;
+
+/** Whether a request failed before it was sent, which makes it safe to send again. */
+function neverSent(err: unknown): boolean {
+  for (let e = err, depth = 0; e && depth < 4; depth++) {
+    const { code, syscall, errors, cause } = e as { code?: string; syscall?: string; errors?: unknown[]; cause?: unknown };
+    if (code && (NEVER_CONNECTED.test(code) || (code === "ETIMEDOUT" && (syscall === "connect" || errors)))) return true;
+    e = cause ?? errors?.[0];
+  }
+  return false;
+}
+
+/** `fetch`, repeated while nobody answers the door. */
+async function fetchAwake(url: string, init: RequestInit, until: number): Promise<Response> {
+  for (;;) {
+    try {
+      return await fetch(url, init);
+    } catch (err) {
+      if (!neverSent(err) || Date.now() + KNOCK_MS > until) throw err;
+      await new Promise((resolve) => setTimeout(resolve, KNOCK_MS));
+    }
+  }
+}
+
 type Options<S extends z.ZodTypeAny> = {
   schema: S;
   method?: "GET" | "POST" | "PUT" | "DELETE";
@@ -82,16 +109,20 @@ async function request<S extends z.ZodTypeAny>(
   const asked = `${method} ${path.split("?")[0]}`;
   let response: Response;
   try {
-    response = await fetch(`${base.replace(/\/+$/, "")}${path}`, {
-      method,
-      headers: {
-        ...headers,
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    response = await fetchAwake(
+      `${base.replace(/\/+$/, "")}${path}`,
+      {
+        method,
+        headers: {
+          ...headers,
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        cache: "no-store",
+        signal: AbortSignal.timeout(timeoutMs + WAKE_MS),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      cache: "no-store",
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+      Date.now() + WAKE_MS,
+    );
   } catch (err) {
     const slow = err instanceof Error && err.name === "TimeoutError";
     throw new VitalsError(

@@ -94,8 +94,15 @@ function dayFrom(text: string, sent: string): string | null {
   return Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? null : day;
 }
 
-/** The code Google sends to confirm a new forwarding address. */
-export function gmailCode(email: InboundEmail): string | null {
+/**
+ * What Google sends to confirm a new forwarding address: a code, a link, or
+ * both. Only Google's own confirmation page counts as a link, because a sender's
+ * name can be faked and this one is shown as a button.
+ */
+export function gmailConfirmation(email: InboundEmail): { code: string | null; link: string | null } | null {
   if (email.from !== "forwarding-noreply@google.com") return null;
-  return `${email.subject}\n${email.text}`.match(/\b(\d{8,10})\b/)?.[1] ?? null;
+  const link = email.text.match(/https:\/\/mail(?:-settings)?\.google\.com\/mail\/vf-[^\s<>"')\]]{1,900}/)?.[0] ?? null;
+  // The link holds long numbers of its own.
+  const code = `${email.subject}\n${email.text.replace(/https?:\S+/g, " ")}`.match(/\b(\d{8,10})\b/)?.[1] ?? null;
+  return code || link ? { code, link } : null;
 }

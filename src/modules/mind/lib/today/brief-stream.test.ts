@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { BRIEFERROR_SENTINEL } from "@/modules/mind/lib/ai/stream-markers";
 import {
   BRIEFSOURCES_SENTINEL,
   USAGE_SENTINEL,
@@ -50,7 +51,7 @@ async function read(stream: ReadableStream<Uint8Array>): Promise<string> {
 /** The part the client renders — everything before the first sentinel. */
 function body(payload: string): string {
   const cut = Math.min(
-    ...[BRIEFSOURCES_SENTINEL, USAGE_SENTINEL]
+    ...[BRIEFSOURCES_SENTINEL, USAGE_SENTINEL, BRIEFERROR_SENTINEL]
       .map((s) => payload.indexOf(s))
       .filter((i) => i >= 0)
       .concat([payload.length]),
@@ -159,7 +160,7 @@ describe("briefStream", () => {
       );
       expect(retry).toHaveBeenCalledOnce();
       expect(body(out)).toBe("Recovered after rejection.");
-      expect(out).not.toContain("generation error");
+      expect(out).not.toContain(BRIEFERROR_SENTINEL);
     });
 
     // That text is already on the reader's screen; a second attempt would
@@ -174,7 +175,7 @@ describe("briefStream", () => {
       );
       expect(retry).not.toHaveBeenCalled();
       expect(out).toContain("Half a section");
-      expect(out).toContain("_(generation error: died midway)_");
+      expect(out).toContain("_(died midway)_");
     });
 
     it("reports the error when the retry fails too", async () => {
@@ -184,15 +185,25 @@ describe("briefStream", () => {
           retry: () => failing([], "second"),
         }),
       );
-      expect(out).toContain("_(generation error: second)_");
+      expect(body(out)).toBe("");
+      expect(out).toContain(`${BRIEFERROR_SENTINEL}"second"`);
     });
 
-    it("leaves the body empty when the retry also produces nothing", async () => {
+    it("says so when the retry also produces nothing", async () => {
       const out = await read(
         briefStream(generation([]), { recordUsage: vi.fn(), retry: () => generation([]) }),
       );
-      // The client turns an empty body into its own retry-able error state.
       expect(body(out)).toBe("");
+      expect(out).toContain(`${BRIEFERROR_SENTINEL}"The model returned nothing for this section."`);
+    });
+
+    it("asks another model after two silences, and only then", async () => {
+      const rescue = vi.fn(() => generation(["Written by the stand-in."]));
+      const silent = { recordUsage: vi.fn(), retry: () => generation([]), rescue };
+      expect(body(await read(briefStream(generation([]), silent)))).toBe("Written by the stand-in.");
+      const fine = { ...silent, retry: () => generation(["Second try."]) };
+      expect(body(await read(briefStream(generation([]), fine)))).toBe("Second try.");
+      expect(rescue).toHaveBeenCalledOnce();
     });
   });
 
@@ -202,7 +213,20 @@ describe("briefStream", () => {
         briefStream(failing(["Partial answer"], "upstream exploded"), { recordUsage: vi.fn() }),
       );
       expect(out).toContain("Partial answer");
-      expect(out).toContain("_(generation error: upstream exploded)_");
+      expect(out).toContain("_(upstream exploded)_");
+    });
+
+    it("files the failure and shows what it was told", async () => {
+      const explain = vi.fn(async (err: unknown) => `Out of credit (${(err as Error).message}). Reference ABC234.`);
+      const out = await read(briefStream(failing([], "402"), { recordUsage: vi.fn(), explain }));
+      expect(out).toContain(`${BRIEFERROR_SENTINEL}"Out of credit (402). Reference ABC234."`);
+    });
+
+    it("passes on a note about who wrote it", async () => {
+      const out = await read(
+        briefStream(generation(["Text."]), { recordUsage: vi.fn(), note: () => "Claude wrote this." }),
+      );
+      expect(JSON.parse(out.split(USAGE_SENTINEL)[1])).toMatchObject({ note: "Claude wrote this." });
     });
 
     it("bills tokens burned before the failure, exactly once", async () => {
@@ -218,7 +242,8 @@ describe("briefStream", () => {
           signal: { aborted: true },
         }),
       );
-      expect(out).not.toContain("generation error");
+      expect(out).not.toContain("aborted");
+      expect(out).not.toContain(BRIEFERROR_SENTINEL);
     });
 
     it("never bills a generation that produced no usage at all", async () => {

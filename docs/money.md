@@ -32,11 +32,30 @@ budgets, securities or security prices.
 An email-to-webhook service receives mail and posts it as JSON to `/api/inbound/email`. The payload shapes
 of CloudMailin and Postmark are understood, and so is `{to, from, subject, messageId, date, text, html}`.
 
-1. Make an inbound address with the service. It must accept `+tags` (`abc123+anything@…`).
-2. Point it at `https://money:SECRET@your-app/api/inbound/email`.
-3. Set `INBOUND_EMAIL_ADDRESS` (without a tag) and `INBOUND_EMAIL_SECRET` on the web service.
+### Setting it up
 
-Each person then follows Money → Transactions → Bank alerts. An email is booked only when it comes from a
+Once, for the server:
+
+1. Make up a secret: 20 or more letters and numbers, no symbols. Below it is `SECRET`.
+2. In CloudMailin, create an address. Set the format to **JSON (Normalized)** and the target to
+   `https://money:SECRET@doppelganger-production.up.railway.app/api/inbound/email`.
+3. In Railway → `vitals` → `doppelganger` → Variables, set `INBOUND_EMAIL_ADDRESS` to the address CloudMailin
+   gave you and `INBOUND_EMAIL_SECRET` to the secret, then deploy. Under 16 characters, the app refuses all mail.
+
+The address must accept `+tags` (`abc123+anything@…`), because that is how the app tells people apart.
+
+Then each person:
+
+1. In the app: Money → Transactions → Bank alerts → **Get my forwarding address**.
+2. In the DBS or POSB app: turn on email alerts for card payments and transfers of any amount.
+3. In Gmail on a computer: Settings → Forwarding and POP/IMAP → Add a forwarding address, and paste the app's.
+4. Gmail writes to that address. Its link or code appears on the Bank alerts screen: open the link or type the code.
+5. Leave general forwarding off. Search Gmail for the text the screen shows, choose Create filter, and tick
+   **Forward it to** that address.
+
+### What gets booked
+
+An email is booked only when it comes from a
 known bank, reads as an ordinary completed payment, and names exactly one open account. Everything else
 waits in the review queue and is in no balance.
 

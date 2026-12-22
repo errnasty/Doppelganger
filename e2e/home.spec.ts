@@ -10,6 +10,8 @@ let page: Page;
 const errors: string[] = [];
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage({ timezoneId: "UTC" });
+  // Kept in the log: after a crash the page only says that there was one.
+  page.on("pageerror", (err) => console.log(`page error at ${page.url()}: ${err.stack}`));
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto("/login");
   await page.getByLabel("Email").fill(USER.email);

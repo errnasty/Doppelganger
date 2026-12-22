@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { addDays, dayIn, daysBetween, isDay, monthStart } from "@/lib/days";
 import { dailyBalances } from "./balances";
 import { addressTokens, readInbound, type InboundEmail } from "./email/message";
-import { gmailCode, readAlert } from "./email/parsers";
+import { gmailConfirmation, readAlert } from "./email/parsers";
 import { convert, parseEcb } from "./fx";
 import { fetchStatement, parseFlex } from "./ibkr/flex";
 import { matchRule, tidyMerchant } from "./rules";
@@ -178,10 +178,15 @@ describe("inbound email shapes", () => {
     for (const bad of [null, [], "x", {}, { to: "a@b.c" }]) expect(readInbound(bad)).toBeNull();
   });
 
-  it("finds Gmail's confirmation code, from Google only", () => {
-    const text = "Confirmation code: 123456789";
-    expect(gmailCode(email(text, { from: "forwarding-noreply@google.com" }))).toBe("123456789");
-    expect(gmailCode(email(text))).toBeNull();
+  it("finds Gmail's confirmation code and link, from Google only", () => {
+    const google = { from: "forwarding-noreply@google.com" };
+    const link = "https://mail-settings.google.com/mail/vf-%5BANGjdJ8-1234567890%5D-x_Y";
+    const read = (text: string) => gmailConfirmation(email(text, google));
+    expect(read("Confirmation code: 123456789")).toEqual({ code: "123456789", link: null });
+    expect(read(`Click the link below to confirm:\n\n${link}\n\nThanks`)).toEqual({ code: null, link });
+    expect(read(`Code: 123456789\n${link}`)).toEqual({ code: "123456789", link });
+    expect(read("https://mail.google.com.evil.example/mail/vf-1 https://evil.example/mail/vf-2")).toBeNull();
+    expect(gmailConfirmation(email(`Code: 123456789 ${link}`))).toBeNull();
   });
 });
 

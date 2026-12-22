@@ -30,6 +30,7 @@ import {
   Sparkles,
   TrendingUp,
   Wallet,
+  Watch,
 } from "lucide-react";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -72,6 +73,7 @@ const NAV: NavCommand[] = [
   { label: "Body", href: "/body", icon: <HeartPulse className="h-4 w-4" />, keywords: "garmin readiness sleep recovery health" },
   { label: "Gym log", href: "/body/gym", icon: <Dumbbell className="h-4 w-4" />, keywords: "workouts weights lifting training" },
   { label: "Log a workout", href: "/body/gym/new", icon: <Plus className="h-4 w-4" />, keywords: "gym weights sets add" },
+  { label: "Activities", href: "/body/activities", icon: <Watch className="h-4 w-4" />, keywords: "garmin runs rides swims walks history all" },
   { label: "Body trends", href: "/body/trends", icon: <TrendingUp className="h-4 w-4" />, keywords: "hrv sleep weight steps fitness charts" },
   { label: "Today's Brief", href: "/today", icon: <Sparkles className="h-4 w-4" />, keywords: "daily brief ai" },
   { label: "Feeds", href: "/feeds", icon: <Rss className="h-4 w-4" />, keywords: "articles rss reader" },

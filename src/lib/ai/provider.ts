@@ -46,9 +46,12 @@ export function openrouterKey(): string | undefined {
  * active provider and has therefore just failed on its own account.
  */
 export function anthropicRescueModel(): LanguageModelV1 | null {
-  if (!process.env.ANTHROPIC_API_KEY) return null;
-  if (activeProvider() === "anthropic") return null;
-  return anthropic(ANTHROPIC_FAST);
+  return activeProvider() === "anthropic" ? null : claudeStandIn();
+}
+
+/** Claude, to answer when a model someone picked refuses. Null without a key. */
+export function claudeStandIn(): LanguageModelV1 | null {
+  return process.env.ANTHROPIC_API_KEY ? anthropic(ANTHROPIC_FAST) : null;
 }
 
 export function activeProvider(): "openrouter" | "anthropic" {

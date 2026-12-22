@@ -6,11 +6,13 @@
 export const USAGE_SENTINEL = "<<<SB_USAGE:";
 export const WEBSOURCES_SENTINEL = "<<<SB_WEBSOURCES:";
 export const BRIEFSOURCES_SENTINEL = "<<<SB_BRIEFSOURCES:";
+/** Why a brief section has no text, as a JSON string. */
+export const BRIEFERROR_SENTINEL = "<<<SB_BRIEFERROR:";
 
 // Trailing sentinels: each appears at most once, and everything from its first
 // occurrence to the end of the stream is that sentinel's payload (never
 // rendered). Fine for markers that only ever show up once the answer is done.
-const ALL = [USAGE_SENTINEL, WEBSOURCES_SENTINEL, BRIEFSOURCES_SENTINEL];
+const ALL = [USAGE_SENTINEL, WEBSOURCES_SENTINEL, BRIEFSOURCES_SENTINEL, BRIEFERROR_SENTINEL];
 
 // Inline sentinels: self-terminated frames (sentinel + base64 payload + END)
 // that can appear multiple times, interleaved with real answer text — status

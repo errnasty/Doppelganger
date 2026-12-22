@@ -19,6 +19,12 @@ If the database is what failed, only the screen and the log have it.
 | Body's server can't be reached / ran into a problem | The Vitals `api` service's own log at the same time; the details name the request |
 | Body's server answered in a form this app doesn't know | The two services are on different versions; the details name the field |
 | The AI service refused this server's key | The provider's key on the web service |
+| The AI service is out of credit | The provider's balance. For OpenRouter, openrouter.ai → Credits |
+| The AI service no longer offers this model | The model chosen in Settings. OpenRouter retires models without notice |
+
+"… didn't answer, so Claude did" means the chosen model refused and Claude wrote the answer instead. To ask every
+provider at once why it refuses, run `node scripts/check-ai.mjs` where the web service's keys are set. It prints no
+keys and costs a fraction of a cent.
 
 When the server starts it logs a `[setup]` line for each feature that a missing setting turns off.
 

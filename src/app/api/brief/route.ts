@@ -1,11 +1,13 @@
-import { streamText } from "ai";
+import { streamText, type LanguageModelV1 } from "ai";
 import { aiAvailable } from "@/lib/ai/provider";
 import { quietReasoningOptions, withReasoningHeadroom } from "@/lib/ai/models";
+import { textOrThrow } from "@/lib/ai/text-stream";
 import { resolveUserSmartModel } from "@/lib/ai/user-model";
 import { requireUser } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { checkAiBudget, recordAiUsage, budgetExceededMessage } from "@/lib/ai/budget";
 import { loadStoryMemory } from "@/modules/mind/lib/brief-cache";
+import { failed } from "@/lib/problems/report";
 import { getUserSettings } from "@/lib/settings/store";
 import {
   BRIEF_LEVEL_CONFIG,
@@ -575,16 +577,19 @@ async function sectionBrief(userId: string, body: PostBody, req: Request): Promi
       .join("\n\n");
   }
 
-  const resolved = await resolveUserSmartModel();
+  let note: string | undefined;
+  const resolved = await resolveUserSmartModel((said) => {
+    note = said;
+  });
   const baseTokens = sectionMaxTokens(section, level);
   /**
    * One generation attempt. `tuned` carries the reasoning-suppression provider
    * options; the retry drops them so that a backend which rejects the field
    * outright still gets a plain request rather than failing the same way twice.
    */
-  const run = (maxTokens: number, tuned: boolean) =>
-    streamText({
-      model: resolved.model,
+  const run = (maxTokens: number, tuned: boolean, model: LanguageModelV1 = resolved.model) => {
+    const result = streamText({
+      model,
       system: sectionSystemPrompt(section, level, {
         readContext: readContext.length > 0,
         continuing: (section.continuing?.length ?? 0) > 0,
@@ -613,9 +618,20 @@ async function sectionBrief(userId: string, body: PostBody, req: Request): Promi
       abortSignal: req.signal,
       providerOptions: tuned ? quietReasoningOptions(resolved.provider, resolved.id) : undefined,
     });
+    return { textStream: textOrThrow(result), usage: result.usage };
+  };
+  const { standIn } = resolved;
 
   const stream = briefStream(run(baseTokens, true), {
     retry: () => run(retryTokens(baseTokens), false),
+    rescue: standIn
+      ? () => {
+          note = `${resolved.label} returned nothing for part of this, so Claude wrote it.`;
+          return run(baseTokens, false, standIn);
+        }
+      : undefined,
+    explain: (err) => failed("Mind: daily brief", err, "Couldn't write this section", userId),
+    note: () => note,
     recordUsage: (tokens) => void recordAiUsage(userId, tokens),
     signal: req.signal,
   });

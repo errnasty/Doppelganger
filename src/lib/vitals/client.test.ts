@@ -61,6 +61,38 @@ describe("vitals client", () => {
     }
   });
 
+  it("waits for a server that is waking up, and sends each request once", async () => {
+    vi.useFakeTimers();
+    const refused = Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+    const slow = Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new AggregateError([{ code: "ETIMEDOUT", syscall: "connect" }]), { code: "ETIMEDOUT" }),
+    });
+    const fetch = vi
+      .fn(async () => new Response(JSON.stringify({ ok: true })))
+      .mockRejectedValueOnce(slow)
+      .mockRejectedValueOnce(refused);
+    vi.stubGlobal("fetch", fetch);
+    const answer = vitals("/x", { schema, method: "POST", body: {} });
+    await vi.runAllTimersAsync();
+    expect(await answer).toEqual({ ok: true });
+    expect(fetch).toHaveBeenCalledTimes(3);
+
+    // Nobody home at all: give up and say so.
+    const none = vi.fn(async () => Promise.reject(refused));
+    vi.stubGlobal("fetch", none);
+    const failed = expect(vitals("/x", { schema })).rejects.toMatchObject({ problem: "unreachable" });
+    await vi.runAllTimersAsync();
+    await failed;
+    expect(none.mock.calls.length).toBeGreaterThan(10);
+
+    // Cut off after it was sent: it may have been acted on, so it isn't repeated.
+    const cut = vi.fn(async () => Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } })));
+    vi.stubGlobal("fetch", cut);
+    await expect(vitals("/x", { schema })).rejects.toMatchObject({ problem: "unreachable" });
+    expect(cut).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
   it("uses the service key, never a user token, for scheduled reads", async () => {
     vi.stubEnv("VITALS_SERVICE_KEY", "service");
     const fetch = reply(200, { ok: true });

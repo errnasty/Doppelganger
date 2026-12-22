@@ -8,6 +8,8 @@ test.skip(!process.env.E2E_DATABASE_URL, "needs E2E_DATABASE_URL");
 let page: Page;
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
+  // Kept in the log: after a crash the page only says that there was one.
+  page.on("pageerror", (err) => console.log(`page error at ${page.url()}: ${err.stack}`));
   await page.goto("/login");
   await page.getByLabel("Email").fill(USER.email);
   await page.getByLabel("Password").fill(PASSWORD);

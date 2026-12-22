@@ -22,10 +22,11 @@ describe("navigation", () => {
   it("gives a nested path to its most specific section", () => {
     const body = tabFor("/body")!;
     const at = (p: string) => sectionFor(body, p)?.id;
-    expect([at("/body"), at("/body/stats/strength"), at("/body/gym/new"), at("/body/trends")]).toEqual([
+    expect([at("/body"), at("/body/stats/strength"), at("/body/gym/new"), at("/body/activities"), at("/body/trends")]).toEqual([
       "today",
       "today",
       "gym",
+      "activities",
       "trends",
     ]);
   });

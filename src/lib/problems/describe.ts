@@ -51,7 +51,9 @@ export function describe(err: unknown): Description {
     else if (code === "42P01" || code === "42703") reason = "The database is missing an update.";
     else if (code === "57014" || (e instanceof Error && /Timeout/.test(e.name))) reason = "It took too long.";
     else if (status === 401 || status === 403) reason = "The AI service refused this server's key.";
-    else if (status === 402 || status === 429) reason = "The AI service is busy or out of credit.";
+    else if (status === 402) reason = "The AI service is out of credit.";
+    else if (status === 404) reason = "The AI service no longer offers this model.";
+    else if (status === 429) reason = "The AI service is busy or out of credit.";
     e = isObject(e) ? (e.cause ?? e.lastError) : undefined;
   }
   return { reason, detail: redact(lines.join("\n")).slice(0, 4000) };

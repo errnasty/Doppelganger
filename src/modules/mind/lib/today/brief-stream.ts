@@ -10,6 +10,7 @@
  */
 
 import { createThinkStripper } from "@/lib/ai/think-tags";
+import { BRIEFERROR_SENTINEL } from "@/modules/mind/lib/ai/stream-markers";
 import type { BriefSourceRef } from "@/modules/mind/db/schema";
 
 // Trailing markers appended after the text. The client splits on these and
@@ -79,6 +80,12 @@ export type BriefStreamOptions = {
   onDone?: (content: string, usage: BriefUsage) => void;
   /** Second attempt, used only when the first produces no visible text. */
   retry?: () => TextGeneration;
+  /** Last attempt, by another model, for when the chosen one says nothing twice. */
+  rescue?: () => TextGeneration;
+  /** Files a failure and returns what to tell the reader. */
+  explain?: (err: unknown) => Promise<string>;
+  /** Something the reader should know about how this was written. */
+  note?: () => string | undefined;
   /** Records billable tokens. Called at most once per response. */
   recordUsage: (totalTokens: number) => void;
   /** Aborted when the client disconnects — suppresses the error tail. */
@@ -94,7 +101,8 @@ export type BriefStreamOptions = {
  * stripped (some OpenRouter routes emit reasoning as ordinary content — see
  * `think-tags.ts`), and a generation that yields no visible text at all is
  * retried once via `opts.retry`, because the usual cause is an output budget
- * spent on hidden reasoning rather than a broken request.
+ * spent on hidden reasoning rather than a broken request. If that says nothing
+ * either, `opts.rescue` asks another model.
  */
 export function briefStream(
   result: TextGeneration,
@@ -124,9 +132,10 @@ export function briefStream(
        *
        * A generation that failed may reject this promise, or never settle it at
        * all; `settleWithin` turns both into "no usage reported" rather than a
-       * crash or a hang. Awaiting it here also keeps a rejection from surfacing
-       * as an unhandled one.
+       * crash or a hang. It is waited for before billing, not here, so a refused
+       * attempt that never settles doesn't hold up the next one.
        */
+      const settling: Promise<void>[] = [];
       const addUsage = async (p: TextGeneration["usage"]) => {
         const usage = await settleWithin(p);
         usageTotal.promptTokens += usage?.promptTokens ?? 0;
@@ -159,7 +168,7 @@ export function briefStream(
           // failure. Accumulating only on success under-counted usage against
           // the per-user daily budget, and a generation that reliably failed
           // mid-stream could burn tokens without ever moving the cap.
-          await addUsage(r.usage);
+          settling.push(addUsage(r.usage));
         }
         return { text: produced, error };
       };
@@ -179,26 +188,37 @@ export function briefStream(
         // that text is already on the reader's screen, and a second attempt
         // would append a duplicate of it.
         if (!text.trim() && opts.retry && !opts.signal?.aborted) {
-          console.warn(
-            "brief section produced no visible text — retrying without provider tuning",
-            error instanceof Error ? error.message : "",
-          );
           ({ text, error } = await attempt(opts.retry()));
         }
+        if (!text.trim() && opts.rescue && !opts.signal?.aborted) {
+          console.warn("brief section came back empty twice, asking the stand-in model");
+          ({ text, error } = await attempt(opts.rescue()));
+        }
+        await Promise.all(settling);
         if (error) throw error;
+        if (!text.trim() && !opts.signal?.aborted) {
+          throw new Error("The model returned nothing for this section.");
+        }
 
         if (opts.sourceMap) {
           write(`\n${BRIEFSOURCES_SENTINEL}${JSON.stringify(opts.sourceMap)}`);
         }
         bill();
-        write(`\n${USAGE_SENTINEL}${JSON.stringify(usageTotal)}`);
+        write(`\n${USAGE_SENTINEL}${JSON.stringify({ ...usageTotal, note: opts.note?.() })}`);
         opts.onDone?.(acc, usageTotal);
       } catch (err) {
         // Tokens spent before the failure still cost money — bill them.
+        await Promise.all(settling);
         bill();
         if (!opts.signal?.aborted) {
+          const message = opts.explain
+            ? await opts.explain(err)
+            : err instanceof Error
+              ? err.message
+              : "Something went wrong.";
           try {
-            write(`\n\n_(generation error: ${err instanceof Error ? err.message : "unknown"})_`);
+            // Beside text the reader already has, or in place of it.
+            write(acc.trim() ? `\n\n_(${message})_` : `\n${BRIEFERROR_SENTINEL}${JSON.stringify(message)}`);
           } catch {
             /* controller closed */
           }

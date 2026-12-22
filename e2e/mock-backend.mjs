@@ -1,6 +1,6 @@
 // Stand-ins for the services the app talks to, so the signed-in tests need no
-// accounts, keys or network: Supabase sign-in, Voyage embeddings and Anthropic.
-// The app reaches the last two through redirect-apis.mjs.
+// accounts, keys or network: Supabase sign-in, Voyage embeddings, Anthropic and an
+// OpenRouter account without credit. The app reaches the last three through redirect-apis.mjs.
 import { createServer } from "node:http";
 import { mockVitals } from "./mock-vitals.mjs";
 import { ANSWER, MOCK_PORT, PASSWORD, USER } from "./fixtures.mjs";
@@ -64,6 +64,11 @@ createServer(async (req, res) => {
     return json(200, { data: input.map(() => ({ embedding })), usage: { total_tokens: 1 } });
   }
 
+  // OpenRouter, with nothing left to spend.
+  if (url.pathname === "/api/v1/chat/completions") {
+    return json(402, { error: { code: 402, message: "Insufficient credits" } });
+  }
+
   if (url.pathname === "/v1/messages") {
     const { stream, model } = await body(req);
     const message = {
@@ -103,7 +108,7 @@ createServer(async (req, res) => {
   if (url.pathname.startsWith("/vitals/")) {
     if (req.headers.authorization !== `Bearer ${token}`) return json(401, { detail: "no token" });
     const [status, data] =
-      mockVitals(req.method, url.pathname.slice("/vitals".length), await body(req)) ?? [404, null];
+      mockVitals(req.method, url.pathname.slice("/vitals".length), await body(req), url.searchParams) ?? [404, null];
     return status === 204 ? res.writeHead(204).end() : json(status, data);
   }
 

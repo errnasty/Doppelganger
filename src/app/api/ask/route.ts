@@ -533,7 +533,8 @@ export async function POST(req: Request) {
             // frame — the client JSON.parses after base64-decoding.
             send(frame(THINKING_SENTINEL, part.textDelta));
           } else if (part.type === "error") {
-            send(`_(generation error: ${part.error instanceof Error ? part.error.message : String(part.error)})_`);
+            // Usage never settles after a refusal, so waiting for it would hang.
+            throw part.error;
           }
         }
         const usage = await result.usage;

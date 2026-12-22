@@ -51,7 +51,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SourceRow, SourceBadge } from "@/components/ui/source-list";
-import { USAGE_SENTINEL, displayText } from "@/modules/mind/lib/ai/stream-markers";
+import { BRIEFERROR_SENTINEL, USAGE_SENTINEL, displayText } from "@/modules/mind/lib/ai/stream-markers";
 import { EMPTY_SECTION_HEADER } from "@/modules/mind/lib/today/brief-stream";
 import { MAX_BRIEF_INSTRUCTIONS } from "@/modules/mind/lib/today/brief-prompts";
 import { cn } from "@/lib/utils";
@@ -96,6 +96,17 @@ type BriefSource = {
 };
 
 type Usage = { promptTokens: number; completionTokens: number; totalTokens: number };
+
+/** Why the server sent a section without text, when it said. */
+function sectionError(stream: string): string | null {
+  const at = stream.indexOf(BRIEFERROR_SENTINEL);
+  if (at < 0) return null;
+  try {
+    return String(JSON.parse(stream.slice(at + BRIEFERROR_SENTINEL.length)));
+  } catch {
+    return null;
+  }
+}
 
 type BriefEntry = {
   generatedAt: string;
@@ -428,6 +439,8 @@ export function DailyBrief({
   const [error, setError] = useState<string | null>(null);
   /** Ordinary "nothing to brief on" state — not a failure. */
   const [note, setNote] = useState<string | null>(null);
+  /** Set when another model wrote it, with the reason. */
+  const [modelNote, setModelNote] = useState<string | null>(null);
   const [generatedAt, setGeneratedAt] = useState<Date | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** The instructions box's contents, saved or not. */
@@ -659,7 +672,7 @@ export function DailyBrief({
           if (run === runRef.current) {
             patchBlock(section.key, {
               status: "error",
-              error: text || `HTTP ${res.status}`,
+              error: text || `Couldn't write this section. The server answered with error ${res.status}.`,
             });
           }
           return { status: "ok", text: "" };
@@ -689,13 +702,16 @@ export function DailyBrief({
         const uIdx = acc.indexOf(USAGE_SENTINEL);
         if (uIdx >= 0) {
           try {
-            const parsed = JSON.parse(acc.slice(uIdx + USAGE_SENTINEL.length)) as Usage;
+            const parsed = JSON.parse(acc.slice(uIdx + USAGE_SENTINEL.length)) as Usage & { note?: string };
             usageRef.current = {
               promptTokens: usageRef.current.promptTokens + (parsed.promptTokens ?? 0),
               completionTokens: usageRef.current.completionTokens + (parsed.completionTokens ?? 0),
               totalTokens: usageRef.current.totalTokens + (parsed.totalTokens ?? 0),
             };
-            if (run === runRef.current) setUsage({ ...usageRef.current });
+            if (run === runRef.current) {
+              setUsage({ ...usageRef.current });
+              if (parsed.note) setModelNote(parsed.note);
+            }
           } catch {
             // ignore malformed usage
           }
@@ -713,12 +729,7 @@ export function DailyBrief({
           patchBlock(section.key, {
             status: body ? "done" : "error",
             text: body,
-            // The server already retried with a bigger output budget before
-            // giving up, so a still-empty section usually means the chosen
-            // model spends more of its budget thinking than this section allows.
-            error: body
-              ? undefined
-              : "The model returned nothing for this section. Retry, or pick a different model in Settings.",
+            error: body ? undefined : (sectionError(acc) ?? "Couldn't write this section. The connection closed before any text arrived."),
           });
         }
         return { status: "ok", text: finished };
@@ -726,7 +737,7 @@ export function DailyBrief({
         if (run === runRef.current) {
           patchBlock(section.key, {
             status: "error",
-            error: err instanceof Error ? err.message : "Section failed",
+            error: `Couldn't write this section. ${err instanceof Error ? err.message : "Something went wrong."}`,
           });
         }
         return { status: "ok", text: "" };
@@ -748,6 +759,7 @@ export function DailyBrief({
       setLoading(true);
       setError(null);
       setNote(null);
+      setModelNote(null);
       setRefreshing(opts.background === true);
       setNewArticles(false);
       if (!opts.replanned) {
@@ -1908,6 +1920,7 @@ export function DailyBrief({
           {note}
         </div>
       )}
+      {modelNote && !error && <p className="not-prose mb-7 text-sm text-muted-foreground">{modelNote}</p>}
 
       {initialLoading && (
         <div className="space-y-3">
@@ -2060,10 +2073,7 @@ export function DailyBrief({
               {b.status === "error" && (
                 <div className="not-prose my-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-muted-foreground">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                  <span className="flex-1">
-                    This section didn&apos;t come through
-                    {b.error ? ` — ${b.error}` : ""}.
-                  </span>
+                  <span className="flex-1">{b.error ?? "This section didn't come through."}</span>
                   <Button
                     size="sm"
                     variant="outline"

@@ -78,7 +78,7 @@ base.describe("sign-in", () => {
 
 test("every tab and screen opens without errors", async ({ page }) => {
   const errors = watchErrors(page);
-  for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/investments", "/settings", "/settings/problems"]) {
+  for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/activities", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/investments", "/settings", "/settings/problems"]) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     await expect(page.locator("main"), path).not.toBeEmpty();
@@ -90,6 +90,38 @@ test("Today writes the brief and shows the cards due", async ({ page }) => {
   await page.goto("/today");
   await expect(page.locator("main strong", { hasText: "line up" }).first()).toBeVisible({ timeout: 20_000 });
   await expect(page.locator("main").getByText(/^\d cards? due$/).first()).toBeVisible();
+});
+
+test("when the chosen model refuses, Claude writes the brief and says why", async ({ page }) => {
+  const sql = postgres(DB!, { max: 1 });
+  const choose = (model: string | null) =>
+    sql`update app.user_settings set settings = settings || ${sql.json({ aiModel: model })} where user_id = ${USER.id}`;
+  try {
+    await choose("deepseek/deepseek-v4-flash-0731");
+    await page.goto("/today");
+    await page.getByRole("button", { name: "Regenerate" }).click();
+    await expect(
+      page.getByText(/DeepSeek V4 Flash didn't answer, so Claude did\. The AI service is out of credit\. Reference \w+\./),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("main strong", { hasText: "line up" }).first()).toBeVisible();
+  } finally {
+    await choose(null);
+    await sql.end();
+  }
+});
+
+test("Activities lists every kind, filters by type and pages back", async ({ page }) => {
+  await page.goto("/body");
+  await page.getByRole("link", { name: "All activities" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Activities" })).toBeVisible();
+  const rows = page.locator("main li");
+  await expect(rows).toHaveCount(50);
+  await page.getByRole("link", { name: "Older activities" }).click();
+  await expect(rows).toHaveCount(10);
+  await page.getByRole("combobox", { name: "Type of activity" }).click();
+  await page.getByRole("option", { name: "Ultimate disc (15)" }).click();
+  await expect(rows).toHaveCount(15);
+  await expect(page.getByText("Morning run")).toHaveCount(0);
 });
 
 test("notes render as Markdown", async ({ page }) => {
@@ -227,7 +259,7 @@ test.describe("on a phone", () => {
   });
 
   test("no screen scrolls sideways", async ({ page }) => {
-    for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/gym/new", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money", "/money/transactions", "/money/budgets", "/money/rules", "/money/alerts", "/money/investments"]) {
+    for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/gym/new", "/body/activities", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money", "/money/transactions", "/money/budgets", "/money/rules", "/money/alerts", "/money/investments"]) {
       await page.goto(path);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,

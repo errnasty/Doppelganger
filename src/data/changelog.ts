@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-l",
+    date: "December 22, 2026",
+    tag: "feature",
+    title: "All your Garmin activities, and a brief that explains itself",
+    summary:
+      "Every activity from your watch now appears in Body, whatever the sport. If the model you chose can't write your brief, Claude writes it and tells you why.",
+    items: [
+      "Activities is a new screen in Body with your whole history. Filter it by type and page back as far as it goes",
+      "Gym sessions, runs and other activities from Garmin are read properly now. Before, they arrived without a type or a time, so none of them showed up",
+      "A brief section that fails says what went wrong and gives a reference you can find in Settings → Problems",
+      "Body waits for its server to wake up instead of showing an error on your first visit",
+      "Bank alerts can confirm your forwarding address with Gmail's link as well as its code",
+    ],
+  },
+  {
     id: "2026-12-22-k",
     date: "December 22, 2026",
     tag: "fix",

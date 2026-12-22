@@ -43,7 +43,7 @@ let workouts = [
 ];
 let synced = false;
 
-export function mockVitals(method, path, body) {
+export function mockVitals(method, path, body, query) {
   const one = path.match(/^\/gym\/workouts\/([^/]+)$/)?.[1];
   // Lifting 666 kg is what a broken server looks like.
   if (body?.sets?.some((set) => set.weight_kg === 666)) return [500, null];
@@ -108,6 +108,38 @@ export function mockVitals(method, path, body) {
           ],
         },
       ];
+    case "GET /activities/log": {
+      const all = Array.from({ length: 60 }, (_, i) => {
+        const [type, name, distance] = [
+          ["running", "Morning run", "8.0 km"],
+          ["strength_training", "Strength", null],
+          ["ultimate_disc", "Ultimate Frisbee", "4.1 km"],
+          ["open_water_swimming", "Open water swim at East Coast Park with the club", "1.5 km"],
+        ][i % 4];
+        return {
+          id: String(i + 1),
+          date: day(i * 3),
+          name,
+          type,
+          started_at: `${day(i * 3)}T06:00:00Z`,
+          seconds: 2700,
+          duration: "45m",
+          distance,
+          avg_hr: i % 5 ? "148 bpm" : null,
+        };
+      });
+      const [type, before] = [query.get("type"), query.get("before")];
+      const some = all.filter((a) => (!type || a.type === type) && (!before || a.started_at < before));
+      const label = (t) => (t[0].toUpperCase() + t.slice(1)).replaceAll("_", " ");
+      return [
+        200,
+        {
+          activities: some.slice(0, 50),
+          more: some.length > 50,
+          types: [...new Set(all.map((a) => a.type))].map((t) => ({ type: t, label: label(t), count: 15 })),
+        },
+      ];
+    }
     case "GET /trends":
       return [
         200,

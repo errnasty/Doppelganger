@@ -118,7 +118,7 @@ export async function runAgent({
         status: "done",
       });
     } else if (part.type === "error") {
-      onEvent({ type: "error", message: part.error instanceof Error ? part.error.message : String(part.error) });
+      throw part.error;
     }
   }
 

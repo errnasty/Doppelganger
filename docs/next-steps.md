@@ -8,7 +8,7 @@ The new app is live at https://doppelganger-production.up.railway.app (Railway p
 - [x] Your own materials are in the new database. Copied on 2026-12-22, and every count matches Supabase: 59 documents,
       44 Directory items, 48 flashcards, 46 tags, 6 quizzes, 3 Ask conversations, 95 feeds, 32 articles, settings.
 - [x] Vitals runs the new version, and all of its history belongs to your Supabase login. The Garmin sync works.
-- [ ] Copy five keys from the old project (`grateful-wonder` → `2nd-Brain` → Variables) to the new one (`vitals` →
+- [x] Copy five keys from the old project (`grateful-wonder` → `2nd-Brain` → Variables) to the new one (`vitals` →
       `doppelganger` → Variables), then deploy: `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `VOYAGE_API_KEY`,
       `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET`. Never paste them anywhere else.
 - [ ] Sign in with the same email and password as before. Check that your notes and your Garmin history are there.
@@ -30,12 +30,12 @@ GitHub switched them off after 60 days without activity, so feeds don't update b
 
 ## 3. Connect your accounts (in the app)
 
-- [ ] **Garmin:** Body → sign in. Then set your race goal, and your weight if no scale reports it.
+- [x] **Garmin:** signed in. Every activity shows under Body → Activities.
+- [ ] Set your race goal in Body, and your weight if no scale reports it.
 - [ ] **Phone:** add the app to the home screen, open it from there, and turn on the evening reminder in Settings.
-- [ ] **Bank alerts:** open an account with an email-to-webhook service (CloudMailin or Postmark), then follow
-      `docs/money.md`. In Gmail, forward your bank's alerts to the address shown in the app.
-- [ ] **IBKR:** in Client Portal, create a Flex Query and a Flex Web Service token, and enter both in
-      Money → Investments.
+- [ ] **Bank alerts:** follow "Setting it up" under Bank alerts in `docs/money.md`. It takes about 15 minutes, on a
+      computer.
+- [x] **IBKR:** connected.
 
 ## 4. Check what couldn't be tested without your accounts
 

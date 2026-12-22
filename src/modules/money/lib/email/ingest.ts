@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { accounts, emailIngestLog, inboundAddresses, transactions } from "@/modules/money/db/schema";
 import { convert, loadRates } from "@/modules/money/lib/fx";
 import { addressTokens, type InboundEmail } from "@/modules/money/lib/email/message";
-import { gmailCode, readAlert } from "@/modules/money/lib/email/parsers";
+import { gmailConfirmation, readAlert } from "@/modules/money/lib/email/parsers";
 import { classify } from "@/modules/money/store";
 
 export type Outcome = "booked" | "waiting" | "ignored" | "duplicate" | "code" | "unknown-address";
@@ -23,12 +23,12 @@ export async function ingestEmail(email: InboundEmail): Promise<Outcome> {
   if (!address) return "unknown-address";
   const userId = address.userId;
 
-  const code = gmailCode(email);
+  const confirm = gmailConfirmation(email);
   await db
     .update(inboundAddresses)
-    .set(code ? { gmailCode: code } : { lastReceivedAt: sql`now()` })
+    .set(confirm ? { gmailCode: confirm.code, gmailLink: confirm.link } : { lastReceivedAt: sql`now()` })
     .where(eq(inboundAddresses.userId, userId));
-  if (code) return "code";
+  if (confirm) return "code";
 
   const reading = readAlert(email);
   const alert = reading.kind === "other" ? null : reading.alert;

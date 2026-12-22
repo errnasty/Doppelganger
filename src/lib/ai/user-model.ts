@@ -2,10 +2,13 @@ import { anthropic } from "@ai-sdk/anthropic";
 import { openai } from "@ai-sdk/openai";
 import type { LanguageModelV1 } from "ai";
 import { CHAT_MODELS, DEFAULT_CHAT_MODEL, type ChatModel, type ChatProvider } from "./models";
+import { withRescue } from "./rescue";
 import { withUsageMetering } from "./usage-middleware";
 import {
   activeProvider,
+  claudeStandIn,
   fastModel,
+  fastModelId,
   smartModel,
   smartModelId,
   openrouterClient,
@@ -53,6 +56,32 @@ function instantiate(m: ChatModel): LanguageModelV1 {
   return anthropic(m.id);
 }
 
+const labelOf = (id: string) => CHAT_MODELS.find((m) => m.id === id)?.label ?? id;
+
+/**
+ * Files why a model refused, under Settings → Problems, and returns what to tell
+ * its owner. Lazy imports for the same reason as above.
+ */
+async function reportRescue(id: string, err: unknown): Promise<string> {
+  const [{ describe }, { report }, { getApiUser }] = await Promise.all([
+    import("@/lib/problems/describe"),
+    import("@/lib/problems/report"),
+    import("@/lib/auth"),
+  ]);
+  const { user } = await getApiUser().catch(() => ({ user: null }));
+  const message = `${labelOf(id)} didn't answer, so Claude did. ${describe(err).reason}`;
+  return `${message} Reference ${report("AI model", err, { userId: user?.id, message })}.`;
+}
+
+/** `model`, with Claude standing in when it refuses and there is a key for Claude. */
+function rescued(model: LanguageModelV1, id: string, provider: ChatProvider, tell?: (note: string) => void) {
+  const standIn = provider === "anthropic" ? null : claudeStandIn();
+  if (!standIn) return model;
+  return withRescue(model, standIn, (err) => {
+    reportRescue(id, err).then(tell, () => console.warn(`${id} refused, and saying so failed`));
+  });
+}
+
 /**
  * The user's chosen model, else the env smart default.
  *
@@ -65,15 +94,21 @@ function instantiate(m: ChatModel): LanguageModelV1 {
  */
 export async function userSmartModel(): Promise<LanguageModelV1> {
   const m = await userModelChoice();
-  return withUsageMetering(m ? instantiate(m) : smartModel());
+  return withUsageMetering(
+    m ? rescued(instantiate(m), m.id, m.provider) : rescued(smartModel(), smartModelId(), activeProvider()),
+  );
 }
 
 /** A model instance plus the facts a caller needs to size a request for it. */
 export type ResolvedModel = {
   model: LanguageModelV1;
+  /** Claude, for when `model` answers with nothing. Null when `model` is Claude. */
+  standIn: LanguageModelV1 | null;
   /** Concrete model id — an env default here may be any OpenRouter slug, so
    *  this is NOT necessarily one of `CHAT_MODELS`. */
   id: string;
+  /** What to call it on screen. */
+  label: string;
   provider: ChatProvider;
 };
 
@@ -86,26 +121,21 @@ export type ResolvedModel = {
  * both depend on which model actually got picked (see the reasoning helpers in
  * `models.ts`). OpenRouter is instantiated through the reasoning-capable client
  * because it is the only one that can carry the "don't think" request field.
+ *
+ * `tell` is called with a sentence for the reader when Claude had to stand in.
  */
-export async function resolveUserSmartModel(): Promise<ResolvedModel> {
+export async function resolveUserSmartModel(tell?: (note: string) => void): Promise<ResolvedModel> {
   const choice = await userModelChoice();
-  if (choice) {
-    return {
-      model:
-        choice.provider === "openrouter"
-          ? openrouterReasoningClient()(choice.id)
-          : instantiate(choice),
-      id: choice.id,
-      provider: choice.provider,
-    };
-  }
-  // No stored choice (or its key isn't configured) — the env default, resolved
-  // the same way so it gets the same treatment.
-  const provider = activeProvider();
-  const id = smartModelId();
+  // No stored choice (or its key isn't configured) means the env default,
+  // resolved the same way so it gets the same treatment.
+  const { id, provider } = choice ?? { id: smartModelId(), provider: activeProvider() };
+  const model =
+    provider === "openrouter" ? openrouterReasoningClient()(id) : choice ? instantiate(choice) : anthropic(id);
   return {
-    model: provider === "openrouter" ? openrouterReasoningClient()(id) : anthropic(id),
+    model: rescued(model, id, provider, tell),
+    standIn: provider === "anthropic" ? null : claudeStandIn(),
     id,
+    label: labelOf(id),
     provider,
   };
 }
@@ -114,7 +144,9 @@ export async function resolveUserSmartModel(): Promise<ResolvedModel> {
  *  `userSmartModel` above. */
 export async function userFastModel(): Promise<LanguageModelV1> {
   const m = await userModelChoice();
-  return withUsageMetering(m ? instantiate(m) : fastModel());
+  return withUsageMetering(
+    m ? rescued(instantiate(m), m.id, m.provider) : rescued(fastModel(), fastModelId(), activeProvider()),
+  );
 }
 
 /**

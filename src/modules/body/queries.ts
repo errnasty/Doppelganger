@@ -5,6 +5,7 @@ import { report } from "@/lib/problems/report";
 import { vitals, VitalsError } from "@/lib/vitals/client";
 import {
   activitiesSchema,
+  activityLogSchema,
   bodySettingsSchema,
   exerciseSchema,
   garminStatusSchema,
@@ -41,6 +42,12 @@ export const loadWorkouts = (before?: string) =>
   vitals(`/gym/workouts?limit=20${before ? `&before=${encodeURIComponent(before)}` : ""}`, {
     schema: workoutsSchema,
   });
+
+/** Every kind of activity, newest first. `before` is when the last one shown started. */
+export function loadActivities({ type, before }: { type?: string; before?: string }) {
+  const query = new URLSearchParams({ limit: "50", ...(type && { type }), ...(before && { before }) });
+  return vitals(`/activities/log?${query}`, { schema: activityLogSchema });
+}
 
 /** One workout, or null when it doesn't exist or belongs to someone else. */
 export async function loadWorkout(id: string) {

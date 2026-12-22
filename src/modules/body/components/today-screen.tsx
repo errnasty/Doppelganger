@@ -1,8 +1,10 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Screen } from "@/components/screen";
+import { ActivityList } from "@/modules/body/components/activity-list";
 import { GarminConnect } from "@/modules/body/components/garmin-connect";
 import { StatCard } from "@/modules/body/components/stat-card";
 import { TimezoneSync } from "@/modules/body/components/timezone-sync";
@@ -78,34 +80,16 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
         )}
 
         <section className="flex flex-col gap-3">
-          <Heading level={2}>Last 7 days</Heading>
+          <div className="flex items-baseline justify-between gap-3">
+            <Heading level={2}>Last 7 days</Heading>
+            <Text>
+              <Link href="/body/activities">All activities</Link>
+            </Text>
+          </div>
           {activities.length === 0 ? (
             <Text color="secondary">No activities yet this week.</Text>
           ) : (
-            <Card padding={0}>
-              <ul className="divide-y divide-border">
-                {activities.map((a) => (
-                  <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <span className="flex min-w-0 flex-col">
-                      <Text weight="semibold" maxLines={1}>
-                        {a.name}
-                      </Text>
-                      <Text type="supporting" color="secondary">
-                        {[dayLabel(a.date), a.avg_hr].filter(Boolean).join(" · ")}
-                      </Text>
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end">
-                      <Text hasTabularNumbers>{a.distance ?? a.duration}</Text>
-                      {a.distance && (
-                        <Text type="supporting" color="secondary" hasTabularNumbers>
-                          {a.duration}
-                        </Text>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
+            <ActivityList activities={activities} />
           )}
         </section>
       </div>

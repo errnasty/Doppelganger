@@ -28,6 +28,8 @@ suite("describing an error", () => {
     [new DOMException("The operation timed out", "TimeoutError"), "It took too long."],
     [Object.assign(new Error("invalid x-api-key"), { statusCode: 401 }), "The AI service refused this server's key."],
     [Object.assign(new Error("Failed after 3 attempts"), { lastError: { statusCode: 429 } }), "The AI service is busy or out of credit."],
+    [Object.assign(new Error("Insufficient credits"), { statusCode: 402 }), "The AI service is out of credit."],
+    [Object.assign(new Error("No endpoints found"), { statusCode: 404 }), "The AI service no longer offers this model."],
     ["just text", UNEXPLAINED],
     [undefined, UNEXPLAINED],
   ])("explains %s", (err, reason) => expect(describe(err).reason).toBe(reason));
