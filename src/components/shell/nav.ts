@@ -164,7 +164,7 @@ export function tabFor(pathname: string): Tab | undefined {
 const PARENTS: [RegExp, Screen["href"], string][] = [
   [/^\/home\/skills\/(?!new)([^/]+)\/edit$/, "/home/skills/$1", "Skill"],
   [/^\/home\/(?!setup).+/, "/home", "Home"],
-  [/^\/body\/stats\/.+/, "/body", "Body"],
+  [/^\/body\/(stats\/.+|apple-health)$/, "/body", "Body"],
   [/^\/body\/gym\/([^/]+)\/edit$/, "/body/gym/$1", "Workout"],
   [/^\/body\/gym\/.+/, "/body/gym", "Gym log"],
   [/^\/body\/activities\/.+/, "/body/activities", "Activities"],

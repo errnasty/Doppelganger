@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { INBOUND_EMAIL_SECRET, MOCK_PORT, MONEY_USER, UPLOAD_USER, USER } from "./e2e/fixtures.mjs";
+import { INBOUND_EMAIL_SECRET, MOCK_PORT, MONEY_USER, UPLOAD_USER, USER, SERVICE_KEY } from "./e2e/fixtures.mjs";
 
 /**
  * E2E smoke suite (e2e/). Runs against a production build:
@@ -59,6 +59,7 @@ export default defineConfig({
         EMBEDDINGS_PROVIDER: "voyage",
         VOYAGE_API_KEY: "e2e",
         VITALS_API_URL: `http://localhost:${MOCK_PORT}/vitals`,
+        VITALS_SERVICE_KEY: SERVICE_KEY,
         TIGER_SIGNIN_URL: `http://localhost:${MOCK_PORT}/tiger`,
         TIGER_API_URL: `http://localhost:${MOCK_PORT}/tiger/gateway`,
         APP_ENCRYPTION_KEY: "e2e-only-key-e2e-only-key-e2e-only-key",

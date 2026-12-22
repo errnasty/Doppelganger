@@ -42,7 +42,7 @@ const choose = async () => page.locator('input[type="file"]').setInputFiles(awai
 
 test("Home and Body say what to do without a watch", async () => {
   const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: "Connect Garmin or upload activities" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Connect Garmin, Apple Health or Strava" })).toBeVisible();
   await page.goto("/body");
   await main.getByRole("link", { name: "Upload activities from Strava or another app" }).click();
   await page.waitForURL("**/body/activities/upload");
@@ -74,8 +74,8 @@ test("the same export again adds nothing twice", async () => {
 
 test("Home stops asking for a watch, and an upload can be taken back", async () => {
   await page.goto("/home");
-  await expect(page.getByText("Needs a Garmin watch")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Connect Garmin or upload activities" })).toHaveCount(0);
+  await expect(page.getByText("Needs a watch")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Connect Garmin, Apple Health or Strava" })).toHaveCount(0);
 
   await page.goto("/body/activities");
   await page.getByRole("link", { name: /Evening Run/ }).click();
@@ -86,5 +86,65 @@ test("Home stops asking for a watch, and an upload can be taken back", async () 
   await page.waitForURL("**/body/activities");
   await expect(page.getByText("Leg day")).toBeVisible();
   await expect(page.getByText("Evening Run")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+/** What the Health app exports: years of single measurements, and each route beside them. */
+async function healthExport() {
+  const zip = new JSZip();
+  const at = (time: string) => `startDate="2026-11-05 ${time} +0000" endDate="2026-11-05 ${time} +0000"`;
+  const slept = (stage: string, from: string, to: string) =>
+    `<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Watch" startDate="2026-11-05 ${from} +0000" endDate="2026-11-05 ${to} +0000" value="HKCategoryValueSleepAnalysis${stage}"/>`;
+  zip.file(
+    "apple_health_export/export.xml",
+    `<?xml version="1.0"?><HealthData locale="en_SG">
+      <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Watch" unit="count/min" ${at("07:00:00")} value="51"/>
+      <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Watch" unit="count" ${at("08:00:00")} value="4000"/>
+      ${slept("AsleepCore", "00:00:00", "05:00:00")} ${slept("AsleepREM", "05:00:00", "07:00:00")}
+      <Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="30" durationUnit="min" startDate="2026-11-05 18:00:00 +0000" endDate="2026-11-05 18:30:00 +0000">
+        <WorkoutRoute><FileReference path="/workout-routes/route_1.gpx"/></WorkoutRoute>
+      </Workout>
+      <Workout workoutActivityType="HKWorkoutActivityTypeYoga" duration="20" durationUnit="min" startDate="2026-11-06 18:00:00 +0000" endDate="2026-11-06 18:20:00 +0000"/>
+    </HealthData>`,
+  );
+  zip.file("apple_health_export/export_cda.xml", "<ClinicalDocument/>");
+  zip.file("apple_health_export/workout-routes/route_1.gpx", '<gpx><trkpt lat="1.3" lon="103.8"><time>2026-11-05T18:00:00Z</time></trkpt></gpx>');
+  return { name: "export.zip", mimeType: "application/zip", buffer: await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }) };
+}
+
+test("an Apple Health export brings its workouts, days and nights", async () => {
+  await page.goto("/body");
+  await page.getByRole("main").getByRole("link", { name: "Upload", exact: true }).click();
+  await page.waitForURL("**/body/activities/upload");
+  await page.getByRole("link", { name: "Set up Apple Health" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Apple Health" })).toBeVisible();
+
+  await page.locator('input[type="file"]').setInputFiles(await healthExport());
+  await expect(page.getByText("2 activities to add")).toBeVisible();
+  await expect(page.getByText("1 day of resting heart rate and steps, and 1 night of sleep, since 5 Nov 2026.")).toBeVisible();
+  await page.getByRole("button", { name: "Add to Body" }).click();
+  await expect(page.getByText("Added 2 activities and your health figures")).toBeVisible();
+});
+
+test("an iPhone sends by itself with a key, until it's disconnected", async ({ request }) => {
+  await page.goto("/body/apple-health");
+  await page.getByRole("button", { name: "Set up my iPhone" }).click();
+  await expect(page.getByText("Waiting for your iPhone")).toBeVisible();
+  const [address, key] = await page.locator("code").allTextContents();
+  const send = (data: unknown, headers = { Authorization: key! }) => request.post(address!, { data, headers });
+
+  expect((await send({ steps: 9000 }, { Authorization: "Bearer not-a-real-key-at-all" })).status()).toBe(401);
+  const bad = await send({ hello: "there" });
+  expect(bad.status()).toBe(422);
+  const good = await send({ data: { metrics: [{ name: "step_count", units: "count", data: [{ date: "2026-11-07 00:00:00 +0000", qty: 9000 }] }] } });
+  expect(await good.json()).toEqual({ ok: true, days: 1, nights: 0, workouts: 0 });
+
+  await page.reload();
+  await expect(page.getByText(/^Last received /)).toBeVisible();
+  await expect(page.locator("code")).toHaveCount(0);
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByRole("button", { name: "Set up my iPhone" })).toBeVisible();
+  expect((await send({ steps: 9000 })).status()).toBe(401);
   expect(errors).toEqual([]);
 });

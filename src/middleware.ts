@@ -12,7 +12,8 @@ export const config = {
   //   redirects it to /login (broken install prompt) while paying a Supabase
   //   round-trip. Same failure mode for sw.js once the session cookie expires.
   // - api/cron, api/embeddings/cron-backfill, api/mcp, api/inbound: authed by
-  //   a token header (CRON_SECRET / X-MCP-Token / INBOUND_EMAIL_SECRET), never by cookies. The session
+  //   a token header (CRON_SECRET / X-MCP-Token / INBOUND_EMAIL_SECRET / a
+  //   person's own Apple Health key), never by cookies. The session
   //   refresh is pure overhead, and worse, the !user redirect answers 307 to
   //   /login BEFORE the route's own auth check runs — so the caller gets an
   //   HTML login page instead of its 200, and a curl following that redirect

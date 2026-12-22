@@ -61,6 +61,18 @@ export const categories = pgTable("categories", {
   monthlyLimit: money("monthly_limit"),
 });
 
+/** One bank file that was read in, so it can be taken back whole. */
+export const statementImports = pgTable("statement_imports", {
+  id: id(),
+  userId: owner(),
+  accountId: account(),
+  /** The day of the balance it set, if it set one. */
+  balanceDay: date("balance_day"),
+  /** Card and account endings the account didn't have before. */
+  endings: text("endings").array().default([]).notNull(),
+  createdAt: when("created_at").defaultNow().notNull(),
+});
+
 export const transactions = pgTable("transactions", {
   id: id(),
   userId: owner(),
@@ -73,9 +85,10 @@ export const transactions = pgTable("transactions", {
   merchant: text("merchant").notNull(),
   categoryId: uuid("category_id"),
   note: text("note"),
-  source: text("source").$type<"manual" | "email">().notNull(),
+  source: text("source").$type<"manual" | "email" | "file">().notNull(),
   externalId: text("external_id"),
   needsReview: boolean("needs_review").default(false).notNull(),
+  importId: uuid("import_id"),
   createdAt: when("created_at").defaultNow().notNull(),
 });
 

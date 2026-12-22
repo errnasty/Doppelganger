@@ -17,6 +17,7 @@ import {
   type Workout,
 } from "@/lib/vitals/types";
 import { activityId } from "@/modules/body/activity-id";
+import { makeHealthKey, removeHealthKey } from "@/modules/body/lib/apple/phone";
 
 /** Runs one change to body data; Vitals knows the person from their own token. */
 const run = <T,>(doing: string, work: () => Promise<T>): Promise<Result<T>> => runAction({ place: "Body", doing }, work);
@@ -106,6 +107,23 @@ export async function finishUploads(): Promise<Result<null>> {
     await vitals("/uploads/finish", { method: "POST", schema: uploadsDoneSchema, timeoutMs: 120_000 });
     revalidatePath("/body", "layout");
     revalidatePath("/home");
+    return null;
+  });
+}
+
+/** The key for someone's iPhone. This is the one time it can be shown. */
+export async function connectPhone(): Promise<Result<string>> {
+  return runAction({ place: "Body", doing: "set up your iPhone" }, async (userId) => {
+    const key = await makeHealthKey(userId);
+    revalidatePath("/body/apple-health");
+    return key;
+  });
+}
+
+export async function disconnectPhone(): Promise<Result<null>> {
+  return runAction({ place: "Body", doing: "disconnect your iPhone" }, async (userId) => {
+    await removeHealthKey(userId);
+    revalidatePath("/body/apple-health");
     return null;
   });
 }

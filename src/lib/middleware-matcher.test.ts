@@ -32,6 +32,7 @@ const TOKEN_AUTHED = [
   "/api/cron/trending",
   "/api/embeddings/cron-backfill",
   "/api/inbound/email",
+  "/api/inbound/health",
   "/api/mcp",
 ];
 
@@ -77,7 +78,7 @@ describe("middleware matcher", () => {
         else if (entry.name === "route.ts") {
           const src = readFileSync(next, "utf8");
           const tokenAuthed =
-            /checkCronAuth|CRON_SECRET/.test(src) || /x-mcp-token|MCP_TOKEN|INBOUND_EMAIL_SECRET/i.test(src);
+            /checkCronAuth|CRON_SECRET/.test(src) || /x-mcp-token|MCP_TOKEN|INBOUND_EMAIL_SECRET|get\("authorization"\)/i.test(src);
           if (tokenAuthed) routes.push(url);
         }
       }

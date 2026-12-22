@@ -5,6 +5,7 @@ import {
   countToReview,
   listAccounts,
   listCategories,
+  listReview,
   listTransactions,
   listWaitingEmails,
   TransactionsScreen,
@@ -18,7 +19,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const q = await searchParams;
   const review = q.review === "1";
   const filter = review
-    ? { review }
+    ? {}
     : {
         search: text(q.q)?.slice(0, 100),
         accountId: uuid(q.account),
@@ -26,8 +27,9 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         month: month(q.month),
       };
   const page = Math.min(1000, Math.max(0, Math.trunc(Number(text(q.page)) || 0)));
-  const [{ transactions, more }, waiting, toReview, accounts, categories, today] = await Promise.all([
-    listTransactions(user.id, filter, page),
+  const [{ transactions, more }, waitingFor, waiting, toReview, accounts, categories, today] = await Promise.all([
+    review ? { transactions: [], more: false } : listTransactions(user.id, filter, page),
+    review ? listReview(user.id) : null,
     review ? listWaitingEmails(user.id) : [],
     countToReview(user.id),
     listAccounts(user.id),
@@ -38,6 +40,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     <TransactionsScreen
       transactions={transactions}
       waiting={waiting}
+      review={waitingFor}
       toReview={toReview}
       more={more}
       page={page}

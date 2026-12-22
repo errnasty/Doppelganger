@@ -27,6 +27,33 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-u",
+    date: "December 22, 2026",
+    tag: "feature",
+    title: "Apple Health in Body",
+    summary:
+      "Sleep, heart rate, steps, weight and workouts from an iPhone or Apple Watch now count in Body, with or without Garmin.",
+    items: [
+      "Bring in years of history with the Health app's own export.",
+      "Your iPhone can send new figures by itself, through an app or a Shortcut.",
+      "Where Garmin and Apple both have a day, Garmin's figures are used.",
+    ],
+  },
+  {
+    id: "2026-12-22-t",
+    date: "December 22, 2026",
+    tag: "feature",
+    title: "Bring in past months from your bank's files",
+    summary:
+      "Money can read the CSV files your bank lets you download, so the months before your alerts started aren't empty.",
+    items: [
+      "Choose one file or several under Transactions, Import. DBS and POSB files work best.",
+      "Payments you already have are skipped, so overlapping files are fine.",
+      "Pick a category once for each place and it files all of that place's payments.",
+      "Every import can be removed again in one tap.",
+    ],
+  },
+  {
     id: "2026-12-22-s",
     date: "December 22, 2026",
     tag: "feature",

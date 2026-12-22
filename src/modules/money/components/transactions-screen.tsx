@@ -7,14 +7,16 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Screen } from "@/components/screen";
 import { dayLabel } from "@/lib/days";
-import { ReviewRow, WaitingRow } from "@/modules/money/components/review-rows";
+import { PlaceRow, ReviewRow, WaitingRow } from "@/modules/money/components/review-rows";
 import { TransactionFilters } from "@/modules/money/components/transaction-filters";
 import { signed } from "@/modules/money/format";
+import type { Review } from "@/modules/money/lib/review";
 import type { Account, Category, Transaction, TransactionFilter, WaitingEmail } from "@/modules/money/store";
 
 export function TransactionsScreen({
   transactions,
   waiting,
+  review,
   toReview,
   more,
   page,
@@ -25,6 +27,7 @@ export function TransactionsScreen({
 }: {
   transactions: Transaction[];
   waiting: WaitingEmail[];
+  review: Review | null;
   toReview: number;
   more: boolean;
   page: number;
@@ -46,7 +49,7 @@ export function TransactionsScreen({
     return `/money/transactions?${q}`;
   };
 
-  if (filter.review) {
+  if (review) {
     return (
       <Screen>
         <div className="flex items-center justify-between gap-3">
@@ -61,9 +64,13 @@ export function TransactionsScreen({
         {waiting.map((w) => (
           <WaitingRow key={w.id} email={w} />
         ))}
-        {transactions.map((t) => (
+        {review.places.map((p) => (
+          <PlaceRow key={`${p.merchant}-${p.total > 0}-${p.currency}`} place={p} categories={categories} />
+        ))}
+        {review.singles.map((t) => (
           <ReviewRow key={t.id} transaction={t} account={accountName.get(t.accountId) ?? ""} categories={categories} />
         ))}
+        {review.more > 0 && <Text color="secondary">{review.more} more come up once these are done.</Text>}
       </Screen>
     );
   }
@@ -72,8 +79,11 @@ export function TransactionsScreen({
     <Screen>
       <div className="flex items-center justify-between gap-3">
         <Heading level={1}>Transactions</Heading>
-        <div className="hidden lg:block">
-          <Button label="Add a transaction" variant="primary" href="/money/transactions/new" />
+        <div className="flex items-center gap-2">
+          <Button label="Import" href="/money/transactions/import" />
+          <div className="hidden lg:block">
+            <Button label="Add a transaction" variant="primary" href="/money/transactions/new" />
+          </div>
         </div>
       </div>
       {toReview > 0 && (
@@ -88,7 +98,7 @@ export function TransactionsScreen({
         <Text color="secondary">
           {filter.search || filter.accountId || filter.categoryId || filter.month
             ? "Nothing matches."
-            : "No transactions yet. Add one, or forward your bank's alerts."}
+            : "No transactions yet. Import your bank's files, forward its alerts, or add one."}
         </Text>
       )}
       {days.map((day) => (

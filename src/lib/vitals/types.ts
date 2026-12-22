@@ -129,14 +129,17 @@ export const garminStatusSchema = z.object({
   last_success_at: z.string().nullish(),
   /** How many activities came from files instead. */
   uploads: z.number().catch(0),
+  /** When Apple Health last sent anything. */
+  apple_at: z.string().nullish().catch(null),
 });
 export type GarminStatus = z.infer<typeof garminStatusSchema>;
 
-/** Whether anything tells this app what the person's body does: a watch, or their files. */
-export const hasActivities = (g: GarminStatus) => !g.needs_login || g.uploads > 0;
+/** Whether anything tells this app what the person's body does: a watch, their phone, or files. */
+export const hasBodyData = (g: GarminStatus) => !g.needs_login || g.uploads > 0 || Boolean(g.apple_at);
 
 export const uploadSchema = z.object({ state: z.enum(["added", "held"]), id: z.string(), date: z.string() });
 export const uploadsHeldSchema = z.object({ starts: z.array(z.number()) });
+export const appleHealthSchema = z.object({ days: z.number(), nights: z.number(), workouts: z.number(), changed: z.boolean() });
 export const uploadsDoneSchema = z.object({ activities: z.number() });
 
 export const garminConnectSchema = z.object({

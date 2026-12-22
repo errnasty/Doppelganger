@@ -7,8 +7,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * The one way this app talks to Vitals, the service that owns body data.
  *
  * `vitals()` sends the signed-in user's own token, so Vitals decides whose data
- * it is and nothing here passes a user ID. `vitalsAsService()` is for scheduled
- * jobs, when nobody is signed in: it can only read stats and activities.
+ * it is and nothing here passes a user ID. `vitalsAsService()` is for when nobody
+ * is signed in: scheduled jobs, which read stats and activities, and a phone
+ * delivering Apple Health, whose own key has already said whose it is.
  */
 
 const invalidFields = z.array(z.object({ loc: z.array(z.union([z.string(), z.number()])), msg: z.string() }));
@@ -86,15 +87,17 @@ export async function vitals<S extends z.ZodTypeAny>(
 
 export async function vitalsAsService<S extends z.ZodTypeAny>(
   userId: string,
-  path: "/stats" | `/activities?${string}`,
+  path: "/stats" | `/activities?${string}` | "/apple-health",
   schema: S,
+  /** Sent, rather than read. */
+  body?: unknown,
 ): Promise<z.infer<S>> {
   const key = process.env.VITALS_SERVICE_KEY;
   if (!key) throw new VitalsError("unconfigured", "VITALS_SERVICE_KEY is not set.");
   return request(
     `/internal/users/${encodeURIComponent(userId)}${path}`,
     { "X-Service-Key": key },
-    { schema },
+    body === undefined ? { schema } : { schema, method: "POST", body, timeoutMs: 60_000 },
   );
 }
 

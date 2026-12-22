@@ -19,7 +19,7 @@ This plan turns the [Doppelgänger build plan](https://claude.ai/artifact/YGk9Jd
 
 |  |  |
 | --- | --- |
-| Users | 3 (you plus 2 invited), each with a Garmin watch |
+| Users | 3 (you plus 2 invited). Garmin is best; Apple Health or activity files work without it |
 | Platform | Web app installed to the home screen (PWA), on phone and desktop |
 | Tabs | Home, Body, Mind, Money |
 | Codebases | Doppelgänger (TypeScript, from 2nd-Brain) and the Vitals engine (Python) |

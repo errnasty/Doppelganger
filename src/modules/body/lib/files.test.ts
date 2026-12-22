@@ -1,6 +1,7 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { onlyNew, parseCsv, pick, stravaRows, stravaTime } from "./activity-files";
+import { parseCsv } from "@/lib/csv";
+import { onlyNew, pick, stravaRows, stravaTime } from "./activity-files";
 import { NotAZip, readZip } from "./zip";
 
 const HEAD =

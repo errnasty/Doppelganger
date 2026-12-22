@@ -1,3 +1,4 @@
+import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
@@ -16,10 +17,14 @@ export function UploadScreen({ garmin, held, settings }: Awaited<ReturnType<type
       <TimezoneSync saved={settings.timezone} />
       <div className="flex flex-col gap-1">
         <Heading level={1}>Upload activities</Heading>
-        <Text color="secondary">No Garmin needed. Runs, rides and gym sessions from files count towards Stamina and your skills.</Text>
+        <Text color="secondary">No Garmin needed. Runs, rides and gym sessions count towards Stamina and your skills.</Text>
       </div>
 
-      <Uploader held={held} />
+      <Uploader
+        held={held}
+        label="Activity files"
+        description="A Strava or Apple Health export (.zip), or FIT, GPX and TCX files from any app or watch."
+      />
 
       <section className="flex flex-col gap-3">
         <Heading level={2}>From Strava</Heading>
@@ -34,15 +39,23 @@ export function UploadScreen({ garmin, held, settings }: Awaited<ReturnType<type
             <Text>Choose Request Your Archive. That only makes a copy; leave the delete button alone.</Text>
           </li>
           <li>
-            <Text>Strava emails a link within a few hours. Download the .zip and upload it here as it is.</Text>
+            <Text>Strava emails a link within a few hours. Download the .zip and upload it here.</Text>
           </li>
         </ol>
         <Text color="secondary">
           For new activities later, upload the whole export again or just the new files. Nothing is added twice.{" "}
-          <Link href={STRAVA_HELP} isExternalLink>
+          <Link hasUnderline href={STRAVA_HELP} isExternalLink>
             Strava&apos;s instructions
           </Link>
         </Text>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <Heading level={2}>From an iPhone or Apple Watch</Heading>
+        <Text>Apple Health also has your sleep, heart rate, steps and weight.</Text>
+        <span>
+          <Button label="Set up Apple Health" href="/body/apple-health" />
+        </span>
       </section>
 
       {garmin.needs_login && <GarminConnect awaitingCode={garmin.awaiting_mfa} again={Boolean(garmin.last_success_at)} />}

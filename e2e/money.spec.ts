@@ -215,4 +215,64 @@ test("Tiger connects by a code approved on its own page, and never by password",
   await expect(page.getByRole("link", { name: /^AAPL/ })).toBeVisible();
 });
 
+test("a bank's file fills in past months once, and can be taken back", async () => {
+  const card = "4111-1111-1111-1234";
+  const ago = (n: number) => new Date(now.getTime() - n * 86_400_000);
+  const words = (d: Date) => d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).replace("Sept", "Sep");
+  const ride = (n: number) => {
+    const on = words(ago(n)).slice(0, 6).replace(" ", "").toUpperCase();
+    return `${words(ago(n))},UMC-S,PEDAL CO SINGAPORE SGP ${on} ${card} 00${n},PEDAL CO SINGAPORE SGP ${on},${card},${n},Settled,1.5,`;
+  };
+  const csv = [
+    "Account Details For:,Test Savings 100-20030-4",
+    `Statement as at:,${words(ago(30))}`,
+    "Available Balance:,SGD 900.00",
+    "Transaction Date,Transaction Code,Description,Transaction Ref1,Transaction Ref2,Transaction Ref3,Status,Debit Amount,Credit Amount",
+    ...[40, 41, 42].map(ride),
+    `${words(ago(45))},SAL,EMPLOYER,EMPLOYER,,,Settled,,2500`,
+  ].join("\n");
+  const choose = (name: string, text: string) =>
+    page.locator('input[type="file"]').setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/money/transactions");
+  await page.getByRole("link", { name: "Import", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Import transactions", level: 1 })).toBeVisible();
+  await choose("notes.csv", "a,b\n1,2");
+  await expect(page.getByText(/doesn't look like a bank's transaction history/)).toBeVisible();
+
+  // The card's ending says which account it is.
+  await choose("history.csv", csv);
+  const file = page.getByRole("region", { name: "history.csv" });
+  await expect(file).toContainText("4 transactions");
+  await expect(file).toContainText("$2,500.00 in, $4.50 out");
+  await expect(file).toContainText("DBS card");
+  await page.getByRole("button", { name: "Add 4 transactions" }).click();
+  await expect(page.getByText("Added 4 transactions")).toBeVisible();
+
+  await page.getByRole("link", { name: "Pick categories" }).click();
+  const place = page.getByRole("region", { name: "Pedal Co" });
+  await expect(place).toContainText("3 transactions");
+  await place.getByRole("button", { name: /^Category for all 3/ }).click();
+  await page.getByRole("option", { name: "Transport" }).click();
+  await expect(place).toHaveCount(0);
+
+  await page.goto("/money/transactions/import");
+  // A page that is still starting misses the file, so choose until it's taken.
+  const add = page.getByRole("button", { name: "Add 4 transactions" });
+  await expect(async () => {
+    await choose("again.csv", csv);
+    await expect(add).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await add.click();
+  await expect(page.getByText("Nothing new to add")).toBeVisible();
+  await expect(page.getByText("4 were already in Money, so they were skipped.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Remove the import into DBS card" }).click();
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("heading", { name: "Imported so far" })).toHaveCount(0);
+  await page.goto("/money/transactions?q=Pedal");
+  await expect(page.getByText("Nothing matches.")).toBeVisible();
+});
+
 test("no screen here started with an error", () => expect(errors).toEqual([]));

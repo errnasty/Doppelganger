@@ -4,7 +4,7 @@
 import { createServer } from "node:http";
 import { createTiger } from "./mock-tiger.mjs";
 import { mockVitals } from "./mock-vitals.mjs";
-import { ANSWER, MOCK_PORT, MONEY_USER, PASSWORD, UPLOAD_USER, USER } from "./fixtures.mjs";
+import { ANSWER, MOCK_PORT, MONEY_USER, PASSWORD, UPLOAD_USER, USER, SERVICE_KEY } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
@@ -117,6 +117,13 @@ createServer(async (req, res) => {
   }
 
   // Vitals, under its own prefix. Like the real one, it wants the user's token.
+  const internal = url.pathname.match(/^\/vitals\/internal\/users\/([^/]+)(\/.+)$/);
+  if (internal) {
+    if (req.headers["x-service-key"] !== SERVICE_KEY) return json(401, { detail: "no key" });
+    const [, id, path] = internal;
+    const [status, data] = mockVitals(req.method, path, await body(req), url.searchParams, id !== UPLOAD_USER.id) ?? [404, null];
+    return json(status, data);
+  }
   if (url.pathname.startsWith("/vitals/")) {
     const account = signedIn(req);
     if (!account) return json(401, { detail: "no token" });

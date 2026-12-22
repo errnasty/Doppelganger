@@ -1,0 +1,156 @@
+import { describe, expect, it } from "vitest";
+import { parseCsv } from "@/lib/csv";
+import { groupReview } from "@/modules/money/lib/review";
+import type { Transaction } from "@/modules/money/store";
+import { guessCategory } from "./guess";
+import { alreadyHere, type Held } from "./match";
+import { placeIn, purchaseDay } from "./places";
+import { readAmount, readDay, readStatement, type StatementRow } from "./read";
+
+const CARD = "4111-1111-1111-4242";
+/** Laid out as DBS does, with nobody's real data. */
+const DBS = `\uFEFFAccount Details For:,Test Person Savings 100-20030-4,,,,,,,
+Statement as at:,05 Jan 2026,,,,,,,
+,,,,,,,,
+Available Balance:,"SGD 1,200.50",,,,,,,
+Ledger Balance:,SGD 1300,,,,,,,
+,,,,,,,,
+Transaction Date,Transaction Code,Description,Transaction Ref1,Transaction Ref2,Transaction Ref3,Status,Debit Amount,Credit Amount
+05 Jan 2026,MST,NOODLE HOUSE SINGAPORE SGP 04JAN ${CARD} 000001,NOODLE HOUSE SINGAPORE SGP    04JAN,${CARD},1,Pending,9.9,
+04 Jan 2026,MST,BUS/MRT 123456789 SI SGP 30DEC ${CARD} 000002,BUS/MRT 123456789      SI SGP 30DEC,${CARD},2,Settled,3.2,
+03 Jan 2026,UMC-S,HOSTING CO SAN FRANCISCO USA 02JAN ${CARD} USD9.00 000003,HOSTING CO SAN FRANCISCO USA  02JAN,${CARD} USD9.00,3,Settled,11.9,
+02 Jan 2026,POS,"01234242,CORNER SHOP PTE LTD NETS CONTACTLESS 20260102","01234242,CORNER SHOP PTE LTD",NETS CONTACTLESS,2.02601E+16,Settled,6.95,
+02 Jan 2026,POS,NETS QR PAYMENT 123456789012345 TO: DRINKS STALL ,NETS QR PAYMENT 123456789012345,TO: DRINKS STALL,,Settled,1.5,
+02 Jan 2026,ICT,Incoming PayNow Ref 7654321 From: A FRIEND OTHR PayNow transfer,Incoming PayNow Ref 7654321,From: A FRIEND,OTHR PayNow transfer,Settled,,"1,014.20"
+31 Dec 2025,INT,  ,,,,Settled,,0.01
+`;
+
+describe("a bank's file", () => {
+  const s = readStatement(DBS);
+
+  it("says which account it is and what it held", () => {
+    expect(s).toMatchObject({
+      name: "Test Person Savings",
+      currency: "SGD",
+      balance: { day: "2026-01-05", amount: 1200.5 },
+      endings: ["0304", "4242"],
+      pending: 1,
+      unread: 0,
+    });
+  });
+
+  it("gives each payment its own day, place and sign", () => {
+    expect(s.rows.map((r) => [r.day, r.place, r.amount])).toEqual([
+      ["2025-12-30", "Bus/Mrt", -3.2],
+      ["2026-01-02", "Hosting Co San Francisco", -11.9],
+      ["2026-01-02", "Corner Shop", -6.95],
+      ["2026-01-02", "Drinks Stall", -1.5],
+      ["2026-01-02", "A Friend", 1014.2],
+      ["2025-12-31", "Interest", 0.01],
+    ]);
+    expect(s.rows[1].original).toEqual({ amount: -9, currency: "USD" });
+  });
+
+  it("keeps no card number, only its ending", () => {
+    expect(JSON.stringify(s)).not.toContain("1111-1111");
+    expect(s.rows[0].line).toContain("card 4242");
+  });
+
+  it("reads another bank's columns", () => {
+    const other = readStatement(`Date,Description,Withdrawal (SGD),Deposit (SGD)\n21/12/2025,"Lunch, two",12.50,\n22/12/2025,Refund,,5`);
+    expect(other.rows.map((r) => [r.day, r.place, r.amount])).toEqual([
+      ["2025-12-21", "Lunch, two", -12.5],
+      ["2025-12-22", "Refund", 5],
+    ]);
+    expect(other).toMatchObject({ name: null, endings: [], currency: null, balance: null });
+  });
+
+  it("says what is wrong with a file it can't use", () => {
+    expect(() => readStatement("a,b\n1,2")).toThrow("doesn't look like");
+    expect(() => readStatement("Date,Description,Amount\n2025-12-21,Lunch,12\n2025-12-22,Tea,3")).toThrow("look the same");
+    expect(() => readStatement("Date,Description,Debit,Credit\nsoon,Lunch,12,")).toThrow("no settled");
+  });
+});
+
+it("reads quotes, line breaks and empty lines in a CSV", () => {
+  expect(parseCsv('a,"b ""c"", d"\r\n\r\n"e\nf",g')).toEqual([["a", 'b "c", d'], ["e\nf", "g"]]);
+});
+
+it("reads the days and amounts banks write", () => {
+  expect(["21 Dec 2026", "21-Dec-26", "21/12/2026", "2026-12-21", "3 June 2026"].map(readDay)).toEqual([
+    "2026-12-21",
+    "2026-12-21",
+    "2026-12-21",
+    "2026-12-21",
+    "2026-06-03",
+  ]);
+  expect(["31/02/2026", "Total", ""].map(readDay)).toEqual([null, null, null]);
+  expect(["1,234.50", "SGD 12", "(12.00)", "-3", " ", "n/a"].map(readAmount)).toEqual([1234.5, 12, -12, -3, null, null]);
+});
+
+it("names a place the same however its line was cut", () => {
+  const card = (ref: string) => placeIn({ code: "MST", description: ref, refs: [ref, CARD, ""] });
+  expect(card("CHEMIST - CENTRAL MRT Sin    22NOV")).toBe("Chemist - Central Mrt");
+  expect(card("MUSIC P1B2C3D4E5       St SWE 13DEC")).toBe("Music");
+  expect(card("www.rides.global SINGAPORE SGP 13DEC")).toBe("Rides");
+  expect(card("Burgers 112233         Si SGP 15DEC")).toBe("Burgers");
+});
+
+it("dates a December purchase that settles in January to last year", () => {
+  const e = { code: "MST", description: "", refs: ["SHOP SINGAPORE SGP 30DEC", CARD, ""] as [string, string, string] };
+  expect(purchaseDay(e, "2026-01-03")).toBe("2025-12-30");
+  expect(purchaseDay({ ...e, refs: [e.refs[0], "", ""] }, "2026-01-03")).toBeNull();
+});
+
+it("only guesses a category for what is certain", () => {
+  expect(guessCategory("Bus/Mrt", "MST", -2)).toBe("Transport");
+  expect(guessCategory("Grab Food", "MST", -20)).toBe("Food & drink");
+  expect(guessCategory("Interactive Br Sg", "ICT", -500)).toBe("Transfer");
+  expect(guessCategory("Employer", "SAL", 4000)).toBe("Salary");
+  expect(guessCategory("A Friend", "ICT", 20)).toBeNull();
+  expect(guessCategory("Corner Shop", "POS", -6)).toBeNull();
+});
+
+describe("what is already here", () => {
+  const row = (day: string, amount: number, place = "Rides"): StatementRow => ({
+    day, posted: day, amount, original: null, code: "", description: place, place, line: place,
+  });
+  const held = (id: string, day: string, amount: number, more: Partial<Held> = {}): Held => ({
+    id, day, amount, originalAmount: null, originalCurrency: null, merchant: "Rides", source: "email", ...more,
+  });
+
+  it("matches each payment once, on the closest day", () => {
+    const rows = [row("2026-01-01", -1), row("2026-01-02", -1), row("2026-01-03", -1)];
+    expect([...alreadyHere(rows, [held("a", "2026-01-02", -1)])]).toEqual([[1, "a"]]);
+    expect(alreadyHere(rows, [held("a", "2026-01-02", -1), held("b", "2026-01-02", -1)]).size).toBe(2);
+  });
+
+  it("allows a typed day to be further off than an alert's", () => {
+    const rows = [row("2026-01-05", -8)];
+    expect(alreadyHere(rows, [held("a", "2026-01-02", -8)]).size).toBe(0);
+    expect(alreadyHere(rows, [held("a", "2026-01-02", -8, { source: "manual" })]).size).toBe(1);
+    expect(alreadyHere(rows, [held("a", "2026-01-05", 8)]).size).toBe(0);
+  });
+
+  it("knows a foreign payment by what was charged, not the estimate", () => {
+    const abroad = { ...row("2026-01-02", -11.9), original: { amount: -9, currency: "USD" } };
+    const estimate = held("a", "2026-01-02", -11.62, { originalAmount: -9, originalCurrency: "USD" });
+    expect([...alreadyHere([abroad], [estimate])]).toEqual([[0, "a"]]);
+  });
+});
+
+it("asks about the same place once, and an estimate by itself", () => {
+  const t = (id: string, merchant: string, amount: number, more: Partial<Transaction> = {}): Transaction => ({
+    id, accountId: "x", day: `2026-01-0${id}`, amount, currency: "SGD", originalAmount: null, originalCurrency: null,
+    description: merchant, merchant, categoryId: null, note: null, needsReview: true, source: "file", ...more,
+  });
+  const review = groupReview(
+    [t("1", "Rides", -1), t("2", "RIDES", -2), t("3", "Rides", 5), t("4", "Cafe", -4), t("5", "Rides", -9, { source: "email", originalAmount: -7 })],
+    2,
+  );
+  expect(review.places).toEqual([
+    { ids: ["1", "2"], merchant: "Rides", currency: "SGD", total: -3, from: "2026-01-01", to: "2026-01-02" },
+  ]);
+  expect(review.singles.map((s) => s.id)).toEqual(["3", "4"]);
+  expect(review.more).toBe(1);
+});

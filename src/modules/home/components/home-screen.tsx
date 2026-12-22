@@ -7,7 +7,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Meter } from "@/components/meter";
 import { Screen } from "@/components/screen";
-import { hasActivities } from "@/lib/vitals/types";
+import { hasBodyData } from "@/lib/vitals/types";
 import { duration } from "@/modules/home/format";
 import { gainBars, longDay, spendingBars } from "@/modules/home/lib/daily";
 import { rankOf } from "@/modules/home/lib/levels";
@@ -202,7 +202,7 @@ function statRows({ body, bodyOff, knowledge, before }: Data): StatRow[] {
     !progress ? "Calibrating" : /^\d/.test(progress) ? progress : `Needs ${progress}`;
   const fromBody = (id: "strength" | "stamina"): StatRow => {
     const stat = body?.stats[id];
-    const connected = body && hasActivities(body.garmin);
+    const connected = body && hasBodyData(body.garmin);
     const ready = stat?.trusted && stat.value !== null;
     return {
       id,
@@ -226,12 +226,12 @@ function statRows({ body, bodyOff, knowledge, before }: Data): StatRow[] {
 
 function bodySetup({ body }: Data): SetupItem[] {
   if (!body) return [];
-  const { needs_login, uploads, last_success_at } = body.garmin;
-  const signedOut = needs_login && Boolean(last_success_at ?? (body.stats.stamina.coverage && !uploads));
+  const { needs_login, uploads, apple_at, last_success_at } = body.garmin;
+  const signedOut = needs_login && Boolean(last_success_at ?? (body.stats.stamina.coverage && !uploads && !apple_at));
   return [
     signedOut
       ? { id: "garmin", label: "Sign in to Garmin again", time: "1 minute", href: "/body", done: false }
-      : { id: "garmin", label: "Connect Garmin or upload activities", time: "1 minute", href: "/body", done: hasActivities(body.garmin) },
+      : { id: "garmin", label: "Connect Garmin, Apple Health or Strava", time: "1 minute", href: "/body", done: hasBodyData(body.garmin) },
     { id: "weight", label: "Add your bodyweight", time: "10 seconds", href: "/body/stats/strength", done: body.settings.bodyweight_kg !== null },
     { id: "race", label: "Set a race goal", time: "30 seconds", href: "/body/stats/stamina", done: body.settings.race_distance !== null },
   ];

@@ -5,11 +5,12 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
-import { dayLabel } from "@/lib/days";
-import { dismissEmail, saveTransaction } from "@/modules/money/actions";
+import { dayLabel, fullDay } from "@/lib/days";
+import { dismissEmail, fileTransactions, saveTransaction } from "@/modules/money/actions";
 import { categoryOptions } from "@/modules/money/components/category-options";
 import { useSave } from "@/components/use-save";
 import { money, signed } from "@/modules/money/format";
+import type { Place } from "@/modules/money/lib/review";
 import type { Category, Transaction, WaitingEmail } from "@/modules/money/store";
 
 /** A booked transaction that only needs filing: choosing a category saves it. */
@@ -45,7 +46,7 @@ export function ReviewRow({
             <Text hasTabularNumbers>{signed(t.amount, t.currency)}</Text>
           </span>
         </div>
-        {t.originalAmount !== null && t.originalCurrency && (
+        {t.source === "email" && t.originalAmount !== null && t.originalCurrency && (
           <Text type="supporting" color="secondary">
             Estimated from {money(Math.abs(t.originalAmount), t.originalCurrency)}. Edit it if your bank charged
             something else.
@@ -68,6 +69,45 @@ export function ReviewRow({
           </div>
           {t.categoryId && <Button label="Looks right" size="lg" isLoading={pending} onClick={() => file(t.categoryId)} />}
           <Button label="Edit" variant="ghost" size="lg" href={`/money/transactions/${t.id}?review=1`} />
+        </div>
+      </section>
+    </Card>
+  );
+}
+
+/** Several transactions at one place: one answer files them all. */
+export function PlaceRow({ place: p, categories }: { place: Place; categories: Category[] }) {
+  const { error, pending, save } = useSave();
+  return (
+    <Card padding={4}>
+      <section aria-label={p.merchant} className="flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <span className="flex min-w-0 flex-col">
+            <Text weight="semibold">{p.merchant}</Text>
+            <Text type="supporting" color="secondary">
+              {p.ids.length} transactions, {p.from === p.to ? fullDay(p.from) : `${fullDay(p.from)} to ${fullDay(p.to)}`}
+            </Text>
+          </span>
+          <span className="shrink-0">
+            <Text hasTabularNumbers>{signed(p.total, p.currency)}</Text>
+          </span>
+        </div>
+        {error && <Banner status="error" title={error} />}
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <Selector
+              label={`Category for all ${p.ids.length} at ${p.merchant}`}
+              isLabelHidden
+              size="lg"
+              hasSearch
+              placeholder={`Pick for all ${p.ids.length}`}
+              options={categoryOptions(categories)}
+              value=""
+              isDisabled={pending}
+              onChange={(categoryId) => categoryId && save(() => fileTransactions(p.ids, categoryId))}
+            />
+          </div>
+          <Button label="See them" variant="ghost" size="lg" href={`/money/transactions?q=${encodeURIComponent(p.merchant)}`} />
         </div>
       </section>
     </Card>

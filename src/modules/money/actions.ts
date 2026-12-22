@@ -8,11 +8,17 @@ import { todayFor } from "@/lib/profile/timezone";
 import { canSeal } from "@/lib/secrets";
 import { ensureAddress, forwardingAddress } from "@/modules/money/lib/email/ingest";
 import { saveConnection, syncBroker } from "@/modules/money/lib/ibkr/sync";
+import { importStatement as addStatement, undoImport as removeImport } from "@/modules/money/lib/bank-file/import";
+import { readStatement, StatementError } from "@/modules/money/lib/bank-file/read";
 import { TigerError } from "@/modules/money/lib/tiger/signin";
 import * as tiger from "@/modules/money/lib/tiger/sync";
 import * as store from "@/modules/money/store";
 
-const known = (err: unknown) => (err instanceof store.MoneyError || err instanceof TigerError ? err.message : null);
+/** Failures already worded for the person. */
+const OURS = [store.MoneyError, StatementError, TigerError];
+const known = (err: unknown) => (err instanceof Error && OURS.some((kind) => err instanceof kind) ? err.message : null);
+/** Characters: years of transactions, and well under what a request may carry. */
+const MOST_CSV = 5_000_000;
 
 /** Runs one change for the signed-in person, and refreshes Money when it's done. */
 const run = <T,>(doing: string, work: (userId: string) => Promise<T>): Promise<Result<T>> =>
@@ -103,15 +109,46 @@ export async function saveTransaction(
   });
 }
 
-/** The steady part of a bank's text: "GRAB* A-7QX2 SGP" is always "GRAB*…". */
+/**
+ * The steady part of a bank's text: "GRAB* A-7QX2 SGP" is always "GRAB*…", and
+ * "PayNow Transfer 1234567 To: A SHOP OTHR 12" is always to "A SHOP".
+ */
 function ruleText(description: string): string {
-  const steady = description.split("*")[0].trim();
+  const steady = description
+    .replace(/^.*?\b(to|from):\s*(?=\S)/i, "")
+    .replace(/\s+OTHR\b.*$/, "")
+    .replace(/^\d{6,},\s*/, "")
+    .split("*")[0]
+    .replace(/\s+\d{4,}(\s.*)?$/, "")
+    .trim();
   return (steady.length >= 3 ? steady : description).slice(0, 120);
 }
 
 export async function deleteTransaction(transactionId: string) {
   return run("delete the transaction", async (userId) => {
     await store.deleteTransaction(userId, id.parse(transactionId));
+    return null;
+  });
+}
+
+/** Files every waiting transaction of one place. */
+export async function fileTransactions(transactionIds: string[], categoryId: string) {
+  return run("save the category", async (userId) => {
+    await store.fileTransactions(userId, z.array(id).min(1).max(1000).parse(transactionIds), id.parse(categoryId));
+    return null;
+  });
+}
+
+export async function importStatement(accountId: string, csv: string) {
+  return run("add the transactions", async (userId) => {
+    const text = z.string().max(MOST_CSV, "That file is too big. Download fewer months at a time.").parse(csv);
+    return addStatement(userId, id.parse(accountId), readStatement(text));
+  });
+}
+
+export async function undoImport(importId: string) {
+  return run("remove the import", async (userId) => {
+    await removeImport(userId, id.parse(importId));
     return null;
   });
 }

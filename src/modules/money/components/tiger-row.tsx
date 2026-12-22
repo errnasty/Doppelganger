@@ -9,7 +9,7 @@ import { useConfirm } from "@/components/ui/app-dialogs";
 import { useSave } from "@/components/use-save";
 import { cancelTiger, checkTiger, disconnectTiger, startTiger, syncTigerNow } from "@/modules/money/actions";
 import { BrokerRow, updated } from "@/modules/money/components/broker-row";
-import { Copyable } from "@/modules/money/components/copyable";
+import { Copyable } from "@/components/copyable";
 import type { Tiger } from "@/modules/money/store";
 
 export function TigerRow({ tiger, timezone }: { tiger: Tiger | null; timezone: string }) {

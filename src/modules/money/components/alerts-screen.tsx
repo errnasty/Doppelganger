@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { Screen } from "@/components/screen";
 import { startAlerts } from "@/modules/money/actions";
 import { useSave } from "@/components/use-save";
-import { Copyable } from "@/modules/money/components/copyable";
+import { Copyable } from "@/components/copyable";
 
 /** What Gmail's filter should match: alerts only, never statements or codes. */
 const FILTER = "from:(ibanking.alert@dbs.com) subject:(transaction alert)";

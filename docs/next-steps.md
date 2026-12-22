@@ -36,6 +36,9 @@ hand, so making the repository private costs no Actions minutes.
 - [x] **Bank alerts:** the forwarding is set up.
 - [x] **IBKR:** connected.
 - [ ] **Tiger Brokers:** Money → Investments → Connect Tiger. You approve it on Tiger's own page.
+- [ ] **Past transactions:** Money → Transactions → Import, with the CSV files your bank lets you download.
+- [ ] **Apple Health**, for anyone with an iPhone or Apple Watch: Body → Apple Health. An export brings the history; an app
+      or a Shortcut keeps it up to date.
 - [ ] Where a holding says its cost isn't known, type the average your broker's app shows.
 
 ## 4. Check what couldn't be tested without your accounts
@@ -44,6 +47,7 @@ hand, so making the repository private costs no Actions minutes.
 - [ ] Garmin sign-in, sync and "check for today's session" work on the live service.
 - [x] The first IBKR report loads.
 - [ ] The first evening reminder arrives on your phone.
+- [ ] The first automatic delivery from an iPhone is read. The export was tested against its published form only.
 - [ ] Tiger's sign-in works, and its first dividend shows the right amount.
 
 If one fails, copy it from Settings → Problems (`docs/problems.md`).

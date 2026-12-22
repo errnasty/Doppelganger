@@ -18,7 +18,9 @@ import {
   workoutDetailSchema,
   workoutsSchema,
 } from "@/lib/vitals/types";
+import { getTimezone } from "@/lib/profile/timezone";
 import { activityId } from "@/modules/body/activity-id";
+import { phoneLink } from "@/modules/body/lib/apple/phone";
 
 /** Everything here reads the signed-in user's own data; Vitals checks the token. */
 
@@ -40,6 +42,18 @@ export async function loadUploads() {
     vitals("/body/settings", { schema: bodySettingsSchema }),
   ]);
   return { garmin, held: starts, settings };
+}
+
+/** For Apple Health's own screen: what it says about the phone, and which workouts are here already. */
+export async function loadAppleHealth() {
+  const { user } = await requireUser();
+  const [garmin, { starts }, link, timezone] = await Promise.all([
+    vitals("/garmin/status", { schema: garminStatusSchema }),
+    vitals("/uploads", { schema: uploadsHeldSchema }),
+    phoneLink(user.id),
+    getTimezone(user.id),
+  ]);
+  return { hasGarmin: !garmin.needs_login, held: starts, link, timezone };
 }
 
 export const loadStat = (name: "strength" | "stamina") =>

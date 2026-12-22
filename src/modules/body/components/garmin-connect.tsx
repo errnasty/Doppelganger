@@ -99,7 +99,8 @@ export function GarminConnect({
         />
         {offerFiles && (
           <Text>
-            No Garmin? <Link href="/body/activities/upload">Upload activities from Strava or another app</Link>
+            No Garmin? <Link hasUnderline href="/body/activities/upload">Upload activities from Strava or another app</Link>, or{" "}
+            <Link hasUnderline href="/body/apple-health">use Apple Health</Link>.
           </Text>
         )}
       </form>

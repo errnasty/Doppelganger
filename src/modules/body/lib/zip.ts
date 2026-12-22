@@ -3,7 +3,13 @@
  * photo too and can run to gigabytes, so only the parts asked for are loaded.
  */
 
-export type ZipEntry = { name: string; size: number; open: () => Promise<Blob> };
+export type ZipEntry = {
+  name: string;
+  size: number;
+  open: () => Promise<Blob>;
+  /** For one too big to hold whole. */
+  stream: () => Promise<ReadableStream<Uint8Array>>;
+};
 
 export class NotAZip extends Error {
   constructor() {
@@ -63,7 +69,8 @@ async function list(zip: Blob): Promise<ZipEntry[]> {
     const name = text.decode(new Uint8Array(index.buffer, index.byteOffset + p + 46, named));
     const said = { size: index.getUint32(p + 24, true), packed: index.getUint32(p + 20, true), place: index.getUint32(p + 42, true) };
     const { size: whole, packed, place } = inFull(index, p + 46 + named, extra, said);
-    if (!name.endsWith("/")) entries.push({ name, size: whole, open: () => open(zip, place, packed, method) });
+    const stream = () => unpack(zip, place, packed, method);
+    if (!name.endsWith("/")) entries.push({ name, size: whole, stream, open: async () => new Response(await stream()).blob() });
     p += 46 + named + extra + comment;
   }
   return entries;
@@ -87,12 +94,12 @@ function inFull(index: DataView, from: number, length: number, said: Sizes): Siz
   return full;
 }
 
-async function open(zip: Blob, place: number, packed: number, method: number): Promise<Blob> {
+async function unpack(zip: Blob, place: number, packed: number, method: number): Promise<ReadableStream<Uint8Array>> {
   const head = await view(zip, place, place + 30);
   if (head.getUint32(0, true) !== FILE) throw new NotAZip();
   const from = place + 30 + head.getUint16(26, true) + head.getUint16(28, true);
   const part = zip.slice(from, from + packed);
-  if (method === 0) return part;
+  if (method === 0) return part.stream();
   if (method !== 8) throw new NotAZip();
-  return new Response(part.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+  return part.stream().pipeThrough(new DecompressionStream("deflate-raw"));
 }

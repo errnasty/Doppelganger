@@ -150,6 +150,8 @@ const activityLog = Array.from({ length: 60 }, (_, i) => {
 let synced = false;
 /** What the one person without a watch added from files. */
 let uploads = [];
+/** What Apple Health brought them, and when it last did. */
+let apple = { days: new Map(), nights: new Map(), at: null };
 
 export function mockVitals(method, path, body, query, garmin = true) {
   const one = path.match(/^\/gym\/workouts\/([^/]+)$/)?.[1];
@@ -192,7 +194,7 @@ export function mockVitals(method, path, body, query, garmin = true) {
     case "GET /garmin/status":
       return [
         200,
-        { connected: garmin, needs_login: !garmin, trouble: null, awaiting_mfa: false, history: null, last_success_at: garmin ? `${day()}T00:00:00Z` : null, uploads: garmin ? 0 : uploads.length },
+        { connected: garmin, needs_login: !garmin, trouble: null, awaiting_mfa: false, history: null, last_success_at: garmin ? `${day()}T00:00:00Z` : null, uploads: garmin ? 0 : uploads.length, apple_at: garmin ? null : apple.at },
       ];
     case "GET /uploads":
       return [200, { starts: uploads.map((a) => Date.parse(a.started_at) / 1000) }];
@@ -205,6 +207,16 @@ export function mockVitals(method, path, body, query, garmin = true) {
       const type = { Run: "running", "Weight Training": "strength_training" }[body.type] ?? body.guess;
       uploads.push({ ...activityLog[0], id, type, date: started.slice(0, 10), started_at: started, name: body.name ?? "Running", distance: type === "running" ? "5.0 km" : null, avg_hr: null });
       return [200, { state: "added", id, date: started.slice(0, 10) }];
+    }
+    case "POST /apple-health": {
+      for (const kind of ["days", "nights"]) for (const row of body[kind]) apple[kind].set(row.date, row);
+      apple.at = new Date().toISOString();
+      const fresh = (body.workouts ?? []).filter((w) => !uploads.some((a) => a.id === `file-${Date.parse(w.started_at) / 1000}`));
+      for (const w of fresh) {
+        const started = new Date(w.started_at).toISOString();
+        uploads.push({ ...activityLog[0], id: `file-${Date.parse(started) / 1000}`, type: w.type, name: "Running", date: started.slice(0, 10), started_at: started });
+      }
+      return [200, { days: body.days.length, nights: body.nights.length, workouts: fresh.length, changed: true }];
     }
     case "POST /uploads/finish":
       return [200, { activities: uploads.length, stats: { as_of: day(), strength: strength(), stamina } }];

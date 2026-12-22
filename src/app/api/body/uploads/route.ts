@@ -15,6 +15,9 @@ const fields = z.object({
   start: z.coerce.number().int().positive().optional(),
   seconds: z.coerce.number().positive().max(604_800).optional(),
   metres: z.coerce.number().min(0).max(5_000_000).optional(),
+  avg_hr: z.coerce.number().min(20).max(250).optional().catch(undefined),
+  max_hr: z.coerce.number().min(20).max(250).optional().catch(undefined),
+  calories: z.coerce.number().min(0).max(20_000).optional().catch(undefined),
 });
 
 /**

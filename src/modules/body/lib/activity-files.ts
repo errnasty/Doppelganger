@@ -1,18 +1,28 @@
+import { parseCsv } from "@/lib/csv";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-limits";
+import type { AppleDay, AppleNight } from "./apple/collect";
+import { readHealthExport, type ExportedWorkout } from "./apple/export-xml";
 import { NotAZip, readZip, type ZipEntry } from "./zip";
 
-/** One activity to send: a file, or what was typed into Strava when there never was one. */
+/** One activity to send: a file, or only its figures when there never was one. */
 export type Outing = {
   label: string;
-  /** What Strava calls it and which sport it says it is. */
+  /** What the export calls it and which sport it says it is. */
   name?: string;
   type?: string;
+  /** What the file itself may not say. Apple keeps these apart from the route. */
+  avg_hr?: number;
+  max_hr?: number;
+  calories?: number;
   /** Seconds since 1970, when that's known before the file is opened. */
   start?: number;
 } & ({ open: () => Promise<Blob> } | { open: null; start: number; seconds: number; metres: number });
 
+export type Health = { days: AppleDay[]; nights: AppleNight[] };
 export type Picked = {
   outings: Outing[];
+  /** From an Apple Health export. */
+  health: Health | null;
   /** Files that aren't recordings, so nobody wonders where they went. */
   ignored: string[];
   problems: string[];
@@ -23,24 +33,48 @@ const RECORDING = /\.(fit|gpx|tcx)(\.gz)?$/i;
 const SAME_START = 120;
 
 /** Finds the activities in what someone chose: single files, or a whole export. */
-export async function pick(files: File[]): Promise<Picked> {
-  const found: Picked = { outings: [], ignored: [], problems: [] };
+export async function pick(files: File[], onRead?: (share: number) => void): Promise<Picked> {
+  const found: Picked = { outings: [], health: null, ignored: [], problems: [] };
+  const takeHealth = async (xml: ReadableStream<Uint8Array>, size: number, routes: ZipEntry[], name: string) => {
+    const { days, nights, workouts } = await readHealthExport(xml, (bytes) => onRead?.(Math.min(1, bytes / size)));
+    if (days.length + nights.length + workouts.length === 0) return void found.problems.push(`${name} has nothing in it that Body uses.`);
+    found.health = { days: [...(found.health?.days ?? []), ...days], nights: [...(found.health?.nights ?? []), ...nights] };
+    found.outings.push(...workouts.map((w) => fromHealth(w, routes)));
+  };
   for (const file of files) {
     if (RECORDING.test(file.name)) {
       if (file.size > MAX_UPLOAD_BYTES) found.problems.push(`${file.name} is too big to be a single activity.`);
       else found.outings.push({ label: file.name, open: async () => file });
     } else if (/\.zip$/i.test(file.name)) {
       try {
-        const inside = await fromZip(await readZip(file));
-        if (inside.length) found.outings.push(...inside);
+        const entries = await readZip(file);
+        const health = healthFile(entries);
+        const inside = health ? [] : await fromZip(entries);
+        if (health) await takeHealth(await health.stream(), health.size, entries, file.name);
+        else if (inside.length) found.outings.push(...inside);
         else found.problems.push(`${file.name} has no activities in it.`);
       } catch (err) {
         if (!(err instanceof NotAZip)) throw err;
         found.problems.push(`${file.name}: ${err.message}`);
       }
+    } else if (/\.xml$/i.test(file.name) && (await file.slice(0, 200_000).text()).includes("<HealthData")) {
+      await takeHealth(file.stream(), file.size, [], file.name);
     } else found.ignored.push(file.name);
   }
   return found;
+}
+
+/** The measurements in an Apple Health export. Its name follows the phone's language; the folder's doesn't. */
+function healthFile(entries: ZipEntry[]): ZipEntry | undefined {
+  return entries
+    .filter((e) => /\.xml$/i.test(e.name) && !/_cda\.xml$/i.test(e.name) && /(^|\/)(apple_health_export\/[^/]+|export)\.xml$/i.test(e.name))
+    .sort((a, b) => b.size - a.size)[0];
+}
+
+function fromHealth({ route, start, seconds, metres, ...about }: ExportedWorkout, entries: ZipEntry[]): Outing {
+  const file = route && entries.find((e) => e.name.endsWith(route) && e.size <= MAX_UPLOAD_BYTES);
+  const say = { label: about.type?.replaceAll("_", " ") ?? "A workout", ...about, start };
+  return file ? { ...say, open: file.open } : { ...say, open: null, seconds, metres: metres ?? 0 };
 }
 
 async function fromZip(entries: ZipEntry[]): Promise<Outing[]> {
@@ -112,14 +146,4 @@ export function stravaTime(text = ""): number | undefined {
   if (!m || month < 0) return undefined;
   const hour = m[9] ? (Number(m[6]) % 12) + (m[9] === "P" ? 12 : 0) : Number(m[6]);
   return Date.UTC(Number(m[5]), month, Number(m[2] ?? m[3]), hour, Number(m[7]), Number(m[8])) / 1000;
-}
-
-/** Cells may hold commas, quotes and line breaks: people write descriptions. */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [[]];
-  for (const [, quoted, plain, end] of text.replace(/^\uFEFF/, "").matchAll(/(?:"([^"]*(?:""[^"]*)*)"|([^",\r\n]*))(,|\r?\n|$)/g)) {
-    rows.at(-1)!.push(quoted?.replaceAll('""', '"') ?? plain ?? "");
-    if (end !== ",") rows.push([]);
-  }
-  return rows.filter((r) => r.length > 1 || r[0]);
 }

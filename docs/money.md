@@ -62,6 +62,24 @@ waits in the review queue and is in no balance.
 **Adding a bank:** add a parser to `PARSERS` in `lib/email/parsers.ts` and a fixture test. Check the DBS one
 against your own first alerts: its formats come from public descriptions, not from a real email.
 
+## Bank files
+
+For the months before the alerts started: Money → Transactions → Import takes one or more CSV files from the bank's
+website. The file is read in the browser for a preview, then again on the server to add it, and is never stored.
+
+- **Which files.** Written for DBS and POSB, whose files name the account, its cards and the real purchase date. Another
+  bank's file works when it has a date, a description, and money in and out in separate columns (or a minus sign).
+- **Card numbers** are cut to their last 4 digits before anything is saved or compared.
+- **Which day.** A card payment is dated by the day it was made, which the text holds ("18DEC"), not the day it settled.
+- **Nothing twice.** Every line has a key made from its date, amount and text, so files may overlap. A payment that is
+  already there from an alert (a day either way) or typed in (3 days either way) is skipped. If an alert's amount was
+  estimated from another currency, the bank's exact amount replaces it.
+- **Balances.** The file's own balance is kept for its date, unless one was already set for that day. Today's balance
+  doesn't change.
+- **Categories.** A rule comes first, then what the same place was filed under last, then a short list of well-known
+  names (`lib/bank-file/guess.ts`). The rest wait in Review, where one answer files everything at that place.
+- **Undo.** Each file can be removed again on the same screen, with the balance it set and the card endings it added.
+
 ## IBKR
 
 The app runs `/api/cron/money` itself every day at 06:40 UTC: exchange rates, then each report. The query

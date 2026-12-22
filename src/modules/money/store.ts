@@ -1,6 +1,6 @@
 // Reads and writes for the Money tab. Every function takes the owner's ID,
 // which callers get from the session, and every query filters on it.
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays, daysBetween, monthOf, monthStart } from "@/lib/days";
 import {
@@ -27,6 +27,7 @@ import { DAILY_DAYS, dailyGains, dailySpending } from "@/modules/money/lib/daily
 import { waitingSignin } from "@/modules/money/lib/tiger/sync";
 import { convert, loadRates } from "@/modules/money/lib/fx";
 import { costFromTrades, heldSince, isAbout, priceHistory } from "@/modules/money/lib/holding";
+import { groupReview, type Review } from "@/modules/money/lib/review";
 import { matchRule, tidyMerchant } from "@/modules/money/lib/rules";
 
 /** Something the person can put right, worded for them. */
@@ -147,6 +148,7 @@ export async function balanceHistory(userId: string, from: string, to: string): 
   const [mine, known, moved] = await Promise.all([
     db.select({ id: accounts.id }).from(accounts).where(eq(accounts.userId, userId)),
     // What moved after a balance was set, on that same day, comes on top of it.
+    // Not a bank file's lines: those had moved already, whenever they were read in.
     db
       .select({
         accountId: accountBalances.accountId,
@@ -155,7 +157,7 @@ export async function balanceHistory(userId: string, from: string, to: string): 
         balance: sql<number>`(account_balances.balance + coalesce((
           select sum(t.amount) from transactions t
           where t.account_id = account_balances.account_id and t.day = account_balances.day
-            and t.created_at > account_balances.set_at), 0))::float8`,
+            and t.import_id is null and t.created_at > account_balances.set_at), 0))::float8`,
       })
       .from(accountBalances)
       .where(eq(accountBalances.userId, userId)),
@@ -259,7 +261,7 @@ export async function saveRule(
           eq(transactions.needsReview, true),
           isNull(transactions.categoryId),
           // An estimated amount still wants a look, whatever the category.
-          isNull(transactions.originalAmount),
+          or(isNull(transactions.originalAmount), ne(transactions.source, "email")),
           sql`position(lower(${input.contains}) in lower(${transactions.description})) > 0`,
         ),
       );
@@ -306,7 +308,7 @@ export type Transaction = {
   categoryId: string | null;
   note: string | null;
   needsReview: boolean;
-  source: "manual" | "email";
+  source: "manual" | "email" | "file";
 };
 
 const transactionColumns = {
@@ -331,7 +333,6 @@ export type TransactionFilter = {
   /** A category's ID, or "none". */
   categoryId?: string;
   month?: string;
-  review?: boolean;
 };
 
 const PAGE = 100;
@@ -345,7 +346,6 @@ export async function listTransactions(userId: string, filter: TransactionFilter
     .where(
       and(
         eq(transactions.userId, userId),
-        filter.review ? eq(transactions.needsReview, true) : undefined,
         filter.accountId ? eq(transactions.accountId, filter.accountId) : undefined,
         filter.categoryId === "none"
           ? isNull(transactions.categoryId)
@@ -400,7 +400,7 @@ async function assertCategory(userId: string, id: string | null) {
   if (!mine) throw new MoneyError("That category no longer exists.");
 }
 
-async function assertAccount(userId: string, id: string) {
+export async function assertAccount(userId: string, id: string) {
   const [mine] = await db.select().from(accounts).where(myAccount(userId, id));
   if (!mine) throw new MoneyError("That account no longer exists.");
   if (mine.brokerAccountId) throw new MoneyError("This account is kept by your broker's reports.");
@@ -465,6 +465,31 @@ export async function countToReview(userId: string): Promise<number> {
       .where(and(eq(emailIngestLog.userId, userId), eq(emailIngestLog.status, "waiting"))),
   ]);
   return a.n + b.n;
+}
+
+/** The most that is looked at for one review. Filing some brings in the rest. */
+const REVIEW = 1000;
+const SINGLES = 40;
+
+/** What needs a category, with the same place asked about once. */
+export async function listReview(userId: string): Promise<Review> {
+  const rows = await db
+    .select(transactionColumns)
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(and(eq(transactions.userId, userId), eq(transactions.needsReview, true)))
+    .orderBy(desc(transactions.day), desc(transactions.createdAt))
+    .limit(REVIEW);
+  return groupReview(rows, SINGLES);
+}
+
+/** Files several transactions at once. Only those still waiting are touched. */
+export async function fileTransactions(userId: string, ids: string[], categoryId: string) {
+  await assertCategory(userId, categoryId);
+  await db
+    .update(transactions)
+    .set({ categoryId, needsReview: false })
+    .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids), eq(transactions.needsReview, true)));
 }
 
 export async function dismissEmail(userId: string, id: string) {

@@ -6,6 +6,8 @@ import { profiles } from "@/lib/db/schema";
 import { addDays } from "@/lib/days";
 import { ensureAddress, forwardingAddress, ingestEmail } from "./lib/email/ingest";
 import type { InboundEmail } from "./lib/email/message";
+import { importStatement, listImports, undoImport } from "./lib/bank-file/import";
+import { readStatement } from "./lib/bank-file/read";
 import { parseFlex } from "./lib/ibkr/flex";
 import { saveConnection, syncBroker } from "./lib/ibkr/sync";
 import { storeStatement } from "./lib/statement";
@@ -52,7 +54,7 @@ describe("one person's money", () => {
     expect((await ensureAddress(ADA)).token).toBe(token);
     expect(await ingestEmail(alert(token, "a1", "SGD4.50"))).toBe("booked");
     expect(await ingestEmail(alert(token, "a1", "SGD4.50"))).toBe("duplicate");
-    const { transactions } = await store.listTransactions(ADA, { review: true });
+    const { transactions } = await store.listTransactions(ADA, {});
     expect(transactions).toHaveLength(1);
     expect(transactions[0]).toMatchObject({ amount: -4.5, merchant: "Ya Kun", categoryId: null, day: TODAY });
     const overview = await store.loadOverview(ADA, TODAY, 30);
@@ -106,6 +108,114 @@ describe("one person's money", () => {
     const o = await store.loadOverview(ADA, TODAY, 30);
     expect(o.unknownCurrencies).toEqual(["XTS"]);
     await store.deleteAccount(ADA, id);
+  });
+});
+
+describe("a bank's file", () => {
+  const [EVE, MAL] = [randomUUID(), randomUUID()];
+  const CARD = "4111-1111-1111-4242";
+  const [d1, d2, d3, d4] = [-20, -18, -12, -10].map((n) => addDays(TODAY, n));
+  const words = (day: string) => `${day.slice(8)} ${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
+  const paid = (day: string) => words(day).slice(0, 6).replace(" ", "");
+  const ride = (day: string, n: number) => `${words(addDays(day, 1))},UMC-S,"X SGP ${paid(day)} ${CARD} 00${n}",RIDES CO SINGAPORE SGP ${paid(day)},${CARD},${n},Settled,1,`;
+  const file = (asAt: string, held: string, ...lines: string[]) =>
+    readStatement(
+      [
+        "Account Details For:,Test Savings 100-20030-4",
+        `Statement as at:,${words(asAt)}`,
+        `Available Balance:,SGD ${held}`,
+        "Transaction Date,Transaction Code,Description,Transaction Ref1,Transaction Ref2,Transaction Ref3,Status,Debit Amount,Credit Amount",
+        ...lines,
+      ].join("\n"),
+    );
+  const abroad = `${words(d2)},MST,X USA ${paid(d2)} ${CARD} USD9.00 7,HOSTING CO SOMEWHERE USA ${paid(d2)},${CARD} USD9.00,7,Settled,11.9,`;
+  const pay = `${words(d3)},SAL,EMPLOYER,EMPLOYER,,,Settled,,"3,000"`;
+  let account: string;
+
+  beforeAll(async () => {
+    await db.insert(profiles).values([{ id: EVE }, { id: MAL }]);
+    account = await store.createAccount(EVE, { name: "Savings", kind: "cash", currency: "SGD", last4: ["0304"] }, 500, TODAY);
+  });
+  afterAll(async () => {
+    await db.delete(profiles).where(inArray(profiles.id, [EVE, MAL]));
+  });
+  const all = async () => (await store.listTransactions(EVE, {})).transactions;
+
+  it("adds what is missing, keeps what an alert or its owner had, and leaves today's balance alone", async () => {
+    await store.addTransaction(EVE, { accountId: account, day: d1, amount: -1, merchant: "Rides Co", categoryId: null, note: "typed" });
+    const [first] = await db
+      .insert(transactions)
+      .values({ userId: EVE, accountId: account, day: d2, amount: -11.62, originalAmount: -9, originalCurrency: "USD", description: "Hosting", merchant: "Hosting", source: "email", externalId: "email:e1", needsReview: true })
+      .returning({ id: transactions.id });
+
+    const done = await importStatement(EVE, account, file(d3, "3490", ride(d1, 1), ride(d3, 2), abroad, pay));
+    expect(done).toMatchObject({ added: 2, here: 2, toReview: 1, endings: ["4242"], balance: { day: d3, amount: 3490 } });
+    const rows = await all();
+    expect(rows.map((t) => [t.day, t.amount, t.source].join(" ")).sort()).toEqual([
+      `${d1} -1 manual`,
+      `${d2} -11.9 email`,
+      `${d3} -1 file`,
+      `${d3} 3000 file`,
+    ]);
+    expect(rows.find((t) => t.id === first.id)).toMatchObject({ amount: -11.9, originalAmount: -9 });
+    expect((await store.listCategories(EVE)).find((c) => c.name === "Salary")!.id).toBe(rows.find((t) => t.amount === 3000)!.categoryId);
+
+    expect(await store.accountBalance(EVE, account, TODAY)).toBe(500);
+    const past = (await store.balanceHistory(EVE, addDays(d3, -1), d3)).get(account)!;
+    expect(past.map((p) => p.balance)).toEqual([491, 3490]);
+    expect((await store.listAccounts(EVE))[0].last4).toEqual(["0304", "4242"]);
+  });
+
+  it("adds nothing twice from a file that overlaps, even one its owner has since changed", async () => {
+    const mine = (await all()).find((t) => t.amount === -1 && t.source === "file")!;
+    await store.updateTransaction(EVE, mine.id, { accountId: account, day: addDays(d3, 5), amount: -1, merchant: "Rides", categoryId: null, note: null });
+    const again = await importStatement(EVE, account, file(d3, "3490", ride(d1, 1), ride(d3, 2), abroad, pay));
+    expect(again).toMatchObject({ id: null, added: 0, here: 4, balance: null, endings: [] });
+    // Two payments alike in one file are two payments.
+    const more = await importStatement(EVE, account, file(d4, "3488", ride(d3, 2), ride(d4, 5), ride(d4, 5)));
+    expect(more).toMatchObject({ added: 2, here: 1 });
+    expect(await listImports(EVE)).toHaveLength(2);
+  });
+
+  it("files a whole place with one answer, and the next file by it", async () => {
+    const category = (await store.listCategories(EVE)).find((c) => c.name === "Transport")!.id;
+    const review = await store.listReview(EVE);
+    expect(review.places).toHaveLength(1);
+    await store.fileTransactions(MAL, review.places[0].ids, category).catch(() => {});
+    expect((await store.listReview(EVE)).places).toHaveLength(1);
+    await store.fileTransactions(EVE, review.places[0].ids, category);
+    expect((await store.listReview(EVE)).places).toEqual([]);
+    const next = await importStatement(EVE, account, file(addDays(d4, 3), "3487", ride(addDays(d4, 2), 9)));
+    expect(next).toMatchObject({ added: 1, toReview: 0 });
+  });
+
+  it("can be taken back whole, by its owner only", async () => {
+    const imports = await listImports(EVE);
+    expect(imports).toHaveLength(3);
+    await expect(undoImport(MAL, imports[0].id)).rejects.toThrow("already been removed");
+    await expect(importStatement(MAL, account, file(d3, "1", pay))).rejects.toThrow("no longer exists");
+    for (const i of imports) await undoImport(EVE, i.id);
+    expect((await all()).map((t) => t.source).sort()).toEqual(["email", "manual"]);
+    expect((await store.listAccounts(EVE))[0].last4).toEqual(["0304"]);
+    expect(await store.accountBalance(EVE, account, TODAY)).toBe(500);
+    const past = (await store.balanceHistory(EVE, d3, d3)).get(account)!;
+    expect(past[0].balance).toBe(500);
+  });
+
+  it("goes only into an account in the same currency", async () => {
+    const dollars = await store.createAccount(EVE, { name: "Dollars", kind: "cash", currency: "USD", last4: [] }, 0, TODAY);
+    await expect(importStatement(EVE, dollars, file(d3, "1", pay))).rejects.toThrow("This file is in SGD");
+  });
+
+  it("clears an alert that was waiting for the payment it brings", async () => {
+    const { token } = await ensureAddress(EVE);
+    const mail = alert(token, "w1", "SGD7.70");
+    expect(await ingestEmail({ ...mail, text: mail.text.replace("1234", "4242") })).toBe("waiting");
+    const line = `${words(TODAY)},MST,X SGP ${paid(TODAY)} ${CARD} 8,YA KUN SINGAPORE SGP ${paid(TODAY)},${CARD},8,Settled,7.7,`;
+    await importStatement(EVE, account, file(TODAY, "492.30", line));
+    expect(await store.listWaitingEmails(EVE)).toEqual([]);
+    // On the day of a balance already set, the bank's line was part of it.
+    expect(await store.accountBalance(EVE, account, TODAY)).toBe(500);
   });
 });
 
