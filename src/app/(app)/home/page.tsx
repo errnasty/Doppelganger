@@ -14,7 +14,7 @@ export default async function HomePage() {
     getAlerts(user.id),
     getMoneySettings(user.id),
   ]);
-  // Only whether Money is set up reaches Home, never anything in it.
+  // What there is still to set up in Money. Its figures come from loadHome.
   const setup = [
     { id: "accounts", label: "Add your accounts", time: "3 minutes", href: "/money/accounts/new", done: accounts.length > 0 },
     ...(forwardingAddress("x") && !money.skipped.includes("alerts")

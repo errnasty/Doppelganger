@@ -1,12 +1,13 @@
 import { boolean, date, pgTable, primaryKey, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
-// Mirrors db/migrations/0005_home.sql, which holds the constraints.
+// Mirrors db/migrations/0005_home.sql and 0008, which hold the constraints.
 
 export const homeSettings = pgTable("home_settings", {
   userId: uuid("user_id").primaryKey(),
   setUpAt: timestamp("set_up_at", { withTimezone: true }),
   setupListHidden: boolean("setup_list_hidden").default(false).notNull(),
   reminderMinutes: smallint("reminder_minutes"),
+  showAmounts: boolean("show_amounts").default(false).notNull(),
   lastRemindedOn: date("last_reminded_on", { mode: "string" }),
 });
 

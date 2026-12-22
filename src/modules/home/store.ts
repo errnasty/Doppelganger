@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays } from "@/lib/days";
 import {
@@ -23,13 +23,13 @@ export const MAX_SKILLS = 12;
 export class HomeError extends Error {}
 
 export type Skill = { id: string; name: string; sources: Sources; minutes: number };
-export type Settings = Pick<typeof homeSettings.$inferSelect, "setUpAt" | "setupListHidden" | "reminderMinutes">;
+export type Settings = Pick<typeof homeSettings.$inferSelect, "setUpAt" | "setupListHidden" | "reminderMinutes" | "showAmounts">;
 
 // ── settings ────────────────────────────────────────────────────────────────
 
 export async function getSettings(userId: string): Promise<Settings> {
   const [row] = await db.select().from(homeSettings).where(eq(homeSettings.userId, userId)).limit(1);
-  return row ?? { setUpAt: null, setupListHidden: false, reminderMinutes: null };
+  return row ?? { setUpAt: null, setupListHidden: false, reminderMinutes: null, showAmounts: false };
 }
 
 export async function saveSettings(userId: string, change: Partial<Settings>) {
@@ -243,6 +243,23 @@ export async function minutesBetween(userId: string, from: string, to: string): 
     .where(and(eq(skillCheckins.userId, userId), gte(skillCheckins.day, from), lte(skillCheckins.day, to)))
     .groupBy(skillCheckins.skillId);
   return new Map(rows.map((r) => [r.skillId, r.minutes]));
+}
+
+export type Practice = { minutes: number; first: string; last: string };
+
+/** For each skill, what was put in since `from` and the first and last day of practice ever. */
+export async function practiceSince(userId: string, from: string): Promise<Map<string, Practice>> {
+  const rows = await db
+    .select({
+      skillId: skillCheckins.skillId,
+      minutes: sql<number>`coalesce(sum(${skillCheckins.minutes}) filter (where ${skillCheckins.day} >= ${from}), 0)::int`,
+      first: sql<string>`min(${skillCheckins.day})::text`,
+      last: sql<string>`max(${skillCheckins.day})::text`,
+    })
+    .from(skillCheckins)
+    .where(and(eq(skillCheckins.userId, userId), gt(skillCheckins.minutes, 0)))
+    .groupBy(skillCheckins.skillId);
+  return new Map(rows.map(({ skillId, ...r }) => [skillId, r]));
 }
 
 /** Minutes per day for one skill, oldest first. */

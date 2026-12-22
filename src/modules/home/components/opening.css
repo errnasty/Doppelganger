@@ -1,0 +1,105 @@
+/* Home's opening, about 1.3 seconds: the scale draws outward, the double grows
+   into it as its numbers count up, and the rest follows from the top down.
+   Everything can be tapped from the first frame. Opacity, transforms and one
+   short line are all that move, so nothing is laid out again. */
+
+@property --count {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes opening-ring {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+@keyframes opening-axis {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes opening-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes opening-shape {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  40% {
+    opacity: 1;
+  }
+}
+@keyframes opening-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes opening-count {
+  from {
+    --count: 0;
+  }
+}
+
+/* .theme-transition (globals.css) fades every text colour. Here the number must
+   be back the moment the counting is taken away. */
+.opening-count > span {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* Bars wait for the section they are in. */
+  [data-opening] .opening-rise {
+    --bars-wait: 0.55s;
+  }
+  [data-opening] .opening-rise [role="meter"] > * {
+    animation-delay: var(--bars-wait);
+    animation-fill-mode: backwards;
+  }
+  [data-opening] .opening-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: opening-ring 0.45s cubic-bezier(0.24, 1, 0.4, 1) backwards;
+  }
+  [data-opening] .opening-axis {
+    stroke-dasharray: 1;
+    animation: opening-axis 0.45s 0.12s cubic-bezier(0.24, 1, 0.4, 1) backwards;
+  }
+  [data-opening] .opening-fade {
+    animation: opening-fade 0.35s ease-out backwards;
+  }
+  /* A little past its size and back, like something settling into place. */
+  [data-opening] .opening-shape {
+    animation: opening-shape 0.75s 0.4s cubic-bezier(0.34, 1.45, 0.5, 1) backwards;
+  }
+  [data-opening] .opening-rise {
+    animation: opening-rise 0.5s cubic-bezier(0.24, 1, 0.4, 1) backwards;
+  }
+
+  /* The real number stays in the page for screen readers and for copying; what
+     counts is drawn over it. Without @property it simply appears. */
+  @supports (content: counter(n) / "") {
+    [data-opening] .opening-count {
+      --count: var(--count-to);
+      position: relative;
+      counter-reset: count var(--count);
+      animation: opening-count 0.75s 0.4s cubic-bezier(0.24, 1, 0.4, 1) backwards;
+    }
+    [data-opening] .opening-count > span {
+      color: transparent;
+    }
+    [data-opening] .opening-count::after {
+      position: absolute;
+      left: 0;
+      content: counter(count) / "";
+    }
+  }
+}

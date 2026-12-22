@@ -49,13 +49,38 @@ test("the first run creates a double with three skills", async () => {
 
 test("Home shows the stats, the skills and what's left to set up", async () => {
   const main = page.getByRole("main");
-  await expect(main.getByRole("meter", { name: "Stamina: 61 of 100" })).toBeVisible();
+  // The chart says its numbers, and leaves out what isn't known yet.
+  await expect(main.getByRole("img", { name: /^Your double.* Now: Stamina 61\. On .*: Strength 47, Stamina 66\.$/ })).toBeVisible();
+  await expect(main.getByText("−5 in 90 days")).toBeVisible();
   await expect(main.getByText("0 of 10 cards reviewed")).toBeVisible();
-  await expect(main.getByRole("link", { name: /Running, level 0/ })).toBeVisible();
-  await expect(main.getByText("45m")).toBeVisible();
+  await expect(main.getByText("Good to train")).toBeVisible();
+  await expect(main.getByText("15m to level 1, about 3 days at this pace")).toBeVisible();
   await expect(main.getByRole("link", { name: "Set a race goal" })).toBeVisible();
   await main.getByRole("button", { name: "Hide" }).click();
   await expect(main.getByText("Still to set up")).toHaveCount(0);
+});
+
+test("one suggestion at a time, from any tab", async () => {
+  const suggestion = page.getByRole("region", { name: "Suggestion" });
+  await expect(suggestion.getByRole("heading", { name: "You’re ready to train, and it’s been 3 days since the gym." })).toBeVisible();
+  await suggestion.getByRole("button", { name: "Something else" }).click();
+  await expect(suggestion.getByRole("heading", { name: /cards? (is|are) due/ })).toBeVisible();
+  await suggestion.getByRole("link", { name: /^Review/ }).click();
+  await page.waitForURL(/\/study\?tab=review$/);
+  await page.goBack();
+  await page.waitForURL(/\/home$/);
+});
+
+test("the opening plays when the app starts, not on every visit", async () => {
+  const playing = page.locator("[data-opening]");
+  await page.goto("/home");
+  await expect(playing).toHaveCount(1);
+  await page.getByRole("link", { name: "Body", exact: true }).first().click();
+  await page.waitForURL(/\/body$/);
+  await page.getByRole("link", { name: "Home", exact: true }).first().click();
+  await page.waitForURL(/\/home$/);
+  await expect(page.getByRole("heading", { name: "Ada II" })).toBeVisible();
+  await expect(playing).toHaveCount(0);
 });
 
 test("the check-in is filled in, and a confirmed hour levels up", async () => {
@@ -76,7 +101,7 @@ test("the check-in is filled in, and a confirmed hour levels up", async () => {
   await expect(moment).toHaveCount(0);
   await expect(page.getByRole("main").getByText("Day confirmed")).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("link", { name: /Guitar, level 1/ })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Level 1, Novice")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // The correction holds although the watch still says 45.
@@ -95,7 +120,7 @@ test("another skill can be added", async () => {
 
 test("a skill has its own page and can be stopped", async () => {
   await page.goto("/home");
-  await page.getByRole("main").getByText("Guitar").click();
+  await page.getByRole("main").getByRole("link", { name: "Guitar", exact: true }).click();
   await expect(page.getByText("3h to level 2")).toBeVisible();
   await expect(page.getByText("You log them in the check-in.")).toBeVisible();
   await page.getByRole("link", { name: "Edit" }).click();

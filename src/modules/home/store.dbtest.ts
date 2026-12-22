@@ -61,6 +61,15 @@ describe("skills and hours", () => {
     expect(await minutes(ADA, guitar)).toBe(60);
   });
 
+  it("knows each skill's recent hours and its first and last day", async () => {
+    const all = await store.practiceSince(ADA, "2000-01-01");
+    expect(all.get(guitar)).toMatchObject({ minutes: 60 });
+    // Hours from before the window don't count, but the days are still known.
+    const later = await store.practiceSince(ADA, addDays(TODAY, 1));
+    expect(later.get(guitar)).toEqual({ ...all.get(guitar)!, minutes: 0 });
+    expect(await store.practiceSince(BOB, "2000-01-01")).toEqual(new Map());
+  });
+
   it("only changes the last week, and never the future", async () => {
     await store.confirmDay(ADA, addDays(TODAY, -7), TODAY, new Map());
     await expect(store.confirmDay(ADA, addDays(TODAY, -8), TODAY, new Map())).rejects.toThrow("last 7 days");

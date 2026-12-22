@@ -4,7 +4,7 @@ Dec 12, 2026 · @Ernest · user journey revised Dec 13, 2026
 
 ## Summary
 
-Doppelgänger is one installable web app for 3 people, built on the 2nd-Brain codebase. Home is a character sheet: three stats scored 0–100 (Strength, Stamina, Knowledge) and skills that take 10,000 hours to master. Body, Mind and Money sit behind it.
+Doppelgänger is one installable web app for 3 people, built on the 2nd-Brain codebase. Home is a character sheet: three stats scored 0–100 (Strength, Stamina, Knowledge) drawn as one shape, what today asks of you, and skills that take 10,000 hours to master. Body, Mind and Money sit behind it.
 
 This plan turns the [Doppelgänger build plan](https://claude.ai/artifact/YGk9JdK7JgBfj9vATsez5b) into engineering work, with these decisions:
 
@@ -85,12 +85,12 @@ The design is phone-first, calm and sparse: four tabs, one main action per tab, 
 
 **Principles:**
 
-- **Home is a character sheet.** Three 0–100 stats and the skill levels, nothing else: no daily score, no feed, no money.
+- **Home is a character sheet that says what to do next.** From the top: the double as a radar chart of the three stats, with a dashed outline of 90 days ago; one suggestion; Today (readiness, cards due, left to spend, payments to sort); the daily result of investments and spending; and the time to each skill's next level. No feed, no overall score and no Wealth stat. The suggestion comes from fixed rules, not from an AI. *(Revised Dec 22, 2026.)*
 - **Fewer screens.** Each tab has at most three sub-screens. Anything rarer lives in Settings.
 - **Thumb reach.** A bottom tab bar, plus one floating action button per tab.
 - **Honest numbers.** A stat built on too little data says "calibrating" instead of showing a confident score.
 - **Game touches, sparingly.** Levels, ranks and a level-up moment; no streak guilt or badge clutter.
-- **Private by default.** Money never appears outside the Money tab, and no user sees another user's double.
+- **Private by default.** Outside the Money tab, money appears only on Home, where amounts stay hidden until they are asked for. No user sees another user's double.
 
 **Look: Astryx, with Mind kept as it is.** Use [Astryx](https://github.com/meta/astryx) components (`@astryxdesign/core`, React 19) for the app shell, Home, Body and Money. It accepts Tailwind class names, so it sits beside Mind's existing Tailwind and shadcn code. Start from one of its themes, then override its colour variables so the stat colours and accent match across both systems. Mind keeps its current components, fonts and reading feel inside the shared shell. Astryx is in beta, so pin its version.
 
@@ -124,7 +124,7 @@ One Next.js app serves every tab, including Money. One Python service, Vitals, c
 - **IBKR:** a daily job fetches each user's Flex report (the same token-and-query-ID approach Sure uses) and updates holdings, trades and cash.
 - **Scheduled work:** GitHub Actions calls the app's protected cron routes (feeds, IBKR, nightly snapshot, check-in reminders). A Railway cron runs Vitals' Garmin sync.
 
-Inside the app, each tab is a module under `src/modules/<tab>`. A module may call another module's exported functions but never query its tables, so money can't leak into a Home query.
+Inside the app, each tab is a module under `src/modules/<tab>`. A module may call another module's exported functions but never query its tables. Home gets its few money figures from one function that Money exports.
 
 ## Why this architecture
 
@@ -168,7 +168,7 @@ Every table carries a `user_id`, and only its owning module or engine reads or w
 - `transactions.external_id` (email message ID or IBKR trade ID) is unique per user, so a re-run never double-books.
 - Balances are derived from transactions plus occasional "set actual balance" anchors, the way Sure keeps them honest.
 - `gym_sets` from Garmin keep their activity ID, so a re-sync updates them and manual corrections are kept. A manual workout is matched to a later Garmin strength activity by time window and takes its activity ID instead of becoming a second workout.
-- `stat_snapshots` is keyed on user and date; Money never feeds it, so no query outside Money touches balances.
+- `stat_snapshots` is keyed on user and date; Money never feeds it, so no balance is ever stored outside Money's own tables.
 
 ## Integrations and API contracts
 

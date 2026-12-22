@@ -1,5 +1,6 @@
 // What other modules may use from Mind. Everything else in this folder is
 // private to it (eslint.config.mjs enforces that).
+export { getDueCards } from "./lib/activity/due";
 export { getKnowledge } from "./lib/activity/knowledge";
 export { getStudyTime, listTags, type StudyTime } from "./lib/activity/study-time";
 export { getMindWeek, type MindWeek } from "./lib/activity/week";

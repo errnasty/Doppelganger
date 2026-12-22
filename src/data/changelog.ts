@@ -27,6 +27,22 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-m",
+    date: "December 22, 2026",
+    tag: "feature",
+    title: "A new Home, with your double at the top",
+    summary:
+      "Home now shows your three stats as a shape, with a dashed outline of you 90 days ago. Below it are one thing worth doing, your day at a glance and what each day did to your money.",
+    items: [
+      "Your double, the numbers and the rest of the page build up when you open the app. If you've turned motion off, everything is simply there",
+      "One suggestion at a time, drawn from Body, Mind, Money and your skills. Tap Something else for the next",
+      "Today shows your readiness, cards due, what's left to spend and payments to sort, plus anything in Money that needs you",
+      "Daily result shows what your investments did at the last close and what you spent, for the last seven results of each",
+      "Money amounts are hidden until you tap Show amounts. Home remembers your choice",
+      "Each skill says how long until its next level, at the pace of your last four weeks",
+    ],
+  },
+  {
     id: "2026-12-22-l",
     date: "December 22, 2026",
     tag: "feature",

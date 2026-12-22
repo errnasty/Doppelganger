@@ -5,10 +5,15 @@ export default function Loading() {
   return (
     <Screen wide loading>
       <Skeleton height={32} width={160} />
-      <Skeleton height={110} />
-      <div className="grid gap-3 md:grid-cols-2">
-        <Skeleton height={100} />
-        <Skeleton height={100} />
+      <div className="grid gap-x-14 gap-y-8 lg:grid-cols-2">
+        <div className="flex flex-col items-center gap-6">
+          <div className="aspect-square w-3/4 max-w-80 rounded-full border border-border" />
+          <Skeleton height={72} />
+        </div>
+        <div className="flex flex-col gap-8">
+          <Skeleton height={100} />
+          <Skeleton height={170} />
+        </div>
       </div>
     </Screen>
   );

@@ -74,6 +74,14 @@ export async function hideSetupList(): Promise<Result> {
   });
 }
 
+/** Whether money amounts are shown on Home. Nothing is reloaded: the screen has them already. */
+export async function saveShowAmounts(shown: boolean): Promise<Result> {
+  return runAction({ place: "Home", doing: "remember that" }, async (userId) => {
+    await store.saveSettings(userId, { showAmounts: z.boolean().parse(shown) });
+    return null;
+  });
+}
+
 const edits = z.array(z.object({ skillId: id, minutes: z.number().int().min(0).max(DAILY_CAP, "8 hours a day is the most a skill can earn.") }));
 
 export async function confirmDay(day: string, changed: { skillId: string; minutes: number }[]): Promise<Result> {

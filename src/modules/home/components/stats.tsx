@@ -1,0 +1,60 @@
+import { Link } from "@astryxdesign/core/Link";
+import { Text } from "@astryxdesign/core/Text";
+import { CountUp } from "./opening";
+
+export const STATS = [
+  { id: "strength", label: "Strength", href: "/body/stats/strength", colour: "var(--color-stat-strength)" },
+  { id: "stamina", label: "Stamina", href: "/body/stats/stamina", colour: "var(--color-stat-stamina)" },
+  { id: "knowledge", label: "Knowledge", href: "/study", colour: "var(--color-stat-knowledge)" },
+] as const;
+
+export type StatRow = {
+  id: (typeof STATS)[number]["id"];
+  value: number | null;
+  /** The number it had when the outline was drawn, when there was one. */
+  before: number | null;
+  /** Said instead of a number, e.g. "4 of 6 weeks". */
+  note: string;
+};
+
+export const change = (value: number, before: number | null) =>
+  before === null || value === before ? null : `${value > before ? "+" : "−"}${Math.abs(value - before)}`;
+
+/** The numbers behind the chart, side by side. Each opens what it is made of. */
+export function StatNumbers({ rows, days }: { rows: StatRow[]; days: number }) {
+  return (
+    <ul className="grid grid-cols-3 gap-3">
+      {rows.map((r) => {
+        const { label, href } = STATS.find((s) => s.id === r.id)!;
+        const moved = r.value !== null && change(r.value, r.before);
+        return (
+          <li key={r.id} className="relative flex flex-col">
+            {/* The link covers the column, so all of it can be tapped. */}
+            <Link href={href} color="inherit" className="after:absolute after:inset-0">
+              {label}
+            </Link>
+            <span className="editorial-display text-[2rem] leading-tight">
+              {r.value === null ? (
+                <span className="text-muted-foreground">
+                  <span aria-hidden>–</span>
+                  <span className="sr-only">No number yet</span>
+                </span>
+              ) : (
+                <CountUp value={r.value} />
+              )}
+            </span>
+            <Text type="supporting" color="secondary">
+              {r.value === null
+                ? r.note
+                : moved
+                  ? `${moved} in ${days} days`
+                  : r.before === null
+                    ? "of 100"
+                    : `Same as ${days} days ago`}
+            </Text>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

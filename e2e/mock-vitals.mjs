@@ -73,6 +73,10 @@ export function mockVitals(method, path, body, query) {
         },
       ];
     case "GET /stats":
+      if (query.get("date")) {
+        const then = { coverage: 1, trusted: true, progress: null };
+        return [200, { as_of: query.get("date"), strength: { ...then, value: 47 }, stamina: { ...then, value: 66 } }];
+      }
       return [200, { as_of: day(), strength: strength(), stamina }];
     case "GET /stats/strength":
       return [

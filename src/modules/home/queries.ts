@@ -1,24 +1,43 @@
 import "server-only";
-import { addDays } from "@/lib/days";
+import { addDays, daysBetween } from "@/lib/days";
 import { report } from "@/lib/problems/report";
 import { getDisplayName } from "@/lib/profile/store";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured } from "@/lib/vitals/client";
-import { garminStatusSchema, statsSchema } from "@/lib/vitals/types";
-import { getKnowledge, getMindWeek, listTags } from "@/modules/mind";
-import { bodySettings, countHours, statValues } from "@/modules/home/lib/sync";
+import { garminStatusSchema, statsSchema, todaySchema, workoutsSchema } from "@/lib/vitals/types";
+import { getDueCards, getKnowledge, getMindWeek, listTags } from "@/modules/mind";
+import { loadDailyMoney } from "@/modules/money";
+import { progress } from "@/modules/home/lib/levels";
+import { daysToGo, PACE_DAYS } from "@/modules/home/lib/pace";
+import { suggest } from "@/modules/home/lib/suggest";
+import { bodySettings, countHours, statValues, without } from "@/modules/home/lib/sync";
 import * as store from "@/modules/home/store";
 
+/** How far back the outline of the double looks. */
+export const OUTLINE_DAYS = 90;
+
 /** Body's side of Home. Null when Vitals can't be reached; Home still opens. */
-async function loadBody(userId: string) {
+async function loadBody(userId: string, then: string) {
   if (!vitalsConfigured()) return null;
   try {
     const settings = await bodySettings(userId);
-    const [garmin, stats] = await Promise.all([
+    const [garmin, stats, before, day, gym] = await Promise.all([
       vitals("/garmin/status", { schema: garminStatusSchema }),
       vitals("/stats", { schema: statsSchema }),
+      // Home does without any of these three.
+      vitals(`/stats?date=${then}`, { schema: statsSchema }).catch(without(userId, "reading the stats of 90 days ago")),
+      vitals("/today", { schema: todaySchema }).catch(without(userId, "reading readiness")),
+      vitals("/gym/workouts?limit=1", { schema: workoutsSchema }).catch(without(userId, "reading the last gym session")),
     ]);
-    return { garmin, stats, settings };
+    return {
+      garmin,
+      stats,
+      settings,
+      // A server that doesn't know the question answers for today.
+      before: before?.as_of === then ? before : null,
+      readiness: day?.score && day.date ? { ...day.score, date: day.date } : null,
+      lastGym: gym?.workouts[0]?.date ?? null,
+    };
   } catch (err) {
     report("Home: reading Strength and Stamina", err, { userId });
     return null;
@@ -31,20 +50,69 @@ const count = (userId: string) =>
 
 export async function loadHome(userId: string) {
   const today = await todayFor(userId);
-  const [name, body, knowledge, before, settings] = await Promise.all([
+  const then = addDays(today, -OUTLINE_DAYS);
+  const [name, body, knowledge, snapshot, settings, cards, money] = await Promise.all([
     getDisplayName(userId),
-    loadBody(userId),
+    loadBody(userId, then),
     getKnowledge(userId),
-    store.snapshotAt(userId, addDays(today, -7)),
+    store.snapshotAt(userId, then),
     store.getSettings(userId),
+    getDueCards(userId),
+    loadDailyMoney(userId, today).catch(without(userId, "reading Money")),
     count(userId),
   ]);
-  const [skills, levelUps, confirmed] = await Promise.all([
+  const [skills, practice, levelUps, confirmed] = await Promise.all([
     store.listSkills(userId),
+    store.practiceSince(userId, addDays(today, 1 - PACE_DAYS)),
     store.unseenLevels(userId),
     store.isConfirmed(userId, today),
   ]);
-  return { today, name, body, bodyOff: !vitalsConfigured(), knowledge, before, settings, skills, levelUps, confirmed };
+
+  // Vitals can work out any day from the readings it holds. Knowledge is only
+  // known from the day snapshots began.
+  const past = statValues(body?.before ?? null, null);
+  const before: store.StatValues = {
+    strength: past.strength ?? snapshot?.strength ?? null,
+    stamina: past.stamina ?? snapshot?.stamina ?? null,
+    knowledge: snapshot?.knowledge ?? null,
+  };
+  const paced = skills.map((s) => {
+    const { level, fraction, left } = progress(s.minutes);
+    const done = practice.get(s.id);
+    return {
+      id: s.id,
+      name: s.name,
+      level,
+      fraction,
+      left,
+      days: done && left ? daysToGo(left, done.minutes, done.first, today) : null,
+      idleDays: done ? daysBetween(done.last, today) : null,
+    };
+  });
+  const { readiness, lastGym } = body ?? { readiness: null, lastGym: null };
+  const suggestions = suggest({
+    readiness: readiness?.trusted && readiness.date === today ? readiness.value : null,
+    daysSinceGym: lastGym ? daysBetween(lastGym, today) : null,
+    cards,
+    toSort: money?.toSort ?? 0,
+    skills: paced,
+  });
+  return {
+    today,
+    then,
+    name,
+    body,
+    bodyOff: !vitalsConfigured(),
+    knowledge,
+    before,
+    settings,
+    cards,
+    money,
+    skills: paced,
+    suggestions,
+    levelUps,
+    confirmed,
+  };
 }
 
 export async function loadCheckin(userId: string, day: string | null) {

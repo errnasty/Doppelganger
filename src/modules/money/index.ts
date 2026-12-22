@@ -8,6 +8,7 @@ export { TransactionEditor } from "./components/transaction-editor";
 export { TransactionsScreen } from "./components/transactions-screen";
 export { forwardingAddress, ingestEmail } from "./lib/email/ingest";
 export { readInbound } from "./lib/email/message";
+export { money, percent, signed } from "./format";
 export { refreshRates } from "./lib/fx";
 export { syncAllBrokers } from "./lib/ibkr/sync";
 export {
@@ -24,6 +25,9 @@ export {
   listRules,
   listTransactions,
   listWaitingEmails,
+  loadDailyMoney,
   loadInvestments,
   loadOverview,
+  type DailyMoney,
+  type MoneyTodo,
 } from "./store";

@@ -103,3 +103,20 @@ test("a transaction can be added by hand and deleted", async () => {
   await page.waitForURL("**/money/transactions");
   await expect(page.getByRole("link", { name: /Hawker stall/ })).toHaveCount(0);
 });
+
+test("Home hides amounts until asked, and remembers the choice", async () => {
+  await page.goto("/home");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Daily result" })).toBeVisible();
+  await expect(main.getByText("Set a budget")).toBeVisible();
+  await expect(main.getByText(/\$\d/)).toHaveCount(0);
+  // Not in what a screen reader is told either.
+  await expect(main.getByRole("button", { name: /: amount hidden$/ })).toHaveCount(7);
+  const saved = page.waitForResponse((r) => r.request().method() === "POST");
+  await main.getByRole("button", { name: "Show amounts" }).click();
+  await expect(main.getByText(/^−\$\d/)).toBeVisible();
+  await saved;
+  await page.reload();
+  await expect(main.getByRole("button", { name: "Hide amounts" })).toBeVisible();
+  await expect(main.getByText(/^−\$\d/)).toBeVisible();
+});

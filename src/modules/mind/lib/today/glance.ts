@@ -2,6 +2,7 @@ import { and, eq, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { directoryTasks } from "@/modules/mind/db/schema";
 import { fetchCardStats } from "@/modules/mind/actions/review";
+import { reviewMinutes } from "@/modules/mind/lib/srs/pace";
 
 export type TodayGlance = {
   dueCards: number;
@@ -39,8 +40,7 @@ export async function fetchTodayGlance(userId: string): Promise<TodayGlance> {
   const dueCards = stats.due;
   return {
     dueCards,
-    // ~7s/card is a realistic reveal+grade pace; keeps the "about N min" honest.
-    reviewMinutes: Math.max(1, Math.round((dueCards * 7) / 60)),
+    reviewMinutes: reviewMinutes(dueCards),
     tasksDueToday,
   };
 }

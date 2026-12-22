@@ -20,6 +20,7 @@ import {
   type CategoryKind,
 } from "@/modules/money/db/schema";
 import { dailyBalances, type Anchor } from "@/modules/money/lib/balances";
+import { DAILY_DAYS, dailyGains, dailySpending } from "@/modules/money/lib/daily";
 import { convert, loadRates } from "@/modules/money/lib/fx";
 import { matchRule, tidyMerchant } from "@/modules/money/lib/rules";
 
@@ -713,6 +714,101 @@ async function firstBalanceDay(userId: string, ids: string[]): Promise<string | 
     .from(accountBalances)
     .where(and(eq(accountBalances.userId, userId), inArray(accountBalances.accountId, ids)));
   return row?.day ?? null;
+}
+
+// ------------------------------------------------------------ for Home
+
+/** Something in Money to put right, worded for Home. */
+export type MoneyTodo = { id: string; text: string; href: string };
+
+/** How many days ahead an expiring IBKR token is worth a mention. */
+const TOKEN_NOTICE_DAYS = 14;
+
+/** Today in money: what went out, what the investments did, and what's waiting. */
+export async function loadDailyMoney(userId: string, today: string) {
+  const since = [monthStart(today), addDays(today, 1 - DAILY_DAYS)].sort()[0];
+  // Enough report days for a full chart across weekends and public holidays.
+  const marksSince = addDays(today, -DAILY_DAYS * 3);
+  const [settings, list, cats, rates, moved, marks, deposits, toSort, broker] = await Promise.all([
+    getSettings(userId),
+    listAccounts(userId),
+    listCategories(userId),
+    loadRates(),
+    db
+      .select({
+        day: transactions.day,
+        currency: accounts.currency,
+        categoryId: transactions.categoryId,
+        into: sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} > 0), 0)::float8`,
+        out: sql<number>`coalesce(-sum(${transactions.amount}) filter (where ${transactions.amount} < 0), 0)::float8`,
+      })
+      .from(transactions)
+      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+      .where(and(eq(transactions.userId, userId), gte(transactions.day, since), lte(transactions.day, today)))
+      .groupBy(transactions.day, accounts.currency, transactions.categoryId),
+    db
+      .select({ accountId: accountBalances.accountId, day: accountBalances.day, value: accountBalances.balance })
+      .from(accountBalances)
+      .where(and(eq(accountBalances.userId, userId), gte(accountBalances.day, marksSince), lte(accountBalances.day, today))),
+    db
+      .select({ accountId: investmentFlows.accountId, day: investmentFlows.day, amount: investmentFlows.amount })
+      .from(investmentFlows)
+      .where(
+        and(
+          eq(investmentFlows.userId, userId),
+          eq(investmentFlows.kind, "deposit"),
+          gte(investmentFlows.day, marksSince),
+        ),
+      ),
+    countToReview(userId),
+    getBroker(userId),
+  ]);
+  const unknown = new Set<string>();
+  const inBase = (amount: number, currency: string) => {
+    const value = convert(amount, currency, settings.currency, rates);
+    if (value === null) unknown.add(currency);
+    return value ?? 0;
+  };
+  // Only a broker reports every day. A balance typed in by hand isn't a result.
+  const reported = new Map(list.filter((a) => a.fromBroker && !a.closed).map((a) => [a.id, a.currency]));
+  const ofBroker = <T extends { accountId: string }>(rows: T[]) => rows.filter((r) => reported.has(r.accountId));
+  const spending = dailySpending(
+    moved.map((r) => ({ ...r, into: inBase(r.into, r.currency), out: inBase(r.out, r.currency) })),
+    cats,
+    today,
+  );
+  const gains = dailyGains(
+    ofBroker(marks).map((m) => ({ ...m, value: inBase(m.value, reported.get(m.accountId)!) })),
+    ofBroker(deposits).map((d) => ({ ...d, amount: inBase(d.amount, reported.get(d.accountId)!) })),
+  );
+  return {
+    currency: settings.currency,
+    hasAccounts: list.some((a) => !a.closed && !a.fromBroker),
+    spending,
+    investments: { connected: broker !== null, days: gains },
+    toSort,
+    todos: moneyTodos(spending.tight, broker, today),
+    unknownCurrencies: [...unknown],
+  };
+}
+export type DailyMoney = Awaited<ReturnType<typeof loadDailyMoney>>;
+
+function moneyTodos(tight: { name: string; over: boolean }[], broker: Broker | null, today: string): MoneyTodo[] {
+  const todos: MoneyTodo[] = [];
+  const days = broker ? daysBetween(today, broker.expiresOn) : null;
+  if (days !== null && days <= TOKEN_NOTICE_DAYS) {
+    todos.push({
+      id: "token",
+      text: days < 0 ? "Your IBKR token has expired" : days === 0 ? "Your IBKR token expires today" : `Your IBKR token expires in ${days} ${days === 1 ? "day" : "days"}`,
+      href: "/money/investments",
+    });
+  } else if (broker?.lastError) {
+    todos.push({ id: "broker", text: "IBKR's last update didn't work", href: "/money/investments" });
+  }
+  for (const b of tight) {
+    todos.push({ id: `budget:${b.name}`, text: `${b.name} is ${b.over ? "over its budget" : "close to its budget"}`, href: "/money/budgets" });
+  }
+  return todos;
 }
 
 // ------------------------------------------------------------- setup state

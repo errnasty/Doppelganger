@@ -13,7 +13,7 @@ import * as store from "@/modules/home/store";
 import { detect } from "./detect";
 
 /** Goes on without one source, and says so in Settings > Problems. */
-const without = (userId: string, what: string) => (err: unknown) => {
+export const without = (userId: string, what: string) => (err: unknown) => {
   report(`Home: ${what}`, err, { userId });
   return null;
 };

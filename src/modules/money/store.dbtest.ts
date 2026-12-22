@@ -127,6 +127,15 @@ describe("IBKR", () => {
     expect(i.history).toHaveLength(3);
   });
 
+  it("gives Home the day's result, without the money put in", async () => {
+    const daily = await store.loadDailyMoney(ADA, TODAY);
+    // 1000, then 1350 of which 200 was a deposit.
+    expect(daily.investments.days).toEqual([{ day: addDays(TODAY, -1), change: 150, share: 0.15 }]);
+    expect(daily.spending.days).toHaveLength(7);
+    expect(daily.spending.days.at(-1)!.day).toBe(TODAY);
+    expect(daily).toMatchObject({ hasAccounts: true, toSort: await store.countToReview(ADA) });
+  });
+
   it("keeps the token sealed, and shows its owner what went wrong", async () => {
     await saveConnection(ADA, { token: "12345678901234", queryId: "42", expiresOn: TODAY });
     const [raw] = await db.select().from(brokerConnections);
@@ -138,6 +147,10 @@ describe("IBKR", () => {
     expect((await syncBroker(ADA)).ok).toBe(false);
     get.mockRestore();
     expect((await store.getBroker(ADA))?.lastError).toMatch(/expired/);
+    // Expiring today says more than the failure it leads to.
+    const { investments, todos } = await store.loadDailyMoney(ADA, TODAY);
+    expect(investments.connected).toBe(true);
+    expect(todos.filter((t) => t.href === "/money/investments").map((t) => t.text)).toEqual(["Your IBKR token expires today"]);
   });
 });
 
@@ -159,6 +172,10 @@ describe("two people", () => {
     expect((await store.listTransactions(BOB, { accountId: card.id })).transactions).toEqual([]);
     expect(await store.loadOverview(BOB, TODAY, 30)).toMatchObject({ accounts: [], netWorth: [], spending: [], review: 0 });
     expect(await store.loadInvestments(BOB, TODAY, 30)).toMatchObject({ holdings: [], trades: [], history: [], value: 0 });
+    const daily = await store.loadDailyMoney(BOB, TODAY);
+    expect(daily).toMatchObject({ hasAccounts: false, toSort: 0, todos: [], investments: { connected: false, days: [] } });
+    expect(daily.spending).toMatchObject({ allowance: null, left: null, tight: [] });
+    expect(daily.spending.days.every((d) => d.spent === 0)).toBe(true);
 
     // Writing: refused, or without effect.
     const input = { accountId: card.id, day: TODAY, amount: -1, merchant: "Bob", categoryId: null, note: null };

@@ -7,7 +7,7 @@ import { dayLabel } from "@/lib/days";
 import { duration } from "@/modules/home/format";
 import { rankOf, startsRank } from "@/modules/home/lib/levels";
 import type { loadWeek } from "@/modules/home/queries";
-import { change, STATS } from "./stat-rows";
+import { change, STATS } from "./stats";
 
 /** What the week added up to, from the snapshots and the hours. */
 export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>> }) {
