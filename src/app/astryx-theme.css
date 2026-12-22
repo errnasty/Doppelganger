@@ -1,0 +1,54 @@
+/* Astryx's neutral theme, recoloured from the app's own palette variables
+   (globals.css). One source of colour for both component systems, so they match
+   in light, dark and every palette from Settings. Unlayered, so it wins over
+   the theme file whatever order they load in. */
+[data-astryx-theme="neutral"] {
+  color-scheme: light;
+
+  --font-family-body: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-family-heading: var(--app-font-display);
+
+  --color-accent: hsl(var(--brand));
+  --color-accent-muted: hsl(var(--brand) / 0.1);
+  --color-on-accent: hsl(var(--brand-foreground));
+  --color-icon-accent: hsl(var(--brand));
+
+  --color-background-body: hsl(var(--background));
+  --color-background-surface: hsl(var(--background));
+  --color-background-card: hsl(var(--card));
+  --color-background-popover: hsl(var(--popover));
+  --color-background-muted: hsl(var(--muted));
+  --color-background-inverted: hsl(var(--foreground));
+  --color-neutral: hsl(var(--foreground) / 0.07);
+  --color-overlay-hover: hsl(var(--foreground) / 0.05);
+  --color-overlay-pressed: hsl(var(--foreground) / 0.1);
+  --color-skeleton: hsl(var(--muted));
+
+  --color-text-primary: hsl(var(--foreground));
+  --color-text-secondary: hsl(var(--muted-foreground));
+  --color-text-accent: hsl(var(--brand));
+  --color-icon-primary: hsl(var(--foreground));
+  --color-icon-secondary: hsl(var(--muted-foreground));
+
+  --color-border: hsl(var(--border));
+  --color-border-emphasized: hsl(var(--input));
+
+  /* The three stats, one colour each wherever they appear. */
+  --color-stat-strength: light-dark(#a8482f, #e08a70);
+  --color-stat-stamina: light-dark(#2f7355, #7cc3a2);
+  --color-stat-knowledge: light-dark(#3d5a9e, #93aee8);
+}
+
+.dark[data-astryx-theme="neutral"],
+.dark [data-astryx-theme="neutral"] {
+  color-scheme: dark;
+}
+
+/* Page content outside Astryx screens (Mind, Settings): undo the text defaults
+   Astryx's Theme puts on everything below it, so those pages keep their own. */
+.app-content {
+  color: hsl(var(--foreground));
+  font-family: var(--app-font-body, Georgia, "Times New Roman", serif);
+  font-size: 1rem;
+  line-height: 1.5;
+}

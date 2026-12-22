@@ -1,8 +1,11 @@
+import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
+import { showUnfinishedTabs } from "@/lib/flags";
 import { getUserSettings } from "@/lib/settings/store";
 import { getDisplayName } from "@/lib/profile/store";
 import { Sidebar } from "@/components/shell/sidebar";
-import { MobileNav } from "@/components/shell/mobile-nav";
+import { AstryxProvider } from "@/components/shell/astryx-provider";
+import { ScreenRow, TabBar, TopBar } from "@/components/shell/mobile-chrome";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { QuickCapture } from "@/modules/mind/components/shell/quick-capture";
 import { LazyShellExtras } from "@/components/shell/lazy-extras";
@@ -38,34 +41,49 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   if (nameResult.status === "fulfilled") displayName = nameResult.value;
 
+  const accountName = displayName ?? user.email ?? "Your account";
+  const showUnfinished = showUnfinishedTabs();
+
   return (
     <AppDialogProvider>
-      <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
-        {/* Re-applies prefs from the signed-in account's scoped keys (the root
-            layout's instance runs before the user is known). */}
-        <SettingsEffects userId={user.id} />
-        <Sidebar userEmail={user.email ?? ""} displayName={displayName} />
-        {/* On mobile, clear the fixed top app bar and bottom tab bar (+ safe
-            areas). Desktop has neither, so the padding collapses at md+. */}
-        <main className="min-w-0 flex-1 overflow-hidden pt-[calc(3rem+env(safe-area-inset-top))] pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pt-0 lg:pb-0">
-          <PageTransition>{children}</PageTransition>
-        </main>
-        <MobileNav />
-        <RouteProgress />
-        <GenerationStatus />
-        <BackgroundSort />
-        <CommandPalette />
-        <QuickCapture />
-        <LazyShellExtras
-          needsOnboarding={!onboardingDone}
-          hasUnseenChangelog={unseenChangelog(lastSeenChangelog).length > 0}
-          lastSeenChangelog={lastSeenChangelog}
-          onboardingDone={onboardingDone}
-          displayName={displayName}
-          interests={interests}
-        />
-        <GlobalShortcuts />
-      </div>
+      <AstryxProvider>
+        <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
+          <Suspense>
+            <Sidebar accountName={accountName} showUnfinished={showUnfinished} />
+          </Suspense>
+          {/* Phones stack the top bar, the page and the tab bar; wide screens
+              show only the page beside the sidebar. */}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <TopBar accountName={accountName} />
+            <Suspense>
+              <ScreenRow />
+            </Suspense>
+            <main className="app-content min-h-0 min-w-0 flex-1 overflow-hidden">
+              <PageTransition>{children}</PageTransition>
+            </main>
+            <Suspense>
+              <TabBar showUnfinished={showUnfinished} />
+            </Suspense>
+          </div>
+        </div>
+      </AstryxProvider>
+      {/* Re-applies prefs from the signed-in account's scoped keys (the root
+          layout's instance runs before the user is known). */}
+      <SettingsEffects userId={user.id} />
+      <RouteProgress />
+      <GenerationStatus />
+      <BackgroundSort />
+      <CommandPalette />
+      <QuickCapture />
+      <LazyShellExtras
+        needsOnboarding={!onboardingDone}
+        hasUnseenChangelog={unseenChangelog(lastSeenChangelog).length > 0}
+        lastSeenChangelog={lastSeenChangelog}
+        onboardingDone={onboardingDone}
+        displayName={displayName}
+        interests={interests}
+      />
+      <GlobalShortcuts />
     </AppDialogProvider>
   );
 }

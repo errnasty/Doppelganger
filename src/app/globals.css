@@ -1,4 +1,12 @@
-@tailwind base;
+/* Two component systems share the page: Astryx (the shell, Home, Body, Money)
+   and Tailwind + shadcn (Mind). Astryx ships its styles in cascade layers, and
+   unlayered CSS always beats layered CSS, so Tailwind's reset would strip the
+   padding and borders off every Astryx button. Putting the reset in a layer of
+   its own, below Astryx's, fixes that. Utilities stay unlayered and win over
+   both. The order itself is declared in layers.css, which loads first. */
+@layer tw-base {
+  @tailwind base;
+}
 @tailwind components;
 @tailwind utilities;
 
@@ -396,6 +404,19 @@
   }
   button, input, select, textarea {
     font-family: inherit;
+  }
+  /* Astryx's theme gives bare prose tags its own size, font and colour from the
+     root down. Mind's text inherits instead, as it always has. */
+  :where(h1, h2, h3, h4, h5, h6, p) {
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    color: inherit;
+  }
+  :where(small, code, pre) {
+    line-height: inherit;
+    color: inherit;
   }
   kbd {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

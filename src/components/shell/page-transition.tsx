@@ -2,22 +2,16 @@
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
+import { sectionFor, tabFor, TABS } from "@/components/shell/nav";
 
-// Order of the mobile bottom-tab bar (see TABS in mobile-nav.tsx). When both
-// ends of a navigation are bottom tabs, the new page slides in from the side
-// the user is heading toward; every other navigation keeps the fade/rise.
-const TAB_ORDER: Record<string, number> = {
-  "/today": 0,
-  "/feeds": 1,
-  "/directory": 2,
-  "/ask": 3,
-};
-
+// When both ends of a navigation are screens on the phone's navigation (a tab,
+// or one of a tab's sections), the new page slides in from the side the user is
+// heading toward; every other navigation keeps the fade/rise.
 function tabIndex(pathname: string): number | undefined {
-  const hit = Object.keys(TAB_ORDER).find(
-    (p) => pathname === p || pathname.startsWith(`${p}/`),
-  );
-  return hit === undefined ? undefined : TAB_ORDER[hit];
+  const tab = tabFor(pathname);
+  if (!tab) return undefined;
+  const section = sectionFor(tab, pathname);
+  return TABS.indexOf(tab) * 10 + (section ? tab.sections!.indexOf(section) : 0);
 }
 
 /**
@@ -27,7 +21,7 @@ function tabIndex(pathname: string): number | undefined {
  * only: search-param navigations (study tabs, directory folders/filters)
  * re-render in place with no remount and no replay.
  *
- * On mobile (<lg), switching between bottom-bar tabs uses a directional
+ * On mobile (<lg), switching between tabs or sections uses a directional
  * horizontal slide instead; desktop always keeps the fade/rise.
  *
  * Motion prefs: `motion-safe:` skips the animation for OS-level

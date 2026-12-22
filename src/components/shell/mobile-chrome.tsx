@@ -1,0 +1,170 @@
+"use client";
+
+import { useState } from "react";
+import Link, { useLinkStatus } from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { FolderTree, Search } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { AccountMenu } from "@/components/shell/account-menu";
+import {
+  activeScreen,
+  sectionFor,
+  tabFor,
+  visibleTabs,
+  type Screen,
+} from "@/components/shell/nav";
+import { LinkPendingReporter } from "@/components/shell/route-progress";
+import { SectionControl } from "@/components/shell/section-control";
+import { Spinner } from "@/components/ui/spinner";
+import { cn } from "@/lib/utils";
+import { FolderDrawer } from "@/modules/mind/components/shell/folder-drawer";
+
+const TITLES: Record<string, string> = { "/settings": "Settings", "/search": "Search" };
+
+/** Phone top bar: the tab's sections (or its name), search and the account menu. */
+export function TopBar({ accountName }: { accountName: string }) {
+  const pathname = usePathname();
+  const tab = tabFor(pathname);
+  const section = tab && sectionFor(tab, pathname);
+
+  return (
+    <header
+      className="flex shrink-0 items-center gap-1 border-b border-border bg-background pl-3 pr-1.5 lg:hidden"
+      style={{
+        height: "calc(3rem + env(safe-area-inset-top))",
+        paddingTop: "env(safe-area-inset-top)",
+      }}
+    >
+      <div className="min-w-0 flex-1">
+        {tab && section ? (
+          <SectionControl tab={tab} active={section.id} />
+        ) : (
+          <span className="text-base font-semibold">
+            {TITLES[pathname] ?? tab?.label ?? "Doppelgänger"}
+          </span>
+        )}
+      </div>
+      <IconButton
+        label="Search"
+        variant="ghost"
+        icon={<Search className="h-[18px] w-[18px]" />}
+        onClick={() => window.dispatchEvent(new CustomEvent("open-command-palette"))}
+      />
+      <AccountMenu name={accountName} />
+    </header>
+  );
+}
+
+/** The screens inside a section (Read's Feeds, Trending, Directory…), phones only. */
+export function ScreenRow() {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const tab = tabFor(pathname);
+  const section = tab && sectionFor(tab, pathname);
+  if (!section?.screens) return null;
+  // An open article, document or note gets the whole screen.
+  if (isReading(params)) return null;
+  const current = activeScreen(section, pathname, params.get("sort"));
+
+  return (
+    <>
+      <nav
+        aria-label={`${section.label} screens`}
+        className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-2 py-1 [scrollbar-width:none] lg:hidden"
+      >
+        <IconButton
+          label="Browse folders and tags"
+          variant="ghost"
+          size="sm"
+          icon={<FolderTree className="h-4 w-4" />}
+          onClick={() => setDrawerOpen(true)}
+        />
+        {section.screens.map((s) => (
+          <ScreenLink key={s.href} screen={s} active={s === current} />
+        ))}
+      </nav>
+      <FolderDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+    </>
+  );
+}
+
+function ScreenLink({ screen, active }: { screen: Screen; active: boolean }) {
+  return (
+    <Link
+      href={screen.href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "shrink-0 rounded-full px-3 py-1.5 text-[13px] transition-colors",
+        active ? "bg-accent font-semibold text-foreground" : "text-muted-foreground",
+      )}
+    >
+      {screen.label}
+      <LinkPendingReporter />
+    </Link>
+  );
+}
+
+function isReading(params: { has(name: string): boolean }) {
+  return params.has("article") || params.has("item") || params.has("doc");
+}
+
+/** Phone bottom bar: the tabs, with the active tab's action button above it. */
+export function TabBar({ showUnfinished }: { showUnfinished: boolean }) {
+  const active = tabFor(usePathname());
+  return (
+    <nav
+      aria-label="Tabs"
+      className="relative flex shrink-0 items-stretch border-t border-border bg-background lg:hidden"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+    >
+      <ActionButton action={active?.action} />
+      {visibleTabs(showUnfinished).map((tab) => (
+        <Link
+          key={tab.id}
+          href={tab.href}
+          // Always on screen, so every tab is warm before the first tap.
+          prefetch={true}
+          aria-current={tab.id === active?.id ? "page" : undefined}
+          className={cn(
+            "flex min-h-[3.25rem] flex-1 flex-col items-center justify-center gap-0.5 py-1.5 transition-colors",
+            tab.id === active?.id ? "text-brand" : "text-muted-foreground",
+          )}
+        >
+          <TabIcon icon={tab.icon} />
+          <span className={cn("text-[11px]", tab.id === active?.id && "font-semibold")}>
+            {tab.label}
+          </span>
+          <LinkPendingReporter />
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function TabIcon({ icon: Icon }: { icon: Screen["icon"] }) {
+  const { pending } = useLinkStatus();
+  return pending ? <Spinner className="h-5 w-5" /> : <Icon className="h-5 w-5" />;
+}
+
+/** The tab's one main action. Hidden while reading and on its own destination. */
+function ActionButton({ action }: { action: Screen | undefined }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  if (!action || pathname === action.href || isReading(params)) return null;
+  const Icon = action.icon;
+  return (
+    <div className="absolute bottom-full right-4 mb-4 rounded-full shadow-lg">
+      <Button
+        label={action.label}
+        isIconOnly
+        size="lg"
+        variant="primary"
+        icon={<Icon className="h-5 w-5" />}
+        onClick={() => router.push(action.href)}
+      />
+    </div>
+  );
+}

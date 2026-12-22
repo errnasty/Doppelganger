@@ -12,6 +12,7 @@ import {
   Gift,
   GraduationCap,
   Hash,
+  House,
   Loader2,
   Newspaper,
   NotebookPen,
@@ -51,6 +52,7 @@ const ACTIONS: ActionCommand[] = [
 ];
 
 const NAV: NavCommand[] = [
+  { label: "Home", href: "/home", icon: <House className="h-4 w-4" />, keywords: "character stats strength stamina knowledge" },
   { label: "Today's Brief", href: "/today", icon: <Sparkles className="h-4 w-4" />, keywords: "daily brief ai" },
   { label: "Feeds", href: "/feeds", icon: <Rss className="h-4 w-4" />, keywords: "articles rss reader" },
   { label: "Directory", href: "/directory", icon: <FolderTree className="h-4 w-4" />, keywords: "notes docs folders" },

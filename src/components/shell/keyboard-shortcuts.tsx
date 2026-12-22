@@ -25,6 +25,7 @@ export const SHORTCUT_GROUPS: Group[] = [
   {
     title: "Go to",
     items: [
+      { keys: ["g", "h"], label: "Home", chord: "h", href: "/home" },
       { keys: ["g", "t"], label: "Today", chord: "t", href: "/today" },
       { keys: ["g", "a"], label: "Ask", chord: "a", href: "/ask" },
       { keys: ["g", "f"], label: "Feeds", chord: "f", href: "/feeds" },

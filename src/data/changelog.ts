@@ -27,6 +27,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-a",
+    date: "December 22, 2026",
+    tag: "feature",
+    title: "New navigation and a Home tab",
+    summary:
+      "The app is now organised into tabs. Everything you already use lives under Mind, and Home shows your week at a glance.",
+    items: [
+      "On a phone, tabs run along the bottom, with Today, Read, Ask and Study at the top of Mind",
+      "Search and your account menu are at the top of every screen on a phone, and in the sidebar on a computer",
+      "Home shows your reading time and cards reviewed over the last 7 days; Strength, Stamina and Knowledge read \"Calibrating\" until there is enough data",
+      "Reading time counts only while an article or note is on screen and you are actively reading it",
+    ],
+  },
+  {
     id: "2026-12-22",
     date: "December 22, 2026",
     tag: "improvement",

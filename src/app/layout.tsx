@@ -4,7 +4,11 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { SettingsEffects } from "@/components/settings-effects";
 import { SwRegister } from "@/components/shell/sw-register";
 import { Toaster } from "sonner";
+import "./layers.css";
+import "@astryxdesign/core/astryx.css";
+import "@astryxdesign/theme-neutral/theme.css";
 import "./globals.css";
+import "./astryx-theme.css";
 
 // Optional body fonts (default stays Georgia/system). next/font self-hosts them
 // and exposes CSS variables the Settings font picker switches between.
