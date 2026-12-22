@@ -13,6 +13,25 @@ Railway pgvector Postgres
 Nothing below writes to the Supabase database or the old Vitals database. Both stay
 as they are for two weeks as the way back.
 
+## Shorter route: reuse the Vitals Postgres
+
+Checked on 2026-12-22: the Vitals Postgres is version 18, already has `vector` 0.8
+installed and offers `pg_trgm`, uses 71 MB of a 5 GB volume, and has no public address.
+It can be the shared database itself, which replaces sections 1–3:
+
+1. Back up the Vitals Postgres volume in Railway.
+2. Copy 2nd-Brain's data in with the one-off job in `scripts/db/copy-job.sh` (setup in
+   its header). It only adds the `app` schema; the Vitals tables are not touched. Pause
+   the GitHub Actions crons while it runs, or the row counts can differ.
+3. Move Vitals' own tables from `public` to `vitals` in place, together with deploying
+   the new Vitals code: `vitals db adopt-schema`, then `alembic upgrade head`. This one
+   does change the live Vitals database; the way back is the backup from step 1.
+4. Continue at section 4. The web app must join the Vitals Railway project, because the
+   database is reachable only from there.
+
+The live Supabase tables were compared with `0001_app_baseline.sql` the same day: no
+column would be lost. The target only adds `rate_limits` and two `profiles` columns.
+
 ## What you need
 
 - `psql`, `pg_dump` and `pg_restore` at least as new as the **newest** server involved
