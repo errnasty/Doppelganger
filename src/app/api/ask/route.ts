@@ -8,19 +8,19 @@ import {
   fetchItemContents,
   folderScopedItemIds,
   type RagSource,
-} from "@/lib/ai/rag";
-import { backfillEmbeddings } from "@/lib/embeddings/backfill";
+} from "@/modules/mind/lib/ai/rag";
+import { backfillEmbeddings } from "@/modules/mind/lib/embeddings/backfill";
 import { getChatModel, DEFAULT_CHAT_MODEL, isThinkingCapable } from "@/lib/ai/models";
 import { openrouterClient, openrouterReasoningClient, openrouterKey } from "@/lib/ai/provider";
-import { rewriteQuery } from "@/lib/ai/retrieval/rewrite";
-import { rerankSources, unionByItem } from "@/lib/ai/retrieval/rerank";
-import { expandByGraph, describePath } from "@/lib/ai/retrieval/graph";
-import { memoryBlock } from "@/lib/ai/memory";
-import { streamWebAnswer } from "@/lib/ai/web-answer";
+import { rewriteQuery } from "@/modules/mind/lib/ai/retrieval/rewrite";
+import { rerankSources, unionByItem } from "@/modules/mind/lib/ai/retrieval/rerank";
+import { expandByGraph, describePath } from "@/modules/mind/lib/ai/retrieval/graph";
+import { memoryBlock } from "@/modules/mind/lib/ai/memory";
+import { streamWebAnswer } from "@/modules/mind/lib/ai/web-answer";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { checkAiBudget, recordAiUsage, budgetExceededMessage } from "@/lib/ai/budget";
 import { validateAskBody, withTimeout, TimeoutError } from "./validate";
-import { RAGSOURCES_SENTINEL, STATUS_SENTINEL, THINKING_SENTINEL, FRAME_END } from "@/lib/ai/stream-markers";
+import { RAGSOURCES_SENTINEL, STATUS_SENTINEL, THINKING_SENTINEL, FRAME_END } from "@/modules/mind/lib/ai/stream-markers";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

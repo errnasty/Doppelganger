@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { articles, feeds, itemTags, storyClusters, tags } from "@/lib/db/schema";
+import { articles, feeds, itemTags, storyClusters, tags } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { FeedsShell } from "@/components/feeds/feeds-shell";
-import { parseFeedSort, type FeedSort } from "@/lib/feeds/sort";
+import { FeedsShell } from "@/modules/mind/components/feeds/feeds-shell";
+import { parseFeedSort, type FeedSort } from "@/modules/mind/lib/feeds/sort";
 
 type Search = Promise<{
   feed?: string;
@@ -100,7 +100,7 @@ export default async function FeedsPage({ searchParams }: { searchParams: Search
           // placement. All null when the trending cron hasn't run — the row
           // then shows no chip at all rather than a misleading "1 source", and
           // groups on its title instead of its cluster. See
-          // `src/lib/feeds/trend-reason.ts`.
+          // `src/modules/mind/lib/feeds/trend-reason.ts`.
           clusterId: articles.clusterId,
           sourceCount: storyClusters.sourceCount,
           firstSeen: storyClusters.firstSeen,
@@ -132,7 +132,7 @@ export default async function FeedsPage({ searchParams }: { searchParams: Search
     rows = articleRows;
 
     // Collapsing duplicate coverage happens on the CLIENT now
-    // (`src/lib/feeds/stories.ts`), for two reasons. It groups on the story
+    // (`src/modules/mind/lib/feeds/stories.ts`), for two reasons. It groups on the story
     // cluster the trending pass computed rather than on an exact title match,
     // and it keeps the extra tellings attached to the row instead of dropping
     // them — which is what lets the row say "3 more outlets" and expand. Doing

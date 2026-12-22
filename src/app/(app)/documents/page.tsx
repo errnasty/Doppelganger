@@ -1,8 +1,8 @@
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { documents, folders } from "@/lib/db/schema";
+import { documents, folders } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { DocumentsPanel } from "@/components/documents/documents-panel";
+import { DocumentsPanel } from "@/modules/mind/components/documents/documents-panel";
 
 type Search = Promise<{ doc?: string }>;
 

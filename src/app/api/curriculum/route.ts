@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { buildCurriculumNote } from "@/lib/ai/research-notes";
+import { buildCurriculumNote } from "@/modules/mind/lib/ai/research-notes";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -10,7 +10,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /**
  * Topic deep-dive / curriculum generator — thin wrapper over
- * buildCurriculumNote (see src/lib/ai/research-notes.ts). The app itself now
+ * buildCurriculumNote (see src/modules/mind/lib/ai/research-notes.ts). The app itself now
  * goes through the /api/jobs background pattern so long responses can't
  * surface as false errors; this inline route stays for direct/API use.
  */

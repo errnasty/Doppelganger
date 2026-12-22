@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkCronAuth } from "@/lib/cron-auth";
-import { syncAllFeeds } from "@/lib/rss/sync";
+import { syncAllFeeds } from "@/modules/mind/lib/rss/sync";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;

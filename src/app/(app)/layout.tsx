@@ -4,14 +4,14 @@ import { getDisplayName } from "@/lib/profile/store";
 import { Sidebar } from "@/components/shell/sidebar";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import { CommandPalette } from "@/components/shell/command-palette";
-import { QuickCapture } from "@/components/shell/quick-capture";
+import { QuickCapture } from "@/modules/mind/components/shell/quick-capture";
 import { LazyShellExtras } from "@/components/shell/lazy-extras";
 import { unseenChangelog } from "@/data/changelog";
 import { GlobalShortcuts } from "@/components/shell/keyboard-shortcuts";
 import { PageTransition } from "@/components/shell/page-transition";
 import { RouteProgress } from "@/components/shell/route-progress";
-import { GenerationStatus } from "@/components/shell/generation-status";
-import { BackgroundSort } from "@/components/shell/background-sort";
+import { GenerationStatus } from "@/modules/mind/components/shell/generation-status";
+import { BackgroundSort } from "@/modules/mind/components/shell/background-sort";
 import { SettingsEffects } from "@/components/settings-effects";
 import { AppDialogProvider } from "@/components/ui/app-dialogs";
 

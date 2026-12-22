@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { articles } from "@/lib/db/schema";
+import { articles } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
-import { weeklySynthesis } from "@/lib/ai/weekly-synthesis";
+import { weeklySynthesis } from "@/modules/mind/lib/ai/weekly-synthesis";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

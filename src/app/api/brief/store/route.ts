@@ -2,19 +2,19 @@ import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { userSettings } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
-import { saveUserBrief } from "@/lib/brief-cache";
+import { saveUserBrief } from "@/modules/mind/lib/brief-cache";
 import { getUserSettings } from "@/lib/settings/store";
 import {
   DEFAULT_BRIEF_LEVEL,
   briefSettingsKey,
   isBriefLevel,
   type BriefLevel,
-} from "@/lib/today/brief-plan";
-import { briefSettingsHash } from "@/lib/today/brief-queue";
-import { normalizeCustomDesks, type CustomDesk } from "@/lib/today/topics";
-import { normalizeBriefInstructions } from "@/lib/today/brief-prompts";
-import { normalizeFollowedStories, touchFollows } from "@/lib/today/story-follow";
-import type { BriefSourceRef, BriefUsage } from "@/lib/db/schema";
+} from "@/modules/mind/lib/today/brief-plan";
+import { briefSettingsHash } from "@/modules/mind/lib/today/brief-queue";
+import { normalizeCustomDesks, type CustomDesk } from "@/modules/mind/lib/today/topics";
+import { normalizeBriefInstructions } from "@/modules/mind/lib/today/brief-prompts";
+import { normalizeFollowedStories, touchFollows } from "@/modules/mind/lib/today/story-follow";
+import type { BriefSourceRef, BriefUsage } from "@/modules/mind/db/schema";
 
 export const runtime = "nodejs";
 

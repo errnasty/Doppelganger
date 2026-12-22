@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { articles } from "@/lib/db/schema";
+import { articles } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { findRelated } from "@/lib/embeddings/backfill";
+import { findRelated } from "@/modules/mind/lib/embeddings/backfill";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;

@@ -7,7 +7,7 @@ import {
   documents,
   itemTags,
   tags,
-} from "@/lib/db/schema";
+} from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
 
 export const runtime = "nodejs";

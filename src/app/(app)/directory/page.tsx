@@ -1,8 +1,8 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { directoryFolders, type DirectoryFolder } from "@/lib/db/schema";
+import { directoryFolders, type DirectoryFolder } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { DirectoryShell } from "@/components/directory/directory-shell";
+import { DirectoryShell } from "@/modules/mind/components/directory/directory-shell";
 import { getUserSettings } from "@/lib/settings/store";
 import type { UserSettingsData } from "@/lib/db/schema";
 import {
@@ -10,8 +10,8 @@ import {
   fetchDirectoryPage,
   type DirectoryPage,
   type DirectorySort,
-} from "@/lib/directory/query";
-import { getFolderCounts } from "@/lib/directory/folder-counts";
+} from "@/modules/mind/lib/directory/query";
+import { getFolderCounts } from "@/modules/mind/lib/directory/folder-counts";
 
 type Search = Promise<{
   folder?: string;

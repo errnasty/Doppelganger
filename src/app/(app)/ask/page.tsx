@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/auth";
-import { AskShell } from "@/components/ask/ask-shell";
-import { listThreads, loadThread, type ThreadMessage } from "@/app/(app)/ask/thread-actions";
+import { AskShell } from "@/modules/mind/components/ask/ask-shell";
+import { listThreads, loadThread, type ThreadMessage } from "@/modules/mind/actions/ask-threads";
 
 export const dynamic = "force-dynamic";
 

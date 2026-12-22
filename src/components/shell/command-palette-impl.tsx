@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { globalSearchAction, type GlobalSearchHit } from "@/app/(app)/search-actions";
+import { globalSearchAction, type GlobalSearchHit } from "@/modules/mind/actions/search";
 
 type NavCommand = { label: string; href: string; icon: React.ReactNode; keywords?: string };
 type ActionCommand = { label: string; icon: React.ReactNode; keywords?: string; run: () => void };

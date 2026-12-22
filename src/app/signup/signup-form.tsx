@@ -40,7 +40,7 @@ function SignupFormInner({ requiresInvite }: { requiresInvite: boolean }) {
       // and are needed only once the form is actually posted.
       const [{ createSupabaseBrowserClient }, { clearOfflineMirror }] = await Promise.all([
         import("@/lib/supabase/client"),
-        import("@/lib/offline/db"),
+        import("@/modules/mind/lib/offline/db"),
       ]);
       const supabase = createSupabaseBrowserClient();
 

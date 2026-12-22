@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { directoryFlashcards, directoryItems } from "@/lib/db/schema";
+import { directoryFlashcards, directoryItems } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
-import { toCsv } from "@/lib/export/csv";
+import { toCsv } from "@/modules/mind/lib/export/csv";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

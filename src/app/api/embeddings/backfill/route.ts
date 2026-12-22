@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { backfillEmbeddings } from "@/lib/embeddings/backfill";
+import { backfillEmbeddings } from "@/modules/mind/lib/embeddings/backfill";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";

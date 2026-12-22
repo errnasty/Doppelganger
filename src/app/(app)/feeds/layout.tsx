@@ -1,10 +1,10 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { feeds, folders, type Folder } from "@/lib/db/schema";
+import { feeds, folders, type Folder } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { getUnreadCountsCached } from "@/lib/rss/sync";
-import { FeedsNav, type NavFeed } from "@/components/feeds/feeds-nav";
-import { UnreadTitle } from "@/components/feeds/unread-title";
+import { getUnreadCountsCached } from "@/modules/mind/lib/rss/sync";
+import { FeedsNav, type NavFeed } from "@/modules/mind/components/feeds/feeds-nav";
+import { UnreadTitle } from "@/modules/mind/components/feeds/unread-title";
 import { ResizableShell } from "@/components/shell/resizable-shell";
 
 export default async function FeedsLayout({ children }: { children: React.ReactNode }) {

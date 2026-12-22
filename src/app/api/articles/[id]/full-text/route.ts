@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { articles } from "@/lib/db/schema";
+import { articles } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
-import { extractReadable } from "@/lib/readability/extract";
+import { extractReadable } from "@/modules/mind/lib/readability/extract";
 import { cleanHtml } from "@/lib/sanitize";
 
 export const runtime = "nodejs";

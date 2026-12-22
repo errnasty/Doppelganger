@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { aiAvailable } from "@/lib/ai/provider";
 import { userFastModel } from "@/lib/ai/user-model";
-import { fetchItemContents } from "@/lib/ai/rag";
+import { fetchItemContents } from "@/modules/mind/lib/ai/rag";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { checkAiBudget } from "@/lib/ai/budget";
 

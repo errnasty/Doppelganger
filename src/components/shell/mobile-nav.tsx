@@ -26,8 +26,8 @@ import { cn } from "@/lib/utils";
 import { Spinner } from "@/components/ui/spinner";
 import { LinkPendingReporter } from "@/components/shell/route-progress";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
-import { useSidebarData } from "@/lib/offline/use-sidebar-data";
-import type { CachedFolder } from "@/lib/offline/db";
+import { useSidebarData } from "@/modules/mind/lib/offline/use-sidebar-data";
+import type { CachedFolder } from "@/modules/mind/lib/offline/db";
 
 // Primary top-level destinations (bottom bar, ≤5 incl. the More button).
 const TABS = [

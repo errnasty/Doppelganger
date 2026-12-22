@@ -1,11 +1,11 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { directoryFolders, itemTags, tags, type DirectoryFolder } from "@/lib/db/schema";
+import { directoryFolders, itemTags, tags, type DirectoryFolder } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { DirectoryNav, type DirectoryTag } from "@/components/directory/directory-nav";
-import { DirectoryDndShell } from "@/components/directory/directory-dnd-shell";
+import { DirectoryNav, type DirectoryTag } from "@/modules/mind/components/directory/directory-nav";
+import { DirectoryDndShell } from "@/modules/mind/components/directory/directory-dnd-shell";
 import { ResizableShell } from "@/components/shell/resizable-shell";
-import { getFolderCounts } from "@/lib/directory/folder-counts";
+import { getFolderCounts } from "@/modules/mind/lib/directory/folder-counts";
 
 export default async function DirectoryLayout({ children }: { children: React.ReactNode }) {
   const { user } = await requireUser();

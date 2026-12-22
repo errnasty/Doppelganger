@@ -33,7 +33,7 @@ export function DangerZone() {
       try {
         const [{ createSupabaseBrowserClient }, { clearOfflineMirror }] = await Promise.all([
           import("@/lib/supabase/client"),
-          import("@/lib/offline/db"),
+          import("@/modules/mind/lib/offline/db"),
         ]);
         await clearOfflineMirror();
         const { clearActiveUser } = await import("@/lib/settings");

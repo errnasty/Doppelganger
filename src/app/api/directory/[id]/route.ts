@@ -7,10 +7,10 @@ import {
   documents,
   itemTags,
   tags,
-} from "@/lib/db/schema";
+} from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
-import { getOutgoingLinks, getBacklinks } from "@/lib/directory/wikilinks";
-import { getDirectoryItemStudyText } from "@/lib/directory/item-text";
+import { getOutgoingLinks, getBacklinks } from "@/modules/mind/lib/directory/wikilinks";
+import { getDirectoryItemStudyText } from "@/modules/mind/lib/directory/item-text";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

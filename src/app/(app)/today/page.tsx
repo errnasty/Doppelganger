@@ -1,19 +1,19 @@
-import { DailyBrief, type InitialBrief } from "@/components/today/daily-brief";
-import { TodayGlance } from "@/components/today/today-glance";
+import { DailyBrief, type InitialBrief } from "@/modules/mind/components/today/daily-brief";
+import { TodayGlance } from "@/modules/mind/components/today/today-glance";
 import { requireUser } from "@/lib/auth";
 import { getDisplayName } from "@/lib/profile/store";
 import { getUserSettings } from "@/lib/settings/store";
-import { fetchTodayGlance, type TodayGlance as GlanceData } from "@/lib/today/glance";
-import { loadUserBrief } from "@/lib/brief-cache";
+import { fetchTodayGlance, type TodayGlance as GlanceData } from "@/modules/mind/lib/today/glance";
+import { loadUserBrief } from "@/modules/mind/lib/brief-cache";
 import {
   DEFAULT_BRIEF_LEVEL,
   briefSettingsKey,
   isBriefLevel,
   type BriefLevel,
-} from "@/lib/today/brief-plan";
-import { briefSettingsHash, isSectionedBriefHash } from "@/lib/today/brief-queue";
-import { normalizeCustomDesks } from "@/lib/today/topics";
-import { normalizeBriefInstructions } from "@/lib/today/brief-prompts";
+} from "@/modules/mind/lib/today/brief-plan";
+import { briefSettingsHash, isSectionedBriefHash } from "@/modules/mind/lib/today/brief-queue";
+import { normalizeCustomDesks } from "@/modules/mind/lib/today/topics";
+import { normalizeBriefInstructions } from "@/modules/mind/lib/today/brief-prompts";
 
 /** Best-effort first name: chosen display name, profile/metadata name, else
  *  the email local part. */

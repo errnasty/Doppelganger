@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { articles } from "@/lib/db/schema";
+import { articles } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
-import { simplifyChunk, simplifyTitle, SIMPLIFY_CHUNK_CHARS } from "@/lib/ai/simplify";
-import { chunkHtml } from "@/lib/html/chunk-html";
+import { simplifyChunk, simplifyTitle, SIMPLIFY_CHUNK_CHARS } from "@/modules/mind/lib/ai/simplify";
+import { chunkHtml } from "@/modules/mind/lib/html/chunk-html";
 import { cleanHtml } from "@/lib/sanitize";
 
 export const runtime = "nodejs";

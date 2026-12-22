@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { activeJobId, createAiJob } from "@/lib/ai-jobs/run";
-import type { AiJobKind } from "@/lib/db/schema";
-import type { OrganizeScope } from "@/lib/directory/organize";
+import { activeJobId, createAiJob } from "@/modules/mind/lib/ai-jobs/run";
+import type { AiJobKind } from "@/modules/mind/db/schema";
+import type { OrganizeScope } from "@/modules/mind/lib/directory/organize";
 
 export const runtime = "nodejs";
 

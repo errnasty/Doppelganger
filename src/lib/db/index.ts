@@ -1,10 +1,7 @@
 import { drizzle as pgDrizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import * as schema from "./schema";
 
-type Schema = typeof schema;
-
-function build(): PostgresJsDatabase<Schema> {
+function build(): PostgresJsDatabase {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set");
@@ -30,7 +27,7 @@ function build(): PostgresJsDatabase<Schema> {
     idle_timeout: 20,
     connection: { search_path: process.env.DATABASE_SEARCH_PATH || "app,public" },
   });
-  return pgDrizzle(client, { schema });
+  return pgDrizzle(client);
 }
 
 // Built on FIRST USE, not on import. `next build`'s "Collecting page data" step
@@ -39,9 +36,9 @@ function build(): PostgresJsDatabase<Schema> {
 // a hard build failure attributed to whichever route happened to be collected
 // first. Nothing here connects until a query actually runs, so a build no
 // longer depends on production database credentials.
-let instance: PostgresJsDatabase<Schema> | null = null;
+let instance: PostgresJsDatabase | null = null;
 
-function getDb(): PostgresJsDatabase<Schema> {
+function getDb(): PostgresJsDatabase {
   return (instance ??= build());
 }
 
@@ -50,7 +47,7 @@ function getDb(): PostgresJsDatabase<Schema> {
  * unchanged while construction stays deferred. Methods are bound to the real
  * instance because Drizzle's builders rely on internal `this` state.
  */
-export const db = new Proxy({} as PostgresJsDatabase<Schema>, {
+export const db = new Proxy({} as PostgresJsDatabase, {
   get(_target, prop) {
     const real = getDb() as unknown as Record<PropertyKey, unknown>;
     const value = real[prop];
@@ -64,5 +61,3 @@ export const db = new Proxy({} as PostgresJsDatabase<Schema>, {
     return true;
   },
 });
-
-export { schema };

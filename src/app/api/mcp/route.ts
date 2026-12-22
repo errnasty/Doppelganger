@@ -2,8 +2,9 @@ import { and, eq, ilike, or, sql } from "drizzle-orm";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { directoryItems, profiles } from "@/lib/db/schema";
-import { buildDirectoryMap, retrieveFromDirectory, type RagSource } from "@/lib/ai/rag";
+import { profiles } from "@/lib/db/schema";
+import { directoryItems } from "@/modules/mind/db/schema";
+import { buildDirectoryMap, retrieveFromDirectory, type RagSource } from "@/modules/mind/lib/ai/rag";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { articles } from "@/lib/db/schema";
+import { articles } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
-import { chunkHtml } from "@/lib/html/chunk-html";
-import { translateHtml, translateText } from "@/lib/i18n/machine-translate";
+import { chunkHtml } from "@/modules/mind/lib/html/chunk-html";
+import { translateHtml, translateText } from "@/modules/mind/lib/i18n/machine-translate";
 import { cleanHtml } from "@/lib/sanitize";
-import { detectLanguage, LANGUAGE_NAMES } from "@/lib/i18n/detect-language";
+import { detectLanguage, LANGUAGE_NAMES } from "@/modules/mind/lib/i18n/detect-language";
 
 export const runtime = "nodejs";
 

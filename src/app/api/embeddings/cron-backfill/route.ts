@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { checkCronAuth } from "@/lib/cron-auth";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
-import { backfillEmbeddings } from "@/lib/embeddings/backfill";
+import { backfillEmbeddings } from "@/modules/mind/lib/embeddings/backfill";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;

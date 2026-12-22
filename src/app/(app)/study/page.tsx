@@ -1,13 +1,13 @@
 import { db } from "@/lib/db";
 import { and, eq } from "drizzle-orm";
-import { directoryFolders, directoryItems } from "@/lib/db/schema";
+import { directoryFolders, directoryItems } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { fetchStudyStats, fetchCalendar, type StudyStats, type CalendarEntry } from "./actions";
-import { fetchTasks, type TaskRow } from "../tasks/actions";
-import { fetchDueCards, fetchCardStats, fetchLeeches, type DueCard, type StudyScope, type LeechCard } from "../review/actions";
-import { fetchQuizzesAction, type QuizListItem } from "./quiz-actions";
-import { composeTodaySession, type SessionPlan } from "./session-actions";
-import { StudyShell, type StudyTab } from "@/components/study/study-shell";
+import { fetchStudyStats, fetchCalendar, type StudyStats, type CalendarEntry } from "@/modules/mind/actions/study";
+import { fetchTasks, type TaskRow } from "@/modules/mind/actions/tasks";
+import { fetchDueCards, fetchCardStats, fetchLeeches, type DueCard, type StudyScope, type LeechCard } from "@/modules/mind/actions/review";
+import { fetchQuizzesAction, type QuizListItem } from "@/modules/mind/actions/quiz";
+import { composeTodaySession, type SessionPlan } from "@/modules/mind/actions/study-session";
+import { StudyShell, type StudyTab } from "@/modules/mind/components/study/study-shell";
 
 export const dynamic = "force-dynamic";
 

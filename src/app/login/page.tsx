@@ -38,7 +38,7 @@ function LoginForm() {
       // and are needed only once credentials are actually posted.
       const [{ createSupabaseBrowserClient }, { clearOfflineMirror }] = await Promise.all([
         import("@/lib/supabase/client"),
-        import("@/lib/offline/db"),
+        import("@/modules/mind/lib/offline/db"),
       ]);
       const supabase = createSupabaseBrowserClient();
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });

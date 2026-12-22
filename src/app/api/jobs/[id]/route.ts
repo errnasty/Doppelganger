@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { getAiJob } from "@/lib/ai-jobs/run";
-import type { OrganizeJobPayload } from "@/lib/db/schema";
-import { publicSummary } from "@/lib/directory/organize-plan";
+import { getAiJob } from "@/modules/mind/lib/ai-jobs/run";
+import type { OrganizeJobPayload } from "@/modules/mind/db/schema";
+import { publicSummary } from "@/modules/mind/lib/directory/organize-plan";
 
 export const runtime = "nodejs";
 

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { directoryFolders } from "@/lib/db/schema";
+import { directoryFolders } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { retrieveFromDirectory } from "@/lib/ai/rag";
-import { generateStudyPlan } from "@/lib/ai/study-plan";
+import { retrieveFromDirectory } from "@/modules/mind/lib/ai/rag";
+import { generateStudyPlan } from "@/modules/mind/lib/ai/study-plan";
 import { aiAvailable } from "@/lib/ai/provider";
-import { createNoteAction, createDirectoryFolderAction } from "@/app/(app)/directory/actions";
+import { createNoteAction, createDirectoryFolderAction } from "@/modules/mind/actions/directory";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";

@@ -11,20 +11,20 @@ import {
   findSection,
   isBriefLevel,
   planBrief,
-} from "@/lib/today/brief-plan";
-import { normalizeCustomDesks, resolveDesks } from "@/lib/today/topics";
-import { loadDeskWeights } from "@/lib/today/feedback-store";
-import { loadFeedTrust } from "@/lib/today/reading-signals";
-import { followMatcher, normalizeFollowedStories } from "@/lib/today/story-follow";
-import { isRuledOut, normalizeMisfiles } from "@/lib/today/desk-suggest";
-import { sectionArticleBlock } from "@/lib/today/brief-prompts";
+} from "@/modules/mind/lib/today/brief-plan";
+import { normalizeCustomDesks, resolveDesks } from "@/modules/mind/lib/today/topics";
+import { loadDeskWeights } from "@/modules/mind/lib/today/feedback-store";
+import { loadFeedTrust } from "@/modules/mind/lib/today/reading-signals";
+import { followMatcher, normalizeFollowedStories } from "@/modules/mind/lib/today/story-follow";
+import { isRuledOut, normalizeMisfiles } from "@/modules/mind/lib/today/desk-suggest";
+import { sectionArticleBlock } from "@/modules/mind/lib/today/brief-prompts";
 import {
   VERIFY_SYSTEM_PROMPT,
   outOfScopeRefs,
   parseVerification,
   verifyUserPrompt,
   type UnsupportedClaim,
-} from "@/lib/today/brief-verify";
+} from "@/modules/mind/lib/today/brief-verify";
 import {
   bodyCharLimit,
   fetchBodies,
@@ -33,7 +33,7 @@ import {
   scanLimit,
   toArticleInputs,
   toPlanArticles,
-} from "@/lib/today/brief-queue";
+} from "@/modules/mind/lib/today/brief-queue";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

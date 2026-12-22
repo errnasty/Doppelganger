@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { aiAvailable } from "@/lib/ai/provider";
-import { failAiJob, runAiJob } from "@/lib/ai-jobs/run";
+import { failAiJob, runAiJob } from "@/modules/mind/lib/ai-jobs/run";
 
 export const runtime = "nodejs";
 // A research note is ~30s; a whole-library sort is one planning call plus a

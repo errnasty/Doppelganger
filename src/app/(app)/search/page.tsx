@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FileText, Newspaper, NotebookPen, Search, Sparkles } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { searchLibrary, type SearchHit, type SearchKindFilter } from "@/lib/search";
+import { searchLibrary, type SearchHit, type SearchKindFilter } from "@/modules/mind/lib/search";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";

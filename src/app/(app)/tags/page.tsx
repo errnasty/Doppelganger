@@ -1,9 +1,9 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { itemTags, tags } from "@/lib/db/schema";
+import { itemTags, tags } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { TagManager } from "@/components/tags/tag-manager";
-import { ExportMemoryButton } from "@/components/tags/export-memory-button";
+import { TagManager } from "@/modules/mind/components/tags/tag-manager";
+import { ExportMemoryButton } from "@/modules/mind/components/tags/export-memory-button";
 
 export default async function TagsPage() {
   const { user } = await requireUser();

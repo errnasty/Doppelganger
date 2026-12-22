@@ -1,10 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { directoryFolders } from "@/lib/db/schema";
+import { directoryFolders } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { fetchDirectoryPage } from "@/lib/directory/query";
-import { detectGaps } from "@/lib/ai/analysis";
+import { fetchDirectoryPage } from "@/modules/mind/lib/directory/query";
+import { detectGaps } from "@/modules/mind/lib/ai/analysis";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";

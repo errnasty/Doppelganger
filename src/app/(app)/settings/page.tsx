@@ -2,7 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { SettingsForm } from "@/components/settings/settings-form";
 import { ProfileSettings } from "@/components/settings/profile-settings";
 import { getDisplayName } from "@/lib/profile/store";
-import { StudyGenerationSettings } from "@/components/settings/study-generation-settings";
+import { StudyGenerationSettings } from "@/modules/mind/components/settings/study-generation-settings";
 import { SettingsShortcuts } from "@/components/shell/keyboard-shortcuts";
 import { ReplayTutorial } from "@/components/settings/replay-tutorial";
 import { DangerZone } from "@/components/settings/danger-zone";

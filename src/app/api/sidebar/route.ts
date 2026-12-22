@@ -2,7 +2,7 @@ import { createHash } from "crypto";
 import { asc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { directoryFolders, tags } from "@/lib/db/schema";
+import { directoryFolders, tags } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
 
 export const runtime = "nodejs";

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { quizzes } from "@/lib/db/schema";
+import { quizzes } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { checkAiBudget, budgetExceededMessage } from "@/lib/ai/budget";
-import { gradeOpenAnswer } from "@/lib/ai/grade-open";
+import { gradeOpenAnswer } from "@/modules/mind/lib/ai/grade-open";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;

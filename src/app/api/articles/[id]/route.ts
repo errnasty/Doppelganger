@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { articles, feeds, folders } from "@/lib/db/schema";
+import { articles, feeds, folders } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
 import { cleanHtml } from "@/lib/sanitize";
 

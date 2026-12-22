@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { uploadToDirectoryAction } from "@/app/(app)/directory/actions";
+import { uploadToDirectoryAction } from "@/modules/mind/actions/directory";
 
 export const runtime = "nodejs";
 // Ingesting a large document is text extraction, chunking and several batched

@@ -26,7 +26,7 @@ export function SignOut() {
     try {
       const [{ createSupabaseBrowserClient }, { clearOfflineMirror }] = await Promise.all([
         import("@/lib/supabase/client"),
-        import("@/lib/offline/db"),
+        import("@/modules/mind/lib/offline/db"),
       ]);
       await clearOfflineMirror();
       // Forget which account's scoped prefs are active (the prefs themselves

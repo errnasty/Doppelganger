@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { directoryItems } from "@/lib/db/schema";
+import { directoryItems } from "@/modules/mind/db/schema";
 import {
   createNoteAction,
   updateNoteAction,
@@ -9,8 +9,8 @@ import {
   createDirectoryFolderAction,
   autoTagItemAction,
   deleteDirectoryItemAction,
-} from "@/app/(app)/directory/actions";
-import type { AgentProposal } from "@/lib/ai/agent/stream";
+} from "@/modules/mind/actions/directory";
+import type { AgentProposal } from "@/modules/mind/lib/ai/agent/stream";
 
 export const runtime = "nodejs";
 

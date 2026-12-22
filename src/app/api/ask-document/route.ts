@@ -4,7 +4,7 @@ import { streamText, type LanguageModelV1 } from "ai";
 import { requireUser } from "@/lib/auth";
 import { getChatModel, DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { openrouterClient, openrouterKey } from "@/lib/ai/provider";
-import { streamWebAnswer } from "@/lib/ai/web-answer";
+import { streamWebAnswer } from "@/modules/mind/lib/ai/web-answer";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { checkAiBudget, recordAiUsage, budgetExceededMessage } from "@/lib/ai/budget";
 

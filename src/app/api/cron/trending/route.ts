@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkCronAuth } from "@/lib/cron-auth";
-import { runTrending } from "@/lib/trending/run";
+import { runTrending } from "@/modules/mind/lib/trending/run";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { retrieveFromDirectory } from "@/lib/ai/rag";
-import { classifyConnections } from "@/lib/ai/analysis";
-import { getDirectoryItemStudyText } from "@/lib/directory/item-text";
+import { retrieveFromDirectory } from "@/modules/mind/lib/ai/rag";
+import { classifyConnections } from "@/modules/mind/lib/ai/analysis";
+import { getDirectoryItemStudyText } from "@/modules/mind/lib/directory/item-text";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
