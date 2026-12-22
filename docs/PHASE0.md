@@ -22,8 +22,11 @@ It can be the shared database itself, which replaces sections 1–3:
 1. The one-off `copy-job` service (`scripts/db/copy-job.sh`) copies the Vitals database
    to `vitals_before_move` on the same server. Railway's manual volume backups need the
    Pro plan; this covers a bad move, not a lost server.
-2. Saving `SOURCE_DATABASE_URL` on that service makes it copy 2nd-Brain's data in. It
-   only adds the `app` schema; the Vitals tables are not touched.
+2. Saving `SOURCE_DATABASE_URL` on that service (the old web app's `DATABASE_URL`) makes
+   it copy the person's own materials in with `scripts/db/copy-own-materials.sh`. That
+   was decided on 2026-12-22: the feed articles are out of date and stay behind.
+   `COPY_SCOPE=all` copies every row instead, as section 2 does. Either way it only adds
+   the `app` schema; the Vitals tables are not touched.
 3. Move Vitals' own tables from `public` to `vitals` in place, together with deploying
    the new Vitals code: `vitals db adopt-schema`, then `alembic upgrade head`. This one
    does change the live Vitals database; the way back is the copy from step 1.
@@ -77,6 +80,9 @@ staging environment, with the same commands. Only when staging passes step 5's c
 repeat against production.
 
 ## 2. Move 2nd-Brain's data (app schema)
+
+For the person's own materials only, use `scripts/db/copy-own-materials.sh` with the same
+two variables (`--dry-run` lists what moves and what stays). For every row:
 
 ```bash
 DATABASE_URL=$SHARED_DB node scripts/db/migrate.mjs --to 0001  # creates app.*, old shape

@@ -6,14 +6,17 @@
 #   Dockerfile path        scripts/db/copy-job.Dockerfile
 #   restart policy         NEVER
 #   DATABASE_URL           ${{Postgres.DATABASE_URL}}
-#   SOURCE_DATABASE_URL    the Supabase session-pooler URL, entered by hand in Railway
+#   SOURCE_DATABASE_URL    the old web app's DATABASE_URL, entered by hand in Railway
+#   COPY_SCOPE             own (default): only the person's own materials;
+#                          all: every row, feed articles included
 #
 # 1. Copies the whole target database to `vitals_before_move` on the same server and
 #    compares row counts. This is the way back from the later, in-place Vitals move. It
 #    does not protect against losing the server.
 # 2. Without SOURCE_DATABASE_URL it stops there. Saving that variable redeploys the
 #    service, which skips step 1 and goes on.
-# 3. Creates the `app` schema (migration 0001) and runs copy-from-supabase.sh.
+# 3. Creates the `app` schema (migration 0001) and runs copy-own-materials.sh, or
+#    copy-from-supabase.sh when COPY_SCOPE is `all`.
 #
 # It only reads Supabase and only adds to the target. It refuses to run when the app
 # tables already hold rows. Migration 0002, which drops tables, is a separate step.
@@ -21,6 +24,11 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BASELINE=0001_app_baseline.sql
 SAFETY=vitals_before_move
+case "${COPY_SCOPE:-own}" in
+  own) COPY=copy-own-materials.sh ;;
+  all) COPY=copy-from-supabase.sh ;;
+  *) echo "COPY_SCOPE must be own or all." >&2; exit 2 ;;
+esac
 
 : "${DATABASE_URL:?Set DATABASE_URL to the target Postgres}"
 SAFETY_URL="$(sed -E "s#^([^:]+://[^/]+/)[^?]*#\1$SAFETY#" <<<"$DATABASE_URL")"
@@ -62,8 +70,18 @@ if [ -z "${SOURCE_DATABASE_URL:-}" ]; then
   echo "WAITING: save SOURCE_DATABASE_URL on this service to start the copy."
   exit 0
 fi
-# Supabase's transaction pooler (6543) cannot serve pg_dump; the same host's 5432 can.
-export SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL/pooler.supabase.com:6543/pooler.supabase.com:5432}"
+# The value comes from the old web app's DATABASE_URL, pasted by hand: drop stray spaces
+# and quotes, and the options that only its database driver understands.
+SOURCE_DATABASE_URL="$(tr -d "[:space:]\"'" <<<"$SOURCE_DATABASE_URL")"
+SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL#DATABASE_URL=}"
+SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL%%\?*}"
+# Supabase's transaction pooler (6543) cannot hold a snapshot or serve pg_dump; the same
+# host's 5432 can.
+SOURCE_DATABASE_URL="${SOURCE_DATABASE_URL/pooler.supabase.com:6543/pooler.supabase.com:5432}"
+case "$SOURCE_DATABASE_URL" in
+  *.supabase.com:* | *.supabase.co:*) SOURCE_DATABASE_URL="$SOURCE_DATABASE_URL?sslmode=require" ;;
+esac
+export SOURCE_DATABASE_URL
 export BACKUP_DIR=/tmp/db-backups
 echo "Source: Postgres $(psql "$SOURCE_DATABASE_URL" -X -At -v ON_ERROR_STOP=1 -c 'show server_version')"
 
@@ -85,9 +103,9 @@ fi
 
 # The live app still writes to Supabase, so counts can move mid-copy. The tables were
 # empty when this run started, so starting them over is safe.
-bash "$HERE/copy-from-supabase.sh" || {
+bash "$HERE/$COPY" || {
   echo "Trying once more from the start …"
   sleep 60
-  bash "$HERE/copy-from-supabase.sh" --replace
+  bash "$HERE/$COPY" --replace
 }
 echo "COPY JOB FINISHED"

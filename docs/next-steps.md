@@ -2,16 +2,18 @@
 
 The code for every phase is on `claude/loving-rubin-x59y29` in both repositories. Nothing is live yet.
 
-## 1. Move the data
+## 1. Bring your own materials across
 
-- [ ] In GitHub → Actions, disable the feeds, trending and embeddings workflows until the switch is done, so
-      the counts match.
-- [ ] In Supabase → Connect, copy the **Session pooler** address and fill in the database password. In Railway →
-      project `vitals` → `copy-job` → Variables, save it as `SOURCE_DATABASE_URL` and deploy. The copy starts by
-      itself. Never paste the address anywhere else.
+Only what is yours moves: documents, the Directory, tags, flashcards, quizzes, Ask conversations, settings, the list
+of feeds, and the articles you starred, marked read-later or saved. The other 189,000 feed articles stay behind, and
+each feed fetches its current ones again. Your Garmin history is already in the right database.
+
+- [ ] In Railway, open the old project (`grateful-wonder`) → `2nd-Brain` → Variables, and copy the value of
+      `DATABASE_URL`. Then open project `vitals` → `copy-job` → Variables, save it as `SOURCE_DATABASE_URL` and
+      deploy. The copy starts by itself. Never paste the value anywhere else.
 - [ ] Say that it's saved. The copy is then checked, and the switch-over waits for your go-ahead.
 
-Do this soon: the database is larger than Supabase's free plan is meant to hold.
+Nothing in Supabase is changed or deleted. Sign-in keeps using it, so the project must stay active.
 
 ## 2. After the switch-over
 
@@ -44,4 +46,3 @@ If one fails, copy it from Settings → Problems (`docs/problems.md`).
       (`scripts/react-wakeup.cjs`).
 - [ ] After two weeks of using all four tabs: invite the other two people.
 - [ ] Delete the old ePub files in Supabase Storage if you don't want them.
-- [ ] The landing page quotes a "Cyrus H." from before this work. Keep it only if it's real and they agreed.
