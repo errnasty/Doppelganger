@@ -11,7 +11,9 @@ The new app is live at https://doppelganger-production.up.railway.app (Railway p
 - [x] Copy five keys from the old project (`grateful-wonder` → `2nd-Brain` → Variables) to the new one (`vitals` →
       `doppelganger` → Variables), then deploy: `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `VOYAGE_API_KEY`,
       `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET`. Never paste them anywhere else.
-- [ ] Sign in with the same email and password as before. Check that your notes and your Garmin history are there.
+- [ ] Replace `OPENROUTER_API_KEY`: OpenRouter rejects the copied one ("User not found"). Until then Claude Haiku
+      answers in place of DeepSeek and uses Anthropic credit. Or pick a Claude model in Settings and leave it.
+- [x] Sign in with the same email and password as before. Check that your notes and your Garmin history are there.
 - [ ] In Supabase → Authentication → URL Configuration, set the Site URL to the new address and add
       `https://doppelganger-production.up.railway.app/**` to the redirect URLs. Password-reset emails need it.
 
