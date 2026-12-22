@@ -14,9 +14,9 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 - [ ] Replace `OPENROUTER_API_KEY`: OpenRouter rejects the copied one ("User not found"). Until then Claude Haiku
       answers in place of DeepSeek and uses Anthropic credit. Or pick a Claude model in Settings and leave it.
 - [x] Sign in with the same email and password as before. Check that your notes and your Garmin history are there.
-- [ ] **Do this first.** In Supabase → Authentication → URL Configuration, set the Site URL to the new address, add
-      `https://doppelganger-production.up.railway.app/**` to the redirect URLs and remove any other address. Password
-      resets need it, so don't request one before.
+- [x] In Supabase → Authentication → URL Configuration, set the Site URL to the new address, add
+      `https://doppelganger-production.up.railway.app/**` to the redirect URLs and remove any other address.
+- [x] The one-off `copy-job` service is deleted.
 
 Nothing in Supabase was changed or deleted. Sign-in keeps using it, so the project must stay active.
 
@@ -24,11 +24,11 @@ Nothing in Supabase was changed or deleted. Sign-in keeps using it, so the proje
 
 The new code is in `main` since 2026-12-22, so GitHub runs the reminder and nightly stats (`home.yml`) and the daily
 IBKR and exchange rate update (`money.yml`) from there. GitHub had switched the other three off after 60 days without
-activity, so feeds don't update by themselves yet.
+activity. All five have run once against the new app and worked.
 
 The app's address is written in the five workflow files. The `APP_URL` secret is no longer used and can be deleted.
 
-- [ ] In GitHub → Actions, enable the feeds, trending and embeddings workflows.
+- [x] The feeds, trending and embeddings workflows are on again.
 - [x] The old app is gone and the new code is in `main`.
 - [ ] Rename the repository to `doppelganger`. It is public; if you make it private, the 15-minute reminder job
       uses more Actions minutes than the free allowance, so slow it down first.
