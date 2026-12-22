@@ -15,9 +15,7 @@ import { toast } from "sonner";
 
 /**
  * Sign out of the current session. Clears the local Supabase session and the
- * IndexedDB offline mirror, then redirects to the login page. On desktop the
- * session is local, so a refresh after sign-out returns the user to the
- * landing/login flow.
+ * IndexedDB offline mirror, then redirects to the login page.
  */
 export function SignOut() {
   const router = useRouter();

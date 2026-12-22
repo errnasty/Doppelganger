@@ -94,9 +94,8 @@ const TOUR_STEPS = [
       <>
         The Directory is your permanent library — sort into folders and tags, hit{" "}
         <Wand2 className="inline h-3.5 w-3.5 align-text-bottom" /> <strong>Distill</strong> for an
-        AI essence, and turn anything into flashcards. Reviewing earns <strong>XP</strong>, levels
-        your <GraduationCap className="inline h-3.5 w-3.5 align-text-bottom" /> skills, and keeps a
-        streak.
+        AI essence, and turn anything into flashcards. <GraduationCap className="inline h-3.5 w-3.5 align-text-bottom" />{" "}
+        <strong>Study</strong> brings each card back just before you&apos;d forget it.
       </>
     ),
   },
@@ -278,7 +277,7 @@ export function Onboarding({
                   What do you want to learn?
                 </DialogPrimitive.Title>
                 <DialogPrimitive.Description className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
-                  Pick a few topics — ThinkTank uses them to suggest things to explore. You can
+                  Pick a few topics — stories about them rank higher in Trending. You can
                   change these anytime in Settings.
                 </DialogPrimitive.Description>
                 <div className="mt-4 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">

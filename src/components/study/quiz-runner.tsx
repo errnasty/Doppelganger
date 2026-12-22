@@ -13,7 +13,6 @@ import {
   type QuizForTaking,
 } from "@/app/(app)/study/quiz-actions";
 import type { QuizAnswer } from "@/lib/db/schema";
-import { celebrate } from "@/lib/gamify/celebrate";
 
 /** Step through a quiz's mixed multiple-choice / open-ended questions, then
  *  submit for a scored, saved attempt. Mirrors review-view.tsx's per-card
@@ -113,7 +112,6 @@ export function QuizRunner({
           setSubmitPhase("idle");
           setAttemptId(r.attemptId);
           setResult({ score: r.score, total: r.total });
-          celebrate(r.xp);
           onDone({ score: r.score, total: r.total });
         } else {
           setSubmitPhase("error");
@@ -133,7 +131,6 @@ export function QuizRunner({
       .then((r) => {
         if (r.ok) {
           toast.success(`Added ${r.count} card${r.count === 1 ? "" : "s"} to your flashcard deck`);
-          celebrate(r.xp);
           setAddMissedState("done");
         } else {
           setAddMissedState("idle");

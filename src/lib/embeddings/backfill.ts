@@ -1,14 +1,12 @@
-import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { documentChunks } from "@/lib/db/schema";
 import {
-  EMBEDDING_SQL_TYPE,
   clampForEmbedding,
   embeddingParam,
   getEmbeddingsProvider,
 } from "@/lib/embeddings";
 import { deservesEmbeddingSql } from "@/lib/embeddings/policy";
-import { EMBEDDING_TABLES, hasAnnIndex } from "@/lib/embeddings/tables";
 
 // Embedding batch size (one provider call per batch) and how many batches run
 // concurrently. Bigger batches = fewer provider round-trips; concurrency
@@ -128,94 +126,6 @@ export type BackfillResult = {
   errors: string[];
 };
 
-// Run-once-per-instance guard so we don't re-issue DDL on every warm call.
-let schemaEnsured = false;
-
-/**
- * Idempotently guarantee the pgvector columns + HNSW indexes exist (the
- * contents of migrations 0005 and 0037). This removes the recurring
- * `column "embedding" does not exist` failures when a migration wasn't run by
- * hand. Each statement is isolated — `create extension` may be a no-op or
- * permission-gated on managed Postgres, and that's fine.
- *
- * It also upgrades a legacy `vector(1024)` column in place to `halfvec(1024)`.
- * That path exists for the DESKTOP app, which has no migration runner: an
- * existing PGlite database was created with fp32 columns, and every query now
- * casts its query vector to halfvec (pgvector has no `halfvec <=> vector`
- * operator), so without this an updated desktop build would lose semantic
- * search entirely. On the cloud, prefer running migration 0037 during a
- * maintenance window — the ALTER rewrites the table under an exclusive lock,
- * and the migration also reclaims the space this path leaves behind.
- */
-export async function ensureVectorSchema(): Promise<void> {
-  if (schemaEnsured) return;
-  await runIsolated([sql`create extension if not exists vector`]);
-
-  for (const table of EMBEDDING_TABLES) {
-    // Table names come from the EMBEDDING_TABLES allowlist (not user input), so
-    // sql.raw interpolation is safe here.
-    const stored = await storedVectorType(table);
-
-    if (stored === "vector") {
-      // Legacy fp32 column. The HNSW index has to go first: `vector_cosine_ops`
-      // does not accept halfvec, so an in-place ALTER would fail trying to
-      // rebuild it.
-      await runIsolated([
-        sql.raw(`drop index if exists ${table}_embedding_idx`),
-        sql.raw(`alter table ${table} alter column embedding type ${EMBEDDING_SQL_TYPE}`),
-      ]);
-    }
-
-    await runIsolated([
-      sql.raw(`alter table ${table} add column if not exists embedding ${EMBEDDING_SQL_TYPE}`),
-    ]);
-
-    // ANN index only where tables.ts says one is worth its size. Dropping
-    // article_embeddings_embedding_idx in migration 0038 would be pointless if
-    // this recreated it on the next cold start — and DROPPING it here is what
-    // carries that decision to the desktop build, which has no migrations.
-    if (hasAnnIndex(table)) {
-      await runIsolated([
-        sql.raw(
-          `create index if not exists ${table}_embedding_idx on ${table} using hnsw (embedding halfvec_cosine_ops)`,
-        ),
-      ]);
-    } else {
-      await runIsolated([sql.raw(`drop index if exists ${table}_embedding_idx`)]);
-    }
-  }
-  schemaEnsured = true;
-}
-
-/** The base type of `<table>.embedding`, or null when the column is absent. */
-async function storedVectorType(table: string): Promise<string | null> {
-  try {
-    const rows = (await db.execute(sql`
-      select t.typname
-      from pg_attribute a
-      join pg_type t on t.oid = a.atttypid
-      where a.attrelid = ${table}::regclass and a.attname = 'embedding' and not a.attisdropped
-    `)) as unknown as { typname: string }[];
-    const list = Array.isArray(rows) ? rows : ((rows as { rows?: { typname: string }[] }).rows ?? []);
-    return list[0]?.typname ?? null;
-  } catch {
-    // Table missing, or no permission to read the catalog — treat as "nothing
-    // to upgrade" and let the add-column/create-index pass below do its best.
-    return null;
-  }
-}
-
-/** Run DDL one statement at a time so one failure can't abort the rest. */
-async function runIsolated(statements: SQL[]): Promise<void> {
-  for (const stmt of statements) {
-    try {
-      await db.execute(stmt);
-    } catch (err) {
-      console.warn("ensureVectorSchema statement skipped:", err instanceof Error ? err.message : err);
-    }
-  }
-}
-
 /**
  * Embed any articles for `userId` that don't yet have a row in `article_embeddings`,
  * and any document_chunks where `embedding IS NULL`. Idempotent; safe to re-run.
@@ -243,7 +153,6 @@ export async function backfillEmbeddings(
     }
   };
   // Make sure the columns/indexes exist before we touch them.
-  await ensureVectorSchema();
   progress("Schema ready. Scanning library…");
 
   const provider = getEmbeddingsProvider();
@@ -419,7 +328,6 @@ export async function embedNote(
   content: string | null,
 ): Promise<void> {
   try {
-    await ensureVectorSchema(); // column must exist before we write to it
     const provider = getEmbeddingsProvider();
     const text = clampForEmbedding(`${title}\n\n${content ?? ""}`.trim());
     if (!text) return;
@@ -443,7 +351,6 @@ export async function embedNote(
  */
 export async function embedDocument(documentId: string, userId: string, maxChunks = 40): Promise<void> {
   try {
-    await ensureVectorSchema();
     const provider = getEmbeddingsProvider();
     const chunks = (await db.execute(sql`
       select id, content from document_chunks

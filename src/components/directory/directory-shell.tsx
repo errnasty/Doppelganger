@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { ArrowDownUp, BookOpen, Brain, Loader2, ChevronLeft, Check, FileText, FolderClosed, FolderPlus, GraduationCap, GripVertical, LayoutGrid, Library, Lightbulb, Link2, List, MoreVertical, Newspaper, NotebookPen, Pencil, Plus, SlidersHorizontal, Upload, X } from "lucide-react";
+import { ArrowDownUp, Brain, Loader2, ChevronLeft, Check, FileText, FolderClosed, FolderPlus, GraduationCap, GripVertical, LayoutGrid, Lightbulb, Link2, List, MoreVertical, Newspaper, NotebookPen, Pencil, Plus, SlidersHorizontal, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -37,7 +37,7 @@ import {
   ItemRowMenuItems,
 } from "./item-row-menu";
 import { DIRECTORY_PAGE_SIZE } from "@/lib/directory/constants";
-import { maxUploadBytesFor, maxUploadLabelFor } from "@/lib/upload-limits";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/upload-limits";
 import { toast } from "sonner";
 import { uploadFileWithProgress } from "@/lib/ui/upload-with-progress";
 import { usePromptText } from "@/components/ui/app-dialogs";
@@ -51,7 +51,7 @@ import { FolderBulkActionBar } from "./folder-bulk-action-bar";
 // Everything below only appears once the user opens something — an item, the
 // board view, or a dialog. Statically imported they rode along in /directory's
 // first load for every visit, and the viewer is the heavy one: markdown
-// rendering, the rabbithole, doc-query and connections panels. Deferred, the
+// rendering, doc-query and connections panels. Deferred, the
 // list paints on a much smaller bundle; the chunk arrives on first use. Same
 // treatment /feeds already gives its article reader.
 const ItemViewer = dynamic(() => import("./item-viewer").then((m) => m.ItemViewer), {
@@ -67,12 +67,6 @@ const ItemViewer = dynamic(() => import("./item-viewer").then((m) => m.ItemViewe
   ),
 });
 const DirectoryBoard = dynamic(() => import("./directory-board").then((m) => m.DirectoryBoard), {
-  ssr: false,
-  loading: () => <div className="flex-1" aria-busy="true" />,
-});
-// Lazy like the board: most visits never switch view, and the shelf pulls in
-// its own cover loading on top of the grid.
-const DirectoryShelf = dynamic(() => import("./directory-shelf").then((m) => m.DirectoryShelf), {
   ssr: false,
   loading: () => <div className="flex-1" aria-busy="true" />,
 });
@@ -99,14 +93,6 @@ export type DirectoryListItem = {
   sourceUrl: string | null;
   articleId: string | null;
   documentId: string | null;
-  /** An ePub the reader can open. See DirItem for why this is not just kind. */
-  isBook?: boolean;
-  bookFinished?: boolean;
-  /** 0..1. Zero for anything that is not a book, or has not been opened. */
-  bookProgress?: number;
-  bookAuthor?: string | null;
-  /** False only when the ePub is known to carry no cover image. */
-  bookHasCover?: boolean;
   readingStatus: ReadingStatus;
   createdAt: Date;
   updatedAt: Date;
@@ -117,46 +103,6 @@ const KIND_META: Record<DirectoryListItem["kind"], { label: string; icon: React.
   uploaded_document: { label: "Document", icon: <FileText className="h-3 w-3" /> },
   user_note: { label: "Note", icon: <NotebookPen className="h-3 w-3" /> },
 };
-
-/**
- * A book's cover, where it has one.
- *
- * Plenty of ePubs ship without one, and a request per coverless book is a cost
- * that grows with the library — so the extracted-or-not flag now rides along
- * with the row and those books draw nothing at all. Books ingested before the
- * flag was recorded still fall back to attempting the image and hiding it on a
- * 404, which is what every book used to do.
- */
-function BookCover({
-  documentId,
-  title,
-  hasCover = true,
-}: {
-  documentId: string;
-  title: string;
-  hasCover?: boolean;
-}) {
-  const [failed, setFailed] = useState(false);
-  if (!hasCover || failed) return null;
-  return (
-    /* eslint-disable-next-line @next/next/no-img-element */
-    <img
-      src={`/api/book/${documentId}/cover`}
-      alt=""
-      aria-hidden
-      loading="lazy"
-      decoding="async"
-      // Intrinsic size so the row reserves the right box before the image
-      // lands, and an explicit 2:3 ratio so a cover that is not exactly that
-      // gets cropped rather than squashed.
-      width={128}
-      height={192}
-      onError={() => setFailed(true)}
-      title={title}
-      className="mt-0.5 aspect-[2/3] w-20 shrink-0 self-start rounded border border-border bg-muted object-cover shadow-md sm:w-16"
-    />
-  );
-}
 
 export function DirectoryShell({
   items,
@@ -188,21 +134,7 @@ export function DirectoryShell({
   // instead of requiring a rename + mode-switch first.
   const [freshItemId, setFreshItemId] = useState<string | null>(null);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
-  // The view, and whether the reader has said what it should be.
-  //
-  // A folder of books opens on the shelf, because a list of forty rows of
-  // identical-looking titles is the wrong way to find a book and the covers are
-  // the whole reason the shelf exists. Anywhere else keeps the list. The
-  // decision is re-made when the folder changes — walking from a books folder
-  // into a notes folder should not leave you on an empty shelf — but never
-  // again once the reader has chosen a view themselves: an automatic default is
-  // a guess, and a click is not.
-  const [view, setView] = useState<"list" | "board" | "shelf">("list");
-  const viewPinned = useRef(false);
-  const chooseView = useCallback((next: "list" | "board" | "shelf") => {
-    viewPinned.current = true;
-    setView(next);
-  }, []);
+  const [view, setView] = useState<"list" | "board">("list");
   const [listCollapsed, toggleListCollapsed] = useListCollapse("directory.listCollapsed.v1");
   const [gapsOpen, setGapsOpen] = useState(false);
   const [curriculumOpen, setCurriculumOpen] = useState(false);
@@ -245,35 +177,6 @@ export function DirectoryShell({
 
   const allItems = useMemo(() => [...items, ...extraItems], [items, extraItems]);
   const allTags = useMemo(() => ({ ...itemTagsById, ...extraTags }), [itemTagsById, extraTags]);
-
-  /**
-   * Open a folder of books on the shelf.
-   *
-   * Judged on the FIRST page of the folder rather than the whole of it, because
-   * that is what is loaded when the folder opens and waiting for the rest to
-   * decide how to draw it would defeat the point.
-   *
-   * The bar is high — four items in five, and at least two books — rather than
-   * a simple majority, because the shelf draws ONLY books. A folder of thirty
-   * books and twenty notes is not a library; switching it to the shelf would
-   * quietly hide twenty things. At four in five, what is hidden is a stray or
-   * two, and the reader is one click from the list.
-   *
-   * Runs on the folder, not on the items — appending a page as the reader
-   * scrolls must not change the view under them, and neither must a book
-   * finishing its upload.
-   */
-  const folderSig = `${activeFolder ?? ""}|${activeTagIds.join(",")}`;
-  const firstPageBooks = items.filter((i) => i.isBook).length;
-  const firstPageCount = items.length;
-  useEffect(() => {
-    if (viewPinned.current) return;
-    const mostlyBooks = firstPageBooks >= 2 && firstPageBooks * 5 >= firstPageCount * 4;
-    setView(mostlyBooks ? "shelf" : "list");
-    // Deliberately keyed on the folder alone: the counts are read at the moment
-    // the folder changes and are not themselves a reason to re-decide.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [folderSig]);
 
   // #13 Client-side filter strip (type + age) over the loaded items.
   const [typeFilter, setTypeFilter] = useState<"all" | DirectoryListItem["kind"]>("all");
@@ -586,17 +489,15 @@ export function DirectoryShell({
 
   function onFilesPicked(files: FileList) {
     Array.from(files).forEach((file) => {
-      // Per file, not per batch: books are allowed to be larger than anything
-      // else, so one shared ceiling would reject a legitimate 30MB ePub.
-      if (file.size > maxUploadBytesFor(file.name)) {
+      if (file.size > MAX_UPLOAD_BYTES) {
         toast.error(
-          `${file.name} is ${(file.size / 1024 / 1024).toFixed(1)}MB — over the ${maxUploadLabelFor(file.name)} limit.`,
+          `${file.name} is ${(file.size / 1024 / 1024).toFixed(1)}MB — over the ${MAX_UPLOAD_LABEL} limit.`,
         );
         return;
       }
       // Posted over HTTP rather than as a Server Action so the browser can
-      // report how much has gone out: a book is up to fifty megabytes, and a
-      // spinner that sits for a minute is indistinguishable from a stuck one.
+      // report how much has gone out: on a slow connection a spinner that
+      // sits for a minute is indistinguishable from a stuck one.
       // The bar lives in the app's status strip, so leaving the Directory does
       // not lose sight of it.
       void uploadFileWithProgress(file, targetFolderId).then((r) => {
@@ -784,7 +685,7 @@ export function DirectoryShell({
           <div className="flex items-center gap-2">
             <div className="flex items-center rounded-md border border-border p-0.5">
               <button
-                onClick={() => chooseView("list")}
+                onClick={() => setView("list")}
                 title="List view"
                 className={cn(
                   "rounded p-1 transition-colors",
@@ -796,19 +697,7 @@ export function DirectoryShell({
                 <List className="h-3.5 w-3.5" />
               </button>
               <button
-                onClick={() => chooseView("shelf")}
-                title="Shelf view (books by cover)"
-                className={cn(
-                  "rounded p-1 transition-colors",
-                  view === "shelf"
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <Library className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => chooseView("board")}
+                onClick={() => setView("board")}
                 title="Board view (reading pipeline)"
                 className={cn(
                   "rounded p-1 transition-colors",
@@ -915,12 +804,6 @@ export function DirectoryShell({
                   Reset filters
                 </Button>
               </div>
-            ) : view === "shelf" ? (
-              <DirectoryShelf
-                items={filteredItems}
-                selectedId={selectedId}
-                onOpen={selectItem}
-              />
             ) : view === "board" ? (
               <DirectoryBoard
                 items={filteredItems}
@@ -1256,26 +1139,10 @@ function DraggableItemRow({
             />
           </div>
 
-          {item.isBook && item.documentId && (
-            <BookCover
-              documentId={item.documentId}
-              title={item.title}
-              hasCover={item.bookHasCover}
-            />
-          )}
-
           <button onClick={onOpen} className="min-w-0 flex-1 text-left">
             <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
-              {item.isBook ? <BookOpen className="h-3 w-3" /> : KIND_META[item.kind].icon}
-              <span>{item.isBook ? "Book" : KIND_META[item.kind].label}</span>
-              {item.bookFinished && (
-                <>
-                  <span className="opacity-50">·</span>
-                  <span className="inline-flex items-center gap-0.5 text-brand">
-                    <Check className="h-3 w-3" /> Read
-                  </span>
-                </>
-              )}
+              {KIND_META[item.kind].icon}
+              <span>{KIND_META[item.kind].label}</span>
               <span className="opacity-50">·</span>
               <span className="normal-case" style={{ letterSpacing: 0 }}>{formatRelativeTime(item.updatedAt)}</span>
             </div>
@@ -1285,9 +1152,7 @@ function DraggableItemRow({
             >
               {item.title}
             </div>
-            {/* A book's preview is its front matter — a table of contents and a
-                copyright page. Nothing worth the two lines it costs. */}
-            {!item.isBook && item.preview && (
+            {item.preview && (
               <div className="mt-1 line-clamp-2 text-[0.78rem] leading-relaxed text-muted-foreground">
                 {item.preview}
               </div>

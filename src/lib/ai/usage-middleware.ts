@@ -8,7 +8,7 @@
  * `recordAiUsage` was told about, and that was called by hand in six API
  * routes. Every AI feature reached through a server action instead — tagging,
  * flashcards, quizzes, study plans, distill, simplify, organize, edit-assist,
- * ThinkTank decks, weekly synthesis, skill classification — recorded nothing.
+ * weekly synthesis — recorded nothing.
  * The cap was real for Ask and the brief, and absent for most of the app: the
  * usage meter in Settings under-reported, and a budget that should have
  * tripped never did.
@@ -28,7 +28,7 @@
  *
  * Applied in `user-model.ts` to the shared `userSmartModel`/`userFastModel`
  * resolvers. Surfaces that resolve their own model and already record usage
- * explicitly — Ask, ask-document, rabbithole, agent, and the Daily Brief —
+ * explicitly — Ask, ask-document, agent, and the Daily Brief —
  * deliberately do NOT go through here, so nothing is counted twice.
  */
 

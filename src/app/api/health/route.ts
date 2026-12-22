@@ -15,6 +15,5 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return NextResponse.json({
     status: "ok",
-    runtime: process.env.APP_RUNTIME ?? "cloud",
   });
 }

@@ -11,7 +11,7 @@
  * It lives apart from the route because four callers need exactly the same
  * queue: the plan endpoint (which classifies it into desks with no model at
  * all), each section generation (which needs the bodies for its own slice), the
- * XP mapping, and the fingerprint check that detects drift. If any of them
+ * and the fingerprint check that detects drift. If any of them
  * disagreed about the window, the selection or the limit, the `[n]` numbers in
  * a section would point at different articles than the plan's source map — so
  * every one of them goes through `fetchBriefQueue`, and selection is a pure
@@ -148,8 +148,7 @@ const baseConds = (userId: string, since: Date | null) => {
  * biggest stories of the day survive every one of those cuts.
  *
  * The publish-date tie-break is not decoration: `trend_score` is 0 until the
- * trending cron has scored an article, so on a fresh database — or the desktop
- * app, where no cron runs — this collapses to exactly the reverse-chronological
+ * trending cron has scored an article, so on a fresh database this collapses to exactly the reverse-chronological
  * order the brief used before. The id is the final tie-break, because
  * publish_date is nullable and non-unique and a partial order would let two
  * reads of the same set disagree about `[n]`.
@@ -266,7 +265,7 @@ async function hydrateSelected(userId: string, ids: string[]) {
  * The brief's queue: scan wide, select stories, hydrate the survivors.
  *
  * Every caller that needs to agree about `[n]` goes through here — the plan
- * endpoint, each section generation, the XP mapping and the drift check — so
+ * endpoint, each section generation and the drift check — so
  * they all run the same selection over the same scan and land on the same
  * numbering. That is why selection is a pure function of its inputs (see
  * `brief-retrieval.ts`): the same queue and the same preferences must produce

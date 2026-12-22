@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, lte } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { directoryItems, directoryTasks, quizzes, skills } from "@/lib/db/schema";
+import { directoryItems, directoryTasks, quizzes } from "@/lib/db/schema";
 import { fetchCardStats, fetchDueCards, type DueCard } from "../review/actions";
 import type { TaskRow } from "../tasks/actions";
 import type { QuizForTaking } from "./quiz-actions";
@@ -16,10 +16,8 @@ export type SessionPlan = {
   dueCount: number;
   /** Tasks due today or overdue. */
   overdueTasks: TaskRow[];
-  /** One quiz to include — matched to the weakest skill, else most recent. */
+  /** One quiz to include — the most recent. */
   quiz: QuizForTaking | null;
-  /** The skill the quiz targets, when one was matched. */
-  weakestSkill: { name: string; emoji: string | null } | null;
 };
 
 /**
@@ -31,7 +29,7 @@ export type SessionPlan = {
 export async function composeTodaySession(userId: string): Promise<SessionPlan> {
   const now = new Date();
 
-  const [cards, stats, overdueTasks, weakestRows, quizList] = await Promise.all([
+  const [cards, stats, overdueTasks, quizList] = await Promise.all([
     fetchDueCards(userId, SESSION_CARD_CAP),
     fetchCardStats(userId),
     db
@@ -55,46 +53,16 @@ export async function composeTodaySession(userId: string): Promise<SessionPlan> 
       )
       .orderBy(asc(directoryTasks.dueDate))
       .limit(10),
-    // Weakest active skill: lowest level, then lowest xp, among skills with any
-    // progress (xp > 0) so a brand-new empty skill isn't picked.
+    // The most recent quiz, id only: the full row is read below if there is one.
     db
-      .select({ id: skills.id, name: skills.name, emoji: skills.emoji })
-      .from(skills)
-      .where(and(eq(skills.userId, userId), sql`${skills.xp} > 0`))
-      .orderBy(asc(skills.level), asc(skills.xp))
-      .limit(1),
-    // Quiz metadata (not the question bodies yet) — few per user, matched in JS.
-    db
-      .select({ id: quizzes.id, itemIds: quizzes.itemIds })
+      .select({ id: quizzes.id })
       .from(quizzes)
       .where(eq(quizzes.userId, userId))
-      .orderBy(desc(quizzes.createdAt)),
+      .orderBy(desc(quizzes.createdAt))
+      .limit(1),
   ]);
 
-  const weakest = weakestRows[0] ?? null;
-  const weakestSkill = weakest ? { name: weakest.name, emoji: weakest.emoji } : null;
-
-  // Choose a quiz: prefer one whose source items belong to the weakest skill;
-  // otherwise the most recent quiz (quizList is already newest-first).
-  let chosenQuizId: string | null = quizList[0]?.id ?? null;
-  if (weakest && quizList.length > 0) {
-    const skillItems = await db
-      .select({ id: directoryItems.id })
-      .from(directoryItems)
-      .where(
-        and(
-          eq(directoryItems.userId, userId),
-          sql`${directoryItems.metadata} ->> 'skillId' = ${weakest.id}`,
-        ),
-      )
-      .limit(500);
-    const skillItemIds = new Set(skillItems.map((r) => r.id));
-    if (skillItemIds.size > 0) {
-      const matched = quizList.find((q) => q.itemIds.some((id) => skillItemIds.has(id)));
-      if (matched) chosenQuizId = matched.id;
-    }
-  }
-
+  const chosenQuizId = quizList[0]?.id ?? null;
   let quiz: QuizForTaking | null = null;
   if (chosenQuizId) {
     const [row] = await db
@@ -105,5 +73,5 @@ export async function composeTodaySession(userId: string): Promise<SessionPlan> 
     if (row) quiz = row;
   }
 
-  return { cards, dueCount: stats.due, overdueTasks, quiz, weakestSkill };
+  return { cards, dueCount: stats.due, overdueTasks, quiz };
 }

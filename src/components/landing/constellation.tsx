@@ -3,9 +3,9 @@
 import { useEffect, useRef } from "react";
 
 /**
- * A quiet, drifting constellation of nodes + proximity links — echoes the
- * Knowledge Map and hints at "connected ideas" behind the hero. Dependency-free
- * canvas (same approach as shell/confetti.tsx and map/knowledge-map.tsx).
+ * A quiet, drifting constellation of nodes + proximity links — hints at
+ * "connected ideas" behind the hero. Dependency-free
+ * canvas.
  *
  * Cheap by design (~36 nodes), pauses when the tab is hidden, and does NOT run
  * at all under reduced motion — the hero stays perfectly readable without it.

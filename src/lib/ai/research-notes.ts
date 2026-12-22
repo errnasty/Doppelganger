@@ -2,7 +2,6 @@ import { retrieveFromDirectory } from "@/lib/ai/rag";
 import { webAnswerOnce, plainAnswerOnce, type WebSource } from "@/lib/ai/web-answer";
 import { anthropicWebModel } from "@/lib/ai/user-model";
 import { createNoteAction } from "@/app/(app)/directory/actions";
-import { awardXp } from "@/lib/gamify/award";
 
 export type NoteResult = { ok: true; itemId: string } | { ok: false; error: string };
 
@@ -73,12 +72,6 @@ export async function buildCurriculumNote(
 
   const r = await createNoteAction({ title: `Curriculum: ${topic}`, content: `${text}${sourcesBlock}`, folderId });
   if (!r.ok) return { ok: false, error: r.error };
-  // Gamify bonus — fail-soft: XP must never fail a note that saved fine.
-  try {
-    await awardXp(userId, { source: "curriculum", itemId: r.itemId, refKind: "curriculum", refId: r.itemId });
-  } catch {
-    // ignore
-  }
   return { ok: true, itemId: r.itemId };
 }
 
@@ -101,7 +94,6 @@ export async function buildResearchNote(
   const r = await createNoteAction({ title: `Research: ${topic}`, content: `${text}${sourcesBlock}`, folderId });
   if (!r.ok) return { ok: false, error: r.error };
   try {
-    await awardXp(userId, { source: "research", itemId: r.itemId, refKind: "research", refId: r.itemId });
   } catch {
     // ignore
   }

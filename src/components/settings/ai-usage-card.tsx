@@ -25,7 +25,7 @@ export async function AiUsageCard({ userId }: { userId: string }) {
       <CardHeader>
         <CardTitle className="text-base">AI usage today</CardTitle>
         <CardDescription>
-          Tokens spent across Ask, the Daily Brief, document Q&amp;A, and rabbitholes. Resets at
+          Tokens spent across Ask, the Daily Brief, and document Q&amp;A. Resets at
           midnight UTC.
         </CardDescription>
       </CardHeader>

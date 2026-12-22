@@ -40,14 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# drizzle
-drizzle/meta
-
 # scratch
 .git-commit-msg.tmp
 
-# Electron build output
-dist-desktop/
 
 # design scratch (kept local)
 Front-end redesigned/

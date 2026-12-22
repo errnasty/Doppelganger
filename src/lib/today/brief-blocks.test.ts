@@ -46,7 +46,7 @@ describe("sectionsMatchContent", () => {
   it("recognises the sections a document was assembled from", () => {
     // The round trip that restores a morning's reading progress on revisit: if
     // this ever returns false for a brief's own sections, the progress bar and
-    // the XP row silently disappear when you come back to Today.
+    // the read markers silently disappear when you come back to Today.
     expect(sectionsMatchContent(sections(), assembleBrief(sections()))).toBe(true);
   });
 

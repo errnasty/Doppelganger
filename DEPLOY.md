@@ -74,34 +74,15 @@ Dashboard → **Project Settings → API**:
 
 ## 3. Apply the database schema + RLS
 
-The schema lives as versioned, idempotent migrations in `supabase/migrations/`
-(0001–0024: tables, `updated_at` + sync triggers, tsvector search, FSRS,
-gamification, user settings, rabbitholes, quizzes, ThinkTank, background AI
-jobs, perf indexes). Apply them with the Supabase CLI:
+The schema is plain SQL in `db/migrations/`, applied in order and recorded in
+`app.schema_migrations`. Point `DATABASE_URL` at the Railway Postgres and run:
 
-```powershell
-supabase db push
+```bash
+npm run db:migrate
 ```
 
-(or, in the Supabase **SQL Editor**, paste each `supabase/migrations/00NN_*.sql`
-file in order and run them). This is the ONLY path that creates the sync
-support / FSRS / tsvector triggers the app needs.
-
-> ⚠️ **Do NOT use `npm run db:push` (`drizzle-kit push`) for a real deploy.** It
-> generates a schema from `drizzle/`, which is the **desktop PGlite bundle
-> source only** — it omits every `supabase/migrations/` trigger (sync support,
-> FSRS, tsvector, gamification). A cloud DB built that way would silently lack
-> sync support and break desktop sync. `drizzle/` is used solely to bundle the
-> embedded desktop database, not as the deploy schema.
-
-Now apply RLS policies and the auto-create-profile trigger. Open Supabase **SQL Editor**, paste the contents of `supabase/policies.sql`, hit Run.
-
-> If you ever wipe the DB, re-run `supabase db push` (after enabling the
-> `vector` extension), then re-run `supabase/policies.sql`.
-
-> **Re-run `supabase/policies.sql` after every schema change that adds a table.** The file is idempotent (safe to run repeatedly). This matters because Supabase exposes every `public` table through its REST API using the anon key that ships in the browser bundle — a table without RLS enabled is readable and writable by anyone holding that key. If you deployed before July 2026, re-run it now: earlier versions only covered 9 of the 21 tables (directory items/tasks/flashcards, rabbithole nodes, gamification, and settings tables were unprotected).
-
-Also apply the search-index migration (trigram indexes that keep global search fast as your library grows): paste `supabase/migrations/0008_search_and_index_perf.sql` into the SQL Editor and run it.
+Moving an existing Supabase database across? Follow [docs/PHASE0.md](docs/PHASE0.md)
+instead: the data copy has to happen between migration 0001 and the rest.
 
 ### Storage: migration 0037 is not optional
 
@@ -249,12 +230,9 @@ variable scope, not a shared project variable, unless you add more services.
 > see step 3. A mismatch between the two is the usual cause of "Application
 > failed to respond".
 
-> Do **not** set `APP_RUNTIME`. That flag is for the Electron desktop build and
-> switches auth to trusting the local session without verifying it.
-
 > Leave `EMBEDDINGS_PROVIDER=local` alone in the cloud. It pulls a
 > ~1.3 GB `@xenova/transformers` model into the container at runtime and will
-> blow the memory budget; it exists for offline/desktop use.
+> blow the memory budget; it exists for local development.
 
 Skip Railway's **Postgres** add-on. The schema depends on Supabase migrations,
 RLS, `pgvector`, and Supabase Auth — the database stays where it is.
@@ -422,7 +400,7 @@ Phase 5 adds a service worker for offline reading.
 **Documents**
 - Drag-and-drop upload at `/documents` for PDF, Markdown, TXT, ePub.
 - Recursive chunker (~1000 tokens, ~200 overlap) writes to `document_chunks` for Phase 4 embeddings.
-- 20MB cap everywhere. Railway imposes no request-body size limit of its own (only a 5-minute ceiling on how long the upload may take), so the web app allows the same 20MB the desktop app does.
+- 20MB cap everywhere. Railway imposes no request-body size limit of its own (only a 5-minute ceiling on how long the upload may take).
 
 ## What's still stubbed
 
@@ -453,4 +431,3 @@ Phase 5 adds a service worker for offline reading.
 - **Feed adds but no articles appear** → check `feeds.last_error` in Supabase (Table Editor) — common causes: blocked user agents, non-XML responses.
 - **Readability returns nothing for some sites** → some pages need JS to render; Readability needs static HTML. We fall back to the RSS excerpt.
 - **PDF upload fails over 20MB** → that is our own cap (`src/lib/upload-limits.ts`), enforced client-side so it fails with a clear message rather than a 413.
-- **`Server Action '<hash>' was not found on the server`** (desktop) → the bundled standalone server's Server Action manifest is stale relative to the client. **Fix: rebuild the desktop app** (`npm run desktop:build`) so the client and the bundled `.next/standalone` server come from one `next build`. A partial build or an electron-builder package from an older `.next/standalone` causes this; the build now fails loudly if the two manifests disagree.

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { uploadToDirectoryAction } from "@/app/(app)/directory/actions";
 
 export const runtime = "nodejs";
-// Ingesting a book is unzip, chapter extraction, chunking and several batched
+// Ingesting a large document is text extraction, chunking and several batched
 // inserts. A big ePub takes a while, and a severed response here is a failed
 // upload with a file already half-written.
 export const maxDuration = 300;

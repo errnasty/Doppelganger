@@ -149,7 +149,7 @@ async function briefPrefs(userId: string): Promise<BriefPrefs> {
  * Everything selection is scored by, beyond the queue itself.
  *
  * Assembled in one place because every caller that has to agree about `[n]` —
- * the plan, each section, the XP mapping, the drift check — must pass exactly
+ * the plan, each section, the drift check — must pass exactly
  * the same set. A signal loaded by one and forgotten by another would select a
  * different queue and shift every citation in the brief.
  */

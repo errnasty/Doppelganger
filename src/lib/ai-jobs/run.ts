@@ -10,7 +10,6 @@ import {
 } from "@/lib/db/schema";
 import { buildCurriculumNote, buildResearchNote } from "@/lib/ai/research-notes";
 import { runOrganize, type OrganizeProgress } from "@/lib/directory/organize";
-import { bustMapCache } from "@/lib/map-cache";
 
 // A job stuck in "running" longer than this is presumed orphaned (its runner's
 // process died) and may be re-kicked.
@@ -192,8 +191,6 @@ async function runOrganizeJob(
 
   await write({ summary });
 
-  // The sidebar's folder tree and the knowledge map both cache what just moved.
-  bustMapCache(userId);
   revalidatePath("/directory");
 
   return { ok: true, itemId: null };

@@ -27,6 +27,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22",
+    date: "December 22, 2026",
+    tag: "improvement",
+    title: "A simpler app",
+    summary:
+      "Doppelgänger now concentrates on reading, asking and studying. Several extras have been removed to make room for the Home, Body and Money tabs.",
+    items: [
+      "Rabbithole, ThinkTank, the Knowledge Map, and XP with its levels and streaks are gone",
+      "ePubs are ordinary documents now: searchable, askable and readable as text, without the page-turning book reader",
+      "The Windows, Mac and Linux desktop app is retired; install the web app to your home screen instead",
+      "Trending, the Daily Brief, Ask, the Directory and Study all stay",
+    ],
+  },
+  {
     id: "2026-12-13",
     date: "December 13, 2026",
     title: "Second Brain is now Doppelgänger",

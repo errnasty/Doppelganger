@@ -35,25 +35,13 @@ export async function updateSession(request: NextRequest) {
   );
 
   // IMPORTANT: do not run code between createServerClient() and the auth call.
-  // Desktop trusts the locally stored session (getSession, no network) so every
-  // navigation isn't gated on a Supabase round-trip; the cloud verifies via
-  // getUser() as before.
-  let user;
-  if (process.env.APP_RUNTIME === "desktop") {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    user = session?.user ?? null;
-  } else {
-    const {
-      data: { user: verified },
-    } = await supabase.auth.getUser();
-    user = verified;
-  }
+  const {
+    data: { user: verified },
+  } = await supabase.auth.getUser();
   // An authentic account that is not on ALLOWED_EMAILS is treated as signed
   // out everywhere: Supabase's sign-up toggle is one dashboard click from
   // letting anyone in, so the app does not rely on it.
-  if (user && !isEmailAllowed(user.email)) user = null;
+  const user = verified && isEmailAllowed(verified.email) ? verified : null;
 
   const pathname = request.nextUrl.pathname;
   const isAuthRoute =
@@ -85,7 +73,7 @@ export async function updateSession(request: NextRequest) {
   // rebuilt response.
   const forwardedHeaders = new Headers(request.headers);
   forwardedHeaders.delete(VERIFIED_USER_HEADER);
-  if (user && process.env.APP_RUNTIME !== "desktop") {
+  if (user) {
     // encodeURIComponent keeps the value ASCII-safe (user_metadata may hold
     // unicode names). Verified via getUser() above, so downstream can trust it.
     forwardedHeaders.set(VERIFIED_USER_HEADER, encodeURIComponent(JSON.stringify(user)));

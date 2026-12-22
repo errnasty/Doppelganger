@@ -12,7 +12,7 @@
  */
 
 // Cache names carry the Next build id, stamped by scripts/inject-sw-buildid.mjs
-// (npm postbuild + electron/build.js). Every deploy therefore gets fresh cache
+// (npm postbuild). Every deploy therefore gets fresh cache
 // names and the activate handler below drops the previous build's caches —
 // hashed _next/static assets are immutable and would otherwise accumulate in
 // the user's storage forever. Do not hand-edit the version suffixes.

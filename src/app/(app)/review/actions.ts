@@ -11,7 +11,6 @@ import { aiAvailable } from "@/lib/ai/provider";
 import { DEFAULT_FLASHCARD_COUNT, DEFAULT_STUDY_DIFFICULTY } from "@/lib/ai/study-options";
 import { getDirectoryItemStudyText } from "@/lib/directory/item-text";
 import { scheduleFsrs, qualityToRating, seedFromSm2, LEECH_LAPSES } from "@/lib/srs/fsrs";
-import { awardXp } from "@/lib/gamify/award";
 import { dbErrorMessage } from "@/lib/db/errors";
 import { getUserSettings } from "@/lib/settings/store";
 
@@ -115,14 +114,12 @@ export async function generateFlashcardsAction(itemId: string) {
     await db.insert(directoryFlashcards).values(
       cards.map((c) => ({ userId: user.id, itemId, question: c.question, answer: c.answer })),
     );
-    // Gamify: making a deck from an item is meaningful work — XP once per item.
-    const xp = await awardXp(user.id, { source: "cards_made", itemId, refKind: "item_cards", refId: itemId });
 
     // /review is a redirect into the Study hub — revalidate the real page so the
     // Review deck + Overview card counts pick up the new cards.
     revalidatePath("/study");
     revalidatePath("/review");
-    return { ok: true as const, count: cards.length, xp };
+    return { ok: true as const, count: cards.length };
   } catch (err) {
     const msg = dbErrorMessage(err, "Couldn't generate flashcards");
     console.error("generateFlashcardsAction failed:", msg);
@@ -200,18 +197,11 @@ export async function gradeCardAction(input: { id: string; quality: number }) {
         updatedAt: now,
       })
       .where(and(eq(directoryFlashcards.id, parsed.data.id), eq(directoryFlashcards.userId, user.id)));
-    // Gamify: every review earns XP (scaled by recall quality) for the card's
-    // skill. Intentionally NOT idempotent — spaced reps each earn.
-    const xp = await awardXp(user.id, {
-      source: "card_graded",
-      quality: parsed.data.quality,
-      itemId: card.itemId,
-    });
 
     // A grade reschedules the card (changes "Due now" + "Reviewed this week" on the
     // Overview). Without this the dashboard stats stayed frozen at page-load values.
     revalidatePath("/study");
-    return { ok: true as const, xp };
+    return { ok: true as const };
   } catch (err) {
     const msg = dbErrorMessage(err, "Couldn't save this review");
     console.error("gradeCardAction failed:", msg);
@@ -247,14 +237,8 @@ export async function createFlashcardAction(input: {
       })
       .returning({ id: directoryFlashcards.id });
 
-    const xp = await awardXp(user.id, {
-      source: "cards_made",
-      itemId: parsed.data.itemId ?? null,
-      refKind: "manual_card",
-      refId: row.id,
-    });
     revalidatePath("/study");
-    return { ok: true as const, id: row.id, xp };
+    return { ok: true as const, id: row.id };
   } catch (err) {
     const msg = dbErrorMessage(err, "Couldn't create the card");
     console.error("createFlashcardAction failed:", msg);
@@ -287,9 +271,8 @@ export async function createCardsFromTextAction(input: { title: string; text: st
     await db.insert(directoryFlashcards).values(
       cards.map((c) => ({ userId: user.id, itemId: null, question: c.question, answer: c.answer })),
     );
-    const xp = await awardXp(user.id, { source: "cards_made" });
     revalidatePath("/study");
-    return { ok: true as const, count: cards.length, xp };
+    return { ok: true as const, count: cards.length };
   } catch (err) {
     const msg = dbErrorMessage(err, "Couldn't generate flashcards");
     console.error("createCardsFromTextAction failed:", msg);

@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
  * ## Scroll, not visibility
  *
  * The fill is driven by scroll position rather than by the read/dwell state
- * that drives XP. They answer different questions — "where am I" versus "what
+ * behind "desks read". They answer different questions — "where am I" versus "what
  * counted" — and conflating them would mean the bar only moved in 3-second
  * jumps. The two are shown together: fill is where you've scrolled, the
  * brand-coloured underline marks the sections that actually counted as read.

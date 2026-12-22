@@ -665,7 +665,7 @@ const TOPIC_BY_ID = new Map(BRIEF_TOPICS.map((t) => [t.id, t]));
  *     outcome the reader added a Singapore desk to prevent.
  *
  * Ids are namespaced so a custom desk can never collide with a built-in one,
- * and so every consumer (settings, feedback rows, XP) can tell them apart
+ * and so every consumer (settings, feedback rows) can tell them apart
  * without a lookup.
  */
 export const CUSTOM_DESK_PREFIX = "custom:";

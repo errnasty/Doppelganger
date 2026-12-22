@@ -117,7 +117,7 @@ function voyageEmbeddings(): EmbeddingsProvider {
 //    everything (clear + backfill) or search results will be garbage. For this
 //    reason `local` is a deliberate provider CHOICE, not a silent auto-fallback.
 //  - The model (~130MB quantized) downloads on first use and is then held in
-//    process memory. That fits a long-lived Node process (desktop, or a
+//    process memory. That fits a long-lived Node process (a
 //    Railway service with enough RAM) far better than it ever fitted a
 //    serverless function, but it is still a real memory cost on a small
 //    instance — hence a deliberate choice rather than a default.

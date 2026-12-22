@@ -14,8 +14,8 @@
  * ## Two phases, and why the bar stops at the first
  *
  * Sending the bytes is measurable; ingesting them is not. Once the last byte is
- * away the server unzips the book, splits it into chapters, chunks the text and
- * writes several batches — tens of seconds on a big book, with no signal the
+ * away the server extracts the text, chunks the text and
+ * writes several batches — tens of seconds on a big document, with no signal the
  * browser can see. So the bar fills as the file goes up and then hands over to
  * an indeterminate "Processing", which is the truth: the upload IS done, and
  * what is left has no percentage.

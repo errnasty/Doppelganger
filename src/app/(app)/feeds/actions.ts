@@ -12,7 +12,6 @@ import { parseOpml } from "@/lib/opml/import";
 import { generateTags, tagSlug } from "@/lib/ai/tagging";
 import { parseFeedSort, type FeedSort } from "@/lib/feeds/sort";
 import { routeToFolder } from "@/lib/ai/routing";
-import { awardXp } from "@/lib/gamify/award";
 
 const AddFeedSchema = z.object({
   url: z.string().url(),
@@ -169,14 +168,6 @@ export async function setReadStatusAction(input: { articleIds: string[]; status:
     .where(and(eq(articles.userId, user.id), inArray(articles.id, parsed.data.articleIds)));
   bustUnreadCounts(user.id);
 
-  // Gamify: reading earns XP. Only the single-article path counts (opening /
-  // reading one), not bulk "mark read"/triage (length > 1). Idempotent per
-  // article, so re-opening a read article never double-grants.
-  if (parsed.data.status === "read" && parsed.data.articleIds.length === 1) {
-    const id = parsed.data.articleIds[0];
-    await awardXp(user.id, { source: "article_read", articleId: id, refKind: "article_read", refId: id });
-  }
-
   // NOTE: intentionally no revalidatePath here — the UI already updates
   // optimistically and the unread sidebar counts can lag until the next
   // genuine navigation. This makes opening articles instant.
@@ -189,21 +180,6 @@ export async function toggleStarredAction(articleId: string, starred: boolean) {
     .update(articles)
     .set({ starred })
     .where(and(eq(articles.id, articleId), eq(articles.userId, user.id)));
-  // Starring is a deliberate judgement about one article, so it earns a little.
-  // Keyed on the article, so it pays once ever — un-starring and re-starring
-  // the same piece can't farm it. Fail-soft: XP must never break the toggle.
-  if (starred) {
-    try {
-      await awardXp(user.id, {
-        source: "article_starred",
-        articleId,
-        refKind: "article_starred",
-        refId: articleId,
-      });
-    } catch (err) {
-      console.warn("star XP failed:", err instanceof Error ? err.message : err);
-    }
-  }
   // Same as above — UI is already optimistic.
 }
 
@@ -220,23 +196,6 @@ export async function setReadLaterAction(input: { articleIds: string[]; readLate
     .update(articles)
     .set({ readLater: input.readLater })
     .where(and(eq(articles.userId, user.id), inArray(articles.id, input.articleIds)));
-  // Triaging something into the read-later queue earns a little, once per
-  // article ever. Sequential rather than parallel: a bulk save of fifty
-  // articles shouldn't open fifty concurrent XP transactions.
-  if (input.readLater) {
-    for (const articleId of input.articleIds) {
-      try {
-        await awardXp(user.id, {
-          source: "article_read_later",
-          articleId,
-          refKind: "article_read_later",
-          refId: articleId,
-        });
-      } catch (err) {
-        console.warn("read-later XP failed:", err instanceof Error ? err.message : err);
-      }
-    }
-  }
   return { ok: true as const };
 }
 

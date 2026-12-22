@@ -16,8 +16,6 @@ import {
   QUIZ_COUNT_RANGE,
 } from "@/lib/ai/study-options";
 import { getDirectoryItemStudyText } from "@/lib/directory/item-text";
-import { awardXp } from "@/lib/gamify/award";
-import { quizXp } from "@/lib/gamify/rules";
 import { dbErrorMessage } from "@/lib/db/errors";
 import { fetchDirectoryPage } from "@/lib/directory/query";
 import { getUserSettings } from "@/lib/settings/store";
@@ -72,7 +70,6 @@ export type QuizProgress = {
   stalled?: boolean;
   /** Questions this round's model call produced that were not gradeable. */
   dropped?: number;
-  xp?: Awaited<ReturnType<typeof awardXp>>;
 };
 export type QuizStepResult = QuizProgress | { ok: false; error: string };
 
@@ -151,15 +148,6 @@ export async function generateQuizAction(itemIds: string[]): Promise<QuizStepRes
       })
       .returning({ id: quizzes.id });
 
-    // Gamify: making a quiz is meaningful work, same tier as making flashcards.
-    // Only attribute a skill when there's a single unambiguous source item.
-    // Awarded once, on creation — later batches extend the same quiz.
-    const xp = await awardXp(user.id, {
-      source: "quiz_made",
-      itemId: sources.length === 1 ? sources[0].itemId : null,
-      refKind: "quiz_made",
-      refId: row.id,
-    });
 
     revalidatePath("/study");
     return {
@@ -169,7 +157,6 @@ export async function generateQuizAction(itemIds: string[]): Promise<QuizStepRes
       total,
       done: withIds.length >= total,
       dropped,
-      xp,
     };
   } catch (err) {
     const msg = dbErrorMessage(err, "Couldn't create the quiz");
@@ -374,18 +361,9 @@ export async function submitQuizAttemptAction(input: { quizId: string; answers: 
       })
       .returning({ id: quizAttempts.id });
 
-    // Strongly score-scaled: a quiz is marked against the right answer, unlike
-    // a self-reported card grade, so what you actually got right decides most
-    // of the reward. See quizXp.
-    const xp = await awardXp(user.id, {
-      source: "quiz_completed",
-      amount: quizXp(score, total),
-      refKind: "quiz_attempt",
-      refId: row.id,
-    });
 
     revalidatePath("/study");
-    return { ok: true as const, attemptId: row.id, score, total, xp };
+    return { ok: true as const, attemptId: row.id, score, total };
   } catch (err) {
     const msg = dbErrorMessage(err, "Couldn't save this attempt");
     console.error("submitQuizAttemptAction failed:", msg);
@@ -444,17 +422,9 @@ export async function addMissedToFlashcardsAction(quizId: string, attemptId: str
     }));
     await db.insert(directoryFlashcards).values(cards);
 
-    // Gamify: same tier as making flashcards any other way. Idempotent per
-    // attempt so re-adding from the same score screen can't double-earn.
-    const xp = await awardXp(user.id, {
-      source: "cards_made",
-      itemId: cards.length === 1 ? cards[0].itemId : null,
-      refKind: "quiz_missed_cards",
-      refId: attemptId,
-    });
 
     revalidatePath("/study");
-    return { ok: true as const, count: cards.length, xp };
+    return { ok: true as const, count: cards.length };
   } catch (err) {
     const msg = dbErrorMessage(err, "Couldn't add cards");
     console.error("addMissedToFlashcardsAction failed:", msg);

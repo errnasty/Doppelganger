@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { ArrowRightCircle, Brain, ChevronDown, Tag, ChevronLeft, ChevronRight, CornerUpLeft, ExternalLink, Eye, GraduationCap, HelpCircle, Library, Lightbulb, List, Loader2, Minimize2, MoreVertical, Pencil, Plus, Rabbit, Repeat, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { ArrowRightCircle, Brain, ChevronDown, Tag, ChevronLeft, ChevronRight, CornerUpLeft, ExternalLink, Eye, GraduationCap, HelpCircle, Library, Lightbulb, List, Loader2, Minimize2, MoreVertical, Pencil, Plus, Repeat, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Markdown } from "@/components/ui/markdown";
 import { Button } from "@/components/ui/button";
@@ -31,18 +31,15 @@ import {
 import { NoteEditor } from "./note-editor";
 import { NoteOutline } from "./note-outline";
 import { extractHeadings, toggleTaskAtLine } from "@/lib/notes/markdown";
-import { BookInfo, type BookInfoData } from "@/components/reader/book/book-info";
 import { editAssistAction } from "@/app/(app)/directory/ai-actions";
 import type { EditAssistMode } from "@/lib/ai/edit-assist";
 import { buildFlashcards } from "@/components/study/build-flashcards";
 import { buildQuiz, quizReadyMessage } from "@/components/study/build-quiz";
-import { celebrate } from "@/lib/gamify/celebrate";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { toast } from "sonner";
 import type { DirectoryListItem } from "./directory-shell";
 import { DocQueryPanel } from "@/components/reader/doc-query-panel";
 import { ConnectionsPanel } from "@/components/reader/connections-panel";
-import { Rabbithole } from "@/components/reader/rabbithole";
 import { PaneToggles } from "@/components/shell/pane-toggles";
 
 type ResolvedLink = { title: string; id: string | null };
@@ -57,12 +54,6 @@ type FullItem = {
   articleId: string | null;
   documentId: string | null;
   docKind: "pdf" | "markdown" | "text" | "epub" | null;
-  /** An ePub with bytes in the bucket — openable in the paginated reader. */
-  isBook?: boolean;
-  /** An ePub from before the reader existed: text only, no file to page. */
-  isLegacyEpub?: boolean;
-  /** Cover, author, progress — everything shown about a book instead of it. */
-  book?: BookInfoData | null;
   docFullText: string | null;
   breadcrumb: { id: string; name: string }[];
   outgoingLinks?: ResolvedLink[];
@@ -132,7 +123,6 @@ export function ItemViewer({
   const [fullLoading, setFullLoading] = useState(false);
   const [articleData, setArticleData] = useState<ArticleContent | null>(null);
   const [queryOpen, setQueryOpen] = useState(false);
-  const [rabbitholeOpen, setRabbitholeOpen] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const scrollRootRef = useRef<HTMLDivElement>(null);
   // Real elements rather than refs: child effects run before parent effects, so
@@ -239,7 +229,6 @@ export function ItemViewer({
     setDirty(false);
     editedRef.current = false;
     setQueryOpen(false);
-    setRabbitholeOpen(false);
     setMode(item.kind === "user_note" ? "edit" : "preview");
     setArticleData(null);
     setFullLoading(true);
@@ -432,7 +421,6 @@ export function ItemViewer({
         if (r.ok) {
           setFull((f) => (f && f.id === item.id ? { ...f, summary: r.summary } : f));
           toast.success("Distilled the essence");
-          celebrate(r.xp);
         } else {
           toast.error(r.error);
         }
@@ -452,7 +440,6 @@ export function ItemViewer({
         const r = await buildFlashcards(item.id);
         if (r.ok) {
           toast.success(`Made ${r.count} flashcard${r.count === 1 ? "" : "s"}`);
-          celebrate(r.xp);
         } else {
           toast.error(r.error);
         }
@@ -472,7 +459,6 @@ export function ItemViewer({
         const r = await buildQuiz([item.id]);
         if (r.ok) {
           toast.success(quizReadyMessage(r));
-          celebrate(r.xp);
           router.push(`/study?tab=quiz&quiz=${r.id}`);
         } else {
           toast.error(r.error);
@@ -684,7 +670,7 @@ export function ItemViewer({
           )}
         </div>
 
-        {(isNote || isDoc) && !full?.isBook && (
+        {(isNote || isDoc) && (
           <div
             className={cn(
               "shrink-0 items-center rounded-md border border-border p-0.5",
@@ -763,9 +749,6 @@ export function ItemViewer({
           <DropdownMenuContent align="end">
             <DropdownMenuItem className="sm:hidden" onClick={() => setQueryOpen((v) => !v)}>
               <Sparkles className="mr-2 h-3.5 w-3.5" /> Ask about this item
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setRabbitholeOpen((v) => !v)}>
-              <Rabbit className="mr-2 h-3.5 w-3.5" /> Rabbithole
             </DropdownMenuItem>
             <DropdownMenuItem onClick={runDistill} disabled={distilling}>
               {distilling ? (
@@ -927,24 +910,6 @@ export function ItemViewer({
 
           <Separator className="my-4 sm:my-6" />
 
-          {/* A book shows what it is, not what it says. The text still backs
-              Ask, Distill and search — it just is not the thing to read here. */}
-          {full?.isBook && full.documentId && full.book && (
-            <BookInfo
-              documentId={full.documentId}
-              itemId={item.id}
-              title={title}
-              book={full.book}
-            />
-          )}
-
-          {full?.isLegacyEpub && (
-            <p className="not-prose mb-6 rounded-md border border-border p-3 text-xs leading-relaxed text-muted-foreground">
-              This ePub was uploaded before the reader existed, so only its text was kept — the
-              file itself wasn&apos;t stored. Upload it again to read it as a book.
-            </p>
-          )}
-
           {/* Body */}
           {fullLoading && !isNote && (
             <div className="space-y-3">
@@ -1051,7 +1016,7 @@ export function ItemViewer({
             </div>
           )}
 
-          {isDoc && mode === "edit" && !full?.isBook && (
+          {isDoc && mode === "edit" && (
             <Textarea
               value={content}
               onChange={(e) => {
@@ -1064,7 +1029,7 @@ export function ItemViewer({
             />
           )}
 
-          {isDoc && mode === "preview" && !fullLoading && !full?.isBook && (
+          {isDoc && mode === "preview" && !fullLoading && (
             <div className="prose-reader">
               {isMarkdownDoc && (content || docBody) ? (
                 <Markdown components={mdComponents}>
@@ -1144,14 +1109,6 @@ export function ItemViewer({
         title={title}
         content={isNote ? content : isDoc ? content || docBody : articleData?.fullText ?? articleData?.excerpt ?? ""}
         onClose={() => setQueryOpen(false)}
-      />
-      <Rabbithole
-        itemId={item.id}
-        rootTitle={title}
-        bodyRef={bodyRef}
-        enabled={!fullLoading}
-        open={rabbitholeOpen}
-        onOpenChange={setRabbitholeOpen}
       />
     </section>
   );

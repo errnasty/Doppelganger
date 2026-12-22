@@ -47,7 +47,7 @@ describe("middleware matcher", () => {
     },
   );
 
-  it.each(["/api/ask", "/api/agent", "/api/map", "/api/sync"])(
+  it.each(["/api/ask", "/api/agent", "/api/search", "/api/brief"])(
     "still guards session-authed %s",
     (path) => {
       expect(runsMiddleware(path)).toBe(true);

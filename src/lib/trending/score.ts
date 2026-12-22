@@ -32,8 +32,7 @@
  * no clock except an injected `now`. That makes the whole scoring model
  * unit-testable and, more importantly, *tunable* — the weights are the product
  * decision, and they're all in one place at the top of the file rather than
- * scattered through the query that happens to use them. Same reasoning as
- * `src/lib/gamify/rules.ts`.
+ * scattered through the query that happens to use them.
  */
 
 // ── Tunables ────────────────────────────────────────────────────────────

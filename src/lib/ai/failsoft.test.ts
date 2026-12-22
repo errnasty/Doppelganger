@@ -3,7 +3,6 @@ import { distill } from "./distill";
 import { editAssist } from "./edit-assist";
 import { generateFlashcards } from "./flashcards";
 import { generateQuiz } from "./quiz";
-import { classifyItemSkills } from "@/lib/gamify/skill-classifier";
 
 // These AI helpers must degrade quietly (never throw) when NO provider key is
 // configured — callers depend on the [] / null fallback. Both provider keys
@@ -40,10 +39,6 @@ describe("AI helpers fail soft", () => {
     await expect(distill("Title", "lots of content here")).resolves.toBeNull();
   });
 
-  it("classifyItemSkills returns null with no key", async () => {
-    await expect(classifyItemSkills("Title", "content", [])).resolves.toBeNull();
-  });
-
   it("editAssist returns null with no key", async () => {
     const ctx = { title: "Title", before: "", after: "" };
     await expect(editAssist("rewrite", "some selected text", ctx)).resolves.toBeNull();
@@ -57,7 +52,6 @@ describe("AI helpers fail soft", () => {
       questions: [],
     });
     await expect(distill("Title", "")).resolves.toBeNull();
-    await expect(classifyItemSkills("", "", [])).resolves.toBeNull();
     await expect(
       editAssist("rewrite", "   ", { title: "Title", before: "", after: "" }),
     ).resolves.toBeNull();

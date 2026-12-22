@@ -3,8 +3,6 @@ import { SettingsForm } from "@/components/settings/settings-form";
 import { ProfileSettings } from "@/components/settings/profile-settings";
 import { getDisplayName } from "@/lib/profile/store";
 import { StudyGenerationSettings } from "@/components/settings/study-generation-settings";
-import { DesktopSettings } from "@/components/settings/desktop-settings";
-import { OpenInDesktop } from "@/components/settings/open-in-desktop";
 import { SettingsShortcuts } from "@/components/shell/keyboard-shortcuts";
 import { ReplayTutorial } from "@/components/settings/replay-tutorial";
 import { DangerZone } from "@/components/settings/danger-zone";
@@ -16,7 +14,6 @@ import type { UserSettingsData } from "@/lib/db/schema";
 
 export default async function SettingsPage() {
   const { user } = await requireUser();
-  const isDesktop = process.env.APP_RUNTIME === "desktop";
   // Parallel + fail soft: a read failure (transient DB issue, pending
   // migration) must not take down Settings — render defaults instead. Usually
   // both are free cache hits from the app layout's reads this request.
@@ -40,13 +37,6 @@ export default async function SettingsPage() {
           </h1>
           <p className="mt-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">{user.email}</p>
         </header>
-        {isDesktop ? (
-          <div className="mb-4">
-            <DesktopSettings />
-          </div>
-        ) : (
-          <OpenInDesktop />
-        )}
         <ProfileSettings initialName={displayName} initialInterests={settings.interests ?? []} />
         <SettingsForm serverAiModel={settings.aiModel ?? null} />
         <StudyGenerationSettings
@@ -62,18 +52,11 @@ export default async function SettingsPage() {
           <SettingsShortcuts />
           <ReplayTutorial />
         </div>
-        {!isDesktop && (
-          <div className="mt-8 space-y-3">
-            <ChangePassword />
-            <SignOut />
-            <DangerZone />
-          </div>
-        )}
-        {isDesktop && (
-          <div className="mt-8 space-y-3">
-            <SignOut />
-          </div>
-        )}
+        <div className="mt-8 space-y-3">
+          <ChangePassword />
+          <SignOut />
+          <DangerZone />
+        </div>
       </div>
     </div>
   );

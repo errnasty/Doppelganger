@@ -28,11 +28,9 @@ const eslintConfig = [
     ignores: [
       ".next/**",
       "node_modules/**",
-      "dist-desktop/**",
       "build/**",
       "public/**",
       "graphify-out/**",
-      "electron/**",
       "next-env.d.ts",
     ],
   },

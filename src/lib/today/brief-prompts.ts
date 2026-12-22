@@ -29,7 +29,7 @@ import { topicById, topicLabel, type BriefTopic } from "./topics";
  * was the right shape when the brief WAS one call. It stopped being right the
  * moment the brief became a planned set of sections, because everything added
  * since lives in that plan: desks, depth, story clustering, continuity markers,
- * the dedup pass, per-section streaming, retry, feedback and XP. A reader who
+ * the dedup pass, per-section streaming, retry and feedback. A reader who
  * customized their brief silently opted out of all of it, and the gap only ever
  * widened. It also lived in localStorage, so it never followed them to a second
  * device.

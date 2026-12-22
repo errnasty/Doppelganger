@@ -155,7 +155,7 @@ const HOUR_MS = 60 * 60 * 1000;
  * The clock, rounded down to the hour.
  *
  * Selection has to return the SAME list to the plan call, to each of the eight
- * section calls that follow it, and to the XP call minutes later — those are
+ * section calls that follow it — those are
  * the `[n]` numbers every citation in the brief resolves against. Recency is
  * the one term here that moves continuously, so scoring against a raw `now`
  * would let two near-tied stories swap places between two requests seconds
@@ -187,7 +187,7 @@ const MAX_THREAD_TERMS = 3;
 
 /**
  * Collapse scan rows into stories. Articles the trending pass has not clustered
- * (a fresh database, the desktop app, anything published since the last run)
+ * (a fresh database, anything published since the last run)
  * each become their own single-telling story, so selection behaves identically
  * whether or not clustering has happened yet — it just has less to merge.
  */
@@ -445,7 +445,7 @@ export function rankStories(
 
   // Scan position is the tie-break, so two stories that score identically keep
   // the order the database gave them and the whole selection stays reproducible
-  // across the plan call, every section call and the XP call.
+  // across the plan call and every section call.
   return [...stories].sort((a, b) => (b.score !== a.score ? b.score - a.score : a.order - b.order));
 }
 

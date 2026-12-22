@@ -7,9 +7,6 @@ import { db } from "@/lib/db";
 import {
   aiJobs,
   articles,
-  bookChapters,
-  bookNav,
-  bookReadingState,
   directoryFolders,
   directoryItems,
   documentChunks,
@@ -36,14 +33,9 @@ import { embedNote, embedDocument } from "@/lib/embeddings/backfill";
 import { syncWikilinks } from "@/lib/directory/wikilinks";
 import { getDirectoryItemStudyText } from "@/lib/directory/item-text";
 import { subtreeFolderIds } from "@/lib/directory/folder-tree";
-import { ingestEpub } from "@/lib/books/ingest";
-import { EpubError } from "@/lib/books/epub";
-import { bookIngestPreflight, bookPaths, removeBookObjects } from "@/lib/books/storage";
-import { EPUB_MAX_UPLOAD_BYTES } from "@/lib/upload-limits";
+import { MAX_UPLOAD_BYTES } from "@/lib/upload-limits";
 import { distill } from "@/lib/ai/distill";
-import { awardXp, type AwardResult } from "@/lib/gamify/award";
 import { syncDirectoryTasks } from "@/lib/tasks/sync";
-import { bustMapCache } from "@/lib/map-cache";
 import {
   fetchDirectoryPage,
   fetchFolderTreeItems,
@@ -260,7 +252,6 @@ export async function createDirectoryFolderAction(name: string, parentId?: strin
       .insert(directoryFolders)
       .values({ userId: user.id, name: parsed.data.name, parentId: parent })
       .returning({ id: directoryFolders.id });
-    bustMapCache(user.id);
     revalidatePath("/directory");
     return { ok: true as const, folderId: row.id };
   } catch {
@@ -303,7 +294,6 @@ export async function moveDirectoryFolderToParentAction(
     .update(directoryFolders)
     .set({ parentId })
     .where(and(eq(directoryFolders.id, folderId), eq(directoryFolders.userId, user.id)));
-  bustMapCache(user.id);
   revalidatePath("/directory");
   return { ok: true };
 }
@@ -316,7 +306,6 @@ export async function renameDirectoryFolderAction(folderId: string, name: string
     .update(directoryFolders)
     .set({ name: parsed.data.name })
     .where(and(eq(directoryFolders.id, folderId), eq(directoryFolders.userId, user.id)));
-  bustMapCache(user.id);
   revalidatePath("/directory");
   return { ok: true as const };
 }
@@ -398,7 +387,6 @@ export async function deleteDirectoryFolderAction(
       .where(and(eq(directoryFolders.id, folderId), eq(directoryFolders.userId, user.id)));
   }
 
-  bustMapCache(user.id);
   revalidatePath("/directory");
 }
 
@@ -436,17 +424,9 @@ export async function createNoteAction(input: { title: string; content?: string;
   // note's checkbox tasks out of the Study tab / calendar.
   await syncDirectoryTasks(user.id, row.id, parsed.data.content ?? null);
 
-  // Gamify: capturing a note earns XP (once per note).
-  const xp = await awardXp(user.id, {
-    source: "note_created",
-    itemId: row.id,
-    refKind: "note_created",
-    refId: row.id,
-  });
 
-  bustMapCache(user.id);
   revalidatePath("/directory");
-  return { ok: true as const, itemId: row.id, xp };
+  return { ok: true as const, itemId: row.id };
 }
 
 const UpdateNoteSchema = z.object({
@@ -531,7 +511,6 @@ export async function updateNoteAction(input: {
     }
   }
 
-  bustMapCache(user.id);
   revalidatePath("/directory");
   return { ok: true as const };
 }
@@ -551,7 +530,6 @@ export async function deleteDirectoryItemAction(itemId: string) {
   await db
     .delete(directoryItems)
     .where(and(eq(directoryItems.id, itemId), eq(directoryItems.userId, user.id)));
-  bustMapCache(user.id);
   revalidatePath("/directory");
 }
 
@@ -573,7 +551,6 @@ export async function bulkDeleteDirectoryItemsAction(itemIds: string[]) {
     .delete(directoryItems)
     .where(and(eq(directoryItems.userId, user.id), inArray(directoryItems.id, itemIds)))
     .returning({ id: directoryItems.id });
-  bustMapCache(user.id);
   revalidatePath("/directory");
   return { ok: true as const, count: result.length };
 }
@@ -586,7 +563,6 @@ export async function bulkMoveDirectoryItemsAction(itemIds: string[], folderId: 
     .set({ folderId, updatedAt: new Date() })
     .where(and(eq(directoryItems.userId, user.id), inArray(directoryItems.id, itemIds)))
     .returning({ id: directoryItems.id });
-  bustMapCache(user.id);
   revalidatePath("/directory");
   return { ok: true as const, count: result.length };
 }
@@ -625,7 +601,7 @@ export type ItemSummary = { tldr: string; keyPoints: string[]; at: string };
 
 export async function distillItemAction(
   itemId: string,
-): Promise<{ ok: true; summary: ItemSummary; xp?: AwardResult } | { ok: false; error: string }> {
+): Promise<{ ok: true; summary: ItemSummary } | { ok: false; error: string }> {
   const { user } = await requireUser();
 
   // Resolve the authoritative text by kind (note content / doc full_text /
@@ -651,11 +627,9 @@ export async function distillItemAction(
     .set({ metadata: nextMeta, updatedAt: new Date() })
     .where(and(eq(directoryItems.id, itemId), eq(directoryItems.userId, user.id)));
 
-  // Gamify: distilling is deep work — XP once per item.
-  const xp = await awardXp(user.id, { source: "distilled", itemId, refKind: "distilled", refId: itemId });
 
   revalidatePath("/directory");
-  return { ok: true, summary, xp };
+  return { ok: true, summary };
 }
 
 // ── Save an article to the Directory ────────────────────────────────
@@ -705,10 +679,7 @@ export async function saveArticleToDirectoryAction(articleId: string, folderId?:
       console.warn("autoTag after save failed:", err instanceof Error ? err.message : err);
     }
 
-    // Gamify: saving an article to the Directory earns XP (once per item).
-    await awardXp(user.id, { source: "article_saved", itemId: row.id, refKind: "article_saved", refId: row.id });
 
-    bustMapCache(user.id);
   revalidatePath("/directory");
     return { ok: true as const, itemId: row.id, alreadySaved: false };
   } catch (err) {
@@ -801,16 +772,9 @@ export async function saveUrlToDirectoryAction(url: string, folderId?: string | 
     // phase wouldn't otherwise pick up a saved_article row with no articleId.
     void embedNote(row.id, user.id, title, text);
 
-    const xp = await awardXp(user.id, {
-      source: "article_saved",
-      itemId: row.id,
-      refKind: "url_saved",
-      refId: row.id,
-    });
 
-    bustMapCache(user.id);
     revalidatePath("/directory");
-    return { ok: true as const, itemId: row.id, alreadySaved: false, xp };
+    return { ok: true as const, itemId: row.id, alreadySaved: false };
   } catch (err) {
     console.error("saveUrlToDirectoryAction failed:", err instanceof Error ? err.message : err);
     return {
@@ -821,8 +785,6 @@ export async function saveUrlToDirectoryAction(url: string, folderId?: string | 
 }
 
 // ── Upload a file as a directory item ────────────────────────────────
-
-const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 export type DirectoryUploadResult =
   | { ok: true; itemId: string; chunkCount: number }
@@ -853,15 +815,10 @@ async function runDirectoryUpload(formData: FormData): Promise<DirectoryUploadRe
   const kind = detectKind(file.name, file.type);
   if (!kind) return { ok: false, error: "Unsupported file type. Allowed: .pdf, .md, .txt, .epub" };
 
-  // Books are allowed to be larger than anything else: their bytes go to the
-  // bucket rather than into Postgres, and the browser only ever fetches one
-  // chapter at a time.
-  const cap = kind === "epub" ? EPUB_MAX_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
-  if (file.size > cap) return { ok: false, error: `File exceeds ${cap / 1024 / 1024}MB` };
+  if (file.size > MAX_UPLOAD_BYTES) return { ok: false, error: `File exceeds ${MAX_UPLOAD_BYTES / 1024 / 1024}MB` };
 
   const { user } = await requireUser();
 
-  if (kind === "epub") return uploadBookToDirectory(user.id, file, folderId);
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
     const { text, pageCount } = await extractByKind(kind, buffer);
@@ -935,10 +892,7 @@ async function runDirectoryUpload(formData: FormData): Promise<DirectoryUploadRe
     // Refresh Memory needed for typical-size uploads).
     void embedDocument(doc.id, user.id);
 
-    // Gamify: uploading a document earns XP (once per item).
-    await awardXp(user.id, { source: "doc_uploaded", itemId: item.id, refKind: "doc_uploaded", refId: item.id });
 
-    bustMapCache(user.id);
   revalidatePath("/directory");
     return { ok: true, itemId: item.id, chunkCount: chunks.length };
   } catch (err) {
@@ -960,191 +914,6 @@ function describeUploadFailure(err: unknown): string {
     return "That file is larger than this server will accept in one request.";
   }
   return message || "Upload failed";
-}
-
-/** Insert a long list without building one statement Postgres will refuse. */
-async function insertInBatches<T>(
-  rows: T[],
-  insert: (batch: T[]) => Promise<unknown>,
-  size = 1000,
-): Promise<void> {
-  for (let i = 0; i < rows.length; i += size) {
-    await insert(rows.slice(i, i + size));
-  }
-}
-
-/**
- * Ingest an ePub as a readable book rather than a wall of text.
- *
- * Ordering matters. The document row has to exist before ingest runs, because
- * every bucket path is keyed by its id — so the row is written first and
- * completed afterwards. If ingest throws (a DRM-locked book, a malformed
- * archive), the half-made row and anything already uploaded are removed rather
- * than left as a document that opens to nothing.
- */
-async function uploadBookToDirectory(
-  userId: string,
-  file: File,
-  folderId: string | null,
-): Promise<DirectoryUploadResult> {
-  // Checked before anything is written: the tables and the bucket are created
-  // by a migration, not by this code, and finding out halfway through leaves a
-  // document row pointing at nothing.
-  const notReady = await bookIngestPreflight();
-  if (notReady) return { ok: false, error: notReady };
-
-  const fallbackTitle = file.name.replace(/.[^.]+$/, "");
-  let documentId: string | null = null;
-
-  try {
-    const buffer = Buffer.from(await file.arrayBuffer());
-
-    const [doc] = await db
-      .insert(documents)
-      .values({
-        userId,
-        folderId: null,
-        title: fallbackTitle,
-        kind: "epub",
-        sizeBytes: file.size,
-        metadata: { originalName: file.name, mimeType: file.type },
-      })
-      .returning({ id: documents.id });
-    documentId = doc.id;
-
-    const book = await ingestEpub({ buffer, userId, documentId: doc.id });
-
-    // The book's own title beats the filename, which is often an ISBN or a
-    // torrent-shaped string.
-    const title = book.meta.title?.trim() || fallbackTitle;
-
-    await db
-      .update(documents)
-      .set({
-        title,
-        fullText: book.text,
-        pageCount: book.chapters.length,
-        storagePath: bookPaths(userId, doc.id).epub,
-        metadata: {
-          originalName: file.name,
-          mimeType: file.type,
-          author: book.meta.creator,
-          language: book.meta.language,
-          publisher: book.meta.publisher,
-          fixedLayout: book.fixedLayout,
-          hasCover: book.hasCover,
-          coverContentType: book.coverContentType,
-        },
-        updatedAt: new Date(),
-      })
-      .where(eq(documents.id, doc.id));
-
-    // Batched: Postgres caps a statement at 65535 bound parameters, and a
-    // reference work with thousands of sections would sail past that as one
-    // insert. 1000 rows keeps every statement an order of magnitude clear of
-    // the limit while still being a handful of round trips rather than
-    // thousands.
-    await insertInBatches(
-      book.chapters.map((c) => ({
-        documentId: doc.id,
-        userId,
-        idx: c.idx,
-        href: c.href,
-        title: c.title,
-        charCount: c.charCount,
-        navLevel: c.navLevel,
-      })),
-      (rows) => db.insert(bookChapters).values(rows),
-    );
-
-    await insertInBatches(
-      book.nav.map((e) => ({
-        documentId: doc.id,
-        userId,
-        idx: e.idx,
-        title: e.title,
-        level: e.level,
-        chapterIdx: e.chapterIdx,
-        fragment: e.fragment,
-      })),
-      (rows) => db.insert(bookNav).values(rows),
-    );
-
-    // Chunked per chapter, so the spoiler clamp has an honest column to filter
-    // on rather than a guess at where chapter boundaries fell.
-    await insertInBatches(
-      book.chunks.map((c) => ({
-        documentId: doc.id,
-        userId,
-        chunkIndex: c.index,
-        content: c.text,
-        tokenCount: c.approxTokens,
-        chapterIndex: c.chapterIndex,
-      })),
-      (rows) => db.insert(documentChunks).values(rows),
-    );
-
-    const [item] = await db
-      .insert(directoryItems)
-      .values({
-        userId,
-        folderId,
-        kind: "uploaded_document",
-        title,
-        documentId: doc.id,
-        sourceUrl: null,
-        content: book.text.length > 10_000 ? book.text.slice(0, 10_000) : book.text,
-        metadata: {
-          originalName: file.name,
-          mimeType: file.type,
-          sizeBytes: file.size,
-          isBook: true,
-          chapterCount: book.chapters.length,
-          hasCover: book.hasCover,
-          author: book.meta.creator,
-        },
-        updatedAt: new Date(),
-      })
-      .returning({ id: directoryItems.id });
-
-    await db.insert(bookReadingState).values({ userId, documentId: doc.id }).onConflictDoNothing();
-
-    // See the note on the other call site: this one does not swallow its own
-    // errors, so an un-caught rejection here would take the process down.
-    void autoTagDirectoryItem(userId, item.id).catch((err) => {
-      console.warn("autoTagDirectoryItem skipped:", err instanceof Error ? err.message : err);
-    });
-    void embedDocument(doc.id, userId);
-    await awardXp(userId, {
-      source: "doc_uploaded",
-      itemId: item.id,
-      refKind: "doc_uploaded",
-      refId: item.id,
-    });
-
-    bustMapCache(userId);
-    revalidatePath("/directory");
-    return { ok: true, itemId: item.id, chunkCount: book.chunks.length };
-  } catch (err) {
-    // Roll back rather than leave a document that opens to nothing. Both
-    // cleanups are best-effort: failing to tidy up must not replace the real
-    // error with a second one.
-    if (documentId) {
-      try {
-        await db.delete(documents).where(eq(documents.id, documentId));
-      } catch {
-        // ignored: tidying up must never replace the real error
-      }
-      try {
-        await removeBookObjects(userId, documentId);
-      } catch {
-        // ignored, as above
-      }
-    }
-    console.error("[uploadBookToDirectory]", err);
-    if (err instanceof EpubError) return { ok: false, error: err.message };
-    return { ok: false, error: err instanceof Error ? err.message : "Upload failed" };
-  }
 }
 
 // ── Auto-Organize ───────────────────────────────────────────────────
@@ -1440,7 +1209,6 @@ export async function undoSortAction(jobId: string): Promise<UndoSortResult> {
     })
     .where(and(eq(aiJobs.id, job.id), eq(aiJobs.userId, user.id)));
 
-  bustMapCache(user.id);
   revalidatePath("/directory");
   return { ok: true, ...result };
 }

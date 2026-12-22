@@ -32,7 +32,6 @@ import type { TaskRow } from "@/app/(app)/tasks/actions";
 import type { DueCard, LeechCard } from "@/app/(app)/review/actions";
 import type { QuizListItem } from "@/app/(app)/study/quiz-actions";
 import type { SessionPlan } from "@/app/(app)/study/session-actions";
-import type { GameState } from "@/lib/gamify/state";
 import { replaceUrl } from "@/lib/ui/replace-url";
 
 export type StudyTab = "overview" | "tasks" | "review" | "calendar" | "quiz" | "cards";
@@ -54,7 +53,6 @@ export function StudyShell({
   totalCards,
   dueCount,
   calendar,
-  game,
   reviewScopeLabel,
   leeches,
   quizzes,
@@ -68,7 +66,6 @@ export function StudyShell({
   totalCards: number;
   dueCount: number;
   calendar: CalendarEntry[];
-  game: GameState | null;
   reviewScopeLabel?: string | null;
   leeches?: LeechCard[];
   quizzes: QuizListItem[];
@@ -181,14 +178,12 @@ export function StudyShell({
         {tab === "overview" && (
           <StatsOverview
             stats={stats}
-            game={game}
             canStartSession={sessionPlan.cards.length > 0 || sessionPlan.overdueTasks.length > 0}
             sessionSummary={{
               cards: sessionPlan.cards.length,
               dueCount: sessionPlan.dueCount,
               tasks: sessionPlan.overdueTasks.length,
               quizTitle: sessionPlan.quiz?.title ?? null,
-              weakestSkill: sessionPlan.weakestSkill?.name ?? null,
             }}
             onStartSession={() => setInSession(true)}
           />

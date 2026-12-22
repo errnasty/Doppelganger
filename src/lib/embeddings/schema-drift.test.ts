@@ -11,12 +11,11 @@ const toSQL = (q: SQL) => new PgDialect().sqlToQuery(q);
 
 // Regression guard for the "column embedding does not exist" class of bug:
 // if a table declares an `embedding` column in the Drizzle schema, that table
-// MUST be in EMBEDDING_TABLES so ensureVectorSchema creates the column +
-// index. Adding embedding to a new table without updating the list fails here.
+// MUST be in EMBEDDING_TABLES so the backfill fills it. Adding embedding to a new table without updating the list fails here.
 describe("vector schema drift", () => {
   const candidates = [documentChunks, articleEmbeddings, directoryItems];
 
-  it("every schema table with an embedding column is covered by ensureVectorSchema", () => {
+  it("every schema table with an embedding column is covered by the backfill", () => {
     for (const table of candidates) {
       const cols = getTableColumns(table);
       if ("embedding" in cols) {

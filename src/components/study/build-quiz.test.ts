@@ -100,13 +100,6 @@ describe("buildQuiz", () => {
     expect(continueQuizAction.mock.calls.length).toBeLessThanOrEqual(12);
     expect(r).toMatchObject({ ok: true });
   });
-
-  it("carries the XP award from the creating step", async () => {
-    generateQuizAction.mockResolvedValue({ ...step(4, 8), xp: { gained: 20 } });
-    continueQuizAction.mockResolvedValue(step(8, 8));
-    const r = await buildQuiz(["a"]);
-    expect(r).toMatchObject({ ok: true, xp: { gained: 20 } });
-  });
 });
 
 describe("buildQuiz progress reporting", () => {

@@ -32,7 +32,7 @@ export default async function FeedsPage({ searchParams }: { searchParams: Search
   if (view === "starred") where.push(eq(articles.starred, true));
   if (view === "readlater") where.push(eq(articles.readLater, true));
   // Trending leads with how widely a story is being covered; the publish-date
-  // tie-break means an unscored database (fresh install, or the desktop app,
+  // tie-break means an unscored database (fresh install,
   // where no trending cron runs) behaves exactly like "newest".
   const orderBy =
     sort === "oldest"

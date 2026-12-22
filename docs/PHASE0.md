@@ -1,8 +1,7 @@
 # Phase 0 runbook: one Railway Postgres, Supabase for sign-in only
 
 At the end of this, one sign-in reads your notes from the Railway Postgres, Vitals
-reads and writes in the same database, and Supabase holds only logins (and, until
-Phase 1 removes Books, the EPUB files in Supabase Storage).
+reads and writes in the same database, and Supabase holds only logins.
 
 ```
 Railway pgvector Postgres
@@ -17,8 +16,11 @@ as they are for two weeks as the way back.
 ## What you need
 
 - `psql`, `pg_dump` and `pg_restore` at least as new as the **newest** server involved
-  (check each with `psql "<url>" -c 'show server_version'`; Supabase runs 15 or 17).
-  If your laptop's are older, run them from a `postgres:17` container.
+  (check each with `psql "<url>" -c 'show server_version'`; as of December
+  2026 Supabase runs 17 and the Vitals Postgres runs 18, so you need the version 18
+  tools). If your laptop's are older, run them from a `postgres:18` container.
+- The Supabase project **running**. A free project that has been paused must be
+  restored from the Supabase dashboard first; sign-in is down until it is.
 - Node 20 and `npm ci` in this repo; `uv sync` in `vitals/backend`.
 - The public (proxy) URLs of the databases. From a laptop, use Railway's
   `DATABASE_PUBLIC_URL`. For Supabase, use the **direct** or **session pooler** URL
@@ -34,8 +36,14 @@ export SHARED_DB=<new pgvector Postgres public URL>
 
 ## 1. Create the shared database (staging first)
 
-1. In the Railway project, add a Postgres from the **pgvector** template (the standard
-   Postgres image has no `vector`). Name it `postgres-shared`. Turn on backups.
+1. In the Railway project that holds **Vitals**, add a Postgres from the **pgvector**
+   template (the standard Postgres image has no `vector`), on Postgres **18** so the
+   Vitals dump restores into the same version. Name it `postgres-shared`. Turn on backups.
+
+   The web app and Vitals are in separate Railway projects, and private networking and
+   `${{service.VARIABLE}}` references only work inside one project. Move the web app
+   into the Vitals project (a new service from the same repo, then switch the domain),
+   or give the web app the public proxy URL instead.
 2. Check it:
 
    ```bash
@@ -51,7 +59,7 @@ repeat against production.
 ## 2. Move 2nd-Brain's data (app schema)
 
 ```bash
-DATABASE_URL=$SHARED_DB node scripts/db/migrate.mjs            # creates app.*
+DATABASE_URL=$SHARED_DB node scripts/db/migrate.mjs --to 0001  # creates app.*, old shape
 SOURCE_DATABASE_URL=$SUPABASE_DB DATABASE_URL=$SHARED_DB \
   scripts/db/copy-from-supabase.sh --dry-run                   # schema diff + row counts
 SOURCE_DATABASE_URL=$SUPABASE_DB DATABASE_URL=$SHARED_DB \
@@ -60,9 +68,19 @@ SOURCE_DATABASE_URL=$SUPABASE_DB DATABASE_URL=$SHARED_DB \
 
 The dry run must show no "source columns with no home" lines. If it does, the live
 Supabase schema has drifted from `db/migrations/0001_app_baseline.sql`: add the column
-to a new migration (`db/migrations/0002_*.sql`), apply it, and rerun. The copy keeps a
+to `0001_app_baseline.sql`, recreate the shared database, and rerun. The copy keeps a
 full backup in `./db-backups/` (git-ignored), loads everything in one transaction and
 fails if any table's row count differs.
+
+Only once the copy has passed, apply the rest:
+
+```bash
+DATABASE_URL=$SHARED_DB node scripts/db/migrate.mjs
+```
+
+> **0002 deletes data.** It drops the tables behind Rabbithole, ThinkTank, Books and XP.
+> The backup in `./db-backups/` and the untouched Supabase database are the only copies
+> left. Run it after the copy, never before: the copy needs the old tables to land in.
 
 ## 3. Move Vitals' data (vitals schema)
 
@@ -82,11 +100,11 @@ It backs up the old database, restores it into the shared one, moves the tables 
 
 | Variable | Value |
 |---|---|
-| `DATABASE_URL` | `${{postgres-shared.DATABASE_URL}}` (private network) |
+| `DATABASE_URL` | `${{postgres-shared.DATABASE_URL}}` if it is in the same project, else the public proxy URL |
 | `ALLOWED_EMAILS` | your email, plus the two invited ones when they join |
 
 Keep `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and
-`SUPABASE_SERVICE_ROLE_KEY`: sign-in, invite sign-up and Books storage still use them.
+`SUPABASE_SERVICE_ROLE_KEY`: sign-in and invite sign-up still use them.
 
 **Vitals** `api` and `sync` services:
 
@@ -134,7 +152,8 @@ shared database after the switch are lost on rollback.
 ## After two weeks
 
 Delete the old Vitals Postgres service and, in Supabase, the 2nd-Brain tables (or the
-whole database, once Books' files are gone in Phase 1). Keep the dumps in
+whole database). Uploaded ePub files from the old Books reader stay in Supabase Storage;
+delete that bucket by hand if you do not want them. Keep the dumps in
 `db-backups/` somewhere outside Railway.
 
 ## What changed in code

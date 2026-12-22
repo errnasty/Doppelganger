@@ -241,7 +241,7 @@ describe("selectBriefQueue", () => {
     expect(out.omitted[out.omitted.length - 1].topicId).toBe(OTHER_TOPIC_ID);
   });
 
-  it("is deterministic — the plan, every section and the XP call must agree", () => {
+  it("is deterministic — the plan and every section must agree", () => {
     const rows = scan();
     const a = selectBriefQueue(rows, { limit: 5, priority: ["ai"], now: NOW });
     const b = selectBriefQueue(rows, { limit: 5, priority: ["ai"], now: NOW });

@@ -21,9 +21,8 @@
  * every window derived from `articles` is capped to this, and
  * `retention.test.ts` fails the build if a new one is not.
  *
- * Stats that must outlive the window do not count rows at all: XP, levels,
- * stats and achievements all read incrementing counters on `player_profile`,
- * and Study reads the `directory_*` tables, which the purge never touches.
+ * Stats that must outlive the window do not count articles at all: Study reads
+ * the `directory_*` tables, which the purge never touches.
  */
 export const RETENTION_DAYS = 30;
 

@@ -4,8 +4,7 @@
  * public/sw.js is copied verbatim (webpack never touches it), so a hand-bumped
  * cache version was the only thing purging old hashed chunks — and it was
  * forgotten between deploys, letting dead chunks pile up in CacheStorage.
- * Runs as npm "postbuild", so every `npm run build` (local, Netlify CI,
- * electron/build.js) produces cache names unique to that build; the SW's
+ * Runs as npm "postbuild", so every `npm run build` (local or CI) produces cache names unique to that build; the SW's
  * activate handler then deletes every cache not in its keep-set.
  *
  * Idempotent: rewrites the version suffix in place, no placeholder needed.

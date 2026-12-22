@@ -5,11 +5,9 @@ import { Sidebar } from "@/components/shell/sidebar";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { QuickCapture } from "@/components/shell/quick-capture";
-import { Confetti } from "@/components/shell/confetti";
 import { LazyShellExtras } from "@/components/shell/lazy-extras";
 import { unseenChangelog } from "@/data/changelog";
 import { GlobalShortcuts } from "@/components/shell/keyboard-shortcuts";
-import { SyncConflictBanner } from "@/components/shell/sync-conflict-banner";
 import { PageTransition } from "@/components/shell/page-transition";
 import { RouteProgress } from "@/components/shell/route-progress";
 import { GenerationStatus } from "@/components/shell/generation-status";
@@ -18,9 +16,7 @@ import { SettingsEffects } from "@/components/settings-effects";
 import { AppDialogProvider } from "@/components/ui/app-dialogs";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  // requireUser() handles the desktop branch (getSession, no network) so the
-  // app loads instantly/offline; on web it verifies via getUser(). Cached, so
-  // it shares the single auth round-trip with the pages below.
+  // requireUser() is cached, so this shares the single auth round-trip with the pages below.
   const { user } = await requireUser();
 
   // The "What's New" watermark + onboarding state + interests (one settings
@@ -52,7 +48,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* On mobile, clear the fixed top app bar and bottom tab bar (+ safe
             areas). Desktop has neither, so the padding collapses at md+. */}
         <main className="min-w-0 flex-1 overflow-hidden pt-[calc(3rem+env(safe-area-inset-top))] pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pt-0 lg:pb-0">
-          <SyncConflictBanner />
           <PageTransition>{children}</PageTransition>
         </main>
         <MobileNav />
@@ -61,7 +56,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <BackgroundSort />
         <CommandPalette />
         <QuickCapture />
-        <Confetti />
         <LazyShellExtras
           needsOnboarding={!onboardingDone}
           hasUnseenChangelog={unseenChangelog(lastSeenChangelog).length > 0}

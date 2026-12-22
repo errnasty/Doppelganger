@@ -19,7 +19,7 @@ export { QUIZ_BATCH };
 // batch could finish inside a ~10s serverless limit. Railway has no such limit,
 // and the constraint was never about quiz quality — it was about the host. Both
 // runtimes now get the stronger model and the full budget, so a cloud quiz is
-// the same quiz the desktop app has always produced (mirrors study-plan.ts).
+// the same quiz as always (mirrors study-plan.ts).
 const MAX_OUTPUT_TOKENS = 6000;
 
 /**
@@ -215,7 +215,7 @@ function combineSources(sources: { title: string; text: string }[]): string {
  * calls; looping over them inside one HTTP request meant a severed response
  * lost everything and surfaced as "An unexpected response was received from the
  * server". Callers therefore drive one batch per request — the same shape the
- * Daily Brief and ThinkTank use — so questions land as they are written and a
+ * Daily Brief uses — so questions land as they are written and a
  * failed batch costs only itself.
  *
  * `existing` is the questions already written for this quiz; later batches are
@@ -308,7 +308,7 @@ Output ONLY a JSON object with this shape — no prose, no code fence:
 /**
  * Generate a whole quiz in one call, batch after batch.
  *
- * Only safe where a request can run long — the desktop build, or a host
+ * Only safe where a request can run long — a host
  * without a hard function ceiling. The cloud path drives `generateQuizBatch`
  * one request at a time instead; see the note on that function.
  *

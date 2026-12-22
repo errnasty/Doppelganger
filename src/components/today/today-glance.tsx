@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Brain, CheckSquare, Flame, Lightbulb } from "lucide-react";
+import { ArrowRight, Brain, CheckSquare } from "lucide-react";
 import type { TodayGlance as GlanceData } from "@/lib/today/glance";
 
 type Chip = {
@@ -17,11 +17,11 @@ type Chip = {
 
 /**
  * "Today at a glance" — one compact, scannable strip of chips that consolidates
- * the daily-rhythm nudges (review, unlocked deck cards, tasks, streak) that
+ * the daily-rhythm nudges (review, tasks) that
  * used to stack as separate full-width banners. Time-aware: after ~6pm it
  * reorders to a wind-down framing and leads with review.
  */
-export function TodayGlance({ glance, firstDeckId }: { glance: GlanceData; firstDeckId: string | null }) {
+export function TodayGlance({ glance }: { glance: GlanceData }) {
   // Local hour, resolved after mount (server TZ ≠ user TZ). Until then, assume
   // daytime ordering — the reorder is a nicety, not correctness.
   const [hour, setHour] = useState(12);
@@ -34,16 +34,6 @@ export function TodayGlance({ glance, firstDeckId }: { glance: GlanceData; first
   const evening = hour >= 18 || hour < 5;
 
   const chips: Chip[] = [];
-  if (glance.streakDays > 0) {
-    chips.push({
-      key: "streak",
-      icon: Flame,
-      label: `${glance.streakDays}-day streak`,
-      sub: glance.dailyXp >= glance.dailyGoal ? "goal hit" : `${glance.dailyXp}/${glance.dailyGoal} XP today`,
-      href: "/study",
-      weight: 1,
-    });
-  }
   if (glance.dueCards > 0) {
     chips.push({
       key: "review",
@@ -52,18 +42,8 @@ export function TodayGlance({ glance, firstDeckId }: { glance: GlanceData; first
       sub: `~${glance.reviewMinutes} min`,
       href: "/study?tab=review",
       // Reviews are the day's decaying obligation — surface them hardest in
-      // the evening when the streak is on the line.
+      // the evening.
       weight: evening ? 5 : 3,
-    });
-  }
-  if (glance.deckCards > 0 && firstDeckId) {
-    chips.push({
-      key: "decks",
-      icon: Lightbulb,
-      label: `${glance.deckCards} idea card${glance.deckCards === 1 ? "" : "s"}`,
-      sub: glance.dailyDecks.length > 1 ? `${glance.dailyDecks.length} decks` : glance.dailyDecks[0]?.title ?? "ready",
-      href: `/thinktank/${firstDeckId}`,
-      weight: evening ? 2 : 4,
     });
   }
   if (glance.tasksDueToday > 0) {

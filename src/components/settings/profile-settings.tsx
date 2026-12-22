@@ -11,7 +11,7 @@ import { updateDisplayNameAction } from "@/lib/profile/actions";
 import { updateUserSettingsAction } from "@/lib/settings/actions";
 
 /** Name + learning interests picked at onboarding — revisitable here.
- *  Interests seed ThinkTank's topic suggestions. */
+ *  Interests raise matching stories in Trending. */
 export function ProfileSettings({
   initialName,
   initialInterests,
@@ -90,7 +90,7 @@ export function ProfileSettings({
       <div className="py-4">
         <div className="text-sm font-medium">Learning interests</div>
         <div className="mt-0.5 text-xs text-muted-foreground">
-          Topics you want to explore — ThinkTank uses them to suggest decks.
+          Topics you want to explore — stories about them rank higher in Trending.
         </div>
         <div className={cn("flex flex-wrap gap-1.5", interests.length > 0 && "mt-3")}>
           {interests.map((topic) => (

@@ -55,7 +55,7 @@ export function DangerZone() {
         <CardTitle className="text-base text-destructive">Danger zone</CardTitle>
         <CardDescription>
           Permanently delete your account and everything in it — feeds, articles, documents,
-          notes, flashcards, tasks, rabbitholes, and progress. This cannot be undone. You can
+          notes, flashcards, tasks, and progress. This cannot be undone. You can
           export your data first from the Directory&apos;s export menu.
         </CardDescription>
       </CardHeader>

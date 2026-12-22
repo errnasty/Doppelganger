@@ -6,7 +6,7 @@
  *
  * The brief exists in two shapes at once. While it is being read it is a list
  * of SECTIONS — that is what the progress bar measures, what the desks-read
- * count counts, what earns XP and what feedback attaches to. What gets stored,
+ * count counts, what feedback attaches to. What gets stored,
  * archived and shown on a second device is one MARKDOWN DOCUMENT, because that
  * is the shape a brief is actually read in and the only shape another device
  * can be handed.

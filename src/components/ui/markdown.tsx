@@ -4,7 +4,7 @@ import { Suspense, lazy } from "react";
 import type { Components } from "react-markdown";
 
 // Code-split the unified/micromark pipeline out of the initial bundle of every
-// route that renders markdown (/today, /ask, /directory, /rabbithole, readers).
+// route that renders markdown (/today, /ask, /directory, readers).
 // The type-only import above is erased at build time and costs nothing.
 const MarkdownImpl = lazy(() => import("./markdown-impl"));
 

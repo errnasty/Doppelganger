@@ -39,26 +39,19 @@ const nextConfig: NextConfig = {
   // server it gets a clean full reload instead of a missing chunk or a
   // "Server Action was not found" error. Railway exposes RAILWAY_DEPLOYMENT_ID
   // to both the build and the runtime of the same deploy, so the two agree.
-  // Absent locally and on the desktop build, where skew cannot happen.
+  // Absent locally, where skew cannot happen.
   ...(process.env.RAILWAY_DEPLOYMENT_ID
     ? { deploymentId: process.env.RAILWAY_DEPLOYMENT_ID }
     : {}),
-  // `output: "standalone"` is only needed for the Electron desktop build, which
-  // bundles and runs the Next server locally. The Railway build leaves this
-  // unset — it runs `next start` against a normal build — so it is gated
-  // behind DESKTOP_BUILD.
-  ...(process.env.DESKTOP_BUILD ? { output: "standalone" as const } : {}),
   // Keep heavy native/WASM deps out of the bundler — loaded at runtime only
-  // when EMBEDDINGS_PROVIDER=local actually selects them. PGlite (desktop local
-  // DB) is also externalized so it loads at runtime, not bundled in the cloud build.
-  serverExternalPackages: ["@xenova/transformers", "officeparser", "@electric-sql/pglite", "sharp"],
+  // when EMBEDDINGS_PROVIDER=local actually selects them.
+  serverExternalPackages: ["@xenova/transformers", "officeparser", "sharp"],
   experimental: {
     serverActions: {
-      // Sized for the largest thing that can be posted: a 50MB ePub. Every
-      // other upload kind is capped at 20MB by lib/upload-limits, which is
+      // Uploads are capped at 20MB by lib/upload-limits, which is
       // enforced in the action itself — this only has to be big enough not to
       // reject the body before that check can run.
-      bodySizeLimit: "52mb",
+      bodySizeLimit: "22mb",
     },
     // The OTHER body limit, and the one that actually bites.
     //
@@ -69,12 +62,11 @@ const nextConfig: NextConfig = {
     // points nowhere near the cause. bodySizeLimit above does not help: it
     // governs a later stage that the truncated body never reaches.
     //
-    // This capped EVERY upload at 10MB, not just books — a 15MB PDF failed the
-    // same way and for the same reason.
+    // This capped every upload at 10MB.
     //
     // Kept equal to bodySizeLimit so there is one effective ceiling rather than
     // two that can disagree.
-    middlewareClientMaxBodySize: "52mb",
+    middlewareClientMaxBodySize: "22mb",
     // Cache the RSC payload for visited dynamic routes in the router cache so
     // navigating away and back is instant. 5 minutes for dynamic pages (like
     // /feeds and /directory), 1 hour for static ones.
@@ -97,7 +89,7 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
-          // The app is never embedded; Electron loads it top-level, not framed.
+          // The app is never embedded.
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           // microphone stays self-allowed: Ask's voice input uses SpeechRecognition.

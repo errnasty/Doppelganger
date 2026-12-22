@@ -508,7 +508,7 @@ export function DailyBrief({
       cacheHydratedRef.current = true;
       producedRef.current = false;
       // Restore the real sections when we have them: everything keyed by
-      // section — the progress bar, the desks-read count, the XP row, the
+      // section — the progress bar, the desks-read count, the
       // per-section feedback — is dead weight against a single opaque block,
       // which is why coming back to Today looked like the reading had been
       // thrown away. Falls back to the flat document when the structure isn't
@@ -1315,9 +1315,7 @@ export function DailyBrief({
   const dateLine = now.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
   const greeting = greetingFor(now);
 
-  // Reading rewards. Sections earn XP into the SKILL of the folder their
-  // articles came from, so a brief that was mostly Data Science moves Data
-  // Science. A section counts only after it has been genuinely dwelt on — see
+  // A section counts as read only after it has been genuinely dwelt on; see
   // use-brief-reading.ts.
   const sectionKeys = blocks.filter((b) => b.kind !== "stored").map((b) => b.key);
   const isSectionReadable = useCallback(
@@ -1328,9 +1326,7 @@ export function DailyBrief({
     [blocks],
   );
   const reading = useBriefReading({
-    sectionKeys,
     isReadable: isSectionReadable,
-    level,
     enabled: started && sectionKeys.length > 0,
   });
   const readableCount = sectionKeys.filter(isSectionReadable).length;
@@ -1947,21 +1943,6 @@ export function DailyBrief({
               ? "Brief read"
               : `${readCount} of ${Math.max(readableCount, sectionKeys.length)} desks read`}
           </span>
-          {reading.earned > 0 && (
-            <span className="inline-flex items-center gap-1 text-brand">
-              <Sparkles className="h-3 w-3" />+{reading.earned} XP
-            </span>
-          )}
-          {reading.capped && (
-            <span title="You've hit today's ceiling for brief XP — reading still counts, it just stops paying.">
-              daily brief XP maxed
-            </span>
-          )}
-          {reading.streak !== null && reading.streak > 1 && (
-            <span className="inline-flex items-center gap-1">
-              🔥 {reading.streak}-day brief streak
-            </span>
-          )}
         </div>
       )}
 
@@ -1998,15 +1979,7 @@ export function DailyBrief({
                         : { n: c.n, rect: anchor.getBoundingClientRect() },
                     )
                   }
-                  onNavigate={(href) => {
-                    // Opening a cited source credits that article's own folder,
-                    // which is usually a different skill from the section's mix.
-                    const id = href.startsWith("/feeds?article=")
-                      ? href.slice("/feeds?article=".length)
-                      : null;
-                    if (id) reading.reportSourceOpened(id);
-                    router.push(href);
-                  }}
+                  onNavigate={(href) => router.push(href)}
                 >
                   {blockMarkdown(b)}
                 </CitedMarkdown>
@@ -2039,33 +2012,6 @@ export function DailyBrief({
                 </div>
               )}
 
-              {/* What this section paid, and into which skill. Shown after the
-                  fact rather than promised up front — the point is to notice
-                  where your attention went, not to shop for XP. */}
-              {(reading.gains.get(b.key)?.length ?? 0) > 0 && (
-                <div className="not-prose mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                  {reading.gains.get(b.key)!.map((g) => (
-                    <span
-                      key={g.name}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5",
-                        g.leveledUp
-                          ? "border-brand/40 bg-brand/10 text-brand"
-                          : "border-border/60 bg-muted/40",
-                      )}
-                      title={
-                        g.leveledUp
-                          ? `${g.name} levelled up`
-                          : `+${g.amount} XP into ${g.name}`
-                      }
-                    >
-                      <span aria-hidden>{g.emoji ?? "📚"}</span>
-                      +{g.amount} {g.name}
-                      {g.leveledUp && <Sparkles className="h-3 w-3" />}
-                    </span>
-                  ))}
-                </div>
-              )}
               {/* The only thing that teaches the brief anything. On finished
                   generated sections only: a stored brief's single block spans
                   every desk, so a verdict on it would say nothing the planner
@@ -2141,21 +2087,6 @@ export function DailyBrief({
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <CheckCheck className="h-4 w-4 shrink-0 text-brand" />
             <span className="font-medium">That&apos;s the brief.</span>
-            {reading.earned > 0 && (
-              <span className="text-muted-foreground">
-                +{reading.earned} XP across{" "}
-                {new Set([...reading.gains.values()].flat().map((g) => g.name)).size || 1}{" "}
-                {new Set([...reading.gains.values()].flat().map((g) => g.name)).size === 1
-                  ? "skill"
-                  : "skills"}
-                .
-              </span>
-            )}
-            {reading.streak !== null && reading.streak > 1 && (
-              <span className="text-muted-foreground">
-                🔥 {reading.streak} days running.
-              </span>
-            )}
           </div>
           {unreadSourceIds.length > 0 && (
             <p className="mt-1.5 text-xs text-muted-foreground">
@@ -2343,7 +2274,6 @@ export function DailyBrief({
                 w?.deskId && reportMisfile(source.title, w.deskId, w.desk ?? "that desk")
               }
               onOpen={() => {
-                reading.reportSourceOpened(source.id);
                 router.push(`/feeds?article=${source.id}`);
               }}
               onClose={() => setInspecting(null)}

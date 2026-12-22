@@ -36,12 +36,7 @@ function firstNameOf(
 const EMPTY_GLANCE: GlanceData = {
   dueCards: 0,
   reviewMinutes: 1,
-  dailyDecks: [],
-  deckCards: 0,
   tasksDueToday: 0,
-  streakDays: 0,
-  dailyXp: 0,
-  dailyGoal: 100,
 };
 
 export default async function TodayPage() {
@@ -106,7 +101,7 @@ export default async function TodayPage() {
         </header>
         {/* One consolidated daily-rhythm strip (review, deck cards, tasks,
             streak) replacing the old stacked banner cards. */}
-        <TodayGlance glance={glance} firstDeckId={glance.dailyDecks[0]?.id ?? null} />
+        <TodayGlance glance={glance} />
         <DailyBrief
           name={name}
           initialBrief={initialBrief}

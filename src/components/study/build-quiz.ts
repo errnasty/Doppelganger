@@ -1,7 +1,6 @@
 import {
   continueQuizAction,
   generateQuizAction,
-  type QuizProgress,
 } from "@/app/(app)/study/quiz-actions";
 import { QUIZ_BATCH, QUIZ_COUNT_RANGE } from "@/lib/ai/study-options";
 import {
@@ -67,7 +66,6 @@ export type BuildQuizResult =
       total: number;
       /** Questions the model produced across all batches that weren't gradeable. */
       dropped: number;
-      xp?: QuizProgress["xp"];
     }
   | { ok: false; error: string };
 
@@ -83,7 +81,7 @@ export async function buildQuiz(
     const first = await generateQuizAction(itemIds);
     if (!first.ok) return first;
 
-    const { id, total, xp } = first;
+    const { id, total } = first;
     let count = first.count;
     let done = first.done;
     let dropped = first.dropped ?? 0;
@@ -111,7 +109,7 @@ export async function buildQuiz(
       report();
     }
 
-    return { ok: true, id, count, total, dropped, xp };
+    return { ok: true, id, count, total, dropped };
   } finally {
     finishGenerationJob(jobId);
   }

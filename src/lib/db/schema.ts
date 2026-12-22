@@ -8,6 +8,7 @@ import type {
 import {
   bigint,
   boolean,
+  date,
   halfvec,
   index,
   integer,
@@ -16,8 +17,10 @@ import {
   pgTable,
   primaryKey,
   real,
+  smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -33,8 +36,7 @@ const EMBEDDING_DIMS = 1024;
 //
 // `halfvec <=> vector` is NOT a defined operator, so every query vector must be
 // cast to this same type — see `embeddingParam()` in src/lib/embeddings.
-// Requires pgvector >= 0.7 (Supabase ships 0.8; the desktop PGlite bundle
-// ships 0.8).
+// Requires pgvector >= 0.7.
 
 export const readStatusEnum = pgEnum("read_status", ["unread", "read", "archived"]);
 export const itemKindEnum = pgEnum("item_kind", ["article", "document", "directory_item"]);
@@ -148,7 +150,7 @@ export const articles = pgTable(
     // recency, plus external heat and personal relevance. See
     // `src/lib/trending/score.ts`. Zero until the cron has scored it, so every
     // ordering that uses it MUST tie-break on publish_date — that way an
-    // unscored database (a fresh install, or the desktop app, where no cron
+    // unscored database (a fresh install, where no cron
     // runs) degrades cleanly to newest-first instead of to arbitrary order.
     trendScore: real("trend_score").default(0).notNull(),
     /** The story this article is one telling of (`story_clusters.id`). */
@@ -214,7 +216,7 @@ export const articles = pgTable(
     retentionIdx: index("articles_retention_idx")
       .on(t.readStatus, t.createdAt)
       .where(sql`not ${t.starred} and not ${t.readLater}`),
-    // Supports the desktop⇄cloud sync pull ("changed since cursor").
+    // Supports the "changed since" reads.
     userUpdatedIdx: index("articles_user_updated_idx").on(t.userId, t.updatedAt),
     // The Feeds default view (unread, trending-first) and the brief's queue
     // read. publish_date is in the index so the tie-break on unscored rows is
@@ -267,9 +269,6 @@ export const documentChunks = pgTable(
     chunkIndex: integer("chunk_index").notNull(),
     content: text("content").notNull(),
     tokenCount: integer("token_count"),
-    /** Spine position this chunk came from — books only. Null for every other
-     *  document kind, and the spoiler clamp reads null as "always visible". */
-    chapterIndex: integer("chapter_index"),
     embedding: halfvec("embedding", { dimensions: EMBEDDING_DIMS }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -279,151 +278,6 @@ export const documentChunks = pgTable(
     embeddingIdx: index("document_chunks_embedding_idx")
       .using("hnsw", t.embedding.op("halfvec_cosine_ops")),
     userIdx: index("document_chunks_user_idx").on(t.userId),
-  }),
-);
-
-/**
- * A book's spine, in reading order.
- *
- * `idx` is the only identifier the reader uses: hrefs are not unique across a
- * book, and a manifest id means nothing in a URL. `charCount` is stored rather
- * than derived so progress cannot depend on layout — a book's length must not
- * change when the reader picks a bigger font.
- */
-export const bookChapters = pgTable(
-  "book_chapters",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    documentId: uuid("document_id")
-      .notNull()
-      .references(() => documents.id, { onDelete: "cascade" }),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
-    idx: integer("idx").notNull(),
-    href: text("href").notNull(),
-    title: text("title"),
-    charCount: integer("char_count").default(0).notNull(),
-    navLevel: integer("nav_level").default(1).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => ({
-    docIdxUnique: uniqueIndex("book_chapters_doc_idx_unique").on(t.documentId, t.idx),
-    userIdx: index("book_chapters_user_idx").on(t.userId),
-  }),
-);
-
-/**
- * The book's own table of contents, in the book's own order.
- *
- * Deliberately not the spine. `bookChapters` is reading order and the unit the
- * reader pages through; this is what the author called the contents, which
- * nests differently, orders differently, and frequently points at an anchor
- * inside a chapter rather than at its start.
- */
-export const bookNav = pgTable(
-  "book_nav",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    documentId: uuid("document_id")
-      .notNull()
-      .references(() => documents.id, { onDelete: "cascade" }),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
-    /** Position in the contents — the order it must be displayed in. */
-    idx: integer("idx").notNull(),
-    title: text("title").notNull(),
-    level: integer("level").default(1).notNull(),
-    /** Spine entry this line opens. */
-    chapterIdx: integer("chapter_idx").notNull(),
-    /** Anchor within that entry, when the line points into the middle of one. */
-    fragment: text("fragment"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => ({
-    docIdxUnique: uniqueIndex("book_nav_doc_idx_unique").on(t.documentId, t.idx),
-    userIdx: index("book_nav_user_idx").on(t.userId),
-  }),
-);
-
-/**
- * Where a reader is in a book, plus the preferences that belong to this book
- * rather than to the account.
- *
- * The anchor is (chapterIdx, charOffset), never a page number — the same book
- * paginates differently at another font size or on a rotated phone, so a page
- * number would resume in the wrong place every time one of those changed.
- *
- * `furthestChapterIdx` is separate from `chapterIdx` on purpose: flipping back
- * to re-read chapter 2 must not re-hide chapter 9 from the spoiler clamp, which
- * asks how far you have been rather than where you are.
- */
-export const bookReadingState = pgTable(
-  "book_reading_state",
-  {
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
-    documentId: uuid("document_id")
-      .notNull()
-      .references(() => documents.id, { onDelete: "cascade" }),
-    chapterIdx: integer("chapter_idx").default(0).notNull(),
-    charOffset: integer("char_offset").default(0).notNull(),
-    furthestChapterIdx: integer("furthest_chapter_idx").default(0).notNull(),
-    progressPct: real("progress_pct").default(0).notNull(),
-    spoilerSafe: boolean("spoiler_safe").default(false).notNull(),
-    fontScale: real("font_scale").default(1).notNull(),
-    theme: text("theme"),
-    /** When the reader marked it read. Null while unread or in progress. */
-    finishedAt: timestamp("finished_at", { withTimezone: true }),
-    /** The note this book's highlights are exported to, once they have been. */
-    highlightsNoteId: uuid("highlights_note_id").references(() => directoryItems.id, {
-      onDelete: "set null",
-    }),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => ({
-    pk: primaryKey({ columns: [t.userId, t.documentId] }),
-    userIdx: index("book_reading_state_user_idx").on(t.userId, t.updatedAt),
-  }),
-);
-
-/**
- * A passage someone marked, and what they thought about it.
- *
- * Anchored like a reading position — a chapter and a character range inside it
- * — rather than by DOM path or page, both of which move the moment the type
- * size does. `text` is stored rather than re-derived: it is what was actually
- * selected, and it has to outlive the offsets that found it.
- */
-export const bookHighlights = pgTable(
-  "book_highlights",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
-    documentId: uuid("document_id")
-      .notNull()
-      .references(() => documents.id, { onDelete: "cascade" }),
-    chapterIdx: integer("chapter_idx").notNull(),
-    startOffset: integer("start_offset").notNull(),
-    endOffset: integer("end_offset").notNull(),
-    text: text("text").notNull(),
-    note: text("note"),
-    color: text("color").default("yellow").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => ({
-    chapterIdx: index("book_highlights_chapter_idx").on(
-      t.documentId,
-      t.userId,
-      t.chapterIdx,
-      t.startOffset,
-    ),
-    userIdx: index("book_highlights_user_idx").on(t.userId, t.createdAt),
   }),
 );
 
@@ -466,8 +320,8 @@ export const articleEmbeddings = pgTable(
 
 // ── Trending ────────────────────────────────────────────────────────────
 // All four tables are DERIVED: everything in them is recomputed by the
-// trending cron from articles + public signals, so none of them are synced to
-// desktop and any of them can be truncated without data loss.
+// trending cron from articles + public signals, so
+// any of them can be truncated without data loss.
 
 /**
  * One real-world story, as told by one or more of a user's feeds. Built by
@@ -649,7 +503,7 @@ export const directoryItems = pgTable(
     ),
     // Default Directory listing (newest-updated first, id tiebreaker) — the
     // (user,kind,updated) index above can't give a cross-kind date order.
-    // Also serves the desktop sync pull ("changed since cursor").
+    // Also serves "changed since" reads.
     userUpdatedIdx: index("directory_items_user_updated_idx").on(
       t.userId,
       t.updatedAt.desc(),
@@ -824,41 +678,56 @@ export const directoryFlashcards = pgTable(
   }),
 );
 
-// ── Rabbithole: recursive select→ask→child-document trees ───────────────
-// Each node is one AI-answered branch hanging off a Directory item: the user
-// selected `anchor_text` (in the root document when parent_id is null, else in
-// the parent node's answer), asked `question`, and got `content` back as a
-// standalone mini-document. Deleting an item cascades its whole hole away.
-// parent_id is intentionally NOT a foreign key (matching folders.parent_id /
-// directory_folders.parent_id) — subtree deletes are done in app code.
-export const rabbitholeNodes = pgTable(
-  "rabbithole_nodes",
+/** One row per flashcard answer; the card itself only keeps its latest state. */
+export const flashcardReviews = pgTable(
+  "flashcard_reviews",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
       .notNull()
       .references(() => profiles.id, { onDelete: "cascade" }),
-    itemId: uuid("item_id")
+    cardId: uuid("card_id").references(() => directoryFlashcards.id, { onDelete: "set null" }),
+    itemId: uuid("item_id").references(() => directoryItems.id, { onDelete: "set null" }),
+    /** FSRS rating: 1 again, 2 hard, 3 good, 4 easy. */
+    rating: smallint("rating").notNull(),
+    durationSeconds: integer("duration_seconds"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => ({
+    userIdx: index("flashcard_reviews_user_idx").on(t.userId, t.reviewedAt),
+    cardIdx: index("flashcard_reviews_card_idx").on(t.cardId),
+    itemIdx: index("flashcard_reviews_item_idx").on(t.itemId),
+  }),
+);
+
+/**
+ * Active reading time per article or Directory item per day. No foreign key to
+ * the item: read articles are purged after 30 days and the time must survive.
+ */
+export const readingSessions = pgTable(
+  "reading_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
       .notNull()
-      .references(() => directoryItems.id, { onDelete: "cascade" }),
-    parentId: uuid("parent_id"),
-    anchorText: text("anchor_text").notNull(),
-    question: text("question").notNull(),
-    // Preset lens key (explain | eli5 | example | deeper) or null for a custom question.
-    lens: text("lens"),
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    itemKind: text("item_kind").$type<"article" | "directory_item">().notNull(),
+    itemId: uuid("item_id").notNull(),
+    /** The reader's own calendar day, YYYY-MM-DD. */
+    day: date("day", { mode: "string" }).notNull(),
+    activeSeconds: integer("active_seconds").notNull(),
     title: text("title").notNull(),
-    content: text("content").notNull(),
-    model: text("model"),
-    // 1 = branched from the root document; children are parent.depth + 1.
-    depth: integer("depth").default(1).notNull(),
+    folderName: text("folder_name"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
-    itemIdx: index("rabbithole_nodes_item_idx").on(t.itemId, t.createdAt),
-    parentIdx: index("rabbithole_nodes_parent_idx").on(t.parentId),
-    // Supports the desktop⇄cloud sync pull ("changed since cursor").
-    userUpdatedIdx: index("rabbithole_nodes_user_updated_idx").on(t.userId, t.updatedAt),
+    dayItemUnique: unique("reading_sessions_user_id_day_item_kind_item_id_key").on(
+      t.userId,
+      t.day,
+      t.itemKind,
+      t.itemId,
+    ),
   }),
 );
 
@@ -909,6 +778,7 @@ export const quizAttempts = pgTable(
     answers: jsonb("answers").$type<QuizAnswer[]>().notNull().default([]),
     score: integer("score").notNull(),
     total: integer("total").notNull(),
+    durationSeconds: integer("duration_seconds"),
     completedAt: timestamp("completed_at", { withTimezone: true }).defaultNow().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -916,178 +786,6 @@ export const quizAttempts = pgTable(
   (t) => ({
     quizIdx: index("quiz_attempts_quiz_idx").on(t.quizId, t.completedAt),
     userUpdatedIdx: index("quiz_attempts_user_updated_idx").on(t.userId, t.updatedAt),
-  }),
-);
-
-// ── ThinkTank: AI-generated topic-learning decks ───────────────────────
-// A topic becomes a deck of bite-sized "idea cards" (prerequisites → core →
-// advanced), read in a swipeable card reader. Cards can be saved to the
-// Directory or turned into flashcards. `pacing` is a v2 seam: "daily" will
-// unlock one card per day (Imprint-style drip) without schema rework.
-// SYNCED to desktop.
-export type ThinkTankSection = "prerequisites" | "core" | "advanced";
-export type ThinkTankRef = { itemId?: string; title: string; url?: string };
-/** One planned card, before its body has been written. */
-export type ThinkTankOutlineEntry = { section: ThinkTankSection; title: string };
-/** A "you might also like" link on a concept card. */
-export type ConceptLink = { name: string; slug: string };
-/** One quick check question, generated alongside the card that it tests. */
-export type ConceptQuestion = { question: string; answer: string };
-
-export const thinktankDecks = pgTable(
-  "thinktank_decks",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
-    topic: text("topic").notNull(),
-    title: text("title").notNull(),
-    description: text("description"),
-    // "error" marks a failed generation the user can retry/delete; decks are
-    // inserted whole, so "generating" only appears if async generation lands.
-    status: text("status").$type<"generating" | "ready" | "error">().default("ready").notNull(),
-    pacing: text("pacing").$type<"free" | "daily">().default("free").notNull(),
-    // Reader resume point (index of the last card viewed).
-    lastPosition: integer("last_position").default(0).notNull(),
-    // Provenance + cost transparency: which model generated this deck and how
-    // many tokens it consumed. Nullable for decks generated before the column
-    // existed and for hand-created rows.
-    model: text("model"),
-    tokenCount: integer("token_count"),
-    // Depth the user requested — drives card count + per-card word ceiling.
-    detail: text("detail").$type<"brief" | "standard" | "deep">().default("standard").notNull(),
-    // ── Incremental build state ────────────────────────────────────────
-    // A deck used to be generated in ONE call of 30-60s, which the old
-    // serverless host killed at ~10s: the deck sat on "generating" forever and
-    // every retry died the same way. Generation is now a plan-then-fill loop —
-    // the outline is written once, then card bodies are generated in batches
-    // across several requests, so cards appear as they are written.
-    //
-    // `outline` is the plan; cards are inserted as their bodies land, so
-    // `cards.length < outline.length` means the build is still filling in.
-    outline: jsonb("outline").$type<ThinkTankOutlineEntry[]>(),
-    /** Web grounding fetched once at outline time and reused by every batch. */
-    webBrief: text("web_brief"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => ({
-    userCreatedIdx: index("thinktank_decks_user_created_idx").on(t.userId, t.createdAt.desc()),
-    userUpdatedIdx: index("thinktank_decks_user_updated_idx").on(t.userId, t.updatedAt),
-  }),
-);
-
-export const thinktankCards = pgTable(
-  "thinktank_cards",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
-    deckId: uuid("deck_id")
-      .notNull()
-      .references(() => thinktankDecks.id, { onDelete: "cascade" }),
-    // Reading order; doubles as the day index for v2 daily pacing.
-    position: integer("position").notNull(),
-    section: text("section").$type<ThinkTankSection>().notNull(),
-    title: text("title").notNull(),
-    // One self-contained idea, ≤ ~80 words of markdown.
-    body: text("body").notNull(),
-    // Library items + web sources this card draws on.
-    sourceRefs: jsonb("source_refs").$type<ThinkTankRef[]>().default([]).notNull(),
-    // Set when "Save to library" created a Directory note (idempotency).
-    savedItemId: uuid("saved_item_id"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => ({
-    // UNIQUE, not just indexed: the stepped builder inserts by outline
-    // position and relies on onConflictDoNothing, so two kicks racing on the
-    // same batch must collide rather than duplicate the card.
-    deckPositionUnique: uniqueIndex("thinktank_cards_deck_position_unique").on(
-      t.deckId,
-      t.position,
-    ),
-    userUpdatedIdx: index("thinktank_cards_user_updated_idx").on(t.userId, t.updatedAt),
-  }),
-);
-
-// ── ThinkTank Explore: the concept graph ───────────────────────────────
-// A second mode alongside decks. A deck is a bounded, ordered course; Explore
-// is an endless graph you walk by curiosity — every card names a few related
-// concepts, and tapping one generates it. Cards are cached forever per user,
-// so a mature graph costs nothing to re-read.
-
-export const thinktankConcepts = pgTable(
-  "thinktank_concepts",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
-    /** Normalized name. UNIQUE per user — this is the cache key. */
-    slug: text("slug").notNull(),
-    name: text("name").notNull(),
-    /** Root topic this was first discovered under; null for orphan taps. */
-    topic: text("topic"),
-    status: text("status").$type<"pending" | "ready" | "error">().default("pending").notNull(),
-    // The fixed four-part card. Separate columns rather than one markdown blob
-    // because the format never varies — that consistency is the product, and a
-    // freeform body would let it drift card to card.
-    whatIsIt: text("what_is_it"),
-    whyItMatters: text("why_it_matters"),
-    realWorldExample: text("real_world_example"),
-    /** "You might also like" — the exploration chain. */
-    related: jsonb("related").$type<ConceptLink[]>().default([]).notNull(),
-    /** Generated in the SAME call as the card, so Test Me costs nothing extra. */
-    questions: jsonb("questions").$type<ConceptQuestion[]>().default([]).notNull(),
-    /** Whether the user already knew this, from Discover or an inline correction. */
-    familiarity: text("familiarity").$type<"known" | "new">(),
-    viewedAt: timestamp("viewed_at", { withTimezone: true }),
-    viewCount: integer("view_count").default(0).notNull(),
-    model: text("model"),
-    tokenCount: integer("token_count"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => ({
-    userSlugUnique: uniqueIndex("thinktank_concepts_user_slug_unique").on(t.userId, t.slug),
-    userTopicIdx: index("thinktank_concepts_user_topic_idx").on(t.userId, t.topic),
-    userViewedIdx: index("thinktank_concepts_user_viewed_idx").on(t.userId, t.viewedAt.desc()),
-  }),
-);
-
-/**
- * Bookmarked concepts and when to nudge about them again.
- *
- * Deliberately NOT the FSRS scheduler in `src/lib/srs/fsrs.ts`. FSRS needs a
- * recall grade per review; a refresher has no grade, and asking for one
- * reintroduces exactly the ceremony this mode exists to avoid. A fixed ladder
- * (see `src/lib/thinktank/refresh.ts`) is the whole mechanism.
- */
-export const thinktankSaved = pgTable(
-  "thinktank_saved",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
-    conceptId: uuid("concept_id")
-      .notNull()
-      .references(() => thinktankConcepts.id, { onDelete: "cascade" }),
-    savedAt: timestamp("saved_at", { withTimezone: true }).defaultNow().notNull(),
-    lastRefreshedAt: timestamp("last_refreshed_at", { withTimezone: true }),
-    nextRefresherAt: timestamp("next_refresher_at", { withTimezone: true }).notNull(),
-    /** Index into the fixed interval ladder. */
-    refresherStage: integer("refresher_stage").default(0).notNull(),
-  },
-  (t) => ({
-    userConceptUnique: uniqueIndex("thinktank_saved_user_concept_unique").on(
-      t.userId,
-      t.conceptId,
-    ),
-    dueIdx: index("thinktank_saved_due_idx").on(t.userId, t.nextRefresherAt),
   }),
 );
 
@@ -1271,111 +969,13 @@ export type Tag = typeof tags.$inferSelect;
 export type ItemTag = typeof itemTags.$inferSelect;
 export type DirectoryTask = typeof directoryTasks.$inferSelect;
 export type DirectoryFlashcard = typeof directoryFlashcards.$inferSelect;
-export type RabbitholeNode = typeof rabbitholeNodes.$inferSelect;
 export type Quiz = typeof quizzes.$inferSelect;
 export type QuizAttempt = typeof quizAttempts.$inferSelect;
-export type ThinkTankDeck = typeof thinktankDecks.$inferSelect;
-export type ThinkTankCard = typeof thinktankCards.$inferSelect;
-export type ThinkTankConcept = typeof thinktankConcepts.$inferSelect;
-export type ThinkTankSaved = typeof thinktankSaved.$inferSelect;
-
-// ── Gamification ────────────────────────────────────────────────────────
-// A generic XP/skill engine. Domain-agnostic ('knowledge' now; 'fitness' etc
-// later just use a different `domain`). player_profile + skills are SYNCED;
-// xp_events is an append-only local ledger (feed + idempotency), NOT synced —
-// like the derived tables the sync engine skips.
-
-export const playerProfile = pgTable(
-  "player_profile",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
-    totalXp: integer("total_xp").default(0).notNull(),
-    level: integer("level").default(1).notNull(),
-    streakDays: integer("streak_days").default(0).notNull(),
-    lastActiveDateKey: text("last_active_date_key"),
-    dailyXp: integer("daily_xp").default(0).notNull(),
-    dailyDateKey: text("daily_date_key"),
-    // Running tallies for achievement predicates (tasksDone, cardsGraded, …).
-    counters: jsonb("counters").$type<Record<string, number>>().default({}).notNull(),
-    // Unlocked achievement keys: [{ key, at }].
-    unlocked: jsonb("unlocked").$type<{ key: string; at: string }[]>().default([]).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => ({
-    userUnique: uniqueIndex("player_profile_user_unique").on(t.userId),
-  }),
-);
-
-export const skills = pgTable(
-  "skills",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
-    slug: text("slug").notNull(),
-    // Expandability seam: group + isolate domains (knowledge, fitness, …).
-    domain: text("domain").default("knowledge").notNull(),
-    emoji: text("emoji"),
-    color: text("color"),
-    xp: integer("xp").default(0).notNull(),
-    level: integer("level").default(1).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => ({
-    userDomainSlugUnique: uniqueIndex("skills_user_domain_slug_unique").on(t.userId, t.domain, t.slug),
-    userIdx: index("skills_user_idx").on(t.userId),
-  }),
-);
-
-export const xpEvents = pgTable(
-  "xp_events",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => profiles.id, { onDelete: "cascade" }),
-    skillId: uuid("skill_id").references(() => skills.id, { onDelete: "set null" }),
-    source: text("source").notNull(),
-    amount: integer("amount").notNull(),
-    refKind: text("ref_kind"),
-    refId: text("ref_id"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => ({
-    // Idempotency: at most one grant per (user, source, ref).
-    refUnique: uniqueIndex("xp_events_ref_unique")
-      .on(t.userId, t.source, t.refKind, t.refId)
-      .where(sql`${t.refId} is not null`),
-    feedIdx: index("xp_events_feed_idx").on(t.userId, t.createdAt.desc()),
-  }),
-);
-
-export type PlayerProfile = typeof playerProfile.$inferSelect;
-export type Skill = typeof skills.$inferSelect;
-export type XpEvent = typeof xpEvents.$inferSelect;
 
 // ── User settings ───────────────────────────────────────────────────────
 // One row per user; `settings` is a merged JSONB blob of UI preferences that
-// must persist + sync (board WIP limits, board filters, …). SYNCED to desktop.
+// must persist + sync (board WIP limits, board filters, …).
 export type UserSettingsData = {
-  // Typography for the book reader. Global rather than per-book, unlike type
-  // size and page colour: line spacing, margins and the typeface are about the
-  // reader's eyes, not about the book in front of them, and having to set them
-  // again on every new book would be tedious. Additive jsonb key — no
-  // migration needed. Unset = the BOOK_TYPOGRAPHY_DEFAULT in
-  // src/lib/books/typography.ts.
-  bookReader?: {
-    font?: "serif" | "sans";
-    lineHeight?: number;
-    margin?: "narrow" | "normal" | "wide";
-  };
   // Preferred AI model id (a CHAT_MODELS id) applied to EVERY AI call in the
   // app — Ask + background generation (decks, quizzes, flashcards, tagging…).
   // Unset/null = the env-configured provider defaults. Additive jsonb key —
@@ -1400,7 +1000,7 @@ export type UserSettingsData = {
   // backfilled on first load. Additive jsonb key — no migration needed.
   onboardingDone?: boolean;
   // Topics the user said they want to learn (onboarding step / Settings).
-  // Seeds ThinkTank suggestions. Shallow-merge caveat: always send the whole
+  // Trending ranks matching stories higher. Shallow-merge caveat: always send the whole
   // array. Additive jsonb key — no migration needed.
   interests?: string[];
   // How much detail the Daily Brief goes into — see BRIEF_LEVEL_CONFIG in
@@ -1452,23 +1052,4 @@ export const userSettings = pgTable(
 
 export type UserSettings = typeof userSettings.$inferSelect;
 
-// ── Sync (desktop ⇄ cloud) ──────────────────────────────────────────────
-// Row deletions recorded by an AFTER DELETE trigger (see migration 0013 /
-// local bootstrap) so the desktop⇄cloud sync can propagate deletes. Exists on
-// BOTH sides. Written only by triggers; read + pruned by the sync engine.
-export const syncTombstones = pgTable(
-  "sync_tombstones",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    tableName: text("table_name").notNull(),
-    rowId: uuid("row_id").notNull(),
-    userId: uuid("user_id").notNull(),
-    deletedAt: timestamp("deleted_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => ({
-    userDeletedIdx: index("sync_tombstones_user_deleted_idx").on(t.userId, t.deletedAt),
-  }),
-);
-
-export const SCHEMA_INIT_SQL = sql`CREATE EXTENSION IF NOT EXISTS vector;`;
 export { EMBEDDING_DIMS };

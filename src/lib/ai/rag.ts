@@ -2,7 +2,6 @@ import { asc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { directoryFolders, directoryItems } from "@/lib/db/schema";
 import { clampForEmbedding, embeddingParam, getEmbeddingsProvider } from "@/lib/embeddings";
-import { spoilerClampSql } from "@/lib/books/spoiler-clamp";
 
 /**
  * A lightweight, content-free map of the user's Directory — folder hierarchy
@@ -164,7 +163,6 @@ export async function retrieveFromDirectory(
         where di.user_id = ${userId}
           and di.kind = 'uploaded_document'
           and c.embedding is not null
-          and ${spoilerClampSql("c")}
         order by c.embedding <=> ${lit}
         limit ${limit * 2}
       `),
@@ -330,8 +328,8 @@ const MAX_DOC_CHARS = 6000; // per-document budget so a few big files don't blow
 // How many chunks the aggregate below bothers to read.
 //
 // It concatenates chunks in order and then throws away everything past
-// MAX_DOC_CHARS. That was harmless when a document meant a PDF, but a book runs
-// to hundreds of chunks, so the query was assembling megabytes to keep 6KB —
+// MAX_DOC_CHARS. A long document
+// runs to hundreds of chunks, so the query would assemble megabytes to keep 6KB —
 // on every Ask that touched one. Chunks target 4000 characters, so thirty of
 // them is many times the budget and the result is the same string; the limit
 // only stops the database doing work whose output is discarded.
@@ -376,8 +374,7 @@ export async function fetchItemContents(
         (select string_agg(c.content, E'\n\n' order by c.chunk_index)
          from document_chunks c
          where c.document_id = di.document_id
-           and c.chunk_index < ${DOC_TEXT_CHUNK_LIMIT}
-           and ${spoilerClampSql("c")}),
+           and c.chunk_index < ${DOC_TEXT_CHUNK_LIMIT}),
         d.full_text
       ), ${MAX_DOC_CHARS}) as doc_text,
       left(coalesce(a.full_text, a.excerpt), ${MAX_DOC_CHARS}) as article_text

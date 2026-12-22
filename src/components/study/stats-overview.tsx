@@ -4,9 +4,6 @@ import { useRouter } from "next/navigation";
 import { Brain, CheckSquare, FileText, Layers, NotebookPen, Play, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { StudyStats } from "@/app/(app)/study/actions";
-import type { GameState } from "@/lib/gamify/state";
-import { GamifyDashboard } from "./gamify-dashboard";
-import { CharacterSheet } from "./character-sheet";
 
 export type SessionSummary = {
   /** Cards in this session (capped). */
@@ -15,7 +12,6 @@ export type SessionSummary = {
   dueCount: number;
   tasks: number;
   quizTitle: string | null;
-  weakestSkill: string | null;
 };
 
 /** #25 Minimal inline sparkline (14-day trend). */
@@ -42,19 +38,17 @@ function Sparkline({ data }: { data: number[] }) {
 
 export function StatsOverview({
   stats,
-  game,
   canStartSession = false,
   sessionSummary,
   onStartSession,
 }: {
   stats: StudyStats;
-  game: GameState | null;
   canStartSession?: boolean;
   sessionSummary?: SessionSummary;
   onStartSession?: () => void;
 }) {
   const router = useRouter();
-  // Secondary weekly numbers, shown under the game HUD as a compact strip.
+  // Secondary weekly numbers, shown as a compact strip.
   const cards = [
     { label: "Due now", value: stats.dueToday, icon: <Brain className="h-3.5 w-3.5" style={{ color: "hsl(var(--brand))" }} />, hint: "flashcards to review", history: undefined as number[] | undefined },
     { label: "Reviewed", value: stats.cardsReviewedWeek, icon: <CheckSquare className="h-3.5 w-3.5" />, hint: "cards this week", history: stats.reviewsHistory },
@@ -69,7 +63,6 @@ export function StatsOverview({
     dueCount: stats.dueToday,
     tasks: stats.dueTasks,
     quizTitle: null,
-    weakestSkill: null,
   };
   const hasSession = canStartSession || summary.cards + summary.tasks > 0;
   const heroCount = summary.cards > 0 ? summary.cards : summary.tasks > 0 ? summary.tasks : 0;
@@ -79,7 +72,7 @@ export function StatsOverview({
     if (summary.cards > 0) parts.push(`${summary.cards} ${summary.cards === 1 ? "card" : "cards"}`);
     if (summary.tasks > 0) parts.push(`${summary.tasks} ${summary.tasks === 1 ? "task" : "tasks"}`);
     if (summary.quizTitle) {
-      parts.push(summary.weakestSkill ? `a quiz on ${summary.weakestSkill}` : "a quiz");
+      parts.push("a quiz");
     }
     return parts.join(" · ");
   })();
@@ -91,16 +84,12 @@ export function StatsOverview({
   const now = new Date();
   const dateLine = now.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" });
 
-  const baseHeadline =
+  const headline =
     stats.cardsReviewedWeek > 0
       ? `${stats.cardsReviewedWeek} reviews this week.`
       : stats.dueToday > 0
         ? `${stats.dueToday} cards waiting.`
         : "Caught up on review.";
-  // A 7-day+ streak leads — it's the most motivating signal.
-  const streak = game?.player.streakDays ?? 0;
-  const headline = streak >= 7 ? `${streak}-day streak. ${baseHeadline}` : baseHeadline;
-
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
       {/* ── Editorial masthead ──────────────────────────────────── */}
@@ -143,7 +132,7 @@ export function StatsOverview({
                 )}
               </div>
               <p className="mt-1.5 text-[13px] italic text-muted-foreground">
-                {sessionLine || "A quick session to keep your streak."}
+                {sessionLine || "A quick session."}
               </p>
             </div>
             <div className="flex shrink-0 gap-2">
@@ -164,14 +153,6 @@ export function StatsOverview({
           </div>
         </div>
       )}
-
-      {game && (
-        <div className="mt-6">
-          <CharacterSheet game={game} />
-        </div>
-      )}
-
-      {game && <GamifyDashboard game={game} />}
 
       {/* ── This week ─────────────────────────────────────────── */}
       <div className="mt-8">

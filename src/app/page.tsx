@@ -68,7 +68,6 @@ const COMPARE = [
 ];
 
 export default async function LandingPage() {
-  if (process.env.APP_RUNTIME === "desktop") redirect("/today");
   const h = await headers();
   if (h.get(VERIFIED_USER_HEADER)) redirect("/today");
 

@@ -7,8 +7,8 @@
  * stopping A from being B's parent while B is A's. The action that moves a
  * folder does check — it walks up from the target and refuses a drop into its
  * own subtree — but that check gives up after 32 levels, and it is not the only
- * writer: the desktop⇄cloud sync engine applies rows directly, so two devices
- * reparenting the same pair while offline can commit a cycle that no single
+ * writer to race with: two devices
+ * reparenting the same pair at once can commit a cycle that no single
  * request ever saw.
  *
  * A cycle is small but each walk over it failed differently, and none of the

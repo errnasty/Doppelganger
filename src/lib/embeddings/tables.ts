@@ -1,6 +1,5 @@
 // Tables that carry a pgvector `embedding halfvec(1024)` column. Single source
-// of truth shared by ensureVectorSchema (which creates them) and the
-// schema-drift test (which asserts the Drizzle schema doesn't declare an
+// of truth shared by the backfill and the schema-drift test (which asserts the Drizzle schema doesn't declare an
 // embedding column on a table missing from this list). No db import here so
 // tests can load it without DATABASE_URL.
 export const EMBEDDING_TABLES = [
@@ -24,7 +23,7 @@ export type EmbeddingTable = (typeof EMBEDDING_TABLES)[number];
  * table stays small enough that an exact scan is comfortably fast. Exact search
  * is also, by definition, more accurate than the approximate graph it replaces.
  *
- * `document_chunks` and `directory_items` keep theirs: a single book can add
+ * `document_chunks` and `directory_items` keep theirs: a single long document can add
  * thousands of chunks, and neither has an expiry policy.
  *
  * See migration 0038.

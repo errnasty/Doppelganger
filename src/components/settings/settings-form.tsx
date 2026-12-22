@@ -135,7 +135,7 @@ export function SettingsForm({ serverAiModel = null }: { serverAiModel?: string 
 
   function chooseModel(id: string) {
     setModel(id);
-    // Instant client reads (Ask / reader / rabbithole pass the model per
+    // Instant client reads (Ask / reader pass the model per
     // request) + the server copy that background AI (decks, quizzes,
     // flashcards, tagging…) resolves against. Fire-and-forget: the local
     // pick must never block on the network.

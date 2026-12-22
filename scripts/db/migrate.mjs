@@ -2,6 +2,7 @@
 // Applies db/migrations/*.sql to DATABASE_URL, in name order, once each.
 //
 //   node scripts/db/migrate.mjs          apply anything not yet applied
+//   node scripts/db/migrate.mjs --to 0001   stop after that file (used before the data copy)
 //   node scripts/db/migrate.mjs status   list applied / pending, change nothing
 //   node scripts/db/migrate.mjs check    report the Postgres extensions Phase 0
 //                                        needs (vector >= 0.7, pg_trgm), change nothing
@@ -18,7 +19,14 @@ import postgres from "postgres";
 config({ path: ".env.local", quiet: true });
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "db", "migrations");
-const mode = process.argv[2] ?? "apply";
+const args = process.argv.slice(2);
+const toAt = args.indexOf("--to");
+const to = toAt >= 0 ? args.splice(toAt, 2)[1] : null;
+if (toAt >= 0 && !/^\d{4}$/.test(to ?? "")) {
+  console.error("--to needs a four-digit migration number, such as --to 0001");
+  process.exit(1);
+}
+const mode = args[0] ?? "apply";
 const url = process.env.DATABASE_URL;
 if (!url) {
   console.error("DATABASE_URL is not set");
@@ -68,7 +76,8 @@ async function main() {
     )`;
   const applied = new Set((await sql`select name from app.schema_migrations`).map((r) => r.name));
   const files = readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort();
-  const pending = files.filter((f) => !applied.has(f));
+  if (to && !files.some((f) => f.startsWith(to))) throw new Error(`no migration numbered ${to}`);
+  const pending = files.filter((f) => !applied.has(f) && (!to || f.slice(0, 4) <= to));
 
   if (mode === "status") {
     for (const f of files) console.log(`${applied.has(f) ? "applied" : "pending"}  ${f}`);

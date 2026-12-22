@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { bookReadingState, directoryItems, documents, itemTags, tags } from "@/lib/db/schema";
+import { directoryItems, itemTags, tags } from "@/lib/db/schema";
 
 export type ReadingStatus = "inbox" | "reading" | "done" | "review";
 
@@ -13,17 +13,6 @@ export type DirItem = {
   sourceUrl: string | null;
   articleId: string | null;
   documentId: string | null;
-  /** An ePub with bytes in the bucket — i.e. one the reader can actually open.
-   *  False for ePubs uploaded before the reader existed: their file was
-   *  discarded at upload and only the extracted text survives. */
-  isBook: boolean;
-  /** A book the reader has marked read. */
-  bookFinished: boolean;
-  /** 0..1. Zero for anything that is not a book, or has not been opened. */
-  bookProgress: number;
-  bookAuthor: string | null;
-  /** False only when the ePub is KNOWN to carry no cover image. */
-  bookHasCover: boolean;
   readingStatus: ReadingStatus;
   createdAt: Date;
   updatedAt: Date;
@@ -72,15 +61,12 @@ let hasPreviewColumn: boolean | null = null;
 async function previewSql() {
   if (hasPreviewColumn === null) {
     try {
-      const res: unknown = await db.execute(sql`
+      const rows = await db.execute(sql`
         select 1 from information_schema.columns
-        where table_name = 'directory_items' and column_name = 'preview'
+        where table_schema = current_schema()
+          and table_name = 'directory_items' and column_name = 'preview'
         limit 1
       `);
-      // postgres-js hands back a bare array; PGlite (desktop) wraps it in
-      // `{ rows }`. Treating the wrapper as truthy would report the column
-      // present on every desktop database, migrated or not.
-      const rows = Array.isArray(res) ? res : ((res as { rows?: unknown[] })?.rows ?? []);
       hasPreviewColumn = rows.length > 0;
     } catch {
       // Catalog unreadable — assume the slow-but-always-correct path.
@@ -90,30 +76,6 @@ async function previewSql() {
   return hasPreviewColumn
     ? sql<string | null>`preview`
     : sql<string | null>`substring(${directoryItems.content}, 1, 240)`;
-}
-
-/**
- * The preview, except for books, which never show one.
- *
- * The list renders a snippet for notes, articles and documents and deliberately
- * does not for a book — a book is shown by its cover and its progress, and the
- * first 240 characters of a title page say nothing. Computing it anyway was
- * free-looking and wasn't: a book's `content` is ten thousand characters, which
- * Postgres stores out of line, so a folder of fifty books paid fifty
- * out-of-line reads to produce fifty strings that were then thrown away by the
- * component that received them. That is the shape of "the folder got slower
- * with every book I added".
- *
- * Guarded in SQL rather than filtered afterwards, because the cost is in the
- * reading, not the sending. Where the generated `preview` column exists this
- * changes nothing measurable — it is already cheap — and it still saves
- * shipping the bytes.
- */
-function listPreviewSql(preview: ReturnType<typeof sql<string | null>>) {
-  return sql<string | null>`case
-    when ${documents.kind} = 'epub' and ${documents.storagePath} is not null then null
-    else ${preview}
-  end`;
 }
 
 export async function fetchDirectoryPage(
@@ -190,46 +152,17 @@ export async function fetchDirectoryPage(
       .select({
         id: directoryItems.id,
         title: directoryItems.title,
-        preview: listPreviewSql(preview).as("preview"),
+        preview: preview.as("preview"),
         kind: directoryItems.kind,
         folderId: directoryItems.folderId,
         sourceUrl: directoryItems.sourceUrl,
         articleId: directoryItems.articleId,
         documentId: directoryItems.documentId,
-        // Joined rather than four correlated subqueries: both tables are
-        // reached by primary key, so one pass gets everything the shelf needs.
-        // coalesce because a left join on a row with no document yields null,
-        // and the shelf wants false.
-        isBook: sql<boolean>`coalesce(
-          ${documents.kind} = 'epub' and ${documents.storagePath} is not null, false
-        )`.as("is_book"),
-        bookFinished: sql<boolean>`(${bookReadingState.finishedAt} is not null)`.as(
-          "book_finished",
-        ),
-        bookProgress: sql<number>`coalesce(${bookReadingState.progressPct}, 0)`.as(
-          "book_progress",
-        ),
-        bookAuthor: sql<string | null>`${documents.metadata} ->> 'author'`.as("book_author"),
-        // Only an explicit `false` suppresses the cover request. A book
-        // ingested before this flag was recorded has no key at all, and must
-        // keep today's behaviour of trying — the point is to stop a shelf
-        // firing a request per COVERLESS book, not to hide covers that exist.
-        bookHasCover: sql<boolean>`coalesce(${documents.metadata} ->> 'hasCover', 'true') <> 'false'`.as(
-          "book_has_cover",
-        ),
         readingStatus: directoryItems.readingStatus,
         createdAt: directoryItems.createdAt,
         updatedAt: directoryItems.updatedAt,
       })
       .from(directoryItems)
-      .leftJoin(documents, eq(documents.id, directoryItems.documentId))
-      .leftJoin(
-        bookReadingState,
-        and(
-          eq(bookReadingState.documentId, directoryItems.documentId),
-          eq(bookReadingState.userId, directoryItems.userId),
-        ),
-      )
       .where(and(...conds))
       .orderBy(...orderBy)
       .limit(limit + 1) // +1 sentinel to detect more
