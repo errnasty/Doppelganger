@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
 import { DateInput, type DateInputProps } from "@astryxdesign/core/DateInput";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
@@ -12,6 +11,7 @@ import { addDays, dayLabel, daysBetween, fullDay } from "@/lib/days";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { connectBroker, disconnectBroker, syncBrokerNow } from "@/modules/money/actions";
 import { useSave } from "@/components/use-save";
+import { BrokerRow, updated } from "@/modules/money/components/broker-row";
 import type { Broker } from "@/modules/money/store";
 
 type IsoDate = NonNullable<DateInputProps["value"]>;
@@ -19,7 +19,7 @@ type IsoDate = NonNullable<DateInputProps["value"]>;
 /** The query sections our reader needs, as IBKR names them. */
 const SECTIONS = ["Account Information", "Net Asset Value (NAV) in Base", "Open Positions (Summary)", "Trades (Execution)", "Cash Transactions (Detail)"];
 
-export function BrokerCard({ broker, today }: { broker: Broker | null; today: string }) {
+export function IbkrRow({ broker, today, timezone }: { broker: Broker | null; today: string; timezone: string }) {
   const confirm = useConfirm();
   const { error, pending, save } = useSave();
   const [editing, setEditing] = useState(false);
@@ -27,49 +27,48 @@ export function BrokerCard({ broker, today }: { broker: Broker | null; today: st
   const [queryId, setQueryId] = useState(broker?.queryId ?? "");
   const [expiresOn, setExpiresOn] = useState(addDays(today, 365));
 
-  if (broker && !editing) {
-    const left = daysBetween(today, broker.expiresOn);
+  if (!editing) {
+    const left = broker && daysBetween(today, broker.expiresOn);
     return (
-      <div className="flex flex-col gap-3">
-        {left <= 14 && (
+      <BrokerRow name="IBKR" note={broker ? updated(broker.lastSyncAt, timezone) : "Reads a report you set up once in Client Portal."}>
+        {broker && left !== null && left <= 14 && (
           <Banner
             status={left < 0 ? "error" : "warning"}
             title={left < 0 ? "Your IBKR token has expired" : `Your IBKR token expires on ${dayLabel(broker.expiresOn)}`}
             description="Make a new one in Client Portal, then replace it here."
-            endContent={<Button label="Replace" onClick={() => setEditing(true)} />}
           />
         )}
-        {(error ?? broker.lastError) && <Banner status="error" title={error ?? broker.lastError} />}
-        <div className="flex flex-wrap items-center gap-2">
-          <Text color="secondary">
-            {broker.lastSyncAt
-              ? `Updated ${broker.lastSyncAt.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
-              : "Not updated yet"}
-          </Text>
-          <Button label="Update now" size="sm" isLoading={pending} onClick={() => save(syncBrokerNow)} />
-          <Button label="Replace token" size="sm" variant="ghost" onClick={() => setEditing(true)} />
-          <Button
-            label="Disconnect"
-            size="sm"
-            variant="ghost"
-            onClick={async () => {
-              const sure = await confirm({
-                title: "Disconnect IBKR?",
-                body: "The saved token is deleted and updates stop. Your holdings stay as they are.",
-                confirmLabel: "Disconnect",
-              });
-              if (sure) save(disconnectBroker);
-            }}
-          />
-        </div>
-      </div>
+        {(error ?? broker?.lastError) && <Banner status="error" title={error ?? broker?.lastError} />}
+        {broker ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button label="Update now" size="sm" isLoading={pending} onClick={() => save(syncBrokerNow)} />
+            <Button label="Replace token" size="sm" variant="ghost" onClick={() => setEditing(true)} />
+            <Button
+              label="Disconnect"
+              size="sm"
+              variant="ghost"
+              onClick={async () => {
+                const sure = await confirm({
+                  title: "Disconnect IBKR?",
+                  body: "The saved token is deleted and updates stop. Your holdings stay as they are.",
+                  confirmLabel: "Disconnect",
+                });
+                if (sure) save(disconnectBroker);
+              }}
+            />
+          </div>
+        ) : (
+          <div>
+            <Button label="Connect IBKR" size="sm" onClick={() => setEditing(true)} />
+          </div>
+        )}
+      </BrokerRow>
     );
   }
 
   return (
-    <Card padding={4}>
       <form
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-4 p-4"
         onSubmit={(e) => {
           e.preventDefault();
           save(
@@ -82,7 +81,7 @@ export function BrokerCard({ broker, today }: { broker: Broker | null; today: st
         }}
       >
         <div className="flex flex-col gap-1">
-          <Heading level={2}>{broker ? "Replace your IBKR token" : "Connect IBKR"}</Heading>
+          <Heading level={3}>{broker ? "Replace your IBKR token" : "Connect IBKR"}</Heading>
           <Text color="secondary">Read-only: this can see your reports and can never trade.</Text>
         </div>
         {!broker && (
@@ -112,9 +111,8 @@ export function BrokerCard({ broker, today }: { broker: Broker | null; today: st
         </Text>
         <div className="flex gap-2">
           <Button type="submit" label="Connect" variant="primary" isLoading={pending} />
-          {editing && <Button label="Cancel" variant="ghost" onClick={() => setEditing(false)} />}
+          <Button label="Cancel" variant="ghost" onClick={() => setEditing(false)} />
         </div>
       </form>
-    </Card>
   );
 }

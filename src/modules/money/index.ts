@@ -11,7 +11,7 @@ export { forwardingAddress, ingestEmail } from "./lib/email/ingest";
 export { readInbound } from "./lib/email/message";
 export { money, percent, signed } from "./format";
 export { refreshRates } from "./lib/fx";
-export { syncAllBrokers } from "./lib/ibkr/sync";
+export { syncAllBrokers } from "./lib/brokers";
 export {
   accountBalance,
   classify,
@@ -19,7 +19,7 @@ export {
   findTransaction,
   findWaitingEmail,
   getAlerts,
-  getBroker,
+  getBrokers,
   getSettings,
   listAccounts,
   listCategories,

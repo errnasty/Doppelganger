@@ -2,6 +2,7 @@
 // accounts, keys or network: Supabase sign-in, Voyage embeddings, Anthropic and an
 // OpenRouter account without credit. The app reaches the last three through redirect-apis.mjs.
 import { createServer } from "node:http";
+import { createTiger } from "./mock-tiger.mjs";
 import { mockVitals } from "./mock-vitals.mjs";
 import { ANSWER, MOCK_PORT, MONEY_USER, PASSWORD, UPLOAD_USER, USER } from "./fixtures.mjs";
 
@@ -19,12 +20,14 @@ const accounts = [USER, MONEY_USER, UPLOAD_USER].map(({ id, email }) => ({
     created_at: "2026-01-01T00:00:00Z",
   },
 }));
+const tiger = createTiger();
 const signedIn = (req) => accounts.find((a) => req.headers.authorization === `Bearer ${a.token}`);
 
 async function body(req) {
   let raw = "";
   for await (const chunk of req) raw += chunk;
-  return raw ? JSON.parse(raw) : {};
+  if (!raw) return {};
+  return req.headers["content-type"]?.includes("form-urlencoded") ? Object.fromEntries(new URLSearchParams(raw)) : JSON.parse(raw);
 }
 
 createServer(async (req, res) => {
@@ -117,6 +120,15 @@ createServer(async (req, res) => {
     const [status, data] =
       mockVitals(req.method, url.pathname.slice("/vitals".length), await body(req), url.searchParams, garmin) ?? [404, null];
     return status === 204 ? res.writeHead(204).end() : json(status, data);
+  }
+
+  if (url.pathname.startsWith("/tiger/")) {
+    const path = url.pathname.slice("/tiger".length);
+    const answer =
+      path === "/gateway"
+        ? tiger.gateway(req.headers.authorization, await body(req))
+        : tiger.signin(`http://localhost:${MOCK_PORT}/tiger`, path, await body(req));
+    if (answer) return json(...answer);
   }
 
   json(404, { error: `mock backend has no ${req.method} ${url.pathname}` });

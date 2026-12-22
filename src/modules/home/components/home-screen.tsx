@@ -109,7 +109,7 @@ function DailyResult({ data: { money, today } }: { data: Data }) {
           <Missing
             title="Investments"
             href="/money/investments"
-            note={investments.connected ? "The first result comes after two market closes." : "Connect IBKR to see each day’s gain or loss."}
+            note={investments.connected ? "The first result comes after two market closes." : "Connect a broker to see each day’s gain or loss."}
           />
         )}
         {hasAccounts ? (

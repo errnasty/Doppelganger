@@ -44,7 +44,7 @@ export function HoldingScreen({ holding: h }: { holding: Holding }) {
             )}
             {h.gain === null && (
               <Text color="secondary">
-                {h.account?.startsWith("IBKR") ? "IBKR’s" : "Your broker’s"} report doesn&apos;t say what you paid, so there&apos;s no gain to show.
+                {brokerOf(h.account)} doesn&apos;t say what you paid, so there&apos;s no gain to show.
               </Text>
             )}
             {h.change && (
@@ -67,7 +67,7 @@ export function HoldingScreen({ holding: h }: { holding: Holding }) {
         <section className="flex flex-col gap-3">
           <Heading level={2}>Your trades</Heading>
           {h.trades.length === 0 ? (
-            <Text color="secondary">None in the last year, which is as far back as IBKR&apos;s report goes.</Text>
+            <Text color="secondary">None in the last year, which is as far back as {brokerOf(h.account, false)} is asked.</Text>
           ) : (
             <Card padding={0}>
               <ul className="divide-y divide-border">
@@ -108,11 +108,15 @@ export function HoldingScreen({ holding: h }: { holding: Holding }) {
   );
 }
 
+/** Broker accounts are named after the broker, unless someone renamed theirs. */
+const brokerOf = (account: string | null | undefined, starts = true) =>
+  /^(IBKR|Tiger)\b/.exec(account ?? "")?.[0] ?? (starts ? "Your broker" : "your broker");
+
 const known = <T,>(value: T | null, write: (v: T) => string) => (value === null ? null : write(value));
 
 function PriceChart({ holding: h }: { holding: Holding }) {
   if (h.prices.length < 2) {
-    return <Text color="secondary">A chart of its price starts here once IBKR has reported a second day.</Text>;
+    return <Text color="secondary">A chart of its price starts here once {brokerOf(h.account, false)} has reported a second day.</Text>;
   }
   const earlier = h.prices.some((p) => p.date < h.reportedFrom);
   const notes = [

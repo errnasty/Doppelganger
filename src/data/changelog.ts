@@ -27,6 +27,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-r",
+    date: "December 22, 2026",
+    tag: "feature",
+    title: "Connect Tiger Brokers",
+    summary:
+      "Your Tiger account can sit beside IBKR in Investments, with its holdings, trades and dividends. You approve it on Tiger's own page, so your password never comes here.",
+    items: [
+      "It can only read. If trading is switched on when you approve it, the app turns the sign-in down.",
+      "Holdings from every broker add up to one total and one daily result on Home.",
+      "It updates once a day, or whenever you tap Update now.",
+      "Also fixed: the time of the last update could show in the wrong time zone for a moment.",
+    ],
+  },
+  {
     id: "2026-12-22-q",
     date: "December 22, 2026",
     tag: "fix",

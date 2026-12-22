@@ -1,5 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import type { FlowKind } from "@/modules/money/db/schema";
+import type { Statement } from "@/modules/money/lib/statement";
 
 // IBKR's Flex Web Service: ask for a saved report by its query ID, then collect
 // it as XML a few seconds later.
@@ -69,42 +70,10 @@ export async function fetchStatement(
   throw new FlexError("IBKR's report wasn't ready in time. It will be tried again tomorrow.");
 }
 
-export type FlexStatement = {
-  accountId: string;
-  currency: string;
-  /** Net asset value at the end of each day, in the account's currency. */
-  values: { day: string; value: number }[];
-  /** Null when the report leaves the section out, which isn't the same as none. */
-  positions: Position[] | null;
+export type FlexStatement = Statement & {
   /** How many holdings came with each figure a cost can be read from; for finding out why one is missing. */
   costFields: Record<string, number>;
-  trades: Trade[];
-  flows: Flow[];
 };
-type Position = {
-  externalId: string;
-  symbol: string;
-  name: string;
-  currency: string;
-  quantity: number;
-  price: number;
-  value: number;
-  cost: number | null;
-  fxToAccount: number;
-  day: string;
-};
-type Trade = {
-  externalId: string;
-  day: string;
-  symbol: string;
-  name: string;
-  side: "buy" | "sell";
-  quantity: number;
-  price: number;
-  fee: number;
-  currency: string;
-};
-type Flow = { externalId: string; day: string; kind: FlowKind; amount: number; description: string };
 
 export const parseFlex = (xml: string) => readStatements(parser.parse(xml) as Node);
 

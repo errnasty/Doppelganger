@@ -73,8 +73,21 @@ that, a holding's chart joins the prices of its own trades. Trades are matched t
 and dividends by the symbol IBKR puts first in their description. The report goes back 365 days, so an older first
 purchase isn't known and the screen leaves out "Held since".
 
+## Tiger Brokers
+
+Each person signs in on Tiger's own page (OAuth device sign-in, as in Tiger's open-source client). Nothing has to be
+registered or set beforehand, and `APP_ENCRYPTION_KEY` seals the tokens. Only the read scopes for accounts and orders
+are asked for, and a token that comes back able to trade is revoked and refused.
+
+`lib/tiger/read.ts` turns Tiger's answers into the same statement IBKR's report becomes: worth and holdings must
+arrive, while past value, trades and dividends may be missing and are then named on screen. The first update asks for
+a year of orders, 89 days at a time; later ones ask for the last 89 days. Dividend records are read from fields
+Tiger's client doesn't document, so check the first real ones.
+
+The server needs to reach `openapi-oauth2.tigerfintech.com` and `openapi.tigerfintech.com`.
+
 ## Tests
 
-- `npm test`: balances, rules, rates, alert formats, IBKR reports.
+- `npm test`: balances, rules, rates, alert formats, IBKR reports, Tiger's sign-in and answers.
 - `TEST_DATABASE_URL=… npm run test:db`: storage, and that one person can't read or change another's money.
 - `e2e/money.spec.ts`: from first account to a filed alert.

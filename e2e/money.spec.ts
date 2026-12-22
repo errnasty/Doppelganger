@@ -7,10 +7,15 @@ test.describe.configure({ mode: "serial" });
 test.skip(!process.env.E2E_DATABASE_URL, "needs E2E_DATABASE_URL");
 
 let page: Page;
+const errors: string[] = [];
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  // Not the server's time zone: a time written in the wrong one breaks the page as it starts.
+  page = await browser.newPage({ timezoneId: "Asia/Singapore" });
   // Kept in the log: after a crash the page only says that there was one.
-  page.on("pageerror", (err) => console.log(`page error at ${page.url()}: ${err.stack}`));
+  page.on("pageerror", (err) => {
+    errors.push(err.message);
+    console.log(`page error at ${page.url()}: ${err.stack}`);
+  });
   await page.goto("/login");
   await page.getByLabel("Email").fill(MONEY_USER.email);
   await page.getByLabel("Password").fill(PASSWORD);
@@ -171,3 +176,35 @@ test("a holding opens with its price, trades and dividends", async () => {
     await sql.end();
   }
 });
+
+test("Tiger connects by a code approved on its own page, and never by password", async () => {
+  const sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1, connection: { search_path: "app,public" } });
+  try {
+    for (const [currency, rate] of [["USD", 1.1], ["HKD", 8.8], ["SGD", 1.5]] as const) {
+      await sql`insert into fx_rates (currency, day, per_euro) values (${currency}, ${now.toISOString().slice(0, 10)}, ${rate}) on conflict do nothing`;
+    }
+  } finally {
+    await sql.end();
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/money/investments");
+  await page.getByRole("button", { name: "Connect Tiger" }).click();
+  await expect(page.getByText("TGR-4821")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Tiger" })).toHaveAttribute("href", /approve\?code=TGR-4821$/);
+  await expect(page.getByRole("status").getByText(/^Waiting for you to approve it/)).toBeVisible();
+  // The pretend Tiger approves it by itself, and the page moves on.
+  await expect(page.getByRole("link", { name: /^AAPL/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/^Updated \d/)).toBeVisible();
+  await expect(page.getByText("TGR-4821")).toHaveCount(0);
+
+  await page.getByRole("link", { name: /^00700/ }).click();
+  await expect(page.getByText("Tiger doesn't say what you paid, so there's no gain to show.")).toBeVisible();
+
+  await page.goto("/money/investments");
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByRole("button", { name: "Connect Tiger" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^AAPL/ })).toBeVisible();
+});
+
+test("no screen here started with an error", () => expect(errors).toEqual([]));

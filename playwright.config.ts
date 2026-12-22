@@ -59,6 +59,8 @@ export default defineConfig({
         EMBEDDINGS_PROVIDER: "voyage",
         VOYAGE_API_KEY: "e2e",
         VITALS_API_URL: `http://localhost:${MOCK_PORT}/vitals`,
+        TIGER_SIGNIN_URL: `http://localhost:${MOCK_PORT}/tiger`,
+        TIGER_API_URL: `http://localhost:${MOCK_PORT}/tiger/gateway`,
         APP_ENCRYPTION_KEY: "e2e-only-key-e2e-only-key-e2e-only-key",
         INBOUND_EMAIL_ADDRESS: "hook@example.com",
         INBOUND_EMAIL_SECRET,

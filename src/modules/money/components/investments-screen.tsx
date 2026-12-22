@@ -7,13 +7,25 @@ import { LineChart } from "@/components/charts/line-chart";
 import { RangeControl } from "@/components/charts/range-control";
 import { Screen } from "@/components/screen";
 import { dayLabel } from "@/lib/days";
-import { BrokerCard } from "@/modules/money/components/broker-card";
+import { Brokers } from "@/modules/money/components/brokers";
 import { RANGES } from "@/modules/money/components/overview-screen";
 import { money, percent, signed } from "@/modules/money/format";
-import type { Investments } from "@/modules/money/store";
+import { needsAttention, type Investments } from "@/modules/money/store";
 
-export function InvestmentsScreen({ data, days, today }: { data: Investments; days: number; today: string }) {
-  const { currency, history } = data;
+export function InvestmentsScreen({
+  data,
+  days,
+  today,
+  timezone,
+}: {
+  data: Investments;
+  days: number;
+  today: string;
+  timezone: string;
+}) {
+  const { currency, history, brokers } = data;
+  // Out of the way once everything runs by itself.
+  const first = !brokers.connected || needsAttention(brokers, today);
   const tiles = [
     { label: "Gain", value: signed(data.gain, currency, true) },
     { label: "Added", value: signed(data.added, currency, true) },
@@ -25,7 +37,7 @@ export function InvestmentsScreen({ data, days, today }: { data: Investments; da
         <Heading level={1}>Investments</Heading>
         {history.length > 1 && <RangeControl path="/money/investments" value={String(days)} options={RANGES} />}
       </div>
-      <BrokerCard broker={data.broker} today={today} />
+      {first && <Brokers brokers={brokers} today={today} timezone={timezone} />}
       {history.length > 0 && (
         <Card padding={4}>
           <div className="flex flex-col gap-4">
@@ -114,6 +126,7 @@ export function InvestmentsScreen({ data, days, today }: { data: Investments; da
           </Card>
         </section>
       )}
+      {!first && <Brokers brokers={brokers} today={today} timezone={timezone} />}
     </Screen>
   );
 }

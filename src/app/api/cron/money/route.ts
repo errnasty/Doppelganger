@@ -8,8 +8,8 @@ export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 /**
- * Daily, from .github/workflows/money.yml: exchange rates, then everyone's IBKR
- * report. A person's own problem (an expired token) is shown to them in
+ * Daily, from .github/workflows/money.yml: exchange rates, then everyone's
+ * brokers. A person's own problem (an expired token) is shown to them in
  * Money → Investments and doesn't fail the job.
  */
 export async function GET(request: NextRequest) {
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   const [rates, brokers] = await Promise.allSettled([refreshRates(), syncAllBrokers()]);
   const failed = [rates, brokers].some((r) => r.status === "rejected");
   if (rates.status === "rejected") report("Scheduled: exchange rates", rates.reason);
-  if (brokers.status === "rejected") report("Scheduled: IBKR", brokers.reason);
+  if (brokers.status === "rejected") report("Scheduled: brokers", brokers.reason);
   return NextResponse.json(
     {
       rates: rates.status === "fulfilled" ? rates.value : String(rates.reason?.message ?? "failed"),

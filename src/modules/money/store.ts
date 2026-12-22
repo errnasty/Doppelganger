@@ -7,6 +7,7 @@ import {
   accountBalances,
   accounts,
   brokerConnections,
+  tigerConnections,
   categories,
   emailIngestLog,
   holdingDays,
@@ -22,6 +23,7 @@ import {
 } from "@/modules/money/db/schema";
 import { dailyBalances, type Anchor } from "@/modules/money/lib/balances";
 import { DAILY_DAYS, dailyGains, dailySpending } from "@/modules/money/lib/daily";
+import { waitingSignin } from "@/modules/money/lib/tiger/sync";
 import { convert, loadRates } from "@/modules/money/lib/fx";
 import { costFromTrades, heldSince, isAbout, priceHistory } from "@/modules/money/lib/holding";
 import { matchRule, tidyMerchant } from "@/modules/money/lib/rules";
@@ -626,6 +628,29 @@ export async function getBroker(userId: string) {
 }
 export type Broker = NonNullable<Awaited<ReturnType<typeof getBroker>>>;
 
+export async function getTiger(userId: string) {
+  const [row] = await db.select().from(tigerConnections).where(eq(tigerConnections.userId, userId));
+  const waiting = row ? waitingSignin(row.pendingEncrypted, userId) : null;
+  // A sign-in that was started and dropped leaves nothing worth showing.
+  if (!row || (!row.tokensEncrypted && !waiting && !row.lastSyncAt && !row.lastError)) return null;
+  const { lastSyncAt, lastError, lastNote } = row;
+  return { signedIn: row.tokensEncrypted !== null, waiting, lastSyncAt, lastError, lastNote };
+}
+export type Tiger = NonNullable<Awaited<ReturnType<typeof getTiger>>>;
+
+export async function getBrokers(userId: string) {
+  const [ibkr, tiger] = await Promise.all([getBroker(userId), getTiger(userId)]);
+  return { ibkr, tiger, connected: ibkr !== null || Boolean(tiger?.signedIn || tiger?.lastSyncAt) };
+}
+export type Brokers = Awaited<ReturnType<typeof getBrokers>>;
+
+/** Something here waits for the person: a sign-in, a token running out, an update that failed. */
+export const needsAttention = ({ ibkr, tiger }: Brokers, today: string) =>
+  Boolean(
+    (ibkr && (ibkr.lastError || daysBetween(today, ibkr.expiresOn) <= TOKEN_NOTICE_DAYS)) ||
+      (tiger && (!tiger.signedIn || tiger.waiting || tiger.lastError)),
+  );
+
 /** Stops the daily sync and forgets the token. What was synced stays. */
 export async function disconnectBroker(userId: string) {
   await db.delete(brokerConnections).where(eq(brokerConnections.userId, userId));
@@ -633,7 +658,7 @@ export async function disconnectBroker(userId: string) {
 
 export async function loadInvestments(userId: string, today: string, days: number) {
   const from = addDays(today, -days);
-  const [settings, list, history, rates, held, traded, flows, broker] = await Promise.all([
+  const [settings, list, history, rates, held, traded, flows, brokers] = await Promise.all([
     getSettings(userId),
     listAccounts(userId),
     balanceHistory(userId, from, today),
@@ -644,7 +669,7 @@ export async function loadInvestments(userId: string, today: string, days: numbe
       .select()
       .from(investmentFlows)
       .where(and(eq(investmentFlows.userId, userId), gte(investmentFlows.day, from))),
-    getBroker(userId),
+    getBrokers(userId),
   ]);
   const mine = list.filter((a) => a.kind === "investment");
   const ids = mine.map((a) => a.id);
@@ -675,8 +700,7 @@ export async function loadInvestments(userId: string, today: string, days: numbe
 
   return {
     currency: settings.currency,
-    connected: broker !== null,
-    broker,
+    brokers,
     value,
     added,
     gain: value - (values[0]?.value ?? 0) - added,
@@ -856,7 +880,7 @@ export async function loadDailyMoney(userId: string, today: string) {
   const since = [monthStart(today), addDays(today, 1 - DAILY_DAYS)].sort()[0];
   // Enough report days for a full chart across weekends and public holidays.
   const marksSince = addDays(today, -DAILY_DAYS * 3);
-  const [settings, list, cats, rates, moved, marks, deposits, toSort, broker] = await Promise.all([
+  const [settings, list, cats, rates, moved, marks, deposits, toSort, brokers] = await Promise.all([
     getSettings(userId),
     listAccounts(userId),
     listCategories(userId),
@@ -888,7 +912,7 @@ export async function loadDailyMoney(userId: string, today: string) {
         ),
       ),
     countToReview(userId),
-    getBroker(userId),
+    getBrokers(userId),
   ]);
   const unknown = new Set<string>();
   const inBase = (amount: number, currency: string) => {
@@ -912,15 +936,15 @@ export async function loadDailyMoney(userId: string, today: string) {
     currency: settings.currency,
     hasAccounts: list.some((a) => !a.closed && !a.fromBroker),
     spending,
-    investments: { connected: broker !== null, days: gains },
+    investments: { connected: brokers.connected, days: gains },
     toSort,
-    todos: moneyTodos(spending.tight, broker, today),
+    todos: moneyTodos(spending.tight, brokers, today),
     unknownCurrencies: [...unknown],
   };
 }
 export type DailyMoney = Awaited<ReturnType<typeof loadDailyMoney>>;
 
-function moneyTodos(tight: { name: string; over: boolean }[], broker: Broker | null, today: string): MoneyTodo[] {
+function moneyTodos(tight: { name: string; over: boolean }[], { ibkr: broker, tiger }: Brokers, today: string): MoneyTodo[] {
   const todos: MoneyTodo[] = [];
   const days = broker ? daysBetween(today, broker.expiresOn) : null;
   if (days !== null && days <= TOKEN_NOTICE_DAYS) {
@@ -931,6 +955,11 @@ function moneyTodos(tight: { name: string; over: boolean }[], broker: Broker | n
     });
   } else if (broker?.lastError) {
     todos.push({ id: "broker", text: "IBKR's last update didn't work", href: "/money/investments" });
+  }
+  if (tiger && !tiger.signedIn && tiger.lastSyncAt) {
+    todos.push({ id: "tiger", text: "Sign in to Tiger again", href: "/money/investments" });
+  } else if (tiger?.signedIn && tiger.lastError) {
+    todos.push({ id: "tiger", text: "Tiger's last update didn't work", href: "/money/investments" });
   }
   for (const b of tight) {
     todos.push({ id: `budget:${b.name}`, text: `${b.name} is ${b.over ? "over its budget" : "close to its budget"}`, href: "/money/budgets" });

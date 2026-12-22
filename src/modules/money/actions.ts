@@ -8,11 +8,15 @@ import { todayFor } from "@/lib/profile/timezone";
 import { canSeal } from "@/lib/secrets";
 import { ensureAddress, forwardingAddress } from "@/modules/money/lib/email/ingest";
 import { saveConnection, syncBroker } from "@/modules/money/lib/ibkr/sync";
+import { TigerError } from "@/modules/money/lib/tiger/signin";
+import * as tiger from "@/modules/money/lib/tiger/sync";
 import * as store from "@/modules/money/store";
+
+const known = (err: unknown) => (err instanceof store.MoneyError || err instanceof TigerError ? err.message : null);
 
 /** Runs one change for the signed-in person, and refreshes Money when it's done. */
 const run = <T,>(doing: string, work: (userId: string) => Promise<T>): Promise<Result<T>> =>
-  runAction({ place: "Money", doing, known: (err) => (err instanceof store.MoneyError ? err.message : null) }, async (userId) => {
+  runAction({ place: "Money", doing, known }, async (userId) => {
     const data = await work(userId);
     revalidatePath("/money", "layout");
     return data;
@@ -211,6 +215,42 @@ export async function syncBrokerNow() {
   return run("update from IBKR", async (userId) => {
     const result = await syncBroker(userId);
     if (!result.ok) throw new store.MoneyError(result.error!);
+    return null;
+  });
+}
+
+/** Asks Tiger for a sign-in to approve. What to do next shows on the page. */
+export async function startTiger() {
+  return run("start the Tiger sign-in", async (userId) => {
+    if (!canSeal()) throw new store.MoneyError("The server isn't ready to keep broker sign-ins yet.");
+    await tiger.startTiger(userId);
+    return null;
+  });
+}
+
+/** Asked every few seconds while someone is on Tiger's page, so the screen isn't refreshed each time. */
+export async function checkTiger() {
+  return runAction({ place: "Money", doing: "finish the Tiger sign-in", known }, (userId) => tiger.checkTiger(userId));
+}
+
+export async function cancelTiger() {
+  return run("stop the Tiger sign-in", async (userId) => {
+    await tiger.cancelTiger(userId);
+    return null;
+  });
+}
+
+export async function syncTigerNow() {
+  return run("update from Tiger", async (userId) => {
+    const result = await tiger.syncTiger(userId);
+    if (!result.ok) throw new store.MoneyError(result.error!);
+    return null;
+  });
+}
+
+export async function disconnectTiger() {
+  return run("disconnect Tiger", async (userId) => {
+    await tiger.disconnectTiger(userId);
     return null;
   });
 }

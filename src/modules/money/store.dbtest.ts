@@ -7,8 +7,11 @@ import { addDays } from "@/lib/days";
 import { ensureAddress, forwardingAddress, ingestEmail } from "./lib/email/ingest";
 import type { InboundEmail } from "./lib/email/message";
 import { parseFlex } from "./lib/ibkr/flex";
-import { saveConnection, storeStatement, syncBroker } from "./lib/ibkr/sync";
-import { brokerConnections, holdingDays, holdings, investmentFlows, trades } from "./db/schema";
+import { saveConnection, syncBroker } from "./lib/ibkr/sync";
+import { storeStatement } from "./lib/statement";
+import { checkTiger, disconnectTiger, startTiger, syncTiger } from "./lib/tiger/sync";
+import { createTiger, tigerFetch } from "../../../e2e/mock-tiger.mjs";
+import { brokerConnections, fxRates, holdingDays, holdings, investmentFlows, tigerConnections, trades } from "./db/schema";
 import * as store from "./store";
 
 const [ADA, BOB] = [randomUUID(), randomUUID()];
@@ -117,8 +120,8 @@ describe("IBKR", () => {
     `<OpenPosition conid="${conid}" symbol="${conid}" position="1" markPrice="10" positionValue="10" costBasisMoney="8" reportDate="${TODAY}"/>`;
 
   it("replaces holdings, and adds trades and cash once", async () => {
-    await storeStatement(ADA, report(1300, row("A") + row("B")));
-    await storeStatement(ADA, report(1350, row("B")));
+    await storeStatement(ADA, "IBKR", report(1300, row("A") + row("B")));
+    await storeStatement(ADA, "IBKR", report(1350, row("B")));
     const i = await store.loadInvestments(ADA, TODAY, 30);
     expect(i.holdings.map((h) => h.symbol)).toEqual(["B"]);
     expect(i.holdings[0]).toMatchObject({ gain: 2, gainShare: 0.25 });
@@ -146,7 +149,7 @@ describe("IBKR", () => {
     // Yesterday's report arrives late, and today's a second time: still one price a day.
     const own = { userId: ADA, accountId: account.id };
     await db.insert(holdingDays).values({ ...own, externalId: "B", day: addDays(TODAY, -1), quantity: 1, price: 9, fxToAccount: 1 });
-    await storeStatement(ADA, report(1350, row("B")));
+    await storeStatement(ADA, "IBKR", report(1350, row("B")));
     await db.insert(trades).values({ ...own, externalId: "b1", day: addDays(TODAY, -30), symbol: "B", name: "B", side: "buy", quantity: 1, price: 8, fee: 1.5, currency: "SGD" });
     await db.insert(investmentFlows).values([
       { ...own, externalId: "d1", day: addDays(TODAY, -5), kind: "dividend", amount: 3, description: "B(IE01) CASH DIVIDEND SGD 3 PER SHARE" },
@@ -261,5 +264,77 @@ describe("two people", () => {
       gmailCode: "987654321",
       gmailLink: "https://mail-settings.google.com/mail/vf-abc",
     });
+  });
+});
+
+describe("Tiger", () => {
+  const tiger = createTiger();
+  const EVE = randomUUID();
+  beforeAll(async () => {
+    vi.stubEnv("TIGER_SIGNIN_URL", "https://tiger.test");
+    vi.stubEnv("TIGER_API_URL", "https://tiger.test/gateway");
+    vi.stubEnv("APP_ENCRYPTION_KEY", "only-for-this-test-only-for-this-test");
+    vi.stubGlobal("fetch", tigerFetch(tiger));
+    await db.insert(profiles).values({ id: EVE });
+    await db.insert(fxRates).values([["USD", 1.1], ["HKD", 8.8], ["SGD", 1.5]].map(([currency, perEuro]) => ({ currency: String(currency), perEuro: Number(perEuro), day: TODAY }))).onConflictDoNothing();
+  });
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    await db.delete(profiles).where(eq(profiles.id, EVE));
+  });
+  const saved = async () => (await db.select().from(tigerConnections).where(eq(tigerConnections.userId, EVE)))[0];
+
+  it("signs in once it's approved, and keeps nothing readable", async () => {
+    await startTiger(EVE);
+    expect(await store.getTiger(EVE)).toMatchObject({ signedIn: false, waiting: { code: "TGR-4821", expired: false } });
+    expect(await store.getBrokers(EVE)).toMatchObject({ connected: false });
+    expect(await checkTiger(BOB)).toEqual({ state: "none" });
+    expect(await checkTiger(EVE)).toEqual({ state: "waiting", every: 1 });
+    expect(await checkTiger(EVE)).toEqual({ state: "in" });
+    const row = await saved();
+    expect(row.pendingEncrypted).toBeNull();
+    expect(JSON.stringify(row)).not.toMatch(/access-1|refresh-1|device-1/);
+  });
+
+  it("reads the account, and reading it again adds nothing twice", async () => {
+    expect(await syncTiger(EVE)).toEqual({ ok: true });
+    expect(await syncTiger(EVE)).toEqual({ ok: true });
+    const i = await store.loadInvestments(EVE, TODAY, 30);
+    expect(i.holdings.map((h) => h.symbol).sort()).toEqual(["00700", "AAPL"]);
+    expect(i.holdings.find((h) => h.symbol === "00700")!.gain).toBeNull();
+    expect(i.trades).toHaveLength(1);
+    expect((await store.listAccounts(EVE)).map((a) => a.name)).toEqual(["Tiger 3456"]);
+    const apple = i.holdings.find((h) => h.symbol === "AAPL")!;
+    const [account, external] = apple.id.split("_");
+    expect((await store.loadHolding(EVE, account, external))!.payments).toHaveLength(1);
+    expect(await store.loadHolding(ADA, account, external)).toBeNull();
+    expect(store.needsAttention(i.brokers, TODAY)).toBe(false);
+  });
+
+  it("renews a token that ran out, once, even when two updates start together", async () => {
+    tiger.expire();
+    const before = tiger.calls.filter(([m]) => m === "/token").length;
+    expect(await Promise.all([syncTiger(EVE), syncTiger(EVE)])).toEqual([{ ok: true }, { ok: true }]);
+    expect(tiger.calls.filter(([m]) => m === "/token").length - before).toBe(1);
+  });
+
+  it("asks to sign in again when Tiger ends the sign-in, and keeps the holdings", async () => {
+    tiger.signOut();
+    expect(await syncTiger(EVE)).toMatchObject({ ok: false, error: expect.stringContaining("Sign in again") });
+    const brokers = await store.getBrokers(EVE);
+    expect(brokers.tiger).toMatchObject({ signedIn: false, waiting: null });
+    expect(store.needsAttention(brokers, TODAY)).toBe(true);
+    expect((await store.loadDailyMoney(EVE, TODAY)).todos).toContainEqual({ id: "tiger", text: "Sign in to Tiger again", href: "/money/investments" });
+    expect((await store.loadInvestments(EVE, TODAY, 30)).holdings).toHaveLength(2);
+  });
+
+  it("forgets the sign-in at both ends", async () => {
+    await startTiger(EVE);
+    await checkTiger(EVE);
+    await checkTiger(EVE);
+    await disconnectTiger(EVE);
+    expect(tiger.calls.at(-1)![0]).toBe("/revoke");
+    expect(await saved()).toBeUndefined();
   });
 });
