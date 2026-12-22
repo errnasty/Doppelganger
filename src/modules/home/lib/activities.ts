@@ -24,5 +24,5 @@ const ACTIVITIES = [
 export const ACTIVITY_OPTIONS = ACTIVITIES.map(({ id, label }) => ({ value: id, label }));
 export const isActivity = (id: string) => ACTIVITIES.some((a) => a.id === id);
 export const activityLabel = (id: string) => ACTIVITIES.find((a) => a.id === id)?.label ?? id;
-export const isKind = (id: string, garminType: string) =>
-  ACTIVITIES.find((a) => a.id === id)?.match.test(garminType) ?? false;
+export const isKind = (id: string, type: string) =>
+  ACTIVITIES.find((a) => a.id === id)?.match.test(type) ?? false;

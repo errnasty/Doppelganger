@@ -5,7 +5,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { ACTIVITY_OPTIONS } from "@/modules/home/lib/activities";
 import type { Sources } from "@/modules/home/lib/detect";
 
-export type SourceChoices = { tags: { id: string; name: string }[]; garmin: boolean };
+export type SourceChoices = { tags: { id: string; name: string }[]; body: boolean };
 
 /** Where a skill's hours come from. Nothing picked means they're typed in. */
 export function SourcePicker({
@@ -22,11 +22,11 @@ export function SourcePicker({
   const none = !value.activities.length && !value.tagIds.length;
   return (
     <div className="flex flex-col gap-3">
-      {choices.garmin && (
+      {choices.body && (
         <MultiSelector
-          label={skill ? `Garmin activities for ${skill}` : "Garmin activities"}
+          label={skill ? `Activities for ${skill}` : "Activities"}
           isLabelHidden={Boolean(skill)}
-          placeholder="Garmin activities"
+          placeholder="Activities"
           triggerDisplay="labels"
           hasSearch
           hasClear

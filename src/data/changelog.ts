@@ -27,6 +27,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-p",
+    date: "December 22, 2026",
+    tag: "feature",
+    title: "No Garmin? Upload your activities",
+    summary:
+      "Body now works without a Garmin watch. Upload your whole Strava export, or files from almost any watch or app, and your runs, rides and gym sessions count towards Stamina and your skills.",
+    items: [
+      "Strava's .zip goes in as it is, and nothing is added twice",
+      "Find it in Body → Activities → Upload",
+    ],
+  },
+  {
     id: "2026-12-22-o",
     date: "December 22, 2026",
     tag: "feature",

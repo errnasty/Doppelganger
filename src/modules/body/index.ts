@@ -5,5 +5,6 @@ export { SessionScreen } from "./components/session-screen";
 export { StatScreen } from "./components/stat-screen";
 export { TodayScreen } from "./components/today-screen";
 export { TrendsScreen } from "./components/trends-screen";
+export { UploadScreen } from "./components/upload-screen";
 export { WorkoutEditor } from "./components/workout-editor";
-export { attempt, loadActivities, loadExercises, loadSession, loadStat, loadToday, loadTrends, loadWorkout, loadWorkouts } from "./queries";
+export { attempt, loadActivities, loadExercises, loadNewWorkout, loadSession, loadStat, loadToday, loadTrends, loadUploads, loadWorkout, loadWorkouts } from "./queries";

@@ -3,11 +3,11 @@
 // OpenRouter account without credit. The app reaches the last three through redirect-apis.mjs.
 import { createServer } from "node:http";
 import { mockVitals } from "./mock-vitals.mjs";
-import { ANSWER, MOCK_PORT, MONEY_USER, PASSWORD, USER } from "./fixtures.mjs";
+import { ANSWER, MOCK_PORT, MONEY_USER, PASSWORD, UPLOAD_USER, USER } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
-const accounts = [USER, MONEY_USER].map(({ id, email }) => ({
+const accounts = [USER, MONEY_USER, UPLOAD_USER].map(({ id, email }) => ({
   token: `${b64({ alg: "none", typ: "JWT" })}.${b64({ sub: id, email, exp: expiresAt() })}.x`,
   user: {
     id,
@@ -35,7 +35,7 @@ createServer(async (req, res) => {
   };
   res.setHeader("Access-Control-Allow-Origin", req.headers.origin ?? "*");
   res.setHeader("Access-Control-Allow-Headers", req.headers["access-control-request-headers"] ?? "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
   if (req.method === "OPTIONS") return res.writeHead(204).end();
 
   if (url.pathname === "/health") return json(200, { ok: true });
@@ -111,9 +111,11 @@ createServer(async (req, res) => {
 
   // Vitals, under its own prefix. Like the real one, it wants the user's token.
   if (url.pathname.startsWith("/vitals/")) {
-    if (!signedIn(req)) return json(401, { detail: "no token" });
+    const account = signedIn(req);
+    if (!account) return json(401, { detail: "no token" });
+    const garmin = account.user.id !== UPLOAD_USER.id;
     const [status, data] =
-      mockVitals(req.method, url.pathname.slice("/vitals".length), await body(req), url.searchParams) ?? [404, null];
+      mockVitals(req.method, url.pathname.slice("/vitals".length), await body(req), url.searchParams, garmin) ?? [404, null];
     return status === 204 ? res.writeHead(204).end() : json(status, data);
   }
 

@@ -38,7 +38,7 @@ export function TrendsScreen({ trends }: { trends: Trends }) {
         />
       </div>
       {charts.length === 0 && (
-        <Text color="secondary">Trends appear once a few days of Garmin data have arrived.</Text>
+        <Text color="secondary">Trends appear once there are a few days of activities.</Text>
       )}
       <div className="grid gap-4 md:grid-cols-2">
         {charts.map((c) => {

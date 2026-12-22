@@ -39,7 +39,7 @@ const PILLARS = [
     label: "Body",
     icon: Dumbbell,
     title: "Trained, not guessed.",
-    blurb: "Garmin tells it how you slept, ran and lifted. It tells you how ready you are and whether you're getting stronger.",
+    blurb: "Your watch, or files from Strava, tell it how you ran and lifted. It tells you how ready you are and whether you're getting stronger.",
   },
   {
     label: "Mind",

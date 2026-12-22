@@ -148,8 +148,10 @@ const activityLog = Array.from({ length: 60 }, (_, i) => {
   };
 });
 let synced = false;
+/** What the one person without a watch added from files. */
+let uploads = [];
 
-export function mockVitals(method, path, body, query) {
+export function mockVitals(method, path, body, query, garmin = true) {
   const one = path.match(/^\/gym\/workouts\/([^/]+)$/)?.[1];
   // Lifting 666 kg is what a broken server looks like.
   if (body?.sets?.some((set) => set.weight_kg === 666)) return [500, null];
@@ -163,6 +165,16 @@ export function mockVitals(method, path, body, query) {
     if (method === "PUT") Object.assign(found, view(one, { ...body, name: found.name }, { from_garmin: found.from_garmin }));
     return [200, inFull(found)];
   }
+  const uploaded = path.match(/^\/(?:activities|uploads)\/(file-\d+)$/)?.[1];
+  if (uploaded) {
+    const found = uploads.find((a) => a.id === uploaded);
+    if (!found) return [404, { detail: "no such activity" }];
+    if (method === "DELETE") {
+      uploads = uploads.filter((a) => a !== found);
+      return [204, null];
+    }
+    return [200, { ...activityInFull(found), pending: false, uploaded: true }];
+  }
   const [, activity, fetching] = path.match(/^\/activities\/(\d+)(\/fetch)?$/) ?? [];
   if (activity) {
     const found = activityLog.find((a) => a.id === activity);
@@ -175,8 +187,26 @@ export function mockVitals(method, path, body, query) {
   }
   switch (`${method} ${path}`) {
     case "GET /garmin/status":
-      return [200, { connected: true, needs_login: false, trouble: null, awaiting_mfa: false, history: null }];
+      return [
+        200,
+        { connected: garmin, needs_login: !garmin, trouble: null, awaiting_mfa: false, history: null, last_success_at: garmin ? `${day()}T00:00:00Z` : null, uploads: garmin ? 0 : uploads.length },
+      ];
+    case "GET /uploads":
+      return [200, { starts: uploads.map((a) => Date.parse(a.started_at) / 1000) }];
+    case "POST /uploads": {
+      const content = body.file && Buffer.from(body.file, "base64").toString();
+      if (content && !content.includes("<gpx")) return [422, { detail: "This isn't a FIT, GPX or TCX file." }];
+      const started = body.started_at ?? content.match(/<time>(.+?)<\/time>/)[1];
+      const id = `file-${Date.parse(started) / 1000}`;
+      if (uploads.some((a) => a.id === id)) return [200, { state: "held", id, date: started.slice(0, 10) }];
+      const type = { Run: "running", "Weight Training": "strength_training" }[body.type] ?? body.guess;
+      uploads.push({ ...activityLog[0], id, type, date: started.slice(0, 10), started_at: started, name: body.name ?? "Running", distance: type === "running" ? "5.0 km" : null, avg_hr: null });
+      return [200, { state: "added", id, date: started.slice(0, 10) }];
+    }
+    case "POST /uploads/finish":
+      return [200, { activities: uploads.length, stats: { as_of: day(), strength: strength(), stamina } }];
     case "GET /today":
+      if (!garmin) return [200, { date: null, score: null, headlines: [], brief: null, sync_warning: null, empty_reason: "No data yet" }];
       return [
         200,
         {
@@ -192,6 +222,10 @@ export function mockVitals(method, path, body, query) {
       if (query.get("date")) {
         const then = { coverage: 1, trusted: true, progress: null };
         return [200, { as_of: query.get("date"), strength: { ...then, value: 47 }, stamina: { ...then, value: 66 } }];
+      }
+      if (!garmin) {
+        const none = { value: null, coverage: 0, trusted: false, progress: "14 days of activities" };
+        return [200, { as_of: day(), strength: none, stamina: uploads.length ? stamina : none }];
       }
       return [200, { as_of: day(), strength: strength(), stamina }];
     case "GET /stats/strength":
@@ -230,14 +264,15 @@ export function mockVitals(method, path, body, query) {
       ];
     case "GET /activities/log": {
       const [type, before] = [query.get("type"), query.get("before")];
-      const some = activityLog.filter((a) => (!type || a.type === type) && (!before || a.started_at < before));
+      const all = garmin ? activityLog : uploads;
+      const some = all.filter((a) => (!type || a.type === type) && (!before || a.started_at < before));
       const label = (t) => (t[0].toUpperCase() + t.slice(1)).replaceAll("_", " ");
       return [
         200,
         {
           activities: some.slice(0, 50),
           more: some.length > 50,
-          types: [...new Set(activityLog.map((a) => a.type))].map((t) => ({ type: t, label: label(t), count: 15 })),
+          types: [...new Set(all.map((a) => a.type))].map((t) => ({ type: t, label: label(t), count: 15 })),
         },
       ];
     }
@@ -256,6 +291,7 @@ export function mockVitals(method, path, body, query) {
       Object.assign(settings, body, body.bodyweight_kg ? { bodyweight_source: "manual" } : {});
       return [200, settings];
     case "GET /gym/workouts":
+      if (!garmin) return [200, { workouts: [], more: false }];
       return [200, { workouts: [...workouts].sort((a, b) => b.date.localeCompare(a.date)), more: false }];
     case "POST /gym/workouts": {
       const made = view(randomUUID(), { ...body, name: body.name ?? "Workout" });

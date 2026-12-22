@@ -33,15 +33,17 @@ import {
 type IsoDate = NonNullable<DateInputProps["value"]>;
 
 /**
- * Logs a workout. A new one first asks Garmin for today's session, and fills
- * itself in if the watch has synced; typing by hand works the whole time.
+ * Logs a workout. With a watch, a new one first asks Garmin for today's session
+ * and fills itself in if it has synced; typing by hand works the whole time.
  */
 export function WorkoutEditor({
   workout,
   exercises,
+  hasWatch = false,
 }: {
   workout: Workout | null;
   exercises: Exercise[];
+  hasWatch?: boolean;
 }) {
   const confirm = useConfirm();
   const [source, setSource] = useState(workout);
@@ -49,7 +51,7 @@ export function WorkoutEditor({
   const [date, setDate] = useState(workout?.date ?? "");
   const [minutes, setMinutes] = useState<number | null>(workout?.minutes ?? null);
   const [garmin, setGarmin] = useState<GarminCheck | "checking" | null>(
-    workout ? null : "checking",
+    hasWatch ? "checking" : null,
   );
   const { error, pending, save, setError } = useSave();
   // Read when Garmin answers, which can be many seconds after typing began.
@@ -81,7 +83,7 @@ export function WorkoutEditor({
     started.current = true;
     // Set here, not during render: the server doesn't know the browser's day.
     setDate(localToday());
-    void check();
+    if (hasWatch) void check();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
   }, []);
 

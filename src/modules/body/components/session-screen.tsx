@@ -11,6 +11,7 @@ import { Screen } from "@/components/screen";
 import { fullDay } from "@/lib/days";
 import type { ActivityDetail, WorkoutDetail } from "@/lib/vitals/types";
 import { ActivityFill } from "@/modules/body/components/activity-fill";
+import { DeleteUpload } from "@/modules/body/components/delete-upload";
 import { ExerciseCards } from "@/modules/body/components/exercise-cards";
 import { RouteMap } from "@/modules/body/components/route-map";
 
@@ -35,11 +36,10 @@ export function SessionScreen({ activity, workout }: Props) {
           <Heading level={1}>{name}</Heading>
           <Text color="secondary">{about.filter(Boolean).join(" · ")}</Text>
         </div>
-        {workout && (
-          <span className="shrink-0">
-            <Button label="Edit sets" href={`/body/gym/${workout.id}/edit`} />
-          </span>
-        )}
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+          {workout && <Button label={workout.sets.length ? "Edit sets" : "Add sets"} href={`/body/gym/${workout.id}/edit`} />}
+          {activity?.uploaded && <DeleteUpload id={activity.id} />}
+        </div>
       </div>
 
       {activity?.pending && <ActivityFill id={activity.id} />}

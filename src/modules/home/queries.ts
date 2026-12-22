@@ -140,7 +140,7 @@ export async function loadSkill(userId: string, id: string) {
   return { skill, tags, weeks, levels };
 }
 
-export const loadSkillForm = async (userId: string) => ({ tags: await listTags(userId), garmin: vitalsConfigured() });
+export const loadSkillForm = async (userId: string) => ({ tags: await listTags(userId), body: vitalsConfigured() });
 
 /** The seven days ending on the last Sunday (today, on a Sunday). */
 export const weekEnd = (today: string) => addDays(today, -((weekday(today) + 1) % 7));

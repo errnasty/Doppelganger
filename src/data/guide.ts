@@ -38,7 +38,7 @@ export type GuideSection = {
 /** The four tabs: shown up top as the mental model. */
 export const CORE_LOOP: { step: string; label: string; blurb: string; icon: LucideIcon }[] = [
   { step: "1", label: "Home", icon: House, blurb: "Your double: three stats, your skills, and the evening check-in." },
-  { step: "2", label: "Body", icon: Dumbbell, blurb: "Readiness, strength and stamina from your Garmin, and the gym log." },
+  { step: "2", label: "Body", icon: Dumbbell, blurb: "Readiness, strength and stamina from your Garmin or uploaded files, and the gym log." },
   { step: "3", label: "Mind", icon: Brain, blurb: "What you read, write and want to remember, with answers from your own library." },
   { step: "4", label: "Money", icon: Wallet, blurb: "Net worth, spending and investments. It never leaves this tab." },
 ];
@@ -51,7 +51,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     title: "Home: your double",
     what: "Strength, Stamina and Knowledge from 0 to 100, and a level for each skill you're working on.",
     why: "See at a glance whether the effort you put in is adding up.",
-    how: "Add a skill and link it to a Garmin activity or a Mind tag, and its hours count by themselves. Level 1 takes one hour, level 10 a hundred, level 100 ten thousand.",
+    how: "Add a skill and link it to an activity in Body or a tag in Mind, and its hours count by themselves. Level 1 takes one hour, level 10 a hundred, level 100 ten thousand.",
     href: "/home",
   },
   {
@@ -71,7 +71,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     title: "Body",
     what: "How recovered you are today, how strong and how fit, and your trends.",
     why: "Know when to push and when to rest.",
-    how: "Connect Garmin once. After training, open Log a workout: the session is filled in from your watch, so you only fix the weights.",
+    how: "Connect Garmin once, or upload your Strava export or files from another app. With a watch, Log a workout fills in the session, so you only fix the weights.",
     href: "/body",
   },
   {

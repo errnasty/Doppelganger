@@ -72,7 +72,7 @@ const TOUR_STEPS = [
     body: (
       <>
         <strong>Home</strong> shows your stats and skills, and an evening check-in that is already
-        filled in. <strong>Body</strong> reads your Garmin and keeps the gym log. <strong>Mind</strong>{" "}
+        filled in. <strong>Body</strong> reads your Garmin or uploaded activities and keeps the gym log. <strong>Mind</strong>{" "}
         is for reading and remembering. <strong>Money</strong> stays in its own tab, and no AI sees it.
       </>
     ),

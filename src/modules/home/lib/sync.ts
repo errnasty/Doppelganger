@@ -32,7 +32,7 @@ export const bodySettings = cache(async (userId: string) => {
 });
 
 /**
- * Brings the editable days up to date from Garmin and Mind, then records new
+ * Brings the editable days up to date from Body and Mind, then records new
  * levels. If a source can't be read, the skills that use it are left as they are.
  */
 export async function countHours(userId: string, { asService = false } = {}) {
@@ -42,25 +42,25 @@ export async function countHours(userId: string, { asService = false } = {}) {
   const from = addDays(to, -store.EDITABLE_DAYS);
   if (linked.length) {
     const path = `/activities?date=${from}&until=${to}` as const;
-    const wantsGarmin = linked.some((s) => s.sources.activities.length) && vitalsConfigured();
+    const wantsBody = linked.some((s) => s.sources.activities.length) && vitalsConfigured();
     const wantsMind = linked.some((s) => s.sources.tagIds.length);
-    const [garmin, study] = await Promise.all([
-      wantsGarmin
+    const [body, study] = await Promise.all([
+      wantsBody
         ? (asService
             ? vitalsAsService(userId, path, activitiesSchema)
             : bodySettings(userId).then(() => vitals(path, { schema: activitiesSchema }))
-          ).catch(without(userId, "reading Garmin activities"))
+          ).catch(without(userId, "reading activities"))
         : null,
       wantsMind ? getStudyTime(userId, { from, to, timezone }).catch(without(userId, "reading study time")) : null,
     ]);
     const readable = linked.filter(
-      (s) => (!s.sources.activities.length || garmin) && (!s.sources.tagIds.length || study),
+      (s) => (!s.sources.activities.length || body) && (!s.sources.tagIds.length || study),
     );
     await store.storeDetected(
       userId,
       from,
       to,
-      new Map(readable.map((s) => [s.id, detect(s.sources, garmin?.activities ?? [], study ?? [])])),
+      new Map(readable.map((s) => [s.id, detect(s.sources, body?.activities ?? [], study ?? [])])),
     );
   }
   await store.recordLevels(userId, to);

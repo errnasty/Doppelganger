@@ -17,7 +17,7 @@ export function SkillScreen({ data }: { data: NonNullable<Awaited<ReturnType<typ
   const { skill, tags, weeks, levels } = data;
   const p = progress(skill.minutes);
   const sources = [
-    ...skill.sources.activities.map((a) => `Garmin: ${activityLabel(a)}`),
+    ...skill.sources.activities.map((a) => `Body: ${activityLabel(a)}`),
     ...skill.sources.tagIds.flatMap((id) => {
       const tag = tags.find((t) => t.id === id);
       return tag ? `Mind: ${tag.name}` : [];

@@ -1,4 +1,5 @@
-import { Watch } from "lucide-react";
+import { Upload, Watch } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
@@ -10,7 +11,7 @@ import { ActivityTypePicker } from "@/modules/body/components/activity-type-pick
 
 const PATH = "/body/activities";
 
-/** Everything recorded on the watch, by month. */
+/** Everything recorded on the watch or uploaded, by month. */
 export function ActivitiesScreen({ activities, more, types, type }: ActivityLog & { type?: string }) {
   const months = Map.groupBy(activities, (a) => a.date.slice(0, 7));
   const older = new URLSearchParams({
@@ -21,12 +22,15 @@ export function ActivitiesScreen({ activities, more, types, type }: ActivityLog 
     <Screen>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Heading level={1}>Activities</Heading>
-        {types.length > 1 && <ActivityTypePicker types={types} value={type ?? ""} path={PATH} />}
+        <div className="flex items-center gap-2">
+          {types.length > 1 && <ActivityTypePicker types={types} value={type ?? ""} path={PATH} />}
+          <Button label="Upload" icon={<Upload className="h-4 w-4" />} href={`${PATH}/upload`} />
+        </div>
       </div>
       {activities.length === 0 && (
         <EmptyState
           title="No activities here"
-          description="Everything you record on your Garmin watch appears here after it syncs."
+          description="What you record on a Garmin watch appears here after it syncs. You can also upload files from Strava or another app."
           icon={<Watch className="h-8 w-8" />}
         />
       )}

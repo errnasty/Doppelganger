@@ -68,7 +68,7 @@ export function FirstRun({ name: saved, choices }: { name: string | null; choice
             {
               name: skill,
               sources: {
-                activities: choices.garmin ? (SUGGESTED[skill] ?? []) : [],
+                activities: choices.body ? (SUGGESTED[skill] ?? []) : [],
                 tagIds: choices.tags.filter((t) => t.name.toLowerCase() === skill.toLowerCase()).map((t) => t.id),
               },
             },
@@ -167,8 +167,8 @@ export function FirstRun({ name: saved, choices }: { name: string | null; choice
           <Title
             title="Where do the hours come from?"
             text={
-              choices.garmin
-                ? "Link a skill to Garmin or to tags in Mind and it counts by itself."
+              choices.body
+                ? "Link a skill to activities in Body or to tags in Mind and it counts by itself."
                 : "Link a skill to tags in Mind and it counts by itself."
             }
           />

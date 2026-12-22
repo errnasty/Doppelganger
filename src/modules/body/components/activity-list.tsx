@@ -5,7 +5,7 @@ import { Text } from "@astryxdesign/core/Text";
 import type { Activity } from "@/lib/vitals/types";
 import { dayLabel } from "@/lib/days";
 
-/** Garmin activities, a row each: what and when, then how far or how long. Each opens in full. */
+/** Activities, a row each: what and when, then how far or how long. Each opens in full. */
 export function ActivityList({ activities }: { activities: Activity[] }) {
   return (
     <Card padding={0}>

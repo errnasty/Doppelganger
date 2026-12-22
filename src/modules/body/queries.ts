@@ -14,6 +14,7 @@ import {
   statsSchema,
   todaySchema,
   trendsSchema,
+  uploadsHeldSchema,
   workoutDetailSchema,
   workoutsSchema,
 } from "@/lib/vitals/types";
@@ -30,6 +31,15 @@ export async function loadToday() {
     vitals("/body/settings", { schema: bodySettingsSchema }),
   ]);
   return { garmin, today, stats, activities: activities.activities, settings };
+}
+
+export async function loadUploads() {
+  const [garmin, { starts }, settings] = await Promise.all([
+    vitals("/garmin/status", { schema: garminStatusSchema }),
+    vitals("/uploads", { schema: uploadsHeldSchema }),
+    vitals("/body/settings", { schema: bodySettingsSchema }),
+  ]);
+  return { garmin, held: starts, settings };
 }
 
 export const loadStat = (name: "strength" | "stamina") =>
@@ -80,6 +90,12 @@ export async function loadSession(from: { workout: string } | { activity: string
 }
 
 export const loadExercises = () => vitals("/gym/exercises", { schema: z.array(exerciseSchema) });
+
+/** What a new workout needs: the exercises, and whether there's a watch to ask about today. */
+export async function loadNewWorkout() {
+  const [exercises, garmin] = await Promise.all([loadExercises(), vitals("/garmin/status", { schema: garminStatusSchema })]);
+  return { exercises, hasWatch: garmin.connected };
+}
 
 /** Runs a loader and hands back the reason when Vitals couldn't answer. */
 export async function attempt<T>(

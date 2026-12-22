@@ -13,14 +13,17 @@ import type { loadToday } from "@/modules/body/queries";
 
 export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToday>> }) {
   const { garmin, today, stats, activities, settings } = data;
+  // Garmin ended the session, as opposed to never having been signed in to.
+  const again = Boolean(garmin.last_success_at ?? (today.date && !garmin.uploads));
   const loading = garmin.connected && garmin.history && !garmin.history.done;
   return (
     <Screen wide>
       <TimezoneSync saved={settings.timezone} />
       <Heading level={1}>Body</Heading>
 
-      {garmin.needs_login && (
-        <GarminConnect awaitingCode={garmin.awaiting_mfa} again={Boolean(today.date)} />
+      {/* Someone who uploads files instead has their answer already. */}
+      {garmin.needs_login && (again || garmin.awaiting_mfa || !garmin.uploads) && (
+        <GarminConnect awaitingCode={garmin.awaiting_mfa} again={again} offerFiles={!again} />
       )}
       {!garmin.needs_login && (garmin.trouble ?? today.sync_warning) && (
         <Banner status="warning" title={garmin.trouble ?? today.sync_warning} />
@@ -82,7 +85,8 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
             <Heading level={2}>Last 7 days</Heading>
-            <Text>
+            <Text className="flex gap-4">
+              {garmin.needs_login && garmin.uploads > 0 && <Link href="/body/activities/upload">Upload</Link>}
               <Link href="/body/activities">All activities</Link>
             </Text>
           </div>

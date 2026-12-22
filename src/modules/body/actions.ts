@@ -9,6 +9,7 @@ import {
   bodySettingsSchema,
   garminConnectSchema,
   todaySyncSchema,
+  uploadsDoneSchema,
   workoutSchema,
   workoutsSchema,
   type ActivityFetch,
@@ -97,6 +98,24 @@ export async function completeActivity(id: string): Promise<Result<ActivityFetch
       timeoutMs: 60_000,
     }),
   );
+}
+
+/** Works out fitness, Stamina and the gym log once a batch of files is in. */
+export async function finishUploads(): Promise<Result<null>> {
+  return run("work out your fitness", async () => {
+    await vitals("/uploads/finish", { method: "POST", schema: uploadsDoneSchema, timeoutMs: 120_000 });
+    revalidatePath("/body", "layout");
+    revalidatePath("/home");
+    return null;
+  });
+}
+
+export async function deleteUpload(id: string): Promise<Result<null>> {
+  return run("delete the activity", async () => {
+    await vitals(`/uploads/${activityId.parse(id)}`, { method: "DELETE", schema: z.null(), timeoutMs: 60_000 });
+    revalidatePath("/body", "layout");
+    return null;
+  });
 }
 
 const settingsInput = z
