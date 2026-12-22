@@ -78,6 +78,7 @@ import {
 import { ThreadList } from "@/modules/mind/components/ask/thread-list";
 import { parseEvents, type AgentProposal } from "@/modules/mind/lib/ai/agent/stream";
 import { SourceRow, SourceBadge } from "@/components/ui/source-list";
+import { useDraft } from "@/components/use-draft";
 import { toast } from "@/lib/toast";
 import { replaceUrl } from "@/lib/ui/replace-url";
 import { isEnter } from "@/lib/ui/keys";
@@ -387,6 +388,8 @@ export function AskShell({
   useEffect(() => {
     if (!isThinkingCapable(modelId)) setShowThinking(false);
   }, [modelId]);
+
+  useDraft("ask", input || null, setInput, !initialPrefill);
 
   // Cross-surface hand-off: a question pre-typed and/or an item pinned as
   // context (e.g. the reader's "Ask about this"). Applied once on mount.

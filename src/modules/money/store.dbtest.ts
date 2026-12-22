@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
-import { addDays } from "@/lib/days";
+import { addDays, dayIn } from "@/lib/days";
 import { ensureAddress, forwardingAddress, ingestEmail } from "./lib/email/ingest";
 import type { InboundEmail } from "./lib/email/message";
 import { importStatement, listImports, undoImport } from "./lib/bank-file/import";
@@ -18,7 +18,7 @@ import { aboutMoney } from "./about";
 import * as store from "./store";
 
 const [ADA, BOB] = [randomUUID(), randomUUID()];
-const TODAY = new Date().toISOString().slice(0, 10);
+const TODAY = dayIn("Asia/Singapore");
 const [YEAR, MONTH, DAY] = TODAY.split("-");
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 

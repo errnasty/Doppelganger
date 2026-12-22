@@ -17,8 +17,13 @@ import { deleteTransaction, saveTransaction } from "@/modules/money/actions";
 import { amountText } from "@/modules/money/format";
 import { categoryOptions } from "@/modules/money/components/category-options";
 import { fullDay } from "@/lib/days";
+import { Resumed } from "@/components/resumed";
+import { useDraft } from "@/components/use-draft";
 import { useSave } from "@/components/use-save";
+import { dropDraft } from "@/lib/ui/drafts";
 import type { Account, Category } from "@/modules/money/store";
+
+const TRANSACTION = "transaction";
 
 type IsoDate = NonNullable<DateInputProps["value"]>;
 
@@ -60,10 +65,42 @@ export function TransactionEditor({
   const set = (change: Partial<Draft>) => setValue((v) => ({ ...v, ...change }));
   const currency = accounts.find((a) => a.id === value.accountId)?.currency;
 
+  // Only one added by hand is kept: the others are already stored somewhere.
+  const byHand = !from.transaction && !from.email;
+  const [resumed, setResumed] = useState(false);
+  const typed = size || value.merchant || value.categoryId || value.note;
+  useDraft(
+    TRANSACTION,
+    typed ? { value, out, size } : null,
+    (left) => {
+      setValue({
+        ...left.value,
+        accountId: accounts.some((a) => a.id === left.value.accountId) ? left.value.accountId : draft.accountId,
+        categoryId: categories.some((c) => c.id === left.value.categoryId) ? left.value.categoryId : null,
+      });
+      setOut(left.out);
+      setSize(left.size);
+      setResumed(true);
+    },
+    byHand,
+  );
+
+  function startOver() {
+    setValue(draft);
+    setOut(true);
+    setSize(null);
+    setError(null);
+    setResumed(false);
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!size) return setError("Enter an amount.");
-    save(() => saveTransaction(from, { ...value, amount: out ? -size : size }, always), back);
+    save(async () => {
+      const result = await saveTransaction(from, { ...value, amount: out ? -size : size }, always);
+      if (result.ok && byHand) dropDraft(TRANSACTION);
+      return result;
+    }, back);
   }
 
   async function remove() {
@@ -79,6 +116,7 @@ export function TransactionEditor({
   return (
     <Screen>
       <Heading level={1}>{from.transaction ? "Transaction" : "Add a transaction"}</Heading>
+      {resumed && <Resumed what="This isn't saved yet." onStartOver={startOver} />}
       {hint && <Banner status="info" title={hint} />}
       <form onSubmit={submit} className="flex flex-col gap-4">
         <SegmentedControl label="Direction" value={out ? "out" : "in"} onChange={(v) => setOut(v === "out")} layout="fill">

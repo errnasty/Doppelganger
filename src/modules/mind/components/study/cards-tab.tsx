@@ -6,6 +6,7 @@ import { Check, Download, Layers, Loader2, Pencil, Search, Trash2, X } from "luc
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useDraft } from "@/components/use-draft";
 import { toast } from "@/lib/toast";
 import {
   deleteFlashcardsAction,
@@ -97,6 +98,15 @@ export function CardsTab() {
     toast("Card deleted", { action: { label: "Undo", onClick: undo }, duration: 6000 });
   }
 
+  // An edit that was never saved opens again with its new wording.
+  const edited = cards?.find((c) => c.id === editingId);
+  const changed = editingId && (!edited || edited.question !== editQuestion || edited.answer !== editAnswer);
+  useDraft("flashcard", changed ? { id: editingId, question: editQuestion, answer: editAnswer } : null, (left) => {
+    setEditingId(left.id);
+    setEditQuestion(left.question);
+    setEditAnswer(left.answer);
+  });
+
   function startEdit(card: CardRow) {
     setEditingId(card.id);
     setEditQuestion(card.question);
@@ -134,11 +144,13 @@ export function CardsTab() {
             <Layers className="h-5 w-5 shrink-0" style={{ color: "hsl(var(--brand))" }} /> Cards
           </h1>
         </div>
-        <Button variant="outline" asChild className="gap-1.5">
-          <a href="/api/export/flashcards" download>
-            <Download className="h-3.5 w-3.5" /> Export CSV
-          </a>
-        </Button>
+        {(query || cards?.length !== 0) && (
+          <Button variant="outline" asChild>
+            <a href="/api/export/flashcards" download>
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </a>
+          </Button>
+        )}
       </div>
 
       <div className="relative mb-4">

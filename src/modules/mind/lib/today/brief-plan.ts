@@ -136,7 +136,7 @@ export const BRIEF_LEVEL_CONFIG: Record<BriefLevel, LevelConfig> = {
   },
   standard: {
     label: "Standard",
-    blurb: "The lead, your five busiest desks, and what your feeds missed.",
+    blurb: "The lead, your five busiest topics, and what your feeds missed.",
     scanLimit: 500,
     articleLimit: 110,
     bodyChars: 900,
@@ -157,7 +157,7 @@ export const BRIEF_LEVEL_CONFIG: Record<BriefLevel, LevelConfig> = {
   },
   deep: {
     label: "Deep",
-    blurb: "Every desk with a write-up, tensions and open questions.",
+    blurb: "Every topic with a write-up, tensions and open questions.",
     scanLimit: 900,
     articleLimit: 180,
     bodyChars: 1300,

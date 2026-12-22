@@ -82,6 +82,8 @@ export function DirectoryNav({
   unsortedCount: number;
   tags?: DirectoryTag[];
 }) {
+  // Nothing to export or sort yet.
+  const empty = unsortedCount === 0 && !Object.values(folderCounts).some(Boolean);
   const router = useRouter();
   const params = useSearchParams();
   const promptText = usePromptText();
@@ -312,26 +314,28 @@ export function DirectoryNav({
     <aside className="flex h-full w-full flex-col">
       <div className="flex items-center justify-between px-3 py-3">
         <div className="text-sm font-semibold">Directory</div>
-        <div className="flex items-center gap-0.5">
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7"
-            onClick={() => setExportOpen(true)}
-            title="Export knowledge base"
-          >
-            <Download className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7"
-            onClick={() => setOrganizeOpen(true)}
-            title="Sort my directory"
-          >
-            <Wand2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+        {!empty && (
+          <div className="flex items-center gap-0.5">
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7"
+              onClick={() => setExportOpen(true)}
+              title="Export knowledge base"
+            >
+              <Download className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7"
+              onClick={() => setOrganizeOpen(true)}
+              title="Sort my directory"
+            >
+              <Wand2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
       </div>
       {exportOpen && <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />}
       {organizeOpen && <AutoOrganizeDialog open={organizeOpen} onOpenChange={setOrganizeOpen} />}
@@ -385,6 +389,18 @@ export function DirectoryNav({
             <Library className="h-4 w-4" />
             <span className="flex-1 truncate">All items</span>
           </button>
+
+          {/* On a phone this list is the whole screen, so it says how to begin. */}
+          {empty && (
+            <div className="space-y-3 px-3 pt-4 lg:hidden">
+              <p className="text-muted-foreground">
+                Nothing here yet. Notes you write and articles you save are kept here.
+              </p>
+              <Button size="sm" onClick={() => window.dispatchEvent(new CustomEvent("open-quick-capture"))}>
+                Write a note
+              </Button>
+            </div>
+          )}
 
           {/* Recently viewed folders/items — quick jump back, client-only. */}
           {recent.length > 0 && !searching && (

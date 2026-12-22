@@ -25,7 +25,8 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page.close());
 
 const now = new Date();
-const when = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
+// The day it is for this person, which in Singapore changes at 4 pm UTC.
+const when = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "Asia/Singapore" });
 const mail = (id: string, text: string) => ({
   envelope: { to: `hook+${FORWARD_TOKEN}@example.com`, from: "someone@gmail.com" },
   headers: {
@@ -130,7 +131,7 @@ test("Home hides amounts until asked, and remembers the choice", async () => {
 test("a holding opens with its price, trades and dividends", async () => {
   const sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1, connection: { search_path: "app,public" } });
   const u = MONEY_USER.id;
-  const ago = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const ago = (n: number) => new Date(Date.now() - n * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
   try {
     const [{ id }] = await sql`insert into accounts (user_id, name, kind, currency, broker_account_id)
                                values (${u}, 'IBKR 4567', 'investment', 'SGD', 'U1234567') returning id`;
@@ -189,7 +190,7 @@ test("Tiger connects by a code approved on its own page, and never by password",
   const sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1, connection: { search_path: "app,public" } });
   try {
     for (const [currency, rate] of [["USD", 1.1], ["HKD", 8.8], ["SGD", 1.5]] as const) {
-      await sql`insert into fx_rates (currency, day, per_euro) values (${currency}, ${now.toISOString().slice(0, 10)}, ${rate}) on conflict do nothing`;
+      await sql`insert into fx_rates (currency, day, per_euro) values (${currency}, ${now.toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" })}, ${rate}) on conflict do nothing`;
     }
   } finally {
     await sql.end();
@@ -218,7 +219,7 @@ test("Tiger connects by a code approved on its own page, and never by password",
 test("a bank's file fills in past months once, and can be taken back", async () => {
   const card = "4111-1111-1111-1234";
   const ago = (n: number) => new Date(now.getTime() - n * 86_400_000);
-  const words = (d: Date) => d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).replace("Sept", "Sep");
+  const words = (d: Date) => d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Singapore" }).replace("Sept", "Sep");
   const ride = (n: number) => {
     const on = words(ago(n)).slice(0, 6).replace(" ", "").toUpperCase();
     return `${words(ago(n))},UMC-S,PEDAL CO SINGAPORE SGP ${on} ${card} 00${n},PEDAL CO SINGAPORE SGP ${on},${card},${n},Settled,1.5,`;

@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
 import { autoTagItemAction, createNoteAction, saveUrlToDirectoryAction } from "@/modules/mind/actions/directory";
+import { useDraft } from "@/components/use-draft";
 import { toast } from "@/lib/toast";
 import { isSeveredResponse } from "@/lib/ui/severed";
 
@@ -29,6 +30,11 @@ export function QuickCaptureImpl({ initialOpen = false }: { initialOpen?: boolea
   const [body, setBody] = useState("");
   const [saving, setSaving] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
+
+  useDraft("quick-note", title || body ? { title, body } : null, (left) => {
+    setTitle(left.title);
+    setBody(left.body);
+  });
 
   useEffect(() => {
     function onOpen() {

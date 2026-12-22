@@ -87,7 +87,9 @@ export function CurriculumDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPortal>
         <DialogOverlay />
-        <DialogPrimitive.Content className="fixed left-[50%] top-[50%] z-50 w-full max-w-md translate-x-[-50%] translate-y-[-50%] rounded-xl border border-border bg-background p-5 shadow-2xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          className="fixed left-[50%] top-[50%] z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto translate-x-[-50%] translate-y-[-50%] rounded-xl border border-border bg-background p-5 shadow-2xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">
           <BusyOverlay show={loading} label="Building your curriculum… ~20s" />
           <DialogPrimitive.Title className="mb-1 flex items-center gap-2 text-base font-semibold">
             <GraduationCap className="h-4 w-4" /> Generate curriculum

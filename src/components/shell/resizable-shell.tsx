@@ -104,7 +104,9 @@ export function ResizableShell({
         >
           <div className="h-full overflow-hidden border-r border-border">{nav}</div>
         </Panel>
-        <PanelResizeHandle className="relative w-px bg-border data-[resize-handle-state=hover]:bg-primary data-[resize-handle-state=drag]:bg-primary transition-colors">
+        <PanelResizeHandle
+          aria-label="Resize the list"
+          className="relative w-px bg-border focus-visible:bg-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand data-[resize-handle-state=hover]:bg-primary data-[resize-handle-state=drag]:bg-primary transition-colors">
           <div className="absolute inset-y-0 -left-1 right-auto w-2 cursor-col-resize" />
         </PanelResizeHandle>
         <Panel defaultSize={100 - defaultNavSize}>

@@ -34,12 +34,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     summary:
       "We went through every screen as a brand-new person and fixed what was confusing, broken or a dead end.",
     items: [
-      "A half-written quick note, or a workout you haven't saved, is still there when you come back.",
+      "A half-typed note, workout, transaction, flashcard edit or question is still there when you come back, even after closing the app.",
       "New notes open ready to name, stay open after a reload, and leave nothing behind if you don't type.",
       "Sign-in, sign-up and password reset say what went wrong beside the field, and what to do next.",
       "Review counts the cards you actually did, and brings back the ones you got wrong.",
       "Empty screens now have a button for the next step, and budgets come with starter categories.",
       "Finding and adding feeds works properly on a phone, and accepts any way of writing an address.",
+      "In Today, Desks are now called Topics, and the reading time says what it is.",
       "The calendar starts on Monday.",
     ],
   },

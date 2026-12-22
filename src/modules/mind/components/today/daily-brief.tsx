@@ -1136,7 +1136,7 @@ export function DailyBrief({
       setFollowed(next);
       // Whole array — the settings blob is shallow-merged.
       void updateUserSettingsAction({ briefTopics: next }).catch((err) => {
-        toast.failure(err, "Couldn't save your desks");
+        toast.failure(err, "Couldn't save your topics");
       });
       void generate();
     },
@@ -1158,7 +1158,7 @@ export function DailyBrief({
     (draft: DeskDraft) => {
       const label = draft.label.trim();
       if (!label) {
-        toast.warning("Give the desk a name");
+        toast.warning("Give the topic a name");
         return;
       }
       const keywords = draft.keywords
@@ -1168,11 +1168,11 @@ export function DailyBrief({
       const entry = { id: draft.id ?? customDeskId(label), label, desk: draft.remit.trim(), keywords };
 
       if (!draft.id && customDesks.some((d) => d.id === entry.id)) {
-        toast.warning(`You already have a desk called "${label}"`);
+        toast.warning(`You already have a topic called "${label}"`);
         return;
       }
       if (!draft.id && customDesks.length >= MAX_CUSTOM_DESKS) {
-        toast.warning(`${MAX_CUSTOM_DESKS} desks is the limit — edit or remove one first`);
+        toast.warning(`${MAX_CUSTOM_DESKS} of your own is the limit — edit or remove one first`);
         return;
       }
 
@@ -1182,7 +1182,7 @@ export function DailyBrief({
           : [...customDesks, entry],
       );
       if (next.length === customDesks.length && !draft.id) {
-        toast.warning("That desk needs at least one term to match on");
+        toast.warning("That topic needs at least one term to match on");
         return;
       }
       // A desk you just created is one you care about by definition, so it is
@@ -1194,9 +1194,9 @@ export function DailyBrief({
       setFollowed(nextFollowed);
       setDeskDraft(null);
       void updateUserSettingsAction({ customDesks: next, briefTopics: nextFollowed }).catch((err) => {
-        toast.failure(err, "Couldn't save your desks");
+        toast.failure(err, "Couldn't save your topics");
       });
-      toast.success(draft.id ? `Updated the ${label} desk` : `Added the ${label} desk`);
+      toast.success(draft.id ? `${label} updated` : `${label} added`);
       void generate();
     },
     [customDesks, followed, generate],
@@ -1232,7 +1232,7 @@ export function DailyBrief({
       setFollowed(nextFollowed);
       setDeskDraft(null);
       void updateUserSettingsAction({ customDesks: next, briefTopics: nextFollowed }).catch((err) => {
-        toast.failure(err, "Couldn't save your desks");
+        toast.failure(err, "Couldn't save your topics");
       });
       void generate();
     },
@@ -1571,9 +1571,9 @@ export function DailyBrief({
               rather than per browser. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="max-sm:px-2" title="Choose the desks you follow">
+              <Button size="sm" variant="ghost" className="max-sm:px-2" title="Choose the topics your brief covers first">
                 <Compass className="hidden sm:block h-3.5 w-3.5" />
-                Desks
+                Topics
                 {followed.length > 0 && (
                   <span className="ml-1.5 rounded bg-brand/15 px-1 text-[11px] text-brand">
                     {followed.length}
@@ -1582,9 +1582,9 @@ export function DailyBrief({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="max-h-[70vh] w-80 overflow-y-auto">
-              <DropdownMenuLabel>Desks you follow</DropdownMenuLabel>
+              <DropdownMenuLabel>Topics you follow</DropdownMenuLabel>
               <p className="px-2 pb-1.5 text-[11px] leading-snug text-muted-foreground">
-                Followed desks lead the brief and are written up first.
+                These lead the brief. Everything else comes after.
               </p>
               <DropdownMenuSeparator />
               {/* The reader's own desks come first — they are the ones this
@@ -1593,7 +1593,7 @@ export function DailyBrief({
               {customDesks.length > 0 && (
                 <>
                   <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                    Your desks
+                    Your own
                   </DropdownMenuLabel>
                   {customDesks.map((d) => {
                     const count = desks.find((x) => x.topicId === d.id)?.count ?? 0;
@@ -1613,7 +1613,7 @@ export function DailyBrief({
                         <button
                           type="button"
                           className="ml-2 rounded p-0.5 text-muted-foreground hover:text-foreground"
-                          title={`Edit the ${d.label} desk`}
+                          title={`Edit ${d.label}`}
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
@@ -1644,7 +1644,7 @@ export function DailyBrief({
                       key={sug.id}
                       className="mx-1 mb-1 rounded-md border border-brand/30 bg-brand/5 px-2 py-2"
                     >
-                      <p className="text-[12px] font-medium">Add a {sug.label} desk?</p>
+                      <p className="text-[12px] font-medium">Add {sug.label} as a topic?</p>
                       <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
                         {sug.reason}.
                       </p>
@@ -1680,12 +1680,12 @@ export function DailyBrief({
               >
                 <Plus className="mr-2 h-3.5 w-3.5" />
                 {customDesks.length >= MAX_CUSTOM_DESKS
-                  ? `${MAX_CUSTOM_DESKS} desks is the limit`
-                  : "Add your own desk…"}
+                  ? `${MAX_CUSTOM_DESKS} of your own is the limit`
+                  : "Add your own topic…"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                Built-in desks
+                Ready-made
               </DropdownMenuLabel>
               {BRIEF_TOPICS.map((t) => {
                 const count = desks.find((d) => d.topicId === t.id)?.count ?? 0;
@@ -1715,7 +1715,7 @@ export function DailyBrief({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm" variant="ghost" className="max-sm:px-2" title="How long the brief should take to read">
-                <Layers className="hidden sm:block h-3.5 w-3.5" />≈{briefMinutes} min
+                <Layers className="hidden sm:block h-3.5 w-3.5" />{briefMinutes} min read
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
@@ -1729,7 +1729,7 @@ export function DailyBrief({
                 >
                   <span className="flex w-full items-center justify-between gap-2">
                     <span className="font-medium">
-                      ≈{estimateBriefMinutes(l)} min
+                      About {estimateBriefMinutes(l)} min
                       <span className="ml-1.5 font-normal text-muted-foreground">
                         {BRIEF_LEVEL_CONFIG[l].label}
                       </span>
@@ -1813,9 +1813,9 @@ export function DailyBrief({
           </div>
           <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
             How you want to be briefed — voice, emphasis, what to leave out. These apply to every
-            part of the brief: the lead, each desk and the quick-clear list. One instruction per
+            part of the brief: the lead, each topic and the quick-clear list. One instruction per
             line. They shape the writing; they never change which stories are covered (that&apos;s
-            Desks and reading time) and can&apos;t alter a citation.
+            Topics and reading time) and can&apos;t alter a citation.
           </p>
 
           {/* One-tap starters — a blank box with a placeholder is a much worse
@@ -1867,7 +1867,7 @@ export function DailyBrief({
               <p className="text-xs font-medium">Your old brief prompt is no longer used</p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
                 The brief used to be one pass in whatever shape you asked for. It is now written
-                desk by desk — which is what lets it cluster stories, drop repeats and stream as
+                topic by topic — which is what lets it cluster stories, drop repeats and stream as
                 it goes — so customization is these instructions instead. Here is what you had
                 written, in case you want to keep any of it:
               </p>
@@ -1961,7 +1961,7 @@ export function DailyBrief({
           <span>
             {briefComplete
               ? "Brief read"
-              : `${readCount} of ${Math.max(readableCount, sectionKeys.length)} desks read`}
+              : `${readCount} of ${Math.max(readableCount, sectionKeys.length)} topics read`}
           </span>
         </div>
       )}
@@ -2284,7 +2284,7 @@ export function DailyBrief({
               following={w?.followed ?? false}
               onFollow={(next) => toggleFollow(source.title, next)}
               onMisfile={() =>
-                w?.deskId && reportMisfile(source.title, w.deskId, w.desk ?? "that desk")
+                w?.deskId && reportMisfile(source.title, w.deskId, w.desk ?? "that topic")
               }
               onOpen={() => {
                 router.push(`/feeds?article=${source.id}`);
@@ -2301,10 +2301,10 @@ export function DailyBrief({
       <Dialog open={deskDraft !== null} onOpenChange={(open) => !open && setDeskDraft(null)}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{deskDraft?.id ? "Edit desk" : "Add a desk"}</DialogTitle>
+            <DialogTitle>{deskDraft?.id ? "Edit topic" : "Add a topic"}</DialogTitle>
             <DialogDescription>
-              Your own desk gets its own section, and claims its articles ahead of the built-in
-              desks — so a Singapore story is filed under Singapore rather than World Affairs.
+              Your own topic gets its own section, and takes its articles before the ready-made
+              ones. A Singapore story goes under Singapore, not World Affairs.
             </DialogDescription>
           </DialogHeader>
           {deskDraft && (
@@ -2334,7 +2334,7 @@ export function DailyBrief({
                 />
                 <p className="text-[11px] leading-snug text-muted-foreground">
                   Comma-separated. A single one in a headline is enough to claim the article, so
-                  prefer distinctive names over broad words. Leave it empty to match the desk name
+                  prefer distinctive names over broad words. Leave it empty to match the topic name
                   alone.
                 </p>
               </div>
@@ -2349,7 +2349,7 @@ export function DailyBrief({
                   onChange={(e) => setDeskDraft({ ...deskDraft, remit: e.target.value })}
                 />
                 <p className="text-[11px] leading-snug text-muted-foreground">
-                  Handed to the writer as the desk&apos;s brief, so it knows what angle to take.
+                  Tells the writer what angle to take.
                 </p>
               </div>
             </div>
@@ -2371,7 +2371,7 @@ export function DailyBrief({
                 Cancel
               </Button>
               <Button onClick={() => deskDraft && saveDesk(deskDraft)}>
-                {deskDraft?.id ? "Save desk" : "Add desk"}
+                {deskDraft?.id ? "Save topic" : "Add topic"}
               </Button>
             </span>
           </DialogFooter>
@@ -2519,9 +2519,9 @@ function CitationCard({
             variant="ghost"
             className="h-7 px-2 text-[11px] text-muted-foreground"
             onClick={onMisfile}
-            title={`This story doesn't belong on ${why.desk}`}
+            title={`This story doesn't belong under ${why.desk}`}
           >
-            Wrong desk
+            Wrong topic
           </Button>
         )}
       </div>

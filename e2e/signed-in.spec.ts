@@ -255,7 +255,7 @@ test("an older activity gets its details from Garmin as it opens", async ({ page
 test("a tap before the page is ready still counts", async ({ page }) => {
   // Every script takes its time, as on a first visit over a slow connection.
   await page.route("**/_next/static/chunks/**", async (route) => {
-    await new Promise((r) => setTimeout(r, 700));
+    await new Promise((r) => setTimeout(r, 1500));
     await route.continue();
   });
   await page.goto("/study", { waitUntil: "commit" });
@@ -353,6 +353,26 @@ test("sets typed before saving are still there after leaving the screen", async 
   await expect(page.getByLabel("Set 1 reps").last()).toHaveValue(/7/);
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.getByLabel("Set 1 reps")).toHaveCount(0);
+});
+
+test("a transaction and a question half typed come back, and clear once done", async ({ page }) => {
+  await page.goto("/money/accounts/new?for=transaction");
+  await expect(page.getByText("Every transaction belongs to an account")).toBeVisible();
+  await page.getByLabel("Name").fill("Draft test");
+  await page.getByRole("button", { name: "Add account" }).click();
+  await page.waitForURL(/transactions\/new/);
+  await page.getByLabel("Paid to").fill("Half typed");
+  await page.goto("/ask");
+  await page.locator("textarea").first().fill("How far did I");
+  await page.goto("/money/transactions/new");
+  await expect(page.getByLabel("Paid to")).toHaveValue("Half typed");
+  await page.getByRole("button", { name: "Start over" }).click();
+  await expect(page.getByLabel("Paid to")).toHaveValue("");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Add a transaction" })).toBeVisible();
+  await expect(page.getByText("Picked up where you left off")).toHaveCount(0);
+  await page.goto("/ask");
+  await expect(page.locator("textarea").first()).toHaveValue("How far did I");
 });
 
 test("a new note opens ready to name, and an untouched one leaves nothing behind", async ({ page }) => {

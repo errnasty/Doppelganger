@@ -158,7 +158,7 @@ export function BriefProgressBar({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(overall * 100)}
-      aria-label={`Brief reading progress: ${readCount} of ${measured.length} desks read`}
+      aria-label={`Brief reading progress: ${readCount} of ${measured.length} topics read`}
     >
       <div className="flex items-center gap-[3px]">
         {measured.map((m) => (
