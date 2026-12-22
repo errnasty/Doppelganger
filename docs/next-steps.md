@@ -2,16 +2,15 @@
 
 The code for every phase is on `claude/loving-rubin-x59y29` in both repositories. Nothing is live yet.
 
-## 1. Bring your own materials across
+## 1. Switch over
 
-Only what is yours moves: documents, the Directory, tags, flashcards, quizzes, Ask conversations, settings, the list
-of feeds, and the articles you starred, marked read-later or saved. The other 189,000 feed articles stay behind, and
-each feed fetches its current ones again. Your Garmin history is already in the right database.
-
-- [ ] In Railway, open the old project (`grateful-wonder`) → `2nd-Brain` → Variables, and copy the value of
-      `DATABASE_URL`. Then open project `vitals` → `copy-job` → Variables, save it as `SOURCE_DATABASE_URL` and
-      deploy. The copy starts by itself. Never paste the value anywhere else.
-- [ ] Say that it's saved. The copy is then checked, and the switch-over waits for your go-ahead.
+- [x] Your own materials are in the new database. Copied on 2026-12-22, and every count matches Supabase: 59 documents,
+      44 Directory items, 48 flashcards, 46 tags, 6 quizzes, 3 Ask conversations, 95 feeds, 32 articles, settings.
+- [ ] Give the go-ahead for the switch-over. The new app gets its own address beside the old one, which keeps working.
+      The old Vitals dashboard stops: the Body tab replaces it.
+- [ ] Copy five keys from the old project (`grateful-wonder` → `2nd-Brain` → Variables) to the new web service in
+      project `vitals`: `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `VOYAGE_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and
+      `CRON_SECRET`. Never paste them anywhere else.
 
 Nothing in Supabase is changed or deleted. Sign-in keeps using it, so the project must stay active.
 
