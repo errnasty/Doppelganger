@@ -1,3 +1,5 @@
+import NextLink from "next/link";
+import { ChevronRight } from "lucide-react";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
@@ -61,23 +63,29 @@ export function InvestmentsScreen({ data, days, today }: { data: Investments; da
           <Card padding={0}>
             <ul className="divide-y divide-border">
               {data.holdings.map((h) => (
-                <li key={h.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <span className="flex min-w-0 flex-col">
-                    <Text weight="semibold">{h.symbol}</Text>
-                    <Text type="supporting" color="secondary" maxLines={1}>
-                      {h.quantity.toLocaleString("en-GB", { maximumFractionDigits: 4 })} at {money(h.price, h.currency)} ·{" "}
-                      {h.name}
-                    </Text>
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end">
-                    <Text hasTabularNumbers>{money(h.value, currency, true)}</Text>
-                    {h.gain !== null && (
-                      <Text type="supporting" color="secondary" hasTabularNumbers>
-                        {signed(h.gain, currency, true)}
-                        {h.gainShare !== null && ` (${percent(h.gainShare)})`}
+                <li key={h.id}>
+                  <NextLink
+                    href={`/money/investments/${h.id}`}
+                    className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-accent"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <Text weight="semibold">{h.symbol}</Text>
+                      <Text type="supporting" color="secondary" maxLines={1}>
+                        {h.quantity.toLocaleString("en-GB", { maximumFractionDigits: 4 })} at {money(h.price, h.currency)} ·{" "}
+                        {h.name}
                       </Text>
-                    )}
-                  </span>
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end">
+                      <Text hasTabularNumbers>{money(h.value, currency, true)}</Text>
+                      {h.gain !== null && (
+                        <Text type="supporting" color="secondary" hasTabularNumbers>
+                          {signed(h.gain, currency, true)}
+                          {h.gainShare !== null && ` (${percent(h.gainShare)})`}
+                        </Text>
+                      )}
+                    </span>
+                    <ChevronRight aria-hidden className="-mr-1 h-4 w-4 shrink-0 text-muted-foreground" />
+                  </NextLink>
                 </li>
               ))}
             </ul>

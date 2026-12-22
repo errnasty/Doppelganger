@@ -136,6 +136,21 @@ export const holdings = pgTable(
   (t) => [primaryKey({ columns: [t.accountId, t.externalId] })],
 );
 
+/** Every day a holding was reported; `holdings` keeps only the latest. */
+export const holdingDays = pgTable(
+  "holding_days",
+  {
+    userId: owner(),
+    accountId: account(),
+    externalId: text("external_id").notNull(),
+    day: date("day").notNull(),
+    quantity: exact("quantity").notNull(),
+    price: exact("price").notNull(),
+    fxToAccount: numeric("fx_to_account", { precision: 24, scale: 10, mode: "number" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.externalId, t.day] })],
+);
+
 export const trades = pgTable(
   "trades",
   {

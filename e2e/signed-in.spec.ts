@@ -78,7 +78,7 @@ base.describe("sign-in", () => {
 
 test("every tab and screen opens without errors", async ({ page }) => {
   const errors = watchErrors(page);
-  for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/activities", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/investments", "/settings", "/settings/problems"]) {
+  for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/activities", "/body/activities/1", "/body/activities/2", "/body/activities/4", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/investments", "/settings", "/settings/problems"]) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     await expect(page.locator("main"), path).not.toBeEmpty();
@@ -166,7 +166,57 @@ test("a session from the watch is corrected and saved", async ({ page }) => {
   await weight.fill("55");
   await page.getByRole("button", { name: "Save workout" }).click();
   await page.waitForURL("**/body/gym");
-  await expect(page.getByText("2 × 5 · 50–55 kg")).toBeVisible();
+  await page.getByText("2 × 5 · 50–55 kg").click();
+  // The session in full, against the last time the same exercise was done.
+  await expect(page.getByRole("heading", { name: "Strength", level: 1 })).toBeVisible();
+  await expect(page.getByText("55 kg × 5", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Best set .* from 60 kg × 5 on /)).toBeVisible();
+});
+
+test("a gym session opens with the watch's recording, and back again after an edit", async ({ page }) => {
+  await page.goto("/body/gym");
+  await page.getByText("Push day").click();
+  await expect(page.getByRole("heading", { name: "Push day", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bench press" })).toBeVisible();
+  await expect(page.getByText("62.5 kg × 5", { exact: true })).toBeVisible();
+  await expect(page.getByText("Best so far")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Heart rate zones" })).toBeVisible();
+  await page.getByRole("link", { name: "Edit sets" }).click();
+  await expect(page.getByLabel("Set 2 weight")).toHaveValue(/62\.5/);
+  await page.getByRole("button", { name: "Save workout" }).click();
+  await page.waitForURL(/\/body\/gym\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Exercises" })).toBeVisible();
+});
+
+test("a run opens with its route, laps, zones and pace", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/body/activities");
+  await page.getByRole("link", { name: /^Morning run/ }).first().click();
+  await expect(page.getByRole("heading", { name: "Morning run", level: 1 })).toBeVisible();
+  await expect(page.getByText("Your record: Fastest 5 km, 24:31")).toBeVisible();
+  await expect(page.getByText("usually 5:52 /km")).toBeVisible();
+  await expect(page.getByRole("img", { name: "The shape of your route, 8.0 km" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /8 \(fastest\) 1\.00 km/ })).toBeVisible();
+  const pace = page.getByRole("group", { name: /^Pace\./ });
+  await pace.focus();
+  await page.keyboard.press("Home");
+  await expect(pace.getByRole("status")).toHaveText("5:35 /km 0.00 km");
+  expect(errors).toEqual([]);
+  await page.goto("/body/activities/999");
+  await expect(page.getByRole("heading", { name: "Nothing here" })).toBeVisible();
+});
+
+test("an older activity gets its details from Garmin as it opens", async ({ page }) => {
+  await page.goto("/body/activities/5");
+  await expect(page.getByRole("heading", { name: "Laps" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Getting the details from Garmin")).toHaveCount(0);
+
+  // When Garmin doesn't answer, the summary stays and there is a way to ask again.
+  await page.goto("/body/activities/9");
+  await expect(page.getByText("Some details are missing")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Distance", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "Laps" })).toBeVisible({ timeout: 15_000 });
 });
 
 test("a tap before the page is ready still counts", async ({ page }) => {
@@ -185,6 +235,7 @@ test("a tap before the page is ready still counts", async ({ page }) => {
 test("a failure shows a reference that Settings can explain", async ({ page }) => {
   await page.goto("/body/gym");
   await page.getByText("Push day").click();
+  await page.getByRole("link", { name: "Edit sets" }).click();
   await page.getByLabel("Set 1 weight").fill("666");
   await page.getByRole("button", { name: "Save workout" }).click();
   const shown = page.getByText(/Couldn't save the workout\. Body's server ran into a problem\. Reference \w{6}\./);
@@ -259,7 +310,7 @@ test.describe("on a phone", () => {
   });
 
   test("no screen scrolls sideways", async ({ page }) => {
-    for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/gym/new", "/body/activities", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money", "/money/transactions", "/money/budgets", "/money/rules", "/money/alerts", "/money/investments"]) {
+    for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/gym/new", "/body/activities", "/body/activities/1", "/body/activities/2", "/body/activities/4", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money", "/money/transactions", "/money/budgets", "/money/rules", "/money/alerts", "/money/investments"]) {
       await page.goto(path);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,

@@ -38,9 +38,115 @@ const bench = (reps, weight_kg) => ({
   weight_kg,
   duration_s: null,
 });
+// The older one was recorded on the watch, as activity 2.
 let workouts = [
-  view(randomUUID(), { date: day(3), minutes: 50, sets: [bench(5, 60), bench(5, 62.5)] }, { name: "Push day" }),
+  view(randomUUID(), { date: day(3), minutes: 50, sets: [bench(5, 60), bench(5, 62.5)] }, { name: "Push day", from_garmin: true, activity_id: "2" }),
 ];
+
+/** One workout as it opens: each exercise beside a session from last week. */
+const inFull = (w) => ({
+  activity_id: null,
+  ...w,
+  exercises: [...Map.groupBy(w.sets, (s) => s.label)].map(([label, sets]) => {
+    const best = sets.reduce((a, b) => ((b.weight_kg ?? 0) > (a.weight_kg ?? 0) ? b : a));
+    return {
+      label,
+      sets,
+      volume_kg: sets.reduce((sum, s) => sum + (s.weight_kg ?? 0) * (s.reps ?? 0), 0),
+      best: `${best.weight_kg} kg × ${best.reps}`,
+      one_rep_max_kg: 72.9,
+      last: { workout_id: workouts[0]?.id ?? w.id, date: day(10), best: "60 kg × 5" },
+      change: best.weight_kg === 60 ? null : `+${best.weight_kg - 60} kg`,
+      improved: best.weight_kg > 60,
+      record: best.weight_kg > 60,
+    };
+  }),
+});
+
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+/** Older activities arrive as a summary; the rest is there after the first fetch. */
+const complete = new Set(["1", "2", "4"]);
+let refusals = 1;
+function activityInFull(a) {
+  const full = complete.has(a.id);
+  const ran = full && a.distance !== null;
+  const km = parseFloat(a.distance ?? "0");
+  const along = Array.from({ length: 160 }, (_, i) => ({ at: Number(((km * i) / 159).toFixed(3)), i }));
+  const trace = (metric, label, value, text) => ({
+    metric,
+    label,
+    points: along.map(({ at, i }) => ({ at, where: `${at.toFixed(2)} km`, value: value(i), text: text(value(i)) })),
+  });
+  return {
+    ...a,
+    type_label: a.type === "running" ? "Running" : a.type === "strength_training" ? "Strength training" : "Other",
+    time: "06:00",
+    workout_id: workouts.find((w) => w.activity_id === a.id)?.id ?? null,
+    figures: [
+      ...(a.distance ? [{ label: "Distance", value: a.distance, usual: "7.50 km" }] : []),
+      { label: "Time", value: "45:00", usual: "44:10" },
+      ...(a.distance ? [{ label: "Pace", value: "5:37 /km", usual: "5:52 /km" }] : []),
+      ...(a.avg_hr ? [{ label: "Average heart rate", value: a.avg_hr, usual: "151 bpm" }] : []),
+      { label: "Highest heart rate", value: "171 bpm", usual: null },
+      { label: "Aerobic effect", value: "3.4, improving", usual: null },
+    ],
+    usual_of: 10,
+    records: a.id === "1" ? [{ label: "Fastest 5 km", value: "24:31", usual: null }] : [],
+    laps: ran
+      ? Array.from({ length: Math.ceil(km) }, (_, i) => ({
+          number: i + 1,
+          distance: "1.00 km",
+          time: clock(340 - i * 4),
+          speed: `${clock(340 - i * 4)} /km`,
+          avg_hr: `${140 + i * 2} bpm`,
+          fastest: i === Math.ceil(km) - 1,
+        }))
+      : [],
+    zones: full
+      ? [
+          { zone: 1, name: "Warm-up", range: "95–113 bpm", time: "3:10", percent: 7 },
+          { zone: 2, name: "Easy", range: "114–132 bpm", time: "12:40", percent: 28 },
+          { zone: 3, name: "Aerobic", range: "133–151 bpm", time: "21:20", percent: 47 },
+          { zone: 4, name: "Threshold", range: "152–170 bpm", time: "7:35", percent: 17 },
+          { zone: 5, name: "Maximum", range: "171 bpm and up", time: "0:15", percent: 1 },
+        ]
+      : [],
+    traces: ran
+      ? [
+          trace("heart_rate", "Heart rate", (i) => Math.round(120 + 35 * (1 - Math.exp(-i / 25)) + 6 * Math.sin(i / 9)), (v) => `${v} bpm`),
+          trace("pace", "Pace", (i) => 335 + 22 * Math.sin(i / 14), (v) => `${clock(v)} /km`),
+          trace("elevation", "Elevation", (i) => 14 + 9 * Math.sin(i / 20), (v) => `${Math.round(v)} m`),
+        ]
+      : [],
+    route: ran
+      ? Array.from({ length: 90 }, (_, i) => {
+          const t = (i / 89) * 5.6;
+          return `${i ? "L" : "M"}${(190 + (120 + 25 * Math.sin(3 * t)) * Math.cos(t)).toFixed(1)} ${(150 + (90 + 18 * Math.cos(2 * t)) * Math.sin(t)).toFixed(1)}`;
+        }).join(" ")
+      : null,
+    note: ran ? "A steady effort: you went as far per heartbeat in the second half as in the first." : null,
+    pending: !full,
+  };
+}
+const activityLog = Array.from({ length: 60 }, (_, i) => {
+  const [type, name, distance] = [
+    ["running", "Morning run", "8.0 km"],
+    ["strength_training", "Strength", null],
+    ["ultimate_disc", "Ultimate Frisbee", "4.1 km"],
+    ["open_water_swimming", "Open water swim at East Coast Park with the club", "1.5 km"],
+  ][i % 4];
+  return {
+    id: String(i + 1),
+    date: day(i * 3),
+    name,
+    type,
+    started_at: `${day(i * 3)}T06:00:00Z`,
+    seconds: 2700,
+    duration: "45m",
+    distance,
+    avg_hr: i % 5 ? "148 bpm" : null,
+  };
+});
 let synced = false;
 
 export function mockVitals(method, path, body, query) {
@@ -55,7 +161,17 @@ export function mockVitals(method, path, body, query) {
       return [204, null];
     }
     if (method === "PUT") Object.assign(found, view(one, { ...body, name: found.name }, { from_garmin: found.from_garmin }));
-    return [200, found];
+    return [200, inFull(found)];
+  }
+  const [, activity, fetching] = path.match(/^\/activities\/(\d+)(\/fetch)?$/) ?? [];
+  if (activity) {
+    const found = activityLog.find((a) => a.id === activity);
+    if (!found) return [404, { detail: "no such activity" }];
+    if (!fetching) return [200, activityInFull(found)];
+    // Garmin is out the first time it is asked about activity 9.
+    if (activity === "9" && refusals-- > 0) return [200, { state: "failed" }];
+    complete.add(activity);
+    return [200, { state: "fetched" }];
   }
   switch (`${method} ${path}`) {
     case "GET /garmin/status":
@@ -113,34 +229,15 @@ export function mockVitals(method, path, body, query) {
         },
       ];
     case "GET /activities/log": {
-      const all = Array.from({ length: 60 }, (_, i) => {
-        const [type, name, distance] = [
-          ["running", "Morning run", "8.0 km"],
-          ["strength_training", "Strength", null],
-          ["ultimate_disc", "Ultimate Frisbee", "4.1 km"],
-          ["open_water_swimming", "Open water swim at East Coast Park with the club", "1.5 km"],
-        ][i % 4];
-        return {
-          id: String(i + 1),
-          date: day(i * 3),
-          name,
-          type,
-          started_at: `${day(i * 3)}T06:00:00Z`,
-          seconds: 2700,
-          duration: "45m",
-          distance,
-          avg_hr: i % 5 ? "148 bpm" : null,
-        };
-      });
       const [type, before] = [query.get("type"), query.get("before")];
-      const some = all.filter((a) => (!type || a.type === type) && (!before || a.started_at < before));
+      const some = activityLog.filter((a) => (!type || a.type === type) && (!before || a.started_at < before));
       const label = (t) => (t[0].toUpperCase() + t.slice(1)).replaceAll("_", " ");
       return [
         200,
         {
           activities: some.slice(0, 50),
           more: some.length > 50,
-          types: [...new Set(all.map((a) => a.type))].map((t) => ({ type: t, label: label(t), count: 15 })),
+          types: [...new Set(activityLog.map((a) => a.type))].map((t) => ({ type: t, label: label(t), count: 15 })),
         },
       ];
     }

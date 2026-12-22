@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-o",
+    date: "December 22, 2026",
+    tag: "feature",
+    title: "Open any holding, activity or gym session",
+    summary:
+      "Tap a stock or fund in Investments, or anything in Activities and the Gym log, to see it in full.",
+    items: [
+      "Holdings: the price over time against your average cost, your gain, your trades and the dividends it paid",
+      "Runs, rides and the rest: the route, laps, heart rate, pace, climb and heart rate zones, beside what is usual for you",
+      "Gym sessions: every set, how your best one compares with last time, and which lifts are your best so far",
+      "Older activities fetch their details from Garmin the first time you open them",
+      "To change a gym session, open it and tap Edit sets",
+    ],
+  },
+  {
     id: "2026-12-22-n",
     date: "December 22, 2026",
     tag: "fix",

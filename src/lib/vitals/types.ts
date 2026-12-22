@@ -49,6 +49,45 @@ export const activityLogSchema = activitiesSchema.extend({
 });
 export type ActivityLog = z.infer<typeof activityLogSchema>;
 
+const figure = z.object({ label: z.string(), value: z.string(), usual: z.string().nullable() });
+export const activityDetailSchema = activitySchema.extend({
+  type_label: z.string(),
+  time: z.string(),
+  workout_id: z.string().nullable(),
+  figures: z.array(figure),
+  /** How many earlier activities `usual` is the middle of. */
+  usual_of: z.number(),
+  records: z.array(figure),
+  laps: z.array(
+    z.object({
+      number: z.number(),
+      distance: z.string().nullable(),
+      time: z.string(),
+      speed: z.string().nullable(),
+      avg_hr: z.string().nullable(),
+      fastest: z.boolean(),
+    }),
+  ),
+  zones: z.array(
+    z.object({ zone: z.number(), name: z.string(), range: z.string().nullable(), time: z.string(), percent: z.number() }),
+  ),
+  traces: z.array(
+    z.object({
+      metric: z.string(),
+      label: z.string(),
+      points: z.array(z.object({ at: z.number(), where: z.string(), value: z.number(), text: z.string() })),
+    }),
+  ),
+  /** An SVG path in a 380 by 300 box. Nothing but numbers and path letters is drawn. */
+  route: z.string().regex(/^[MLZ\d\s,.-]+$/i).nullable().catch(null),
+  note: z.string().nullable(),
+  pending: z.boolean(),
+});
+export type ActivityDetail = z.infer<typeof activityDetailSchema>;
+
+export const activityFetchSchema = z.object({ state: z.enum(["fetched", "nothing", "not_connected", "failed"]) });
+export type ActivityFetch = z.infer<typeof activityFetchSchema>;
+
 export const todaySchema = z.object({
   date: z.string().nullable(),
   score: z.object({ value: z.number(), trusted: z.boolean(), caption: z.string() }).nullable(),
@@ -111,6 +150,23 @@ export const workoutSchema = z.object({
   sets: z.array(setSchema),
   volume_kg: z.number(),
 });
+export const workoutDetailSchema = workoutSchema.extend({
+  activity_id: z.string().nullable(),
+  exercises: z.array(
+    z.object({
+      label: z.string(),
+      sets: z.array(setSchema),
+      volume_kg: z.number(),
+      best: z.string().nullable(),
+      one_rep_max_kg: z.number().nullable(),
+      last: z.object({ workout_id: z.string(), date: z.string(), best: z.string() }).nullable(),
+      change: z.string().nullable(),
+      improved: z.boolean(),
+      record: z.boolean(),
+    }),
+  ),
+});
+export type WorkoutDetail = z.infer<typeof workoutDetailSchema>;
 export const workoutsSchema = z.object({ workouts: z.array(workoutSchema), more: z.boolean() });
 export type Workout = z.infer<typeof workoutSchema>;
 

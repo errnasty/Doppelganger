@@ -38,9 +38,13 @@ describe("navigation", () => {
     expect(back("/home/check-in")).toBe("/home");
     expect(back("/body/stats/strength")).toBe("/body");
     expect(back("/body/gym/new")).toBe("/body/gym");
+    expect(back("/body/gym/abc")).toBe("/body/gym");
+    expect(back("/body/gym/abc/edit")).toBe("/body/gym/abc");
+    expect(back("/body/activities/123")).toBe("/body/activities");
+    expect(back("/money/investments/abc_77")).toBe("/money/investments");
     expect(back("/money/rules")).toBe("/money/transactions");
     expect(back("/money/budgets")).toBe("/money");
-    for (const p of ["/home", "/home/setup", "/body", "/body/gym", "/money/transactions", "/feeds"]) {
+    for (const p of ["/home", "/home/setup", "/body", "/body/gym", "/body/activities", "/money/transactions", "/money/investments", "/feeds"]) {
       expect(back(p), p).toBeUndefined();
     }
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatRaceTime, localToday, parseRaceTime } from "./format";
-import { addSet, blockFor, fromBlocks, isComplete, summarise, toBlocks } from "./sets";
+import { addSet, blockFor, describeSet, fromBlocks, isComplete, summarise, toBlocks } from "./sets";
 
 const set = (exercise: string, reps: number | null, weight: number | null) => ({
   category: "SQUAT",
@@ -34,6 +34,17 @@ describe("gym sets", () => {
     expect(isComplete(toBlocks(sets))).toBe(true);
     const plank = { ...set("PLANK", null, null), category: "PLANK", duration_s: 60 };
     expect(isComplete(toBlocks([plank]))).toBe(true);
+  });
+
+  it("says what one set was", () => {
+    const plank = { ...set("A", null, null), duration_s: 45 };
+    expect([set("A", 5, 62.5), set("A", 12, null), plank, { ...plank, weight_kg: 10 }, set("A", null, null)].map(describeSet)).toEqual([
+      "62.5 kg × 5",
+      "12 reps",
+      "45 sec",
+      "10 kg, 45 sec",
+      "Not recorded",
+    ]);
   });
 
   it("summarises an exercise in one line", () => {

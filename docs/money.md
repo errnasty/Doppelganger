@@ -68,6 +68,11 @@ against your own first alerts: its formats come from public descriptions, not fr
 needs Account Information, NAV in Base, Open Positions, Trades and Cash Transactions; the screen names any
 that is missing. Tokens are sealed with `APP_ENCRYPTION_KEY`.
 
+A report only says what a holding is worth now, so `holding_days` keeps one price a day from 2026-12-22 on. Before
+that, a holding's chart joins the prices of its own trades. Trades are matched to a holding by symbol and currency,
+and dividends by the symbol IBKR puts first in their description. The report goes back 365 days, so an older first
+purchase isn't known and the screen leaves out "Held since".
+
 ## Tests
 
 - `npm test`: balances, rules, rates, alert formats, IBKR reports.

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { addDays } from "@/lib/days";
@@ -8,7 +8,7 @@ import { ensureAddress, forwardingAddress, ingestEmail } from "./lib/email/inges
 import type { InboundEmail } from "./lib/email/message";
 import { parseFlex } from "./lib/ibkr/flex";
 import { saveConnection, storeStatement, syncBroker } from "./lib/ibkr/sync";
-import { brokerConnections } from "./db/schema";
+import { brokerConnections, holdingDays, investmentFlows, trades } from "./db/schema";
 import * as store from "./store";
 
 const [ADA, BOB] = [randomUUID(), randomUUID()];
@@ -127,6 +127,36 @@ describe("IBKR", () => {
     expect(i.history).toHaveLength(3);
   });
 
+  it("follows one holding through its reports, trades and dividends", async () => {
+    const [account] = (await store.listAccounts(ADA)).filter((a) => a.kind === "investment");
+    // Yesterday's report arrives late, and today's a second time: still one price a day.
+    const own = { userId: ADA, accountId: account.id };
+    await db.insert(holdingDays).values({ ...own, externalId: "B", day: addDays(TODAY, -1), quantity: 1, price: 9, fxToAccount: 1 });
+    await storeStatement(ADA, report(1350, row("B")));
+    await db.insert(trades).values({ ...own, externalId: "b1", day: addDays(TODAY, -30), symbol: "B", name: "B", side: "buy", quantity: 1, price: 8, fee: 1.5, currency: "SGD" });
+    await db.insert(investmentFlows).values([
+      { ...own, externalId: "d1", day: addDays(TODAY, -5), kind: "dividend", amount: 3, description: "B(IE01) CASH DIVIDEND SGD 3 PER SHARE" },
+      { ...own, externalId: "d2", day: addDays(TODAY, -5), kind: "tax", amount: -0.5, description: "B(IE01) CASH DIVIDEND SGD 3 PER SHARE - US TAX" },
+      { ...own, externalId: "d3", day: addDays(TODAY, -5), kind: "dividend", amount: 99, description: "BB(IE02) CASH DIVIDEND SGD 99 PER SHARE" },
+    ]);
+    const h = await store.loadHolding(ADA, account.id, "B");
+    expect(h).toMatchObject({ value: 10, share: 1, cost: 8, averageCost: 8, gain: 2, dividends: 2.5, withDividends: 4.5, fees: 1.5 });
+    expect(h!.change!.share).toBeCloseTo(1 / 9);
+    expect(h!.change!.amount).toBeCloseTo(1);
+    expect(h!.since).toBe(addDays(TODAY, -30));
+    expect(h!.prices.map((p) => [p.date, p.value, p.marked])).toEqual([
+      [addDays(TODAY, -30), 8, true],
+      [addDays(TODAY, -1), 9, false],
+      [TODAY, 10, false],
+    ]);
+    expect(h!.payments).toEqual([{ day: addDays(TODAY, -5), paid: 3, tax: -0.5 }]);
+    // A was sold: it keeps its days, and no longer opens.
+    expect(await store.loadHolding(ADA, account.id, "A")).toBeNull();
+    // Only what this test added goes; the next ones count the trades and dividends.
+    await db.delete(trades).where(eq(trades.externalId, "b1"));
+    await db.delete(investmentFlows).where(inArray(investmentFlows.externalId, ["d1", "d2", "d3"]));
+  });
+
   it("gives Home the day's result, without the money put in", async () => {
     const daily = await store.loadDailyMoney(ADA, TODAY);
     // 1000, then 1350 of which 200 was a deposit.
@@ -171,6 +201,9 @@ describe("two people", () => {
     expect(await store.getAlerts(BOB)).toBeNull();
     expect((await store.listTransactions(BOB, { accountId: card.id })).transactions).toEqual([]);
     expect(await store.loadOverview(BOB, TODAY, 30)).toMatchObject({ accounts: [], netWorth: [], spending: [], review: 0 });
+    const invested = (await store.listAccounts(ADA)).find((a) => a.kind === "investment")!;
+    expect(await store.loadHolding(ADA, invested.id, "B")).not.toBeNull();
+    expect(await store.loadHolding(BOB, invested.id, "B")).toBeNull();
     expect(await store.loadInvestments(BOB, TODAY, 30)).toMatchObject({ holdings: [], trades: [], history: [], value: 0 });
     const daily = await store.loadDailyMoney(BOB, TODAY);
     expect(daily).toMatchObject({ hasAccounts: false, toSort: 0, todos: [], investments: { connected: false, days: [] } });

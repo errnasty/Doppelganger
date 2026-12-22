@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { heldSince, isAbout, priceHistory, type HoldingTrade } from "./holding";
+
+const trade = (day: string, side: "buy" | "sell", quantity: number, price: number): HoldingTrade => ({ day, side, quantity, price });
+
+describe("one holding's history", () => {
+  it("joins what was traded to what was reported, one point a day", () => {
+    const points = priceHistory(
+      [{ day: "2026-05-04", price: 150 }, { day: "2026-05-05", price: 152 }],
+      [trade("2026-05-04", "buy", 1, 149), trade("2026-04-01", "buy", 1, 140), trade("2026-04-01", "buy", 3, 144)],
+      "USD",
+    );
+    expect(points.map((p) => [p.date, p.value, p.label, p.marked])).toEqual([
+      ["2026-04-01", 143, "US$143.00, bought 4", true],
+      ["2026-05-04", 150, "US$150.00, bought 1", true],
+      ["2026-05-05", 152, "US$152.00", false],
+    ]);
+  });
+
+  it("knows since when it has been held, starting again after selling out", () => {
+    const all = [trade("2026-05-01", "buy", 2, 1), trade("2026-03-01", "sell", 5, 1), trade("2026-01-01", "buy", 5, 1)];
+    expect(heldSince(all, 2)).toBe("2026-05-01");
+    expect(heldSince(all.slice(1), 5)).toBeNull();
+    // Ten are held but only two were seen bought: the first purchase is older than the report.
+    expect(heldSince([trade("2026-05-01", "buy", 2, 1)], 10)).toBeNull();
+    expect(heldSince([], 10)).toBeNull();
+  });
+
+  it("tells whose dividend it was", () => {
+    expect(isAbout("VWRA(IE00BK5BQT80) CASH DIVIDEND USD 0.5 PER SHARE", "VWRA")).toBe(true);
+    expect(isAbout("O(US7561091049) Cash Dividend USD 0.26 per Share - US Tax", "O")).toBe(true);
+    expect(isAbout("ON(US6821891057) Cash Dividend", "O")).toBe(false);
+    expect(isAbout("Dividends", "D")).toBe(false);
+  });
+});

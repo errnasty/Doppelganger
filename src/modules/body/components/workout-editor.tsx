@@ -116,7 +116,7 @@ export function WorkoutEditor({
           minutes,
           sets: fromBlocks(blocks),
         }),
-      "/body/gym",
+      workout ? `/body/gym/${workout.id}` : "/body/gym",
     );
   }
 

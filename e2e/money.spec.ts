@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import postgres from "postgres";
 import { FORWARD_TOKEN, INBOUND_EMAIL_SECRET, MONEY_USER, PASSWORD } from "./fixtures.mjs";
 
 // Money from first open to a filed bank alert, in order: each step needs the last.
@@ -119,4 +120,54 @@ test("Home hides amounts until asked, and remembers the choice", async () => {
   await page.reload();
   await expect(main.getByRole("button", { name: "Hide amounts" })).toBeVisible();
   await expect(main.getByText(/^−\$\d/)).toBeVisible();
+});
+
+test("a holding opens with its price, trades and dividends", async () => {
+  const sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1, connection: { search_path: "app,public" } });
+  const u = MONEY_USER.id;
+  const ago = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  try {
+    const [{ id }] = await sql`insert into accounts (user_id, name, kind, currency, broker_account_id)
+                               values (${u}, 'IBKR 4567', 'investment', 'SGD', 'U1234567') returning id`;
+    await sql`insert into account_balances (user_id, account_id, day, balance)
+              values (${u}, ${id}, ${ago(1)}, 5000), (${u}, ${id}, ${ago(0)}, 5100)`;
+    await sql`insert into holdings (user_id, account_id, external_id, symbol, name, currency, quantity, price, value, cost, fx_to_account, day)
+              values (${u}, ${id}, '77', 'VWRA', 'VANG FTSE AW', 'USD', 20, 150, 3000, 2800, 1.35, ${ago(0)}),
+                     (${u}, ${id}, '88', 'D05', 'DBS GROUP HOLDINGS LTD', 'SGD', 20, 52.5, 1050, 900, 1, ${ago(0)})`;
+    for (let n = 0; n < 12; n++) {
+      await sql`insert into holding_days (user_id, account_id, external_id, day, quantity, price, fx_to_account)
+                values (${u}, ${id}, '77', ${ago(n)}, 20, ${150 - n * 0.8 + 2 * Math.sin(n)}, 1.35)`;
+    }
+    await sql`insert into trades (user_id, account_id, external_id, day, symbol, name, side, quantity, price, fee, currency)
+              values (${u}, ${id}, 't1', ${ago(120)}, 'VWRA', 'VANG FTSE AW', 'buy', 12, 138, 1.7, 'USD'),
+                     (${u}, ${id}, 't2', ${ago(40)}, 'VWRA', 'VANG FTSE AW', 'buy', 8, 143, 1.7, 'USD')`;
+    await sql`insert into investment_flows (user_id, account_id, external_id, day, kind, amount, description)
+              values (${u}, ${id}, 'f1', ${ago(60)}, 'dividend', 12.4, 'VWRA(IE00BK5BQT80) CASH DIVIDEND USD 0.77 PER SHARE'),
+                     (${u}, ${id}, 'f2', ${ago(60)}, 'tax', -1.86, 'VWRA(IE00BK5BQT80) CASH DIVIDEND USD 0.77 PER SHARE - TAX')`;
+
+    await page.goto("/money/investments");
+    await page.getByRole("link", { name: /^VWRA/ }).click();
+    await expect(page.getByRole("heading", { name: "VWRA", level: 1 })).toBeVisible();
+    await expect(page.getByText("+$270 (+7.1%) on what you paid")).toBeVisible();
+    await expect(page.getByText("Bought 12", { exact: true })).toBeVisible();
+    await expect(page.getByText("$1.86 tax taken")).toBeVisible();
+    await expect(page.getByText(/^The dashed line is your average cost\. Circles are days you traded\./)).toBeVisible();
+    const chart = page.getByRole("group", { name: /^Price of VWRA/ });
+    await chart.focus();
+    await page.keyboard.press("Home");
+    await expect(chart.getByRole("status")).toContainText("US$138.00, bought 12");
+
+    // Someone else's address, or a wrong one, finds nothing.
+    for (const path of [`${id}_99`, `${u}_77`, "nonsense"]) {
+      await page.goto(`/money/investments/${path}`);
+      await expect(page.getByRole("heading", { name: "Nothing here" }), path).toBeVisible();
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/money/investments/${id}_77`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await page.getByRole("link", { name: "Back to Investments" }).click();
+    await page.waitForURL("**/money/investments");
+  } finally {
+    await sql.end();
+  }
 });

@@ -1,6 +1,7 @@
 export { AccountForm } from "./components/account-form";
 export { AlertsScreen } from "./components/alerts-screen";
 export { BudgetsScreen } from "./components/budgets-screen";
+export { HoldingScreen } from "./components/holding-screen";
 export { InvestmentsScreen } from "./components/investments-screen";
 export { OverviewScreen } from "./components/overview-screen";
 export { RulesScreen } from "./components/rules-screen";
@@ -26,6 +27,7 @@ export {
   listTransactions,
   listWaitingEmails,
   loadDailyMoney,
+  loadHolding,
   loadInvestments,
   loadOverview,
   type DailyMoney,

@@ -5,6 +5,7 @@ import { report } from "@/lib/problems/report";
 import { vitals, VitalsError } from "@/lib/vitals/client";
 import {
   activitiesSchema,
+  activityDetailSchema,
   activityLogSchema,
   bodySettingsSchema,
   exerciseSchema,
@@ -13,9 +14,10 @@ import {
   statsSchema,
   todaySchema,
   trendsSchema,
-  workoutSchema,
+  workoutDetailSchema,
   workoutsSchema,
 } from "@/lib/vitals/types";
+import { activityId } from "@/modules/body/activity-id";
 
 /** Everything here reads the signed-in user's own data; Vitals checks the token. */
 
@@ -49,15 +51,32 @@ export function loadActivities({ type, before }: { type?: string; before?: strin
   return vitals(`/activities/log?${query}`, { schema: activityLogSchema });
 }
 
-/** One workout, or null when it doesn't exist or belongs to someone else. */
-export async function loadWorkout(id: string) {
-  if (!z.string().uuid().safeParse(id).success) return null;
+/** Null when it doesn't exist or belongs to someone else. */
+async function orNull<T>(asked: Promise<T>): Promise<T | null> {
   try {
-    return await vitals(`/gym/workouts/${id}`, { schema: workoutSchema });
+    return await asked;
   } catch (err) {
     if (err instanceof VitalsError && err.status === 404) return null;
     throw err;
   }
+}
+
+export const loadWorkout = async (id: string) =>
+  z.string().uuid().safeParse(id).success
+    ? orNull(vitals(`/gym/workouts/${id}`, { schema: workoutDetailSchema }))
+    : null;
+
+export const loadActivity = async (id: string) =>
+  activityId.safeParse(id).success ? orNull(vitals(`/activities/${id}`, { schema: activityDetailSchema })) : null;
+
+/** A gym session and the watch's recording of it, from either one's address. */
+export async function loadSession(from: { workout: string } | { activity: string }) {
+  if ("workout" in from) {
+    const workout = await loadWorkout(from.workout);
+    return { workout, activity: workout?.activity_id ? await loadActivity(workout.activity_id) : null };
+  }
+  const activity = await loadActivity(from.activity);
+  return { activity, workout: activity?.workout_id ? await loadWorkout(activity.workout_id) : null };
 }
 
 export const loadExercises = () => vitals("/gym/exercises", { schema: z.array(exerciseSchema) });

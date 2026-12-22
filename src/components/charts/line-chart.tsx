@@ -1,12 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { niceTicks } from "@/components/charts/scale";
+import { niceTicks, paceTicks } from "@/components/charts/scale";
+import { clock } from "@/lib/clock";
 
-export type ChartPoint = { date: string; value: number; label?: string };
+export type ChartPoint = {
+  date: string;
+  value: number;
+  label?: string;
+  /** Something happened here, such as a trade. */
+  marked?: boolean;
+};
+export type TracePoint = { at: number; where: string; value: number; text: string };
+
+/** One reading: where it sits along the bottom, and how it is read out. */
+type Spot = { at: number; where: string; value: number; label: string; marked?: boolean };
 
 const HEIGHT = 160;
 const PAD = { top: 10, right: 12, bottom: 22, left: 44 };
+/** The most rows worth hearing one after another. */
+const TABLE_ROWS = 30;
 const dayOf = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
 const shortDate = (iso: string, withYear = false) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
@@ -17,17 +30,14 @@ const shortDate = (iso: string, withYear = false) =>
   });
 
 /**
- * One series over time. A crosshair follows the pointer or the arrow keys, and
- * the same numbers are available as a table to a screen reader.
+ * One series over time.
  *
  * `label` on a point is how its value reads; the axis uses plain round numbers.
  */
 export function LineChart({
   title,
   points,
-  colour = "var(--color-accent)",
-  includeZero = false,
-  range,
+  ...rest
 }: {
   title: string;
   points: ChartPoint[];
@@ -35,6 +45,82 @@ export function LineChart({
   includeZero?: boolean;
   /** Fixes the axis, for a score that always runs 0–100. */
   range?: [number, number];
+  /** A dashed line across the chart. Say what it is beside the chart. */
+  level?: number;
+}) {
+  if (points.length === 0) return null;
+  return (
+    <Plot
+      {...rest}
+      title={title}
+      hint="Use the arrow keys to read each day."
+      along="Date"
+      ends={[shortDate(points[0].date), points.length > 1 ? shortDate(points[points.length - 1].date) : ""]}
+      spots={points.map((p) => ({
+        at: dayOf(p.date),
+        where: shortDate(p.date, true),
+        value: p.value,
+        label: p.label ?? p.value.toLocaleString("en-GB"),
+        marked: p.marked,
+      }))}
+    />
+  );
+}
+
+/** One reading along an activity, by distance or by time. */
+export function TraceChart({
+  title,
+  points,
+  colour,
+  pace = false,
+}: {
+  title: string;
+  points: TracePoint[];
+  colour?: string;
+  /** Seconds per kilometre: read as minutes, with faster at the top. */
+  pace?: boolean;
+}) {
+  if (points.length === 0) return null;
+  return (
+    <Plot
+      title={title}
+      hint="Use the arrow keys to read along it."
+      along="At"
+      colour={colour}
+      pace={pace}
+      ends={["Start", points[points.length - 1].where]}
+      spots={points.map((p) => ({ at: p.at, where: p.where, value: p.value, label: p.text }))}
+    />
+  );
+}
+
+/**
+ * A crosshair follows the pointer or the arrow keys, and the same numbers are
+ * available as a table to a screen reader.
+ */
+function Plot({
+  title,
+  hint,
+  along,
+  spots,
+  ends,
+  colour = "var(--color-accent)",
+  includeZero = false,
+  range,
+  level,
+  pace = false,
+}: {
+  title: string;
+  hint: string;
+  /** What the bottom axis counts, for the table. */
+  along: string;
+  spots: Spot[];
+  ends: [string, string];
+  colour?: string;
+  includeZero?: boolean;
+  range?: [number, number];
+  level?: number;
+  pace?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -48,28 +134,30 @@ export function LineChart({
     return () => observer.disconnect();
   }, []);
 
-  if (points.length === 0) return null;
-
-  const read = (p: ChartPoint) => p.label ?? p.value.toLocaleString("en-GB");
-  const values = points.map((p) => p.value);
-  const low = range?.[0] ?? Math.min(...values, ...(includeZero ? [0] : []));
-  const high = range?.[1] ?? Math.max(...values, ...(includeZero ? [0] : []));
-  const ticks = range ? [low, (low + high) / 2, high] : niceTicks(low, high);
+  const values = [...spots.map((p) => p.value), ...(includeZero ? [0] : []), ...(level === undefined ? [] : [level])];
+  const low = range?.[0] ?? Math.min(...values);
+  const high = range?.[1] ?? Math.max(...values);
+  const ticks = range ? [low, (low + high) / 2, high] : pace ? paceTicks(low, high) : niceTicks(low, high);
   const [min, max] = [ticks[0], ticks[ticks.length - 1]];
-  const first = dayOf(points[0].date);
-  const span = Math.max(1, dayOf(points[points.length - 1].date) - first);
+  const last = spots.length - 1;
+  const first = spots[0].at;
+  const span = spots[last].at - first || 1;
   const inner = Math.max(1, width - PAD.left - PAD.right);
-  const x = (p: ChartPoint) => PAD.left + ((dayOf(p.date) - first) / span) * inner;
-  const y = (v: number) => PAD.top + (1 - (v - min) / (max - min)) * (HEIGHT - PAD.top - PAD.bottom);
-  const path = points.map((p, i) => `${i ? "L" : "M"}${x(p).toFixed(1)},${y(p.value).toFixed(1)}`).join("");
-  const shown = active === null ? null : points[Math.min(active, points.length - 1)];
+  const x = (p: Spot) => PAD.left + ((p.at - first) / span) * inner;
+  const y = (v: number) => {
+    const up = (v - min) / (max - min);
+    return PAD.top + (pace ? up : 1 - up) * (HEIGHT - PAD.top - PAD.bottom);
+  };
+  const path = spots.map((p, i) => `${i ? "L" : "M"}${x(p).toFixed(1)},${y(p.value).toFixed(1)}`).join("");
+  const shown = active === null ? null : spots[Math.min(active, last)];
+  const every = Math.ceil(spots.length / (spots.length > 2 * TABLE_ROWS ? TABLE_ROWS : spots.length));
 
   function nearest(clientX: number) {
     const left = box.current?.getBoundingClientRect().left ?? 0;
     const at = clientX - left;
     let best = 0;
-    points.forEach((p, i) => {
-      if (Math.abs(x(p) - at) < Math.abs(x(points[best]) - at)) best = i;
+    spots.forEach((p, i) => {
+      if (Math.abs(x(p) - at) < Math.abs(x(spots[best]) - at)) best = i;
     });
     setActive(best);
   }
@@ -77,15 +165,15 @@ export function LineChart({
   function onKeyDown(e: React.KeyboardEvent) {
     const moves: Record<string, (i: number) => number> = {
       ArrowLeft: (i) => Math.max(0, i - 1),
-      ArrowRight: (i) => Math.min(points.length - 1, i + 1),
+      ArrowRight: (i) => Math.min(last, i + 1),
       Home: () => 0,
-      End: () => points.length - 1,
+      End: () => last,
     };
     if (e.key === "Escape") return setActive(null);
     const move = moves[e.key];
     if (!move) return;
     e.preventDefault();
-    setActive((i) => move(i ?? points.length - 1));
+    setActive((i) => move(i ?? last));
   }
 
   return (
@@ -94,7 +182,7 @@ export function LineChart({
         ref={box}
         tabIndex={0}
         role="group"
-        aria-label={`${title}. Use the arrow keys to read each day.`}
+        aria-label={`${title}. ${hint}`}
         className="relative touch-pan-y rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
         style={{ height: HEIGHT }}
         onPointerMove={(e) => nearest(e.clientX)}
@@ -117,23 +205,36 @@ export function LineChart({
                   fill="var(--color-text-secondary)"
                   style={{ fontVariantNumeric: "tabular-nums" }}
                 >
-                  {axisLabel(t, Math.max(Math.abs(min), Math.abs(max)))}
+                  {pace ? clock(t) : axisLabel(t, Math.max(Math.abs(min), Math.abs(max)))}
                 </text>
               </g>
             ))}
             <text x={PAD.left} y={HEIGHT - 5} fontSize={11} fill="var(--color-text-secondary)">
-              {shortDate(points[0].date)}
+              {ends[0]}
             </text>
-            {points.length > 1 && (
-              <text x={width - PAD.right} y={HEIGHT - 5} textAnchor="end" fontSize={11} fill="var(--color-text-secondary)">
-                {shortDate(points[points.length - 1].date)}
-              </text>
+            <text x={width - PAD.right} y={HEIGHT - 5} textAnchor="end" fontSize={11} fill="var(--color-text-secondary)">
+              {ends[1]}
+            </text>
+            {level !== undefined && (
+              <line
+                x1={PAD.left}
+                x2={width - PAD.right}
+                y1={y(level)}
+                y2={y(level)}
+                stroke="var(--color-text-secondary)"
+                strokeDasharray="4 4"
+              />
             )}
             {shown && (
               <line x1={x(shown)} x2={x(shown)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke="var(--color-border-emphasized)" />
             )}
             <path d={path} fill="none" stroke={colour} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-            {[points[points.length - 1], ...(shown ? [shown] : [])].map((p, i) => (
+            {spots
+              .filter((p) => p.marked)
+              .map((p) => (
+                <circle key={p.at} cx={x(p)} cy={y(p.value)} r={4} fill="var(--color-background-card)" stroke={colour} strokeWidth={2} />
+              ))}
+            {[spots[last], ...(shown ? [shown] : [])].map((p, i) => (
               <circle key={i} cx={x(p)} cy={y(p.value)} r={4} fill={colour} stroke="var(--color-background-card)" strokeWidth={2} />
             ))}
           </svg>
@@ -148,8 +249,8 @@ export function LineChart({
                 : { left: x(shown) + 8 }
             }
           >
-            <span className="font-semibold tabular-nums text-foreground">{read(shown)}</span>{" "}
-            <span className="text-muted-foreground">{shortDate(shown.date, true)}</span>
+            <span className="font-semibold tabular-nums text-foreground">{shown.label}</span>{" "}
+            <span className="text-muted-foreground">{shown.where}</span>
           </div>
         )}
       </div>
@@ -157,17 +258,19 @@ export function LineChart({
         <caption>{title}</caption>
         <thead>
           <tr>
-            <th scope="col">Date</th>
+            <th scope="col">{along}</th>
             <th scope="col">Value</th>
           </tr>
         </thead>
         <tbody>
-          {points.map((p) => (
-            <tr key={p.date}>
-              <td>{shortDate(p.date, true)}</td>
-              <td>{read(p)}</td>
-            </tr>
-          ))}
+          {spots
+            .filter((_, i) => i % every === 0 || i === last)
+            .map((p) => (
+              <tr key={p.at}>
+                <td>{p.where}</td>
+                <td>{p.label}</td>
+              </tr>
+            ))}
         </tbody>
       </table>
     </figure>

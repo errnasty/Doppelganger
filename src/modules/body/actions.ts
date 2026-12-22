@@ -5,14 +5,17 @@ import { z } from "zod";
 import { runAction, type Result } from "@/lib/problems/action";
 import { vitals } from "@/lib/vitals/client";
 import {
+  activityFetchSchema,
   bodySettingsSchema,
   garminConnectSchema,
   todaySyncSchema,
   workoutSchema,
   workoutsSchema,
+  type ActivityFetch,
   type TodaySync,
   type Workout,
 } from "@/lib/vitals/types";
+import { activityId } from "@/modules/body/activity-id";
 
 /** Runs one change to body data; Vitals knows the person from their own token. */
 const run = <T,>(doing: string, work: () => Promise<T>): Promise<Result<T>> => runAction({ place: "Body", doing }, work);
@@ -83,6 +86,17 @@ export async function checkGarminForToday(): Promise<
       draft: workouts.find((w) => w.from_garmin && !w.reviewed && w.date === today) ?? null,
     };
   });
+}
+
+/** Asks Garmin for the laps, route and heart rate of an activity that has only its summary. */
+export async function completeActivity(id: string): Promise<Result<ActivityFetch>> {
+  return run("get the rest from Garmin", () =>
+    vitals(`/activities/${activityId.parse(id)}/fetch`, {
+      method: "POST",
+      schema: activityFetchSchema,
+      timeoutMs: 60_000,
+    }),
+  );
 }
 
 const settingsInput = z

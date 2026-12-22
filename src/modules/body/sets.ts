@@ -79,6 +79,12 @@ export const addSet = (block: Block): Block => ({
 export const isComplete = (blocks: Block[]) =>
   blocks.length > 0 && blocks.every((b) => b.sets.every((s) => (isTimed(b) ? s.seconds : s.reps)));
 
+/** "60 kg × 5", "12 reps" or "45 sec". */
+export function describeSet(s: Workout["sets"][number]): string {
+  const did = s.reps ? (s.weight_kg ? `× ${s.reps}` : `${s.reps} reps`) : s.duration_s ? `${Math.round(s.duration_s)} sec` : null;
+  return [s.weight_kg ? `${s.weight_kg} kg` : null, did].filter(Boolean).join(s.reps ? " " : ", ") || "Not recorded";
+}
+
 /** "3 × 5 · 60 kg", or the range when the sets differ. */
 export function summarise(sets: Workout["sets"]): string {
   const span = (values: (number | null)[]) => {

@@ -6,6 +6,7 @@ import {
   accountBalances,
   accounts,
   brokerConnections,
+  holdingDays,
   holdings,
   investmentFlows,
   trades,
@@ -59,7 +60,7 @@ export async function syncAllBrokers() {
   return { connections: rows.length, failed };
 }
 
-/** Holdings are replaced; trades and cash are added once each. */
+/** Holdings are replaced, and kept by day; trades and cash are added once each. */
 export async function storeStatement(userId: string, s: FlexStatement) {
   await db.transaction(async (tx) => {
     const [account] = await tx
@@ -91,7 +92,29 @@ export async function storeStatement(userId: string, s: FlexStatement) {
     }
     if (s.positions) {
       await tx.delete(holdings).where(eq(holdings.accountId, account.id));
-      if (s.positions.length) await tx.insert(holdings).values(s.positions.map((p) => ({ ...own, ...p })));
+      if (s.positions.length) {
+        await tx.insert(holdings).values(s.positions.map((p) => ({ ...own, ...p })));
+        await tx
+          .insert(holdingDays)
+          .values(
+            s.positions.map(({ externalId, day, quantity, price, fxToAccount }) => ({
+              ...own,
+              externalId,
+              day,
+              quantity,
+              price,
+              fxToAccount,
+            })),
+          )
+          .onConflictDoUpdate({
+            target: [holdingDays.accountId, holdingDays.externalId, holdingDays.day],
+            set: {
+              quantity: sql`excluded.quantity`,
+              price: sql`excluded.price`,
+              fxToAccount: sql`excluded.fx_to_account`,
+            },
+          });
+      }
     }
     if (s.trades.length) {
       await tx.insert(trades).values(s.trades.map((t) => ({ ...own, ...t }))).onConflictDoNothing();

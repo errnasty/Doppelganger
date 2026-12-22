@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { niceTicks } from "./scale";
+import { clock } from "@/lib/clock";
+import { niceTicks, paceTicks } from "./scale";
 
 describe("niceTicks", () => {
   it("covers the range with round numbers", () => {
@@ -15,5 +16,13 @@ describe("niceTicks", () => {
   });
   it("has no floating-point tails", () => {
     for (const t of niceTicks(0.1, 0.7)) expect(String(t).length).toBeLessThan(5);
+  });
+});
+
+describe("paceTicks", () => {
+  it("steps by whole minutes and halves of them", () => {
+    expect(paceTicks(281, 342).map(clock)).toEqual(["4:30", "5:00", "5:30", "6:00"]);
+    expect(paceTicks(300, 300).map(clock)).toEqual(["5:00", "5:05"]);
+    expect(paceTicks(Infinity, -Infinity)).toEqual([]);
   });
 });

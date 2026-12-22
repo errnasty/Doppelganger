@@ -9,6 +9,7 @@ import {
   brokerConnections,
   categories,
   emailIngestLog,
+  holdingDays,
   holdings,
   inboundAddresses,
   investmentFlows,
@@ -22,6 +23,7 @@ import {
 import { dailyBalances, type Anchor } from "@/modules/money/lib/balances";
 import { DAILY_DAYS, dailyGains, dailySpending } from "@/modules/money/lib/daily";
 import { convert, loadRates } from "@/modules/money/lib/fx";
+import { heldSince, isAbout, priceHistory } from "@/modules/money/lib/holding";
 import { matchRule, tidyMerchant } from "@/modules/money/lib/rules";
 
 /** Something the person can put right, worded for them. */
@@ -682,7 +684,7 @@ export async function loadInvestments(userId: string, today: string, days: numbe
     history: first ? values : [],
     holdings: held
       .map((h) => ({
-        id: `${h.accountId}:${h.externalId}`,
+        id: holdingId(h),
         symbol: h.symbol,
         name: h.name,
         currency: h.currency,
@@ -706,6 +708,112 @@ export async function loadInvestments(userId: string, today: string, days: numbe
   };
 }
 export type Investments = Awaited<ReturnType<typeof loadInvestments>>;
+
+/** A holding's address. The account's ID never has an underscore in it. */
+const holdingId = (h: { accountId: string; externalId: string }) => `${h.accountId}_${h.externalId}`;
+
+/** One holding with its price by day, trades and dividends; null when it isn't theirs or was sold. */
+export async function loadHolding(userId: string, accountId: string, externalId: string) {
+  const [settings, rates, held, list] = await Promise.all([
+    getSettings(userId),
+    loadRates(),
+    db.select().from(holdings).where(eq(holdings.userId, userId)),
+    listAccounts(userId),
+  ]);
+  const h = held.find((r) => r.accountId === accountId && r.externalId === externalId);
+  if (!h) return null;
+  const currencyOf = new Map(list.map((a) => [a.id, a.currency]));
+  const base = (amount: number, account = h.accountId) =>
+    convert(amount, currencyOf.get(account) ?? settings.currency, settings.currency, rates) ?? 0;
+
+  const [days, traded, flows] = await Promise.all([
+    db
+      .select()
+      .from(holdingDays)
+      .where(
+        and(
+          eq(holdingDays.userId, userId),
+          eq(holdingDays.accountId, accountId),
+          eq(holdingDays.externalId, externalId),
+        ),
+      )
+      .orderBy(asc(holdingDays.day)),
+    db
+      .select()
+      .from(trades)
+      .where(
+        and(
+          eq(trades.userId, userId),
+          eq(trades.accountId, accountId),
+          eq(trades.symbol, h.symbol),
+          eq(trades.currency, h.currency),
+        ),
+      )
+      .orderBy(desc(trades.day), desc(trades.externalId)),
+    db
+      .select()
+      .from(investmentFlows)
+      .where(
+        and(
+          eq(investmentFlows.userId, userId),
+          eq(investmentFlows.accountId, accountId),
+          inArray(investmentFlows.kind, ["dividend", "tax"]),
+        ),
+      )
+      .orderBy(desc(investmentFlows.day)),
+  ]);
+
+  const paid = flows.filter((f) => isAbout(f.description, h.symbol));
+  const dividends = base(paid.reduce((sum, f) => sum + f.amount, 0));
+  const gain = h.cost === null ? null : base((h.value - h.cost) * h.fxToAccount);
+  const total = held.reduce((sum, r) => sum + base(r.value * r.fxToAccount, r.accountId), 0);
+  const value = base(h.value * h.fxToAccount);
+  const before = days.findLast((d) => d.day < h.day);
+  const byDay = Map.groupBy(paid, (f) => f.day);
+  return {
+    currency: settings.currency,
+    symbol: h.symbol,
+    name: h.name,
+    account: list.find((a) => a.id === h.accountId)?.name ?? null,
+    priceCurrency: h.currency,
+    day: h.day,
+    quantity: h.quantity,
+    price: h.price,
+    value,
+    share: total > 0 ? value / total : null,
+    cost: h.cost === null ? null : base(h.cost * h.fxToAccount),
+    /** Per share, the way the price is quoted: options cost 100 times their price. */
+    averageCost: h.cost !== null && h.value ? (h.cost / h.value) * h.price : null,
+    gain,
+    gainShare: h.cost ? (h.value - h.cost) / Math.abs(h.cost) : null,
+    /** Since the report before the latest, leaving out anything bought or sold between them. */
+    change: before?.price && h.price
+      ? { since: before.day, share: h.price / before.price - 1, amount: value * (1 - before.price / h.price) }
+      : null,
+    dividends,
+    withDividends: gain === null || !paid.length ? null : gain + dividends,
+    payments: [...byDay].map(([day, some]) => ({
+      day,
+      paid: base(some.filter((f) => f.kind === "dividend").reduce((sum, f) => sum + f.amount, 0)),
+      tax: base(some.filter((f) => f.kind === "tax").reduce((sum, f) => sum + f.amount, 0)),
+    })),
+    fees: traded.reduce((sum, t) => sum + t.fee, 0),
+    since: heldSince(traded, h.quantity),
+    /** The first day with a reported price; before it, only trades say what it cost. */
+    reportedFrom: days[0]?.day ?? h.day,
+    prices: priceHistory(days, traded, h.currency),
+    trades: traded.map((t) => ({
+      id: t.externalId,
+      day: t.day,
+      side: t.side,
+      quantity: t.quantity,
+      price: t.price,
+      fee: t.fee,
+      currency: t.currency,
+    })),
+  };
+}
+export type Holding = NonNullable<Awaited<ReturnType<typeof loadHolding>>>;
 
 async function firstBalanceDay(userId: string, ids: string[]): Promise<string | null> {
   if (!ids.length) return null;
