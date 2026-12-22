@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -8,21 +8,10 @@ import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { useSave } from "@/components/use-save";
 import type { BodySettings } from "@/lib/vitals/types";
 import { saveBodySettings } from "@/modules/body/actions";
 import { formatRaceTime, parseRaceTime } from "@/modules/body/format";
-
-function useSave() {
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const save = (input: Parameters<typeof saveBodySettings>[0], then?: () => void) =>
-    startTransition(async () => {
-      const result = await saveBodySettings(input);
-      setError(result.ok ? null : result.error);
-      if (result.ok) then?.();
-    });
-  return { error, pending, save };
-}
 
 /** Asked only of people without a scale that reports to Garmin. */
 export function BodyweightForm({ settings }: { settings: BodySettings }) {
@@ -41,7 +30,7 @@ export function BodyweightForm({ settings }: { settings: BodySettings }) {
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (weight) save({ bodyweight_kg: weight });
+          if (weight) save(() => saveBodySettings({ bodyweight_kg: weight }));
         }}
       >
         {error && <Banner status="error" title={error} />}
@@ -86,7 +75,9 @@ export function RaceGoalForm({ settings }: { settings: BodySettings }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (seconds) {
-            save({ race_distance: distance as BodySettings["race_distance"], race_target_s: seconds });
+            save(() =>
+              saveBodySettings({ race_distance: distance as BodySettings["race_distance"], race_target_s: seconds }),
+            );
           }
         }}
       >
@@ -109,7 +100,7 @@ export function RaceGoalForm({ settings }: { settings: BodySettings }) {
               label="Remove goal"
               variant="ghost"
               isDisabled={pending}
-              onClick={() => save({ race_distance: null, race_target_s: null }, () => setTime(""))}
+              onClick={() => save(() => saveBodySettings({ race_distance: null, race_target_s: null }), () => setTime(""))}
             />
           )}
         </div>

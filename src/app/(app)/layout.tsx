@@ -1,4 +1,6 @@
+import { reportMissing } from "@/lib/problems/report";
 import { Suspense } from "react";
+import { ServedAddress } from "@/components/shell/address";
 import { requireUser } from "@/lib/auth";
 import { hiddenTabs } from "@/lib/flags";
 import { getUserSettings } from "@/lib/settings/store";
@@ -15,6 +17,7 @@ import { LazyShellExtras } from "@/components/shell/lazy-extras";
 import { unseenChangelog } from "@/data/changelog";
 import { GlobalShortcuts } from "@/components/shell/keyboard-shortcuts";
 import { PageTransition } from "@/components/shell/page-transition";
+import { ProblemListener } from "@/components/shell/problem-listener";
 import { RouteProgress } from "@/components/shell/route-progress";
 import { GenerationStatus } from "@/modules/mind/components/shell/generation-status";
 import { BackgroundSort } from "@/modules/mind/components/shell/background-sort";
@@ -38,6 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getDisplayName(user.id),
     getTimezone(user.id),
   ]);
+  reportMissing("The app's frame", { settings: settingsResult, "your name": nameResult, "your timezone": timezoneResult }, user.id);
   if (settingsResult.status === "fulfilled") {
     lastSeenChangelog = settingsResult.value.lastSeenChangelog ?? null;
     onboardingDone = settingsResult.value.onboardingDone ?? false;
@@ -51,32 +55,35 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <AppDialogProvider>
       <AstryxProvider>
-        <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
-          <Suspense>
-            <Sidebar accountName={accountName} hidden={hidden} />
-          </Suspense>
-          {/* Phones stack the top bar, the page and the tab bar; wide screens
-              show only the page beside the sidebar. */}
-          <div className="flex min-w-0 flex-1 flex-col">
-            <TopBar accountName={accountName} />
+        <ServedAddress>
+          <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
             <Suspense>
-              <ScreenRow />
+              <Sidebar accountName={accountName} hidden={hidden} />
             </Suspense>
-            <main className="app-content min-h-0 min-w-0 flex-1 overflow-hidden">
-              <TimezoneProvider value={timezoneResult.status === "fulfilled" ? timezoneResult.value : "Asia/Singapore"}>
-                <PageTransition>{children}</PageTransition>
-              </TimezoneProvider>
-            </main>
-            <Suspense>
-              <TabBar hidden={hidden} />
-            </Suspense>
+            {/* Phones stack the top bar, the page and the tab bar; wide screens
+                show only the page beside the sidebar. */}
+            <div className="flex min-w-0 flex-1 flex-col">
+              <TopBar accountName={accountName} />
+              <Suspense>
+                <ScreenRow />
+              </Suspense>
+              <main className="app-content min-h-0 min-w-0 flex-1 overflow-hidden">
+                <TimezoneProvider value={timezoneResult.status === "fulfilled" ? timezoneResult.value : "Asia/Singapore"}>
+                  <PageTransition>{children}</PageTransition>
+                </TimezoneProvider>
+              </main>
+              <Suspense>
+                <TabBar hidden={hidden} />
+              </Suspense>
+            </div>
           </div>
-        </div>
+        </ServedAddress>
       </AstryxProvider>
       {/* Re-applies prefs from the signed-in account's scoped keys (the root
           layout's instance runs before the user is known). */}
       <SettingsEffects userId={user.id} />
       {timezoneResult.status === "fulfilled" && <TimezoneSync saved={timezoneResult.value} />}
+      <ProblemListener />
       <RouteProgress />
       <GenerationStatus />
       <BackgroundSort />

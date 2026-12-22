@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Brain, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import {
   deleteQuizAction,
@@ -39,7 +39,7 @@ export function QuizTab({
         if (q) setTaking(q);
         else toast.error("Quiz not found");
       })
-      .catch((err) => toast.error(err instanceof Error ? err.message : "Couldn't load the quiz"))
+      .catch((err) => toast.failure(err, "Couldn't load the quiz"))
       .finally(() => setLoadingId(null));
   }
 
@@ -72,7 +72,7 @@ export function QuizTab({
         toast.error(r.error);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't delete the quiz");
+      toast.failure(err, "Couldn't delete the quiz");
     } finally {
       setDeletingId(null);
     }

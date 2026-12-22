@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkCronAuth } from "@/lib/cron-auth";
+import { describe } from "@/lib/problems/describe";
+import { report } from "@/lib/problems/report";
 import { syncAllFeeds } from "@/modules/mind/lib/rss/sync";
 
 export const runtime = "nodejs";
@@ -27,8 +29,7 @@ export async function GET(request: NextRequest) {
     // syncFeed isolates per-feed errors already; this only fires on a
     // top-level failure (e.g. DB connection). Surface it so the cron log is
     // actually diagnosable instead of a bare 500.
-    const message = err instanceof Error ? err.message : "Unknown sync error";
-    console.error("cron sync-feeds failed:", message);
-    return NextResponse.json({ error: message }, { status: 500 });
+    const reference = report("Scheduled: sync-feeds", err);
+    return NextResponse.json({ error: describe(err).detail, reference }, { status: 500 });
   }
 }

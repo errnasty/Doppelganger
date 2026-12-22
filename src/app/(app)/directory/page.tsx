@@ -1,3 +1,5 @@
+import { LoadNotice } from "@/components/load-notice";
+import { report } from "@/lib/problems/report";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { directoryFolders, type DirectoryFolder } from "@/modules/mind/db/schema";
@@ -36,6 +38,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Se
   let allFolders: DirectoryFolder[] = [];
   let settings: UserSettingsData = {};
   let folderCounts: Record<string, number> = {};
+  let missing: string | null = null;
   try {
     const [pageRes, foldersRes, settingsRes, counts] = await Promise.all([
       fetchDirectoryPage(user.id, {
@@ -60,20 +63,23 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Se
     settings = settingsRes;
     folderCounts = counts.folderCountMap;
   } catch (err) {
-    console.error("DirectoryPage data fetch failed:", err instanceof Error ? err.message : err);
+    missing = report("Mind: Directory", err, { userId: user.id });
   }
 
   return (
-    <DirectoryShell
-      items={page.items}
-      itemTagsById={page.itemTagsById}
-      hasMore={page.hasMore}
-      folders={allFolders}
-      folderCounts={folderCounts}
-      activeFolder={sp.folder ?? null}
-      activeTagIds={tagIds}
-      activeSort={sort}
-      wipLimits={settings.wipLimits ?? {}}
-    />
+    <>
+      <LoadNotice code={missing} />
+      <DirectoryShell
+        items={page.items}
+        itemTagsById={page.itemTagsById}
+        hasMore={page.hasMore}
+        folders={allFolders}
+        folderCounts={folderCounts}
+        activeFolder={sp.folder ?? null}
+        activeTagIds={tagIds}
+        activeSort={sort}
+        wipLimits={settings.wipLimits ?? {}}
+      />
+    </>
   );
 }

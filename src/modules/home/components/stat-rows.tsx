@@ -1,5 +1,6 @@
 import { Text } from "@astryxdesign/core/Text";
 import { Link } from "@astryxdesign/core/Link";
+import { Meter } from "@/components/meter";
 
 export const STATS = [
   { id: "strength", label: "Strength", href: "/body/stats/strength", colour: "var(--color-stat-strength)" },
@@ -47,7 +48,7 @@ export function StatRows({ rows }: { rows: StatRow[] }) {
                 </span>
               )}
             </div>
-            <Bar
+            <Meter
               label={r.value === null ? `${label} calibration` : `${label}: ${r.value} of 100`}
               value={r.value ?? r.coverage * 100}
               colour={r.value === null ? "hsl(var(--muted-foreground) / 0.4)" : colour}
@@ -56,20 +57,5 @@ export function StatRows({ rows }: { rows: StatRow[] }) {
         );
       })}
     </ul>
-  );
-}
-
-export function Bar({ label, value, colour }: { label: string; value: number; colour: string }) {
-  return (
-    <div
-      role="meter"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(value)}
-      className="h-1.5 overflow-hidden rounded-full bg-muted"
-    >
-      <div className="h-full rounded-full" style={{ width: `${value}%`, background: colour }} />
-    </div>
   );
 }

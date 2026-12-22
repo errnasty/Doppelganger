@@ -1,5 +1,6 @@
 import "server-only";
-import type { z } from "zod";
+import { z } from "zod";
+import { describe } from "@/lib/problems/describe";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -10,6 +11,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * jobs, when nobody is signed in: it can only read stats and activities.
  */
 
+const invalidFields = z.array(z.object({ loc: z.array(z.union([z.string(), z.number()])), msg: z.string() }));
+
 export type VitalsProblem = "unconfigured" | "unreachable" | "refused" | "rejected";
 
 export class VitalsError extends Error {
@@ -17,9 +20,16 @@ export class VitalsError extends Error {
     readonly problem: VitalsProblem,
     message: string,
     readonly status?: number,
+    /** For the log: what was asked, and what came back. */
+    detail?: string,
   ) {
-    super(message);
+    super(message, detail ? { cause: new Error(detail) } : undefined);
     this.name = "VitalsError";
+  }
+
+  /** Something is broken, rather than Vitals saying no for a reason it gave. */
+  get isFault(): boolean {
+    return this.cause !== undefined;
   }
 }
 
@@ -69,6 +79,7 @@ async function request<S extends z.ZodTypeAny>(
   const base = process.env.VITALS_API_URL;
   if (!base) throw new VitalsError("unconfigured", "Body data isn't set up on this server yet.");
 
+  const asked = `${method} ${path.split("?")[0]}`;
   let response: Response;
   try {
     response = await fetch(`${base.replace(/\/+$/, "")}${path}`, {
@@ -82,35 +93,50 @@ async function request<S extends z.ZodTypeAny>(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
-    console.error(`vitals: ${method} ${path.split("?")[0]} failed:`, err);
-    throw new VitalsError("unreachable", "Body data can't be reached right now.");
+    const slow = err instanceof Error && err.name === "TimeoutError";
+    throw new VitalsError(
+      "unreachable",
+      slow ? "Body's server took too long to answer." : "Body's server can't be reached right now.",
+      undefined,
+      `${asked}: ${describe(err).detail}`,
+    );
   }
 
   if (!response.ok) {
-    const detail = await readDetail(response);
+    const { detail, invalid } = await readDetail(response);
     if (response.status === 401 || response.status === 403) {
       // A login route answers 401 for a wrong Garmin password, with its reason.
       throw new VitalsError("refused", detail ?? "Vitals refused this account.", response.status);
     }
+    const broken = response.status >= 500;
     throw new VitalsError(
-      response.status >= 500 ? "unreachable" : "rejected",
-      detail ?? "Body data can't be reached right now.",
+      broken ? "unreachable" : "rejected",
+      detail ?? (broken ? "Body's server ran into a problem." : "Body's server didn't accept that."),
       response.status,
+      broken || !detail ? `${asked} answered ${response.status}${invalid ? `: ${invalid}` : ""}` : undefined,
     );
   }
   if (response.status === 204) return schema.parse(null);
 
   const parsed = schema.safeParse(await response.json().catch(() => undefined));
   if (!parsed.success) {
-    console.error(`vitals: unexpected answer from ${path.split("?")[0]}:`, parsed.error.issues);
-    throw new VitalsError("unreachable", "Body data came back in a form this app doesn't know.");
+    const issues = parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`);
+    throw new VitalsError(
+      "unreachable",
+      "Body's server answered in a form this app doesn't know.",
+      response.status,
+      `${asked}: ${issues.join("; ")}`,
+    );
   }
   return parsed.data;
 }
 
-/** Vitals explains a refusal in `detail`; a validation error sends a list instead. */
-async function readDetail(response: Response): Promise<string | null> {
+/** Vitals explains a refusal in `detail`; a validation error sends a list of fields instead. */
+async function readDetail(response: Response): Promise<{ detail: string | null; invalid: string | null }> {
   const data: unknown = await response.json().catch(() => null);
   const detail = data && typeof data === "object" ? (data as { detail?: unknown }).detail : null;
-  return typeof detail === "string" ? detail : null;
+  if (typeof detail === "string") return { detail, invalid: null };
+  const fields = invalidFields.safeParse(detail);
+  // Only the field and the rule: the list also repeats what was sent.
+  return { detail: null, invalid: fields.success ? fields.data.map((f) => `${f.loc.join(".")}: ${f.msg}`).join("; ") : null };
 }

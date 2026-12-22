@@ -1,5 +1,7 @@
 "use server";
 
+import { isDuplicate } from "@/lib/db/errors";
+import { failed } from "@/lib/problems/report";
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -214,8 +216,9 @@ export async function createFolderAction(name: string) {
       .returning({ id: folders.id });
     revalidatePath("/feeds");
     return { ok: true as const, folderId: row.id };
-  } catch {
-    return { ok: false as const, error: "Folder already exists" };
+  } catch (err) {
+    if (isDuplicate(err)) return { ok: false as const, error: "Folder already exists" };
+    return { ok: false as const, error: await failed("New folder", err, "Couldn't add the folder") };
   }
 }
 

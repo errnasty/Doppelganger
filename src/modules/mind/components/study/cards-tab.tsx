@@ -5,7 +5,7 @@ import { Check, Download, Layers, Loader2, Pencil, Search, Trash2, X } from "luc
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   deleteFlashcardsAction,
   fetchAllCardsAction,
@@ -53,7 +53,7 @@ export function CardsTab() {
         setCards((prev) => (append && prev ? [...prev, ...r.cards] : r.cards));
         setHasMore(r.hasMore);
       })
-      .catch(() => toast.error("Couldn't load flashcards"))
+      .catch((err) => toast.failure(err, "Couldn't load flashcards"))
       .finally(() => setLoadingMore(false));
   }
 
@@ -106,7 +106,7 @@ export function CardsTab() {
     const question = editQuestion.trim();
     const answer = editAnswer.trim();
     if (question.length < 3 || answer.length < 1) {
-      toast.error("Question or answer is too short");
+      toast.warning("Question or answer is too short");
       return;
     }
     setSavingEdit(true);
@@ -119,7 +119,7 @@ export function CardsTab() {
           toast.error(r.error);
         }
       })
-      .catch((err) => toast.error(err instanceof Error ? err.message : "Couldn't save this card"))
+      .catch((err) => toast.failure(err, "Couldn't save this card"))
       .finally(() => setSavingEdit(false));
   }
 

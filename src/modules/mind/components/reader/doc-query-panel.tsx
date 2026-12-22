@@ -6,7 +6,7 @@ import { GraduationCap, Globe, Plus, Send, Sparkles, Trash2, X } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { ASK_MODEL_KEY, getScopedItem } from "@/lib/settings";
 import { usePromptText } from "@/components/ui/app-dialogs";
@@ -112,7 +112,7 @@ export function DocQueryPanel({
 
     const plain = toPlainText(content);
     if (!plain) {
-      toast.error("No readable text in this document yet.");
+      toast.warning("No readable text in this document yet.");
       return;
     }
 
@@ -170,7 +170,7 @@ export function DocQueryPanel({
       }
     } catch (err) {
       if ((err as Error)?.name !== "AbortError") {
-        toast.error(err instanceof Error ? err.message : "Request failed");
+        toast.failure(err, "Request failed");
       }
     } finally {
       setStreaming(false);
@@ -183,7 +183,7 @@ export function DocQueryPanel({
     if (streaming) return;
     const plain = toPlainText(content);
     if (!plain) {
-      toast.error("No readable text in this document yet.");
+      toast.warning("No readable text in this document yet.");
       return;
     }
     const history = turns;
@@ -230,7 +230,7 @@ export function DocQueryPanel({
       }
     } catch (err) {
       if ((err as Error)?.name !== "AbortError") {
-        toast.error(err instanceof Error ? err.message : "Request failed");
+        toast.failure(err, "Request failed");
       }
     } finally {
       setStreaming(false);

@@ -45,6 +45,8 @@ let synced = false;
 
 export function mockVitals(method, path, body) {
   const one = path.match(/^\/gym\/workouts\/([^/]+)$/)?.[1];
+  // Lifting 666 kg is what a broken server looks like.
+  if (body?.sets?.some((set) => set.weight_kg === 666)) return [500, null];
   if (one) {
     const found = workouts.find((w) => w.id === one);
     if (!found) return [404, { detail: "no such workout" }];

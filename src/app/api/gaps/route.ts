@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { failed } from "@/lib/problems/report";
 import { db } from "@/lib/db";
 import { directoryFolders } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -61,7 +62,7 @@ export async function POST(req: Request) {
     );
     return NextResponse.json({ gaps, scope: scopeName });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
+    const message = await failed("Mind: gaps", err, "Couldn't look for gaps", user.id);
     return NextResponse.json({ gaps: [], error: message }, { status: 500 });
   }
 }

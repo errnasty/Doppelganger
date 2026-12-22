@@ -6,10 +6,12 @@ import { StudyGenerationSettings } from "@/modules/mind/components/settings/stud
 import { SettingsShortcuts } from "@/components/shell/keyboard-shortcuts";
 import { ReplayTutorial } from "@/components/settings/replay-tutorial";
 import { DangerZone } from "@/components/settings/danger-zone";
+import { ProblemsCard } from "@/components/settings/problems-card";
 import { SignOut } from "@/components/settings/sign-out";
 import { ReminderSettings, getSettings as getHomeSettings, pushPublicKey } from "@/modules/home";
 import { AiUsageCard } from "@/components/settings/ai-usage-card";
 import { ChangePassword } from "@/components/settings/change-password";
+import { report } from "@/lib/problems/report";
 import { getUserSettings } from "@/lib/settings/store";
 import type { UserSettingsData } from "@/lib/db/schema";
 
@@ -29,11 +31,11 @@ export default async function SettingsPage() {
     getHomeSettings(user.id),
   ]);
   if (settingsResult.status === "fulfilled") settings = settingsResult.value;
-  else console.error("SettingsPage: getUserSettings failed:", settingsResult.reason);
+  else report("Settings: preferences", settingsResult.reason, { userId: user.id });
   if (nameResult.status === "fulfilled") displayName = nameResult.value;
-  else console.error("SettingsPage: getDisplayName failed:", nameResult.reason);
+  else report("Settings: name", nameResult.reason, { userId: user.id });
   if (homeResult.status === "fulfilled") reminderMinutes = homeResult.value.reminderMinutes;
-  else console.error("SettingsPage: home settings failed:", homeResult.reason);
+  else report("Settings: reminder", homeResult.reason, { userId: user.id });
   const pushKey = pushPublicKey();
   return (
     <div className="h-full overflow-y-auto">
@@ -60,6 +62,7 @@ export default async function SettingsPage() {
           <AiUsageCard userId={user.id} />
           <SettingsShortcuts />
           <ReplayTutorial />
+          <ProblemsCard />
         </div>
         <div className="mt-8 space-y-3">
           <ChangePassword />

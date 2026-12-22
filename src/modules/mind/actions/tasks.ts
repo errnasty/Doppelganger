@@ -25,7 +25,8 @@ export type TaskRow = {
  * only sheds the oldest *completed* tasks. (Full open/done/date bucketed paging
  * is a follow-up; see the feasibility notes.)
  */
-export async function fetchTasks(userId: string, limit = 1000): Promise<TaskRow[]> {
+export async function fetchTasks(limit = 1000): Promise<TaskRow[]> {
+  const userId = (await requireUser()).user.id;
   const rows = await db
     .select({
       id: directoryTasks.id,

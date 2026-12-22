@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function FeedsLoading() {
   return (
     <>
-      <section className="flex w-full flex-col border-r border-border lg:max-w-sm lg:shrink-0">
+      <section data-skeleton className="flex w-full flex-col border-r border-border lg:max-w-sm lg:shrink-0">
         <div className="space-y-3 p-3">
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="space-y-2">

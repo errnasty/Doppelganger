@@ -1,15 +1,17 @@
+import { Check } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
+import { Meter } from "@/components/meter";
 import { Screen } from "@/components/screen";
 import { totalHours } from "@/modules/home/format";
 import { progress, rankOf } from "@/modules/home/lib/levels";
 import type { loadHome } from "@/modules/home/queries";
 import { LevelUpMoment } from "./level-up";
 import { SetupList, type SetupItem } from "./setup-list";
-import { Bar, StatRows, type StatRow } from "./stat-rows";
+import { StatRows, type StatRow } from "./stat-rows";
 
 type Data = Awaited<ReturnType<typeof loadHome>>;
 
@@ -27,6 +29,7 @@ export function HomeScreen({ data, setup }: { data: Data; setup: SetupItem[] }) 
           <Button
             label={confirmed ? "Day confirmed" : "Check in"}
             variant={confirmed ? "ghost" : "primary"}
+            icon={confirmed ? <Check className="h-4 w-4 motion-safe:animate-pop" /> : undefined}
             href="/home/check-in"
           />
         )}
@@ -77,7 +80,7 @@ export function HomeScreen({ data, setup }: { data: Data; setup: SetupItem[] }) 
                           </Text>
                         </span>
                       </div>
-                      <Bar label={`${s.name}: progress to the next level`} value={p.fraction * 100} colour="var(--color-accent)" />
+                      <Meter label={`${s.name}: progress to the next level`} value={p.fraction * 100} colour="var(--color-accent)" />
                       <div className="flex justify-between gap-3">
                         <Text type="supporting" color="secondary">
                           {rankOf(p.level)}

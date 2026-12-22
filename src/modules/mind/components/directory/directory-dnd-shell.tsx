@@ -11,7 +11,7 @@ import {
 } from "@dnd-kit/core";
 import { GripVertical } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   bulkMoveDirectoryItemsAction,
   moveDirectoryFolderToParentAction,
@@ -119,7 +119,7 @@ export function DirectoryDndShell({ children }: { children: ReactNode }) {
           toast.error("Couldn't move the item.");
         }
       } catch (err) {
-        toast.error(`Move failed: ${err instanceof Error ? err.message : "unknown error"}`);
+        toast.failure(err, "Move failed");
       }
     });
   }

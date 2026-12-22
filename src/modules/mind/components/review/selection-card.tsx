@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { Brain, Highlighter, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { createCardsFromTextAction } from "@/modules/mind/actions/review";
 import { addHighlight } from "@/modules/mind/lib/reader/highlights";
 
@@ -69,8 +69,8 @@ export function SelectionToCard({
       } else {
         toast.error(res.error);
       }
-    } catch {
-      toast.error("Couldn't create flashcards");
+    } catch (err) {
+      toast.failure(err, "Couldn't create flashcards");
     } finally {
       setMaking(false);
     }

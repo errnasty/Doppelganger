@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
+import { CopyDetails } from "@/components/copy-details";
+import { detailsHere, reportFromBrowser, type Known } from "@/lib/problems/browser";
 
 /**
  * Route-level error boundary for the authenticated app. Catches render/runtime
@@ -69,10 +71,12 @@ export default function AppError({
   reset: () => void;
 }) {
   const [staleBuild, setStaleBuild] = useState(false);
+  const [code, setCode] = useState(error.digest ?? null);
+  const [known, setKnown] = useState<Known | null>(null);
 
   useEffect(() => {
     console.error("App route error:", error);
-    if (!isMissingChunkError(error)) return;
+    if (!isMissingChunkError(error)) return setCode(reportFromBrowser("Opening a page", error, setKnown) ?? error.digest ?? null);
     setStaleBuild(true);
     let alreadyTried = false;
     try {
@@ -96,16 +100,18 @@ export default function AppError({
         <p className="mt-1 max-w-md text-sm text-muted-foreground">
           {staleBuild
             ? "This tab was open while the app updated, so part of it could no longer load. Reloading picks up the new version — your data is untouched."
-            : "This view hit an error and couldn't render. Your data is safe — try again."}
+            : "This page couldn't be shown. Your data is safe. Try again; if it keeps happening, copy the details and send them on."}
         </p>
-        {error.digest && (
-          <p className="mt-2 text-[11px] text-muted-foreground/70">Reference: {error.digest}</p>
-        )}
+        {known && <p className="mt-2 text-sm">{known.message}</p>}
+        {!staleBuild && code && <p className="mt-2 text-xs text-muted-foreground">Reference {code}</p>}
       </div>
-      <Button onClick={staleBuild ? () => window.location.reload() : reset} size="sm">
-        <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-        {staleBuild ? "Reload" : "Try again"}
-      </Button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button onClick={staleBuild ? () => window.location.reload() : reset} size="sm">
+          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+          {staleBuild ? "Reload" : "Try again"}
+        </Button>
+        {!staleBuild && code && <CopyDetails text={() => detailsHere("Opening a page", error, code, known)} />}
+      </div>
     </div>
   );
 }

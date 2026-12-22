@@ -1,5 +1,7 @@
 import "server-only";
 import { z } from "zod";
+import { requireUser } from "@/lib/auth";
+import { report } from "@/lib/problems/report";
 import { vitals, VitalsError } from "@/lib/vitals/client";
 import {
   activitiesSchema,
@@ -60,7 +62,10 @@ export async function attempt<T>(
   try {
     return { data: await load(), error: null };
   } catch (err) {
-    if (err instanceof VitalsError) return { data: null, error: err.message };
-    throw err;
+    if (!(err instanceof VitalsError)) throw err;
+    if (!err.isFault) return { data: null, error: err.message };
+    const { user } = await requireUser();
+    const code = report("Body", err, { userId: user.id, message: err.message });
+    return { data: null, error: `${err.message} Reference ${code}.` };
   }
 }

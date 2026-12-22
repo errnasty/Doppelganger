@@ -158,6 +158,7 @@ const PARENTS: [RegExp, Screen["href"], string][] = [
   [/^\/money\/(transactions\/.+|rules|alerts)/, "/money/transactions", "Transactions"],
   [/^\/money\/(accounts\/.+|budgets)/, "/money", "Money"],
   [/^\/settings$/, "/home", "Home"],
+  [/^\/settings\/.+/, "/settings", "Settings"],
 ];
 
 /** Where "Back" leads from a screen, or undefined on a tab's own screens. */
@@ -166,6 +167,28 @@ export function parentOf(pathname: string): { href: string; label: string } | un
     const found = pattern.exec(pathname);
     if (found) return { href: href.replace("$1", found[1] ?? ""), label };
   }
+}
+
+/** A screen's place on the phone's navigation, left to right. */
+function position(pathname: string): number | undefined {
+  const tab = tabFor(pathname);
+  if (!tab) return undefined;
+  const section = sectionFor(tab, pathname);
+  return TABS.indexOf(tab) * 10 + (section ? tab.sections!.indexOf(section) : 0);
+}
+
+const isUnder = (pathname: string, ancestor: string): boolean => {
+  const parent = parentOf(pathname);
+  return parent !== undefined && (parent.href === ancestor || isUnder(parent.href, ancestor));
+};
+
+/** Which way a navigation goes: deeper or rightwards is forward. */
+export function directionOf(from: string, to: string): "forward" | "back" | "none" {
+  if (isUnder(to, from)) return "forward";
+  if (isUnder(from, to)) return "back";
+  const [a, b] = [position(from), position(to)];
+  if (a === undefined || b === undefined || a === b) return "none";
+  return b > a ? "forward" : "back";
 }
 
 /** The active screen inside a section. Trending is Feeds with a sort applied. */

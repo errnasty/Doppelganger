@@ -1,5 +1,6 @@
 "use server";
 
+import { failed } from "@/lib/problems/report";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { editAssist, type EditAssistMode } from "@/modules/mind/lib/ai/edit-assist";
@@ -37,7 +38,6 @@ export async function editAssistAction(input: {
     if (!text) return { ok: false as const, error: "Couldn't generate a suggestion" };
     return { ok: true as const, text };
   } catch (err) {
-    console.error("editAssistAction failed:", err instanceof Error ? err.message : err);
-    return { ok: false as const, error: "Couldn't generate a suggestion" };
+    return { ok: false as const, error: await failed("editAssistAction", err, "Couldn't generate a suggestion") };
   }
 }

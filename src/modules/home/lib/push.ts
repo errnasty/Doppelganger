@@ -3,6 +3,7 @@ import { sendNotification, WebPushError } from "web-push";
 import { and, eq, exists, isNotNull, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
+import { report } from "@/lib/problems/report";
 import { homeSettings, masterySkills, pushSubscriptions, skillCheckins } from "@/modules/home/db/schema";
 import { dueReminder } from "./reminder";
 
@@ -38,7 +39,7 @@ async function deliver(userId: string, keys: NonNullable<ReturnType<typeof vapid
         if (status === 404 || status === 410) {
           await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, d.endpoint));
         } else {
-          console.error("reminder: a push failed:", status ?? err);
+          report("Reminder: sending the notification", err, { userId });
         }
         return 0;
       }

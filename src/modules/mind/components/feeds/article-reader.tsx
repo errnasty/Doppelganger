@@ -46,7 +46,7 @@ import { cn } from "@/lib/utils";
 import { saveArticleToDirectoryAction } from "@/modules/mind/actions/directory";
 import { formatRelativeTime } from "@/lib/utils";
 import { runOptimistic } from "@/lib/ui/optimistic";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ReaderControls, useReaderPrefs } from "@/modules/mind/components/reader/reader-controls";
 import { detectLanguage, languageName, LANGUAGE_NAMES, type LanguageCode } from "@/modules/mind/lib/i18n/detect-language";
 import {
@@ -209,7 +209,7 @@ export function ArticleReader({
       setTakeawaysSecs(Math.max(1, Math.round((Date.now() - started) / 1000)));
     } catch (err) {
       if (reqId === latestIdRef.current) {
-        toast.error(err instanceof Error ? err.message : "Couldn't generate takeaways");
+        toast.failure(err, "Couldn't generate takeaways");
       }
     } finally {
       // Always clear the (shared) loading flag so it can't stick after a switch.
@@ -232,9 +232,9 @@ export function ArticleReader({
         setTakeawayCards("idle");
         toast.error(res.error);
       }
-    } catch {
+    } catch (err) {
       setTakeawayCards("idle");
-      toast.error("Couldn't create flashcards");
+      toast.failure(err, "Couldn't create flashcards");
     }
   }, [takeaways, takeawayCards, article?.title]);
 
@@ -398,7 +398,7 @@ export function ArticleReader({
         setShowOriginal(false);
         // A part-finished translation is still worth reading, but caching it
         // would silently serve the truncated version forever.
-        if (result.partial) toast.error("Only part of this article could be translated.");
+        if (result.partial) toast.warning("Only part of this article could be translated.");
         else putCachedTranslation(articleId, target, value);
       } finally {
         if (articleId === latestIdRef.current) setTranslating(false);
@@ -457,7 +457,7 @@ export function ArticleReader({
       setShowSimplified(true);
       // Don't cache a truncated rewrite — that would serve the cut-off version
       // on every later visit with no way to ask for the rest.
-      if (result.partial) toast.error("Only part of this article could be simplified.");
+      if (result.partial) toast.warning("Only part of this article could be simplified.");
       else putCachedSimplified(articleId, value);
     } finally {
       if (articleId === latestIdRef.current) setSimplifying(false);
@@ -612,7 +612,7 @@ export function ArticleReader({
           toast.error(r.error);
         }
       } catch (err) {
-        toast.error(`Save failed: ${err instanceof Error ? err.message : "unknown error"}`);
+        toast.failure(err, "Save failed");
       }
     });
   }
@@ -1410,8 +1410,8 @@ function CardsFromArticle({ title, text }: { title: string; text: string }) {
       }
       setCards(r.cards);
       setState("review");
-    } catch {
-      toast.error("Couldn't draft cards from this article");
+    } catch (err) {
+      toast.failure(err, "Couldn't draft cards from this article");
       setState("idle");
     }
   }
@@ -1432,8 +1432,8 @@ function CardsFromArticle({ title, text }: { title: string; text: string }) {
       }
       setKeptCount((n) => n + 1);
       discard(idx);
-    } catch {
-      toast.error("Couldn't save that card");
+    } catch (err) {
+      toast.failure(err, "Couldn't save that card");
     } finally {
       setSavingIdx(null);
     }

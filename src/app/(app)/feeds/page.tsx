@@ -1,3 +1,5 @@
+import { LoadNotice } from "@/components/load-notice";
+import { report } from "@/lib/problems/report";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles, feeds, itemTags, storyClusters, tags } from "@/modules/mind/db/schema";
@@ -69,6 +71,7 @@ export default async function FeedsPage({ searchParams }: { searchParams: Search
   };
   let rows: Row[] = [];
   let articleTagsById: Record<string, string[]> = {};
+  let missing: string | null = null;
   try {
     // The tag lookup targets exactly the page's article ids. Instead of
     // waiting for the article rows and issuing a second round-trip, both
@@ -146,17 +149,20 @@ export default async function FeedsPage({ searchParams }: { searchParams: Search
       return acc;
     }, {} as Record<string, string[]>);
   } catch (err) {
-    console.error("FeedsPage data fetch failed:", err instanceof Error ? err.message : err);
+    missing = report("Mind: Feeds", err, { userId: user.id });
   }
 
   return (
-    <FeedsShell
-      items={rows}
-      itemTagsById={articleTagsById}
-      view={view}
-      feedId={sp.feed ?? null}
-      folderId={sp.folder ?? null}
-      orderedIds={rows.map((r) => r.id)}
-    />
+    <>
+      <LoadNotice code={missing} />
+      <FeedsShell
+        items={rows}
+        itemTagsById={articleTagsById}
+        view={view}
+        feedId={sp.feed ?? null}
+        folderId={sp.folder ?? null}
+        orderedIds={rows.map((r) => r.id)}
+      />
+    </>
   );
 }

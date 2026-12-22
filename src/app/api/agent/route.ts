@@ -1,6 +1,7 @@
 import { anthropic } from "@ai-sdk/anthropic";
 import { openai } from "@ai-sdk/openai";
 import type { LanguageModelV1 } from "ai";
+import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
 import { getChatModel, isToolCapable, isThinkingCapable, DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { openrouterClient, openrouterReasoningClient, openrouterKey, aiAvailable } from "@/lib/ai/provider";
@@ -155,7 +156,7 @@ export async function POST(req: Request) {
         void recordAiUsage(userId, usage.totalTokens);
       } catch (err) {
         if (!req.signal.aborted) {
-          send(encodeEvent({ type: "error", message: err instanceof Error ? err.message : "Agent failed" }));
+          send(encodeEvent({ type: "error", message: await failed("Mind: assistant", err, "The assistant stopped", userId) }));
         }
       } finally {
         try {

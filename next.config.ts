@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import type { NextConfig } from "next";
 
 // Content-Security-Policy. Notes on the loose spots:
@@ -43,6 +44,8 @@ const nextConfig: NextConfig = {
   ...(process.env.RAILWAY_DEPLOYMENT_ID
     ? { deploymentId: process.env.RAILWAY_DEPLOYMENT_ID }
     : {}),
+  // Shown beside a problem, so it can be matched to the code that caused it.
+  env: { NEXT_PUBLIC_COMMIT: (process.env.RAILWAY_GIT_COMMIT_SHA ?? "").slice(0, 7) },
   // Keep heavy native/WASM deps out of the bundler — loaded at runtime only
   // when EMBEDDINGS_PROVIDER=local actually selects them.
   serverExternalPackages: ["@xenova/transformers", "officeparser", "sharp"],
@@ -78,6 +81,16 @@ const nextConfig: NextConfig = {
     // Replaces the hand-rolled useMemo churn in the nav components; adds some
     // build time in exchange for cheaper re-renders on folder/tag switching.
     reactCompiler: true,
+  },
+  // Fixes buttons that stay greyed out after a save: see the file.
+  webpack(config, { isServer, dev }) {
+    if (!isServer && !dev) {
+      config.module.rules.push({
+        test: /next[\\/]dist[\\/]compiled[\\/]react-dom[\\/]cjs[\\/]react-dom-client\.production\.js$/,
+        loader: resolve("scripts/react-wakeup.cjs"),
+      });
+    }
+    return config;
   },
   poweredByHeader: false,
   images: {

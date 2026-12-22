@@ -38,7 +38,7 @@ import {
 } from "./item-row-menu";
 import { DIRECTORY_PAGE_SIZE } from "@/modules/mind/lib/directory/constants";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/upload-limits";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { uploadFileWithProgress } from "@/modules/mind/lib/ui/upload-with-progress";
 import { usePromptText } from "@/components/ui/app-dialogs";
 import { pushRecent } from "@/modules/mind/lib/directory/recently-viewed";
@@ -210,7 +210,7 @@ export function DirectoryShell({
         setExtraTags((prev) => ({ ...prev, ...r.itemTagsById }));
         setPageHasMore(r.hasMore);
         setOffset((o) => o + r.items.length);
-      } catch {
+      } catch (err) {
         // The action has no error handling of its own, and React sends a
         // rejection thrown inside an async transition to the global error
         // handler — so without this, a failed page left the list simply
@@ -219,7 +219,7 @@ export function DirectoryShell({
         // sentinel re-fires the moment `loadingMore` clears, so leaving it
         // armed would retry a just-failed server on every frame.
         setPageHasMore(false);
-        toast.error("Couldn't load more items. Reload the page to try again.");
+        toast.failure(err, "Couldn't load more items. Reload the page to try again");
       } finally {
         setLoadingMore(false);
       }
@@ -450,7 +450,7 @@ export function DirectoryShell({
         if (r.ok) toast.success(`Made ${r.count} flashcard${r.count === 1 ? "" : "s"}`);
         else toast.error(r.error);
       })
-      .catch(() => toast.error("Couldn't make flashcards"));
+      .catch((err) => toast.failure(err, "Couldn't make flashcards"));
   }, []);
 
   const rowMakeQuiz = useCallback(
@@ -464,7 +464,7 @@ export function DirectoryShell({
             toast.error(r.error);
           }
         })
-        .catch(() => toast.error("Couldn't build quiz"));
+        .catch((err) => toast.failure(err, "Couldn't build quiz"));
     },
     [router],
   );
@@ -490,7 +490,7 @@ export function DirectoryShell({
   function onFilesPicked(files: FileList) {
     Array.from(files).forEach((file) => {
       if (file.size > MAX_UPLOAD_BYTES) {
-        toast.error(
+        toast.warning(
           `${file.name} is ${(file.size / 1024 / 1024).toFixed(1)}MB — over the ${MAX_UPLOAD_LABEL} limit.`,
         );
         return;

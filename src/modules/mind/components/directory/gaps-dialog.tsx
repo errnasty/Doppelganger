@@ -8,7 +8,7 @@ import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
 import { Spinner } from "@/components/ui/spinner";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { runBackgroundJob } from "@/modules/mind/lib/ui/background-job";
 
 type Gap = { topic: string; why: string };

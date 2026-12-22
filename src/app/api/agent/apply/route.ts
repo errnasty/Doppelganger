@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { directoryItems } from "@/modules/mind/db/schema";
@@ -90,7 +91,7 @@ export async function POST(req: Request) {
     }
   } catch (err) {
     return Response.json(
-      { ok: false, error: err instanceof Error ? err.message : "Couldn't apply that change" },
+      { ok: false, error: await failed("Mind: assistant change", err, "Couldn't apply that change", userId) },
       { status: 500 },
     );
   }

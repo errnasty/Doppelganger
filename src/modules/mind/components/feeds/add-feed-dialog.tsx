@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { addFeedAction } from "@/modules/mind/actions/feeds";
 import type { Folder } from "@/modules/mind/db/schema";
 

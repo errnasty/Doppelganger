@@ -61,7 +61,7 @@ import {
   syncAllAction,
   syncFeedAction,
 } from "@/modules/mind/actions/feeds";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { Feed as DbFeed, Folder } from "@/modules/mind/db/schema";
 
 /**
@@ -178,7 +178,7 @@ export function FeedsNav({
         await moveFeedToFolderAction(feedId, folderId);
         toast.success(folderId ? "Moved to folder" : "Moved to Uncategorized");
       } catch (err) {
-        toast.error(`Move failed: ${err instanceof Error ? err.message : "error"}`);
+        toast.failure(err, "Move failed");
       }
     });
   }
@@ -213,7 +213,7 @@ export function FeedsNav({
         { id: toastId },
       );
     } catch (err) {
-      toast.error(`Sync failed: ${err instanceof Error ? err.message : "unknown error"}.`, { id: toastId });
+      toast.failure(err, "Sync failed", { id: toastId });
     } finally {
       setSyncing(false);
     }
@@ -564,7 +564,7 @@ function FolderSection({
                   await markFolderReadAction(folder.id);
                   toast.success("Marked all as read");
                 } catch (err) {
-                  toast.error(`Couldn't mark read: ${err instanceof Error ? err.message : "error"}`);
+                  toast.failure(err, "Couldn't mark read");
                 }
               })
             }
@@ -582,7 +582,7 @@ function FolderSection({
                   await deleteFolderAction(folder.id);
                   toast.success("Folder deleted");
                 } catch (err) {
-                  toast.error(`Delete failed: ${err instanceof Error ? err.message : "error"}`);
+                  toast.failure(err, "Delete failed");
                 }
               });
             }}
@@ -676,7 +676,7 @@ function FeedRow({
             id: toastId,
           });
       } catch (err) {
-        toast.error(`Sync failed: ${err instanceof Error ? err.message : "unknown error"}`, {
+        toast.failure(err, "Sync failed", {
           id: toastId,
         });
       }
@@ -766,8 +766,7 @@ function FeedRow({
                 if (r.errored) toast.error(`Sync failed: ${r.error}`);
                 else toast.success(`Synced — ${r.inserted} new article${r.inserted === 1 ? "" : "s"}`);
               } catch (err) {
-                toast.error(
-                  `Sync failed: ${err instanceof Error ? err.message : "unknown error"}`,
+                toast.failure(err, "Sync failed",
                 );
               }
             })
@@ -795,7 +794,7 @@ function FeedRow({
                       await moveFeedToFolderAction(feed.id, null);
                       toast.success("Moved to Uncategorized");
                     } catch (err) {
-                      toast.error(`Move failed: ${err instanceof Error ? err.message : "error"}`);
+                      toast.failure(err, "Move failed");
                     }
                   })
                 }
@@ -812,7 +811,7 @@ function FeedRow({
                         await moveFeedToFolderAction(feed.id, folder.id);
                         toast.success(`Moved to ${folder.name}`);
                       } catch (err) {
-                        toast.error(`Move failed: ${err instanceof Error ? err.message : "error"}`);
+                        toast.failure(err, "Move failed");
                       }
                     })
                   }
@@ -834,7 +833,7 @@ function FeedRow({
                 await deleteFeedAction(feed.id);
                 toast.success("Feed removed");
               } catch (err) {
-                toast.error(`Remove failed: ${err instanceof Error ? err.message : "error"}`);
+                toast.failure(err, "Remove failed");
               }
             });
           }}

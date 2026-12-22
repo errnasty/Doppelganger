@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 /** Shown during navigation into /study while stats/tasks/cards/calendar load. */
 export default function StudyLoading() {
   return (
-    <div className="flex h-full flex-col">
+    <div data-skeleton className="flex h-full flex-col">
       {/* Tab bar */}
       <div className="flex items-center gap-1 border-b border-border px-3 py-2">
         {Array.from({ length: 6 }).map((_, i) => (

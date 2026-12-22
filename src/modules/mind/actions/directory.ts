@@ -1,5 +1,7 @@
 "use server";
 
+import { isDuplicate } from "@/lib/db/errors";
+import { failed } from "@/lib/problems/report";
 import { and, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -223,8 +225,7 @@ export async function autoTagItemAction(itemId: string) {
     if (tagNames.length > 0) revalidatePath("/directory");
     return { ok: true as const, tags: tagNames };
   } catch (err) {
-    console.error("autoTagItemAction failed:", err instanceof Error ? err.message : err);
-    return { ok: false as const, error: "Couldn't tag this item" };
+    return { ok: false as const, error: await failed("autoTagItemAction", err, "Couldn't tag this item") };
   }
 }
 
@@ -254,8 +255,9 @@ export async function createDirectoryFolderAction(name: string, parentId?: strin
       .returning({ id: directoryFolders.id });
     revalidatePath("/directory");
     return { ok: true as const, folderId: row.id };
-  } catch {
-    return { ok: false as const, error: "Folder already exists" };
+  } catch (err) {
+    if (isDuplicate(err)) return { ok: false as const, error: "Folder already exists" };
+    return { ok: false as const, error: await failed("New folder", err, "Couldn't add the folder") };
   }
 }
 
@@ -683,11 +685,7 @@ export async function saveArticleToDirectoryAction(articleId: string, folderId?:
   revalidatePath("/directory");
     return { ok: true as const, itemId: row.id, alreadySaved: false };
   } catch (err) {
-    console.error("saveArticleToDirectory failed:", err instanceof Error ? err.message : err);
-    return {
-      ok: false as const,
-      error: err instanceof Error ? err.message : "Failed to save article",
-    };
+    return { ok: false as const, error: await failed("saveArticleToDirectory", err, "Failed to save article") };
   }
 }
 
@@ -776,11 +774,7 @@ export async function saveUrlToDirectoryAction(url: string, folderId?: string | 
     revalidatePath("/directory");
     return { ok: true as const, itemId: row.id, alreadySaved: false };
   } catch (err) {
-    console.error("saveUrlToDirectoryAction failed:", err instanceof Error ? err.message : err);
-    return {
-      ok: false as const,
-      error: err instanceof Error ? err.message : "Couldn't save this page",
-    };
+    return { ok: false as const, error: await failed("saveUrlToDirectoryAction", err, "Couldn't save this page") };
   }
 }
 
@@ -800,8 +794,7 @@ export async function uploadToDirectoryAction(
   } catch (err) {
     // redirect() and notFound() throw control-flow errors that Next must see.
     if (err && typeof err === "object" && "digest" in err) throw err;
-    console.error("[uploadToDirectoryAction]", err);
-    return { ok: false, error: describeUploadFailure(err) };
+    return { ok: false, error: await failed("uploadToDirectoryAction", describeUploadFailure(err), "Couldn't upload that file") };
   }
 }
 
@@ -905,15 +898,16 @@ async function runDirectoryUpload(formData: FormData): Promise<DirectoryUploadRe
  * act on. "Unexpected end of form" is busboy noticing the request stopped
  * mid-file; it never mentions size, which is almost always the reason.
  */
-function describeUploadFailure(err: unknown): string {
+/** The same error, in words where the original only names a parser's trouble. */
+function describeUploadFailure(err: unknown): unknown {
   const message = err instanceof Error ? err.message : String(err);
   if (/unexpected end of form/i.test(message)) {
-    return "The upload was cut short before the whole file arrived — usually because it is too large for this server to accept, or the connection dropped part-way. Try again on a stable connection, or with a smaller file.";
+    return new Error("The upload was cut short before the whole file arrived — usually because it is too large for this server to accept, or the connection dropped part-way. Try again on a stable connection, or with a smaller file.");
   }
   if (/body exceeded|too large|payload/i.test(message)) {
-    return "That file is larger than this server will accept in one request.";
+    return new Error("That file is larger than this server will accept in one request.");
   }
-  return message || "Upload failed";
+  return err;
 }
 
 // ── Auto-Organize ───────────────────────────────────────────────────

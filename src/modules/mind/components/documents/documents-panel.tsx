@@ -11,7 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { UploadZone } from "./upload-zone";
 import { DocumentReader } from "./document-reader";
 import { deleteDocumentAction } from "@/modules/mind/actions/documents";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 type DocSummary = {
   id: string;
@@ -96,7 +96,7 @@ export function DocumentsPanel({
                             await deleteDocumentAction(doc.id);
                             toast.success("Deleted");
                           } catch (err) {
-                            toast.error(`Delete failed: ${err instanceof Error ? err.message : "error"}`);
+                            toast.failure(err, "Delete failed");
                           }
                         });
                       }}

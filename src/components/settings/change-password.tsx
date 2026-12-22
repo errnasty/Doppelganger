@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /**
  * In-place password change for a signed-in user (the forgot-password flow
@@ -20,11 +20,11 @@ export function ChangePassword() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (password.length < 8) {
-      toast.error("Password must be at least 8 characters.");
+      toast.warning("Password must be at least 8 characters.");
       return;
     }
     if (password !== confirm) {
-      toast.error("Passwords don't match.");
+      toast.warning("Passwords don't match.");
       return;
     }
     setSaving(true);
@@ -36,7 +36,7 @@ export function ChangePassword() {
       setConfirm("");
       toast.success("Password updated.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update password.");
+      toast.failure(err, "Failed to update password");
     } finally {
       setSaving(false);
     }

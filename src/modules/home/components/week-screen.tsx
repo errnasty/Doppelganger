@@ -79,7 +79,7 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
                     <Text hasTabularNumbers>{duration(s.minutes)}</Text>
                   </div>
                   {s.minutes > 0 && (
-                    <div aria-hidden className="h-2 rounded-r" style={{ width: `${(s.minutes / most) * 100}%`, background: "var(--color-accent)" }} />
+                    <div aria-hidden className="h-2 origin-left rounded-r motion-safe:animate-grow-x" style={{ width: `${(s.minutes / most) * 100}%`, background: "var(--color-accent)" }} />
                   )}
                 </li>
               ))}

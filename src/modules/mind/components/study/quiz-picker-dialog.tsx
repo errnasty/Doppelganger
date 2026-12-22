@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { buildQuiz, quizReadyMessage } from "@/modules/mind/components/study/build-quiz";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   fetchQuizItemOptionsAction,
   type QuizItemOption,
@@ -86,7 +86,7 @@ export function QuizPickerDialog({
           toast.error(r.error);
         }
       })
-      .catch((err) => toast.error(err instanceof Error ? err.message : "Couldn't create the quiz"))
+      .catch((err) => toast.failure(err, "Couldn't create the quiz"))
       .finally(() => setCreating(false));
   }
 

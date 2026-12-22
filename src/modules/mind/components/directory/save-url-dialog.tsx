@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
 import { Input } from "@/components/ui/input";
 import { saveUrlToDirectoryAction } from "@/modules/mind/actions/directory";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /**
  * Paste any web page URL and capture it into the Directory — outside of an
@@ -48,7 +48,7 @@ export function SaveUrlDialog({
           toast.error(r.error);
         }
       })
-      .catch((e) => toast.error(e instanceof Error ? e.message : "Couldn't save this page"))
+      .catch((e) => toast.failure(e, "Couldn't save this page"))
       .finally(() => setLoading(false));
   }
 

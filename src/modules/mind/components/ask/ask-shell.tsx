@@ -76,7 +76,7 @@ import {
 import { ThreadList } from "@/modules/mind/components/ask/thread-list";
 import { parseEvents, type AgentProposal } from "@/modules/mind/lib/ai/agent/stream";
 import { SourceRow, SourceBadge } from "@/components/ui/source-list";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { replaceUrl } from "@/lib/ui/replace-url";
 
 type Source = {
@@ -338,7 +338,7 @@ export function AskShell({
     }
     const Ctor = getSpeechRecognition();
     if (!Ctor) {
-      toast.error("Voice input isn't supported in this browser");
+      toast.warning("Voice input isn't supported in this browser");
       return;
     }
     const rec = new Ctor();
@@ -454,7 +454,7 @@ export function AskShell({
         toast.success("Memory refresh finished", { id: toastId });
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Backfill failed", { id: toastId });
+      toast.failure(err, "Backfill failed", { id: toastId });
     } finally {
       setRefreshing(false);
     }
@@ -931,9 +931,9 @@ export function AskShell({
           setProposalStatus(messageId, proposal.id, { status: "error", error: data.error ?? "Couldn't apply that change" });
           toast.error(data.error ?? "Couldn't apply that change");
         }
-      } catch {
+      } catch (err) {
         setProposalStatus(messageId, proposal.id, { status: "error", error: "Couldn't apply that change" });
-        toast.error("Couldn't apply that change");
+        toast.failure(err, "Couldn't apply that change");
       }
     },
     [setProposalStatus],
@@ -1551,8 +1551,8 @@ function MessageActions({ message, question }: { message: Message; question?: st
       } else {
         toast.error(res.error ?? "Couldn't create flashcard");
       }
-    } catch {
-      toast.error("Couldn't create flashcard");
+    } catch (err) {
+      toast.failure(err, "Couldn't create flashcard");
     } finally {
       setCarding(false);
     }
@@ -1585,8 +1585,8 @@ function MessageActions({ message, question }: { message: Message; question?: st
       } else {
         toast.error(res.error ?? "Couldn't save note");
       }
-    } catch {
-      toast.error("Couldn't save note");
+    } catch (err) {
+      toast.failure(err, "Couldn't save note");
     } finally {
       setSaving(false);
     }

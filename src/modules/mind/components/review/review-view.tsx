@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Brain, Check, Loader2, RotateCcw, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { GRADES } from "@/modules/mind/lib/srs/sm2";
 import {
   gradeCardAction,
@@ -284,8 +284,8 @@ function LeechPanel({ leeches }: { leeches: LeechCard[] }) {
       } else {
         toast.error(r.error);
       }
-    } catch {
-      toast.error("Couldn't rewrite card");
+    } catch (err) {
+      toast.failure(err, "Couldn't rewrite card");
     } finally {
       setBusyId(null);
     }

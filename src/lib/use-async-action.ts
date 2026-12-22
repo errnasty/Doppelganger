@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /**
  * Standard pending/error handling for calling a server action from a client
@@ -29,8 +29,7 @@ export function useAsyncAction<TArgs extends unknown[], TResult>(
       try {
         return await fn(...args);
       } catch (e) {
-        toast.error(
-          `${opts?.errorPrefix ?? "Something went wrong"}: ${e instanceof Error ? e.message : "error"}`,
+        toast.failure(e, opts?.errorPrefix ?? "Something went wrong",
         );
         return undefined;
       } finally {

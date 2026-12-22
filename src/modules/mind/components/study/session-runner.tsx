@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Brain, Check, CheckSquare, HelpCircle, Loader2, PartyPopper, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ReviewView } from "@/modules/mind/components/review/review-view";
 import { QuizRunner } from "./quiz-runner";
 import { toggleTaskAction, type TaskRow } from "@/modules/mind/actions/tasks";
@@ -162,7 +162,7 @@ function SessionTasks({
           toast.error(r.error);
         }
       })
-      .catch(() => toast.error("Couldn't update the task"))
+      .catch((err) => toast.failure(err, "Couldn't update the task"))
       .finally(() => setBusy(null));
   }
 

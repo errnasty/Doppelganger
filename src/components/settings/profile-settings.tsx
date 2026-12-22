@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { updateDisplayNameAction } from "@/lib/profile/actions";
 import { updateUserSettingsAction } from "@/lib/settings/actions";
 
@@ -32,7 +32,7 @@ export function ProfileSettings({
       setSavedName(r.displayName ?? "");
       toast.success("Name saved");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't save your name");
+      toast.failure(err, "Couldn't save your name");
     } finally {
       setSavingName(false);
     }
@@ -42,7 +42,7 @@ export function ProfileSettings({
   function saveInterests(next: string[]) {
     setInterests(next);
     updateUserSettingsAction({ interests: next }).catch((err) =>
-      toast.error(err instanceof Error ? err.message : "Couldn't save your interests"),
+      toast.failure(err, "Couldn't save your interests"),
     );
   }
 

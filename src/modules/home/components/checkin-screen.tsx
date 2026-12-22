@@ -12,6 +12,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { Collapse } from "@/components/collapse";
 import { Screen } from "@/components/screen";
 import { useSave } from "@/components/use-save";
 import { cn } from "@/lib/utils";
@@ -95,10 +96,10 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
                   <Text hasTabularNumbers color={minutes ? undefined : "secondary"}>
                     {minutes || r.hasSource ? duration(minutes) : "Add time"}
                   </Text>
-                  <ChevronDown aria-hidden className={cn("h-4 w-4 text-muted-foreground", isOpen && "rotate-180")} />
+                  <ChevronDown aria-hidden className={cn("h-4 w-4 text-muted-foreground transition-transform duration-200 ease-settle", isOpen && "rotate-180")} />
                 </button>
-                {isOpen && (
-                  <div className="flex flex-col gap-3 px-4 pb-4">
+                <Collapse open={isOpen}>
+                  <div className="flex flex-col gap-3 px-4 pb-4 pt-1">
                     <div className="flex flex-wrap gap-2">
                       {QUICK.map((m) => (
                         <ToggleButton
@@ -110,7 +111,7 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
                       ))}
                     </div>
                     <NumberInput
-                      label="Or the exact minutes"
+                      label={`Or exact minutes for ${r.name}`}
                       units="min"
                       min={0}
                       max={480}
@@ -118,7 +119,7 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
                       onChange={(m) => set(m ?? 0)}
                     />
                   </div>
-                )}
+                </Collapse>
               </li>
             );
           })}

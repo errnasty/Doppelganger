@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireUser } from "@/lib/auth";
 import { isDay } from "@/lib/days";
 import { updateDisplayNameAction } from "@/lib/profile/actions";
+import { runAction, type Result } from "@/lib/problems/action";
 import { todayFor } from "@/lib/profile/timezone";
 import { updateUserSettingsAction } from "@/lib/settings/actions";
 import { listTags } from "@/modules/mind";
@@ -14,22 +14,13 @@ import { isPushEndpoint } from "@/modules/home/lib/reminder";
 import { countHours } from "@/modules/home/lib/sync";
 import * as store from "@/modules/home/store";
 
-export type Result<T = null> = { ok: true; data: T } | { ok: false; error: string };
-
-/** Runs one change for the signed-in person and turns its problem into words. */
-async function run<T>(work: (userId: string) => Promise<T>): Promise<Result<T>> {
-  const { user } = await requireUser();
-  try {
-    const data = await work(user.id);
+/** Runs one change for the signed-in person, and refreshes Home when it's done. */
+const run = <T,>(doing: string, work: (userId: string) => Promise<T>): Promise<Result<T>> =>
+  runAction({ place: "Home", doing, known: (err) => (err instanceof store.HomeError ? err.message : null) }, async (userId) => {
+    const data = await work(userId);
     revalidatePath("/home", "layout");
-    return { ok: true, data };
-  } catch (err) {
-    if (err instanceof store.HomeError) return { ok: false, error: err.message };
-    if (err instanceof z.ZodError) return { ok: false, error: err.issues[0].message };
-    console.error("home:", err);
-    return { ok: false, error: "That didn't save. Try again." };
-  }
-}
+    return data;
+  });
 
 const skillInput = z.object({
   name: z.string().trim().min(1, "Give the skill a name.").max(40, "Keep the name under 40 characters."),
@@ -44,7 +35,7 @@ const id = z.string().uuid("That skill no longer exists.");
 const tagIdsOf = async (userId: string) => (await listTags(userId)).map((t) => t.id);
 
 export async function saveSkill(skillId: string | null, input: SkillInput): Promise<Result<string>> {
-  return run(async (userId) => {
+  return run("save the skill", async (userId) => {
     const saved = await store.saveSkill(userId, skillId && id.parse(skillId), skillInput.parse(input), await tagIdsOf(userId));
     await countHours(userId);
     return saved;
@@ -52,7 +43,7 @@ export async function saveSkill(skillId: string | null, input: SkillInput): Prom
 }
 
 export async function stopSkill(skillId: string): Promise<Result> {
-  return run(async (userId) => {
+  return run("stop the skill", async (userId) => {
     await store.archiveSkill(userId, id.parse(skillId));
     return null;
   });
@@ -60,7 +51,7 @@ export async function stopSkill(skillId: string): Promise<Result> {
 
 /** Ends the first run. Skipping sends no name and no skills. */
 export async function finishSetup(input: { name: string; skills: SkillInput[] }): Promise<Result> {
-  return run(async (userId) => {
+  return run("finish setting up", async (userId) => {
     const { name, skills } = z
       .object({ name: z.string().max(60), skills: z.array(skillInput).max(store.MAX_SKILLS) })
       .parse(input);
@@ -77,7 +68,7 @@ export async function finishSetup(input: { name: string; skills: SkillInput[] })
 }
 
 export async function hideSetupList(): Promise<Result> {
-  return run(async (userId) => {
+  return run("hide the list", async (userId) => {
     await store.saveSettings(userId, { setupListHidden: true });
     return null;
   });
@@ -86,7 +77,7 @@ export async function hideSetupList(): Promise<Result> {
 const edits = z.array(z.object({ skillId: id, minutes: z.number().int().min(0).max(DAILY_CAP, "8 hours a day is the most a skill can earn.") }));
 
 export async function confirmDay(day: string, changed: { skillId: string; minutes: number }[]): Promise<Result> {
-  return run(async (userId) => {
+  return run("confirm the day", async (userId) => {
     if (!isDay(day)) throw new store.HomeError("That isn't a day.");
     const today = await todayFor(userId);
     await store.confirmDay(userId, day, today, new Map(edits.parse(changed).map((e) => [e.skillId, e.minutes])));
@@ -96,7 +87,7 @@ export async function confirmDay(day: string, changed: { skillId: string; minute
 }
 
 export async function seeLevels(): Promise<Result> {
-  return run(async (userId) => {
+  return run("mark the level as seen", async (userId) => {
     await store.markLevelsSeen(userId);
     return null;
   });
@@ -110,7 +101,7 @@ const device = z.object({
 
 /** Sets or clears the reminder time, and remembers this device when it was allowed. */
 export async function saveReminder(minutes: number | null, on: z.input<typeof device> | null): Promise<Result> {
-  return run(async (userId) => {
+  return run("save the reminder", async (userId) => {
     const reminderMinutes = z.number().int().min(0).max(1439).nullable().parse(minutes);
     if (on) await store.addDevice(userId, device.parse(on));
     await store.saveSettings(userId, { reminderMinutes });

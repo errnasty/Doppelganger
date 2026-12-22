@@ -78,7 +78,7 @@ base.describe("sign-in", () => {
 
 test("every tab and screen opens without errors", async ({ page }) => {
   const errors = watchErrors(page);
-  for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/investments", "/settings"]) {
+  for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/investments", "/settings", "/settings/problems"]) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     await expect(page.locator("main"), path).not.toBeEmpty();
@@ -110,9 +110,10 @@ test("Ask streams an answer and renders it", async ({ page }) => {
 test("a flashcard review is saved with the time it took", async ({ page }) => {
   await page.goto("/study?tab=review");
   await expect(page.getByText(CARD.question)).toBeVisible();
-  await page.waitForTimeout(1200);
   await page.getByRole("button", { name: /Show answer/ }).click();
   await expect(page.getByText(CARD.answer)).toBeVisible();
+  // The clock starts once the page works, which the answer showing proves.
+  await page.waitForTimeout(1200);
   await page.getByRole("button", { name: /Good/ }).click();
   await expect
     .poll(async () => {
@@ -134,6 +135,42 @@ test("a session from the watch is corrected and saved", async ({ page }) => {
   await page.getByRole("button", { name: "Save workout" }).click();
   await page.waitForURL("**/body/gym");
   await expect(page.getByText("2 × 5 · 50–55 kg")).toBeVisible();
+});
+
+test("a tap before the page is ready still counts", async ({ page }) => {
+  // Every script takes its time, as on a first visit over a slow connection.
+  await page.route("**/_next/static/chunks/**", async (route) => {
+    await new Promise((r) => setTimeout(r, 700));
+    await route.continue();
+  });
+  await page.goto("/study", { waitUntil: "commit" });
+  const tab = page.getByRole("button", { name: "Tasks", exact: true });
+  await tab.click();
+  expect(await tab.evaluate((el) => Object.keys(el).length), "tapped too late to test anything").toBe(0);
+  await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
+});
+
+test("a failure shows a reference that Settings can explain", async ({ page }) => {
+  await page.goto("/body/gym");
+  await page.getByText("Push day").click();
+  await page.getByLabel("Set 1 weight").fill("666");
+  await page.getByRole("button", { name: "Save workout" }).click();
+  const shown = page.getByText(/Couldn't save the workout\. Body's server ran into a problem\. Reference \w{6}\./);
+  await expect(shown).toBeVisible();
+  const code = /Reference (\w{6})/.exec((await shown.textContent())!)![1];
+
+  // One that only the browser saw is kept too.
+  await page.evaluate(() => void setTimeout(() => { throw new Error("A button broke for ada@example.com"); }));
+
+  await expect(async () => {
+    await page.goto("/settings/problems");
+    await expect(page.getByText("A button broke for [email]").first()).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  const row = page.getByRole("listitem").filter({ hasText: `Reference ${code}` });
+  await row.getByText("Technical details").click();
+  await expect(row.getByText(/PUT \/gym\/workouts\/\S+ answered 500/)).toBeVisible();
+  await page.getByRole("button", { name: "Clear the list" }).click();
+  await expect(page.getByText("Nothing has gone wrong in the last 30 days.")).toBeVisible();
 });
 
 test("bodyweight turns Strength from calibrating into a score", async ({ page }) => {

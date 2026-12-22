@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 /** Shown during navigation into /settings while settings load. */
 export default function SettingsLoading() {
   return (
-    <div className="h-full overflow-y-auto">
+    <div data-skeleton className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl px-6 py-10">
         <div className="editorial-rule mb-8 pb-4">
           <Skeleton className="mb-2 h-3 w-32" />

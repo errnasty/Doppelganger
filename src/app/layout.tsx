@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Crimson_Pro, DM_Sans, Lora } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SettingsEffects } from "@/components/settings-effects";
+import { EARLY_TAPS } from "@/lib/early-taps";
 import { SwRegister } from "@/components/shell/sw-register";
 import { Toaster } from "sonner";
 import "./layers.css";
@@ -59,11 +60,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               "try{var h=localStorage.getItem('app.activeUser.v1');var p=(h&&localStorage.getItem('app.palette.v1.u_'+h))||localStorage.getItem('app.palette.v1');if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}",
           }}
         />
+        <script dangerouslySetInnerHTML={{ __html: EARLY_TAPS }} />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
           <SettingsEffects />
           <SwRegister />
           {children}
-          <Toaster richColors closeButton position="bottom-right" />
+          {/* On a phone, clear of the tab bar. */}
+          <Toaster richColors closeButton position="bottom-right" mobileOffset={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom))" }} />
         </ThemeProvider>
       </body>
     </html>

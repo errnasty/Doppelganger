@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { checkCronAuth } from "@/lib/cron-auth";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
+import { report } from "@/lib/problems/report";
 import { backfillEmbeddings } from "@/modules/mind/lib/embeddings/backfill";
 
 export const runtime = "nodejs";
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
       }
     } catch (err) {
       failed += 1;
-      console.error(`Backfill failed for user ${u.id}:`, err instanceof Error ? err.message : err);
+      report("Scheduled: preparing search", err, { userId: u.id });
     }
   }
 

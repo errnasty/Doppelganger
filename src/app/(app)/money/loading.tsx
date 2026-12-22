@@ -3,7 +3,7 @@ import { Screen } from "@/components/screen";
 
 export default function Loading() {
   return (
-    <Screen>
+    <Screen loading>
       <Skeleton height={32} width={160} />
       <Skeleton height={220} />
       <Skeleton height={220} />

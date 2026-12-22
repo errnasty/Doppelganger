@@ -16,7 +16,7 @@ import {
   type DuplicateGroup,
 } from "@/modules/mind/actions/tags";
 import { useConfirm } from "@/components/ui/app-dialogs";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { Tag } from "@/modules/mind/db/schema";
 
 type Usage = { total: number; article: number; document: number; directoryItem: number };
@@ -48,8 +48,8 @@ export function TagManager({
       const groups = await findDuplicateTagsAction();
       setDupGroups(groups);
       if (groups.length === 0) toast.success("No likely duplicates found");
-    } catch {
-      toast.error("Couldn't scan for duplicates");
+    } catch (err) {
+      toast.failure(err, "Couldn't scan for duplicates");
     } finally {
       setScanning(false);
     }
@@ -87,7 +87,7 @@ export function TagManager({
         if (r.ok) toast.success(`Archived ${r.count} tag${r.count === 1 ? "" : "s"}`);
         else toast.error("Couldn't archive the tags.");
       } catch (e) {
-        toast.error(`Archive failed: ${e instanceof Error ? e.message : "error"}`);
+        toast.failure(e, "Archive failed");
       }
     });
   }
@@ -172,7 +172,7 @@ export function TagManager({
         await deleteTagAction(tag.id);
         toast.success("Tag deleted");
       } catch (e) {
-        toast.error(`Delete failed: ${e instanceof Error ? e.message : "error"}`);
+        toast.failure(e, "Delete failed");
       }
     });
   }
@@ -222,7 +222,7 @@ export function TagManager({
           toast.error("Couldn't delete the selected tags.");
         }
       } catch (e) {
-        toast.error(`Delete failed: ${e instanceof Error ? e.message : "error"}`);
+        toast.failure(e, "Delete failed");
       }
     });
   }

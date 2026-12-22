@@ -51,6 +51,19 @@ test("/login hydrates and renders the form (no CSP/hydration errors)", async ({ 
   expect(realErrors(errors)).toEqual([]);
 });
 
+test("signing in before the page is ready keeps what was typed", async ({ page }) => {
+  await page.route("**/_next/static/chunks/**", async (route) => {
+    await new Promise((r) => setTimeout(r, 700));
+    await route.continue();
+  });
+  await page.goto("/login", { waitUntil: "commit" });
+  await page.getByLabel("Email").fill("someone@example.com");
+  await page.getByLabel("Password").fill("not the password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText(/Invalid login|incorrect|wrong/i)).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveValue("someone@example.com");
+});
+
 test("/signup hydrates and renders the form", async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto("/signup");

@@ -1,3 +1,4 @@
+import { report } from "@/lib/problems/report";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { feeds, folders, type Folder } from "@/modules/mind/db/schema";
@@ -39,7 +40,7 @@ export default async function FeedsLayout({ children }: { children: React.ReactN
       getUnreadCountsCached(user.id),
     ]);
   } catch (err) {
-    console.error("FeedsLayout data fetch failed:", err instanceof Error ? err.message : err);
+    report("Mind: Feeds menu", err, { userId: user.id });
   }
 
   const totalUnread = Object.values(unread.perFeed).reduce((a, b) => a + b, 0);

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /**
  * Reached after the user clicks the reset link → /auth/callback exchanges the
@@ -22,11 +22,11 @@ export default function ResetPasswordPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (password.length < 8) {
-      toast.error("Password must be at least 8 characters.");
+      toast.warning("Password must be at least 8 characters.");
       return;
     }
     if (password !== confirm) {
-      toast.error("Passwords don't match.");
+      toast.warning("Passwords don't match.");
       return;
     }
     setSubmitting(true);
@@ -40,10 +40,7 @@ export default function ResetPasswordPage() {
       router.replace("/");
       router.refresh();
     } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "Couldn't update password. Try the reset link again.",
+      toast.failure(err, "Couldn't update password. Try the reset link again",
       );
     } finally {
       setSubmitting(false);

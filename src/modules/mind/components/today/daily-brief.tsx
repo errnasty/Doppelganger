@@ -61,7 +61,7 @@ import {
   recordBriefFeedbackAction,
   reportMisfileAction,
 } from "@/modules/mind/actions/today";
-import { fetchCalendarRange } from "@/modules/mind/actions/study";
+import { fetchCalendar } from "@/modules/mind/actions/study";
 import { fetchRecallCardsAction, gradeCardAction, type RecallCard } from "@/modules/mind/actions/review";
 import { updateUserSettingsAction } from "@/lib/settings/actions";
 import {
@@ -85,7 +85,7 @@ import {
 } from "@/modules/mind/lib/today/brief-blocks";
 import { useBriefReading } from "@/modules/mind/components/today/use-brief-reading";
 import { BriefProgressBar } from "@/modules/mind/components/today/brief-progress-bar";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 type BriefSource = {
   n: number;
@@ -964,7 +964,7 @@ export function DailyBrief({
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
     let cancelled = false;
-    fetchCalendarRange(start.toISOString(), end.toISOString())
+    fetchCalendar(start.toISOString(), end.toISOString())
       .then((entries) => {
         if (cancelled) return;
         setStudyTasks(entries.filter((e) => e.kind === "task").map((e) => ({ id: e.id, text: e.text })));
@@ -1020,14 +1020,14 @@ export function DailyBrief({
       const res = await setReadStatusAction({ articleIds: fresh, status: "read" });
       if (!res.ok) throw new Error(res.error);
       toast.success(fresh.length > 1 ? `Marked ${fresh.length} read` : "Marked read");
-    } catch {
+    } catch (err) {
       // Revert on failure so the row reappears.
       setReadIds((prev) => {
         const next = new Set(prev);
         fresh.forEach((id) => next.delete(id));
         return next;
       });
-      toast.error("Couldn't mark read");
+      toast.failure(err, "Couldn't mark read");
     }
   }, []);
 
@@ -1044,14 +1044,14 @@ export function DailyBrief({
       const res = await setReadLaterAction({ articleIds: [id], readLater: willSave });
       if (!res.ok) throw new Error(res.error);
       toast.success(willSave ? "Saved to Read Later" : "Removed from Read Later");
-    } catch {
+    } catch (err) {
       setSavedIds((prev) => {
         const next = new Set(prev);
         if (willSave) next.delete(id);
         else next.add(id);
         return next;
       });
-      toast.error("Couldn't update saved");
+      toast.failure(err, "Couldn't update saved");
     }
   }, [savedIds]);
 
@@ -1099,8 +1099,8 @@ export function DailyBrief({
       if (next === level) return;
       setLevel(next);
       levelRef.current = next;
-      void updateUserSettingsAction({ briefLevel: next }).catch(() => {
-        toast.error("Couldn't save your depth preference");
+      void updateUserSettingsAction({ briefLevel: next }).catch((err) => {
+        toast.failure(err, "Couldn't save your depth preference");
       });
       void generate({ levelOverride: next });
     },
@@ -1116,8 +1116,8 @@ export function DailyBrief({
         : [...followed, topicId];
       setFollowed(next);
       // Whole array — the settings blob is shallow-merged.
-      void updateUserSettingsAction({ briefTopics: next }).catch(() => {
-        toast.error("Couldn't save your desks");
+      void updateUserSettingsAction({ briefTopics: next }).catch((err) => {
+        toast.failure(err, "Couldn't save your desks");
       });
       void generate();
     },
@@ -1139,7 +1139,7 @@ export function DailyBrief({
     (draft: DeskDraft) => {
       const label = draft.label.trim();
       if (!label) {
-        toast.error("Give the desk a name");
+        toast.warning("Give the desk a name");
         return;
       }
       const keywords = draft.keywords
@@ -1149,11 +1149,11 @@ export function DailyBrief({
       const entry = { id: draft.id ?? customDeskId(label), label, desk: draft.remit.trim(), keywords };
 
       if (!draft.id && customDesks.some((d) => d.id === entry.id)) {
-        toast.error(`You already have a desk called "${label}"`);
+        toast.warning(`You already have a desk called "${label}"`);
         return;
       }
       if (!draft.id && customDesks.length >= MAX_CUSTOM_DESKS) {
-        toast.error(`${MAX_CUSTOM_DESKS} desks is the limit — edit or remove one first`);
+        toast.warning(`${MAX_CUSTOM_DESKS} desks is the limit — edit or remove one first`);
         return;
       }
 
@@ -1163,7 +1163,7 @@ export function DailyBrief({
           : [...customDesks, entry],
       );
       if (next.length === customDesks.length && !draft.id) {
-        toast.error("That desk needs at least one term to match on");
+        toast.warning("That desk needs at least one term to match on");
         return;
       }
       // A desk you just created is one you care about by definition, so it is
@@ -1174,8 +1174,8 @@ export function DailyBrief({
       setCustomDesks(next);
       setFollowed(nextFollowed);
       setDeskDraft(null);
-      void updateUserSettingsAction({ customDesks: next, briefTopics: nextFollowed }).catch(() => {
-        toast.error("Couldn't save your desks");
+      void updateUserSettingsAction({ customDesks: next, briefTopics: nextFollowed }).catch((err) => {
+        toast.failure(err, "Couldn't save your desks");
       });
       toast.success(draft.id ? `Updated the ${label} desk` : `Added the ${label} desk`);
       void generate();
@@ -1212,8 +1212,8 @@ export function DailyBrief({
       setCustomDesks(next);
       setFollowed(nextFollowed);
       setDeskDraft(null);
-      void updateUserSettingsAction({ customDesks: next, briefTopics: nextFollowed }).catch(() => {
-        toast.error("Couldn't save your desks");
+      void updateUserSettingsAction({ customDesks: next, briefTopics: nextFollowed }).catch((err) => {
+        toast.failure(err, "Couldn't save your desks");
       });
       void generate();
     },
@@ -1238,8 +1238,8 @@ export function DailyBrief({
     } catch {
       // ignore
     }
-    void updateUserSettingsAction({ briefInstructions: trimmed }).catch(() => {
-      toast.error("Couldn't save your instructions");
+    void updateUserSettingsAction({ briefInstructions: trimmed }).catch((err) => {
+      toast.failure(err, "Couldn't save your instructions");
     });
     toast.success(trimmed ? "Instructions saved" : "Instructions cleared");
     void generate();
@@ -2554,8 +2554,8 @@ function RecallCheck() {
       }
       setRevealed(false);
       setCards((prev) => prev.slice(1));
-    } catch {
-      toast.error("Couldn't save that answer");
+    } catch (err) {
+      toast.failure(err, "Couldn't save that answer");
     } finally {
       setGrading(false);
     }

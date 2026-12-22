@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
 import { backfillEmbeddings } from "@/modules/mind/lib/embeddings/backfill";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -68,7 +69,7 @@ export async function POST(req: Request) {
         );
       } catch (err) {
         if (!ac.signal.aborted) {
-          write(`\nDONE ${JSON.stringify({ ok: false, error: err instanceof Error ? err.message : "Unknown error" })}\n`);
+          write(`\nDONE ${JSON.stringify({ ok: false, error: await failed("Mind: preparing search", err, "Couldn't finish") })}\n`);
         }
       } finally {
         if (heartbeat) clearInterval(heartbeat);

@@ -5,7 +5,7 @@ import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { updateUserSettingsAction } from "@/lib/settings/actions";
 import {
   DEFAULT_FLASHCARD_COUNT,
@@ -105,7 +105,7 @@ export function StudyGenerationSettings({ initial }: { initial: Prefs }) {
 
   function save(patch: Prefs) {
     updateUserSettingsAction(patch).catch((err) =>
-      toast.error(err instanceof Error ? err.message : "Couldn't save your preference"),
+      toast.failure(err, "Couldn't save your preference"),
     );
   }
 

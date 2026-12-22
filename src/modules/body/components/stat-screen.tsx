@@ -2,10 +2,11 @@ import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { LineChart } from "@/components/charts/line-chart";
+import { Meter } from "@/components/meter";
 import { Screen } from "@/components/screen";
 import type { BodySettings, StatDetail } from "@/lib/vitals/types";
 import { BodyweightForm, RaceGoalForm } from "@/modules/body/components/goal-forms";
-import { needs, STAT_COLOUR, StatBar } from "@/modules/body/components/stat-card";
+import { needs, STAT_COLOUR } from "@/modules/body/components/stat-card";
 
 const ABOUT = {
   strength:
@@ -64,7 +65,7 @@ export function StatScreen({
                     <Text weight="semibold">{p.label}</Text>
                     <Text hasTabularNumbers>{p.display}</Text>
                   </div>
-                  <StatBar label={`${p.label}: ${p.points} of 100`} value={p.points} colour={STAT_COLOUR[name]} />
+                  <Meter label={`${p.label}: ${p.points} of 100`} value={p.points} colour={STAT_COLOUR[name]} />
                   <Text type="supporting" color="secondary">
                     {p.detail}
                   </Text>

@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { checkCronAuth } from "@/lib/cron-auth";
+import { describe } from "@/lib/problems/describe";
+import { report } from "@/lib/problems/report";
 import { runTrending } from "@/modules/mind/lib/trending/run";
 
 export const runtime = "nodejs";
@@ -30,8 +32,7 @@ export async function GET(request: NextRequest) {
     const summary = await runTrending();
     return NextResponse.json(summary);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown trending error";
-    console.error("cron trending failed:", message);
-    return NextResponse.json({ error: message }, { status: 500 });
+    const reference = report("Scheduled: trending", err);
+    return NextResponse.json({ error: describe(err).detail, reference }, { status: 500 });
   }
 }

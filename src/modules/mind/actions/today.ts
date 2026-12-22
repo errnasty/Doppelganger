@@ -1,5 +1,6 @@
 "use server";
 
+import { failed } from "@/lib/problems/report";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { userSettings } from "@/lib/db/schema";
@@ -66,8 +67,8 @@ export async function recordBriefFeedbackAction(input: {
       verdict: input.verdict,
     });
     return { ok: true };
-  } catch {
-    return { ok: false, error: "Couldn't save that" };
+  } catch (err) {
+    return { ok: false, error: await failed("Mind: Today", err, "Couldn't save that") };
   }
 }
 
@@ -120,8 +121,8 @@ export async function followStoryAction(input: {
     const next = input.following ? addFollow(current, title) : removeFollow(current, title);
     await patchSettings(user.id, { followedStories: next });
     return { ok: true, followed: next };
-  } catch {
-    return { ok: false, error: "Couldn't save that" };
+  } catch (err) {
+    return { ok: false, error: await failed("Mind: Today", err, "Couldn't save that") };
   }
 }
 
@@ -157,7 +158,7 @@ export async function reportMisfileAction(input: {
     ].slice(0, MAX_MISFILES);
     await patchSettings(user.id, { briefMisfiles: next });
     return { ok: true };
-  } catch {
-    return { ok: false, error: "Couldn't save that" };
+  } catch (err) {
+    return { ok: false, error: await failed("Mind: Today", err, "Couldn't save that") };
   }
 }

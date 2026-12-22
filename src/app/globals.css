@@ -400,6 +400,7 @@
   /* Honor the "reduce motion" preference toggled in Settings. */
   html[data-reduce-motion="true"] * {
     animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
     transition-duration: 0.001ms !important;
   }
   button, input, select, textarea {
@@ -975,6 +976,31 @@
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+}
+
+/* ── Motion inside a page ──────────────────────────────────────────────
+   A page or its skeleton is a direct child of .page-frame. Skeletons wait a
+   moment, so a fast page never flashes one, and the page fades in over them.
+   Only opacity moves, and nothing waits for it: the page can be used at once. */
+@keyframes content-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .page-frame > * { animation: content-in 0.12s ease-out; }
+  .page-frame [data-skeleton] { animation: content-in 0.2s ease-out 0.12s backwards; }
+}
+
+/* A row that opens (see components/collapse.tsx). */
+.collapse-rows {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.2s cubic-bezier(0.24, 1, 0.4, 1), opacity 0.15s ease-out;
+}
+.collapse-rows[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+@starting-style {
+  .collapse-rows[data-open="true"] { grid-template-rows: 0fr; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .collapse-rows { transition: none; }
 }
 
 /* Theme switch: fade colors over 200ms (transform/opacity stay instant so

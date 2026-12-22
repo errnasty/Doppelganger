@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { failed } from "@/lib/problems/report";
 import { open, seal } from "@/lib/secrets";
 import {
   accountBalances,
@@ -40,8 +41,8 @@ export async function syncBroker(userId: string): Promise<{ ok: boolean; error?:
       await storeStatement(userId, statement);
     }
   } catch (err) {
-    if (!(err instanceof FlexError)) console.error("ibkr sync failed:", err instanceof Error ? err.message : err);
-    error = err instanceof FlexError ? err.message : "Something went wrong reading IBKR's report.";
+    // IBKR's own reasons, such as an expired token, are for the person to fix.
+    error = err instanceof FlexError ? err.message : await failed("IBKR", err, "Couldn't read IBKR's report", userId);
   }
   await db
     .update(brokerConnections)

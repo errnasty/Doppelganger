@@ -2,12 +2,12 @@
 
 import { useEffect, useState, type ComponentProps } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Kbd } from "@astryxdesign/core/Kbd";
 import { SideNav, SideNavItem } from "@astryxdesign/core/SideNav";
 import { AccountMenu } from "@/components/shell/account-menu";
+import { useAddress } from "@/components/shell/address";
 import { BrandMark } from "@/components/shell/brand-mark";
 import { activeScreen, sectionFor, tabFor, visibleTabs, type TabId } from "@/components/shell/nav";
 import { LinkPendingReporter } from "@/components/shell/route-progress";
@@ -30,8 +30,7 @@ export function Sidebar({
   accountName: string;
   hidden: TabId[];
 }) {
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const { pathname, params } = useAddress();
   const activeTab = tabFor(pathname);
   // ⌘ on macOS, Ctrl elsewhere. Resolved after mount to avoid a hydration mismatch.
   const [mod, setMod] = useState("⌘");

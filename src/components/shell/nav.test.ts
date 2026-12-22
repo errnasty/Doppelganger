@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { activeScreen, parentOf, sectionFor, tabFor, TABS, visibleTabs } from "./nav";
+import { activeScreen, directionOf, parentOf, sectionFor, tabFor, TABS, visibleTabs } from "./nav";
 
 describe("navigation", () => {
   it("has the four tabs, in order", () => {
@@ -42,6 +42,18 @@ describe("navigation", () => {
     for (const p of ["/home", "/home/setup", "/body", "/body/gym", "/money/transactions", "/feeds"]) {
       expect(back(p), p).toBeUndefined();
     }
+  });
+
+  it("knows which way a navigation goes", () => {
+    expect(directionOf("/home", "/money")).toBe("forward");
+    expect(directionOf("/money", "/body")).toBe("back");
+    expect(directionOf("/body", "/body/trends")).toBe("forward");
+    expect(directionOf("/home", "/home/skills/abc")).toBe("forward");
+    expect(directionOf("/home/skills/abc/edit", "/home")).toBe("back");
+    expect(directionOf("/home/skills/abc/edit", "/home/skills/abc")).toBe("back");
+    expect(directionOf("/settings", "/home")).toBe("back");
+    expect(directionOf("/money", "/settings")).toBe("none");
+    expect(directionOf("/money/budgets", "/money/accounts/abc")).toBe("none");
   });
 
   it("matches whole path segments only", () => {

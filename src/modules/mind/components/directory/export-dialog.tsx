@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useSidebarData } from "@/modules/mind/lib/offline/use-sidebar-data";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /**
  * Scoped export configuration. Lets the user limit the streaming export to a
@@ -59,7 +59,7 @@ export function ExportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
       toast.success("Export downloaded");
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Export failed");
+      toast.failure(err, "Export failed");
     } finally {
       setBusy(false);
     }

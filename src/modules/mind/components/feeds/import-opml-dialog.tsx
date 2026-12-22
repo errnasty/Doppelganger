@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { importOpmlAction, type OpmlImportResult } from "@/modules/mind/actions/feeds";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 export function ImportOpmlDialog({
   open,

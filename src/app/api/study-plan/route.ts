@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
+import { failed } from "@/lib/problems/report";
 import { db } from "@/lib/db";
 import { directoryFolders } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -152,7 +153,7 @@ export async function POST(req: Request) {
       toISO: ymd(lastDue),
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
+    const message = await failed("Mind: study plan", err, "Couldn't make the study plan", user.id);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

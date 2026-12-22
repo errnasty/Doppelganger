@@ -3,13 +3,13 @@ import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { BarChart } from "@/components/charts/bar-chart";
+import { Meter } from "@/components/meter";
 import { Screen } from "@/components/screen";
 import { dayLabel } from "@/lib/days";
 import { duration, totalHours } from "@/modules/home/format";
 import { activityLabel } from "@/modules/home/lib/activities";
 import { progress, rankOf, startsRank } from "@/modules/home/lib/levels";
 import type { loadSkill } from "@/modules/home/queries";
-import { Bar } from "./stat-rows";
 
 const shortDay = (day: string) => dayLabel(day).slice(4);
 
@@ -41,7 +41,7 @@ export function SkillScreen({ data }: { data: NonNullable<Awaited<ReturnType<typ
             </div>
             <Text hasTabularNumbers>{totalHours(skill.minutes)}</Text>
           </div>
-          <Bar label="Progress to the next level" value={p.fraction * 100} colour="var(--color-accent)" />
+          <Meter label="Progress to the next level" value={p.fraction * 100} colour="var(--color-accent)" />
           {p.left > 0 && (
             <Text color="secondary">
               {duration(p.left)} to level {p.level + 1}

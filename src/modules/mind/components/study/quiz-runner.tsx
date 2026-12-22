@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { OpenGrade } from "@/modules/mind/lib/ai/grade-open";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   addMissedToFlashcardsAction,
   submitQuizAttemptAction,
@@ -129,7 +129,7 @@ export function QuizRunner({
       })
       .catch((err) => {
         setSubmitPhase("error");
-        toast.error(err instanceof Error ? err.message : "Couldn't save this attempt");
+        toast.failure(err, "Couldn't save this attempt");
       });
   }
 
@@ -148,7 +148,7 @@ export function QuizRunner({
       })
       .catch((err) => {
         setAddMissedState("idle");
-        toast.error(err instanceof Error ? err.message : "Couldn't add cards");
+        toast.failure(err, "Couldn't add cards");
       });
   }
 
@@ -362,8 +362,7 @@ export function QuizRunner({
                     if (data.grade) setGrade(data.grade);
                     else toast.message("Couldn't check this one — grade it yourself below.");
                   } catch (err) {
-                    toast.error(
-                      `Couldn't check your answer: ${err instanceof Error ? err.message : "error"}`,
+                    toast.failure(err, "Couldn't check your answer",
                     );
                   } finally {
                     setGrading(false);

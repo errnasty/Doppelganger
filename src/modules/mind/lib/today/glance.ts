@@ -28,17 +28,15 @@ async function fetchTasksDueToday(userId: string): Promise<number> {
 }
 
 /**
- * Everything the Today "at a glance" strip needs, in one parallel batch. Each
- * read is independently fail-soft: one slow/failed query yields a zero for
- * that stat, never a broken page.
+ * Everything the Today "at a glance" strip needs, in one parallel batch. Throws
+ * when either read fails: the page then shows zeros and says they're missing.
  */
 export async function fetchTodayGlance(userId: string): Promise<TodayGlance> {
-  const [stats, tasks] = await Promise.allSettled([
-    fetchCardStats(userId),
+  const [stats, tasksDueToday] = await Promise.all([
+    fetchCardStats(),
     fetchTasksDueToday(userId),
   ]);
-  const dueCards = stats.status === "fulfilled" ? stats.value.due : 0;
-  const tasksDueToday = tasks.status === "fulfilled" ? tasks.value : 0;
+  const dueCards = stats.due;
   return {
     dueCards,
     // ~7s/card is a realistic reveal+grade pace; keeps the "about N min" honest.

@@ -10,7 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { FEED_DIRECTORY } from "@/modules/mind/data/feed-directory";
 import { addFeedAction, searchFeedsAction, type FeedSearchResult } from "@/modules/mind/actions/feeds";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 type DisplayFeed = {
   title: string;

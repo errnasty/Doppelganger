@@ -48,7 +48,7 @@ import { resolveVirtualRows } from "@/lib/ui/virtual-rows";
 import { trendReason } from "@/modules/mind/lib/feeds/trend-reason";
 
 const FEED_PAGE_SIZE = 100;
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useShortcuts } from "@/modules/mind/components/reader/use-shortcuts";
 import Image from "next/image";
 
@@ -346,9 +346,9 @@ export function ArticleList({
       applyOptimistic({ id, starred: !current });
       try {
         await toggleStarredAction(id, !current);
-      } catch {
+      } catch (err) {
         applyOptimistic({ id, starred: current });
-        toast.error("Couldn't update star");
+        toast.failure(err, "Couldn't update star");
       }
     });
   }
@@ -367,7 +367,7 @@ export function ArticleList({
         if (r.ok) toast.success(r.alreadySaved ? "Already in your Directory" : "Saved to Directory", { id: t });
         else toast.error(r.error, { id: t });
       })
-      .catch(() => toast.error("Couldn't save to Directory", { id: t }));
+      .catch((err) => toast.failure(err, "Couldn't save to Directory", { id: t }));
   }
 
   function bulkStar() {
@@ -382,7 +382,7 @@ export function ArticleList({
         clearSelection();
       } catch (e) {
         prior.forEach((p) => applyOptimistic({ id: p.id, starred: p.starred }));
-        toast.error(`Couldn't star: ${e instanceof Error ? e.message : "error"}`);
+        toast.failure(e, "Couldn't star");
       }
     });
   }
@@ -402,7 +402,7 @@ export function ArticleList({
         clearSelection();
       } catch (e) {
         prior.forEach((p) => applyOptimistic({ id: p.id, readLater: p.readLater }));
-        toast.error(`Couldn't save: ${e instanceof Error ? e.message : "error"}`);
+        toast.failure(e, "Couldn't save");
       }
     });
   }

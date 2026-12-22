@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
  */
 export default function DirectoryLoading() {
   return (
-    <section className="flex w-full flex-col border-r border-border lg:max-w-sm lg:shrink-0">
+    <section data-skeleton className="flex w-full flex-col border-r border-border lg:max-w-sm lg:shrink-0">
       <div className="flex items-center justify-between px-3 py-3">
         <Skeleton className="h-4 w-24" />
         <div className="flex gap-1">

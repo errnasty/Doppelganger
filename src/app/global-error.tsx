@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { reportFromBrowser } from "@/lib/problems/browser";
 
 /**
  * Last-resort boundary for errors thrown in the root layout itself. Must render
- * its own <html>/<body> because it replaces the entire document. Kept dependency
- * free so it works even if app providers are the thing that failed.
+ * its own <html>/<body> because it replaces the entire document. Kept free of
+ * the app's components so it works even if app providers are the thing that failed.
  */
 export default function GlobalError({
   error,
@@ -14,8 +15,10 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const [code, setCode] = useState(error.digest ?? null);
   useEffect(() => {
     console.error("Global error:", error);
+    setCode(reportFromBrowser("Opening the app", error) ?? error.digest ?? null);
   }, [error]);
 
   return (
@@ -36,6 +39,7 @@ export default function GlobalError({
           <p style={{ fontSize: 14, opacity: 0.7, marginBottom: 16 }}>
             The app failed to load. Reloading usually fixes it.
           </p>
+          {code && <p style={{ fontSize: 12, opacity: 0.7, marginBottom: 16 }}>Reference {code}</p>}
           <button
             onClick={reset}
             style={{

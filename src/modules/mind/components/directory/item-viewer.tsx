@@ -37,7 +37,7 @@ import type { EditAssistMode } from "@/modules/mind/lib/ai/edit-assist";
 import { buildFlashcards } from "@/modules/mind/components/study/build-flashcards";
 import { buildQuiz, quizReadyMessage } from "@/modules/mind/components/study/build-quiz";
 import { useConfirm } from "@/components/ui/app-dialogs";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { DirectoryListItem } from "./directory-shell";
 import { DocQueryPanel } from "@/modules/mind/components/reader/doc-query-panel";
 import { ConnectionsPanel } from "@/modules/mind/components/reader/connections-panel";
@@ -257,8 +257,8 @@ export function ItemViewer({
       // Without this the rejection was unhandled: offline, or a dropped
       // connection, left the viewer showing an empty item with no explanation
       // and an error only the console ever saw.
-      .catch(() => {
-        if (!aborted) toast.error("Couldn't load this item — check your connection.");
+      .catch((err) => {
+        if (!aborted) toast.failure(err, "Couldn't load this item — check your connection");
       })
       .finally(() => !aborted && setFullLoading(false));
 
@@ -380,7 +380,7 @@ export function ItemViewer({
         toast.success("Item deleted");
         onClose();
       } catch (err) {
-        toast.error(`Delete failed: ${err instanceof Error ? err.message : "unknown error"}`);
+        toast.failure(err, "Delete failed");
       }
     });
   }
@@ -406,8 +406,8 @@ export function ItemViewer({
         if (r.tags.length === 0) toast.info("Nothing worth tagging here.");
         else toast.success(`Tagged: ${r.tags.map((t) => `#${t}`).join(" ")}`);
         router.refresh();
-      } catch {
-        toast.error("Couldn't tag this item");
+      } catch (err) {
+        toast.failure(err, "Couldn't tag this item");
       } finally {
         setTagging(false);
       }
@@ -428,7 +428,7 @@ export function ItemViewer({
           toast.error(r.error);
         }
       } catch (err) {
-        toast.error(`Distill failed: ${err instanceof Error ? err.message : "unknown error"}`);
+        toast.failure(err, "Distill failed");
       } finally {
         setDistilling(false);
       }
@@ -447,7 +447,7 @@ export function ItemViewer({
           toast.error(r.error);
         }
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Couldn't generate flashcards");
+        toast.failure(err, "Couldn't generate flashcards");
       } finally {
         setMakingCards(false);
       }
@@ -467,7 +467,7 @@ export function ItemViewer({
           toast.error(r.error);
         }
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Couldn't generate a quiz");
+        toast.failure(err, "Couldn't generate a quiz");
       } finally {
         setMakingQuiz(false);
       }
@@ -487,8 +487,8 @@ export function ItemViewer({
         }
         toast.success(`Created "${t}"`);
         router.push(`/directory?item=${r.itemId}`);
-      } catch {
-        toast.error("Couldn't create that note");
+      } catch (err) {
+        toast.failure(err, "Couldn't create that note");
       }
     });
   }
@@ -516,7 +516,7 @@ export function ItemViewer({
     const { start, end } = selRange;
     const selection = content.slice(start, end);
     if (mode !== "continue" && !selection.trim()) {
-      toast.error("Select some text first");
+      toast.warning("Select some text first");
       return;
     }
     setAssistBusy(mode);
@@ -554,7 +554,7 @@ export function ItemViewer({
           },
         });
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Couldn't run the assistant");
+        toast.failure(err, "Couldn't run the assistant");
       } finally {
         setAssistBusy(null);
       }

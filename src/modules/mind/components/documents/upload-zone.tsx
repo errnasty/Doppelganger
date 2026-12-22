@@ -6,7 +6,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { uploadDocumentAction } from "@/modules/mind/actions/documents";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/upload-limits";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const ACCEPT = ".pdf,.md,.markdown,.txt,.epub,application/pdf,application/epub+zip,text/markdown,text/plain";
 
@@ -24,7 +24,7 @@ export function UploadZone({ folderId }: { folderId?: string | null }) {
     // the Server Action machinery.
     const list = all.filter((f) => {
       if (f.size > MAX_UPLOAD_BYTES) {
-        toast.error(
+        toast.warning(
           `${f.name} is ${(f.size / 1024 / 1024).toFixed(1)}MB — over the ${MAX_UPLOAD_LABEL} limit.`,
         );
         return false;

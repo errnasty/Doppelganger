@@ -1,5 +1,7 @@
 "use server";
 
+import { isDuplicate } from "@/lib/db/errors";
+import { failed } from "@/lib/problems/report";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -30,8 +32,9 @@ export async function renameTagAction(input: { id: string; name: string }) {
     revalidatePath("/tags");
     revalidatePath("/directory");
     return { ok: true as const };
-  } catch {
-    return { ok: false as const, error: "A tag with that name already exists" };
+  } catch (err) {
+    if (isDuplicate(err)) return { ok: false as const, error: "A tag with that name already exists" };
+    return { ok: false as const, error: await failed("Rename tag", err, "Couldn't rename the tag") };
   }
 }
 

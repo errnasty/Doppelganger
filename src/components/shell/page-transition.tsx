@@ -2,17 +2,7 @@
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { sectionFor, tabFor, TABS } from "@/components/shell/nav";
-
-// When both ends of a navigation are screens on the phone's navigation (a tab,
-// or one of a tab's sections), the new page slides in from the side the user is
-// heading toward; every other navigation keeps the fade/rise.
-function tabIndex(pathname: string): number | undefined {
-  const tab = tabFor(pathname);
-  if (!tab) return undefined;
-  const section = sectionFor(tab, pathname);
-  return TABS.indexOf(tab) * 10 + (section ? tab.sections!.indexOf(section) : 0);
-}
+import { directionOf } from "@/components/shell/nav";
 
 /**
  * Replays a short fade/rise each time the pathname changes, so section
@@ -21,8 +11,9 @@ function tabIndex(pathname: string): number | undefined {
  * only: search-param navigations (study tabs, directory folders/filters)
  * re-render in place with no remount and no replay.
  *
- * On mobile (<lg), switching between tabs or sections uses a directional
- * horizontal slide instead; desktop always keeps the fade/rise.
+ * On mobile (<lg), switching tabs or sections and going into or back out of a
+ * screen slide in from the side the user is heading toward; desktop always
+ * keeps the fade/rise.
  *
  * Motion prefs: `motion-safe:` skips the animation for OS-level
  * prefers-reduced-motion; the in-app Settings toggle collapses it via
@@ -40,20 +31,16 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
   if (nav.to !== pathname) setNav({ from: nav.to, to: pathname });
   const from = nav.to === pathname ? nav.from : nav.to;
 
-  const fromTab = from === null ? undefined : tabIndex(from);
-  const toTab = tabIndex(pathname);
-  let mobileAnim = "max-lg:motion-safe:animate-page-in";
-  if (fromTab !== undefined && toTab !== undefined && fromTab !== toTab) {
-    mobileAnim =
-      toTab > fromTab
-        ? "max-lg:motion-safe:animate-page-in-left"
-        : "max-lg:motion-safe:animate-page-in-right";
-  }
+  const mobileAnim = {
+    forward: "max-lg:motion-safe:animate-page-in-left",
+    back: "max-lg:motion-safe:animate-page-in-right",
+    none: "max-lg:motion-safe:animate-page-in",
+  }[from === null ? "none" : directionOf(from, pathname)];
 
   return (
     <div
       key={pathname}
-      className={`h-full min-w-0 w-full overflow-hidden lg:motion-safe:animate-page-in ${mobileAnim}`}
+      className={`page-frame h-full min-w-0 w-full overflow-hidden lg:motion-safe:animate-page-in ${mobileAnim}`}
     >
       {children}
     </div>

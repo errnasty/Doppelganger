@@ -34,7 +34,7 @@ export function BarChart({ title, bars, empty }: { title: string; bars: BarItem[
               onClick={() => setActive(i)}
             >
               <span
-                className={cn("w-full max-w-6 rounded-t", active !== null && active !== i && "opacity-40")}
+                className={cn("w-full max-w-6 origin-bottom rounded-t transition-opacity motion-safe:animate-grow-y", active !== null && active !== i && "opacity-40")}
                 style={{ height: `${(b.value / max) * 100}%`, minHeight: b.value ? 2 : 0, background: "var(--color-accent)" }}
               />
             </button>

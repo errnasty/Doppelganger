@@ -1,3 +1,4 @@
+import { report } from "@/lib/problems/report";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { directoryFolders, itemTags, tags, type DirectoryFolder } from "@/modules/mind/db/schema";
@@ -44,7 +45,7 @@ export default async function DirectoryLayout({ children }: { children: React.Re
     unsortedCount = counts.unsortedCount;
     tagList = tagRows;
   } catch (err) {
-    console.error("DirectoryLayout data fetch failed:", err instanceof Error ? err.message : err);
+    report("Mind: Directory menu", err, { userId: user.id });
   }
 
   return (

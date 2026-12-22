@@ -1,5 +1,6 @@
 import "server-only";
 import { addDays } from "@/lib/days";
+import { report } from "@/lib/problems/report";
 import { getDisplayName } from "@/lib/profile/store";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured } from "@/lib/vitals/client";
@@ -19,13 +20,14 @@ async function loadBody(userId: string) {
     ]);
     return { garmin, stats, settings };
   } catch (err) {
-    console.error("home: body stats failed:", err instanceof Error ? err.message : err);
+    report("Home: reading Strength and Stamina", err, { userId });
     return null;
   }
 }
 
 /** Counting may fail without taking the screen down; the last numbers are shown. */
-const count = (userId: string) => countHours(userId).catch((err) => console.error("home: counting hours failed:", err));
+const count = (userId: string) => 
+  countHours(userId).catch((err) => void report("Home: counting hours", err, { userId }));
 
 export async function loadHome(userId: string) {
   const today = await todayFor(userId);

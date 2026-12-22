@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { failed } from "@/lib/problems/report";
 import { db } from "@/lib/db";
 import {
   articles,
@@ -203,7 +204,7 @@ export async function GET(req: Request) {
         if (total === 0) send(`_No items matched this scope._\n`);
         controller.close();
       } catch (err) {
-        send(`\n\n> Export error: ${err instanceof Error ? err.message : "unknown"}\n`);
+        send(`\n\n> ${await failed("Mind: export", err, "Couldn't finish the export")}\n`);
         controller.close();
       }
     },

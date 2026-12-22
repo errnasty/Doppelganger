@@ -3,6 +3,7 @@ import { cache } from "react";
 import { isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays } from "@/lib/days";
+import { report } from "@/lib/problems/report";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsAsService, vitalsConfigured } from "@/lib/vitals/client";
 import { activitiesSchema, bodySettingsSchema, statsSchema, type BodyStats } from "@/lib/vitals/types";
@@ -11,8 +12,9 @@ import { getKnowledge, getStudyTime } from "@/modules/mind";
 import * as store from "@/modules/home/store";
 import { detect } from "./detect";
 
-const nothing = (what: string) => (err: unknown) => {
-  console.error(`home: ${what} failed:`, err instanceof Error ? err.message : err);
+/** Goes on without one source, and says so in Settings > Problems. */
+const without = (userId: string, what: string) => (err: unknown) => {
+  report(`Home: ${what}`, err, { userId });
   return null;
 };
 
@@ -47,11 +49,9 @@ export async function countHours(userId: string, { asService = false } = {}) {
         ? (asService
             ? vitalsAsService(userId, path, activitiesSchema)
             : bodySettings(userId).then(() => vitals(path, { schema: activitiesSchema }))
-          ).catch(
-            nothing("reading Garmin activities"),
-          )
+          ).catch(without(userId, "reading Garmin activities"))
         : null,
-      wantsMind ? getStudyTime(userId, { from, to, timezone }).catch(nothing("reading study time")) : null,
+      wantsMind ? getStudyTime(userId, { from, to, timezone }).catch(without(userId, "reading study time")) : null,
     ]);
     const readable = linked.filter(
       (s) => (!s.sources.activities.length || garmin) && (!s.sources.tagIds.length || study),
@@ -87,14 +87,14 @@ export async function snapshotEveryone(): Promise<{ people: number; failed: numb
       await countHours(userId, { asService: true });
       const [day, body, knowledge] = await Promise.all([
         todayFor(userId),
-        vitalsConfigured() ? vitalsAsService(userId, "/stats", statsSchema).catch(nothing("reading body stats")) : null,
+        vitalsConfigured() ? vitalsAsService(userId, "/stats", statsSchema).catch(without(userId, "reading body stats")) : null,
         getKnowledge(userId),
       ]);
       if (vitalsConfigured() && !body) withoutBody += 1;
       await store.saveSnapshot(userId, day, statValues(body, knowledge));
     } catch (err) {
       failed += 1;
-      console.error("home: a nightly snapshot failed:", err);
+      report("Home: the nightly update", err, { userId });
     }
   }
   return { people: people.length, failed, withoutBody };

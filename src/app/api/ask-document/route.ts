@@ -1,6 +1,7 @@
 import { anthropic } from "@ai-sdk/anthropic";
 import { openai } from "@ai-sdk/openai";
 import { streamText, type LanguageModelV1 } from "ai";
+import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
 import { getChatModel, DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { openrouterClient, openrouterKey } from "@/lib/ai/provider";
@@ -185,10 +186,9 @@ export async function POST(req: Request) {
         controller.enqueue(encoder.encode(`\n${USAGE_SENTINEL}${JSON.stringify(payload)}`));
       } catch (err) {
         if (!req.signal.aborted) {
+          const message = await failed("Mind: ask a document", err, "Couldn't finish the answer", userId);
           try {
-            controller.enqueue(
-              encoder.encode(`\n\n_(generation error: ${err instanceof Error ? err.message : "unknown"})_`),
-            );
+            controller.enqueue(encoder.encode(`\n\n_(${message})_`));
           } catch {
             /* controller closed */
           }

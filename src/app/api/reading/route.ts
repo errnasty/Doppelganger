@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getApiUser } from "@/lib/auth";
-import { dbErrorMessage } from "@/lib/db/errors";
+import { failed } from "@/lib/problems/report";
 import { ReadingReportSchema } from "@/modules/mind/lib/activity/reading-entry";
 import { recordReading } from "@/modules/mind/lib/activity/record";
 
@@ -16,7 +16,6 @@ export async function POST(req: Request) {
     await recordReading(user.id, parsed.data.entries);
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("reading report failed:", dbErrorMessage(err, "Couldn't save reading time"));
-    return NextResponse.json({ error: "Couldn't save reading time" }, { status: 500 });
+    return NextResponse.json({ error: await failed("Mind: reading time", err, "Couldn't save reading time", user.id) }, { status: 500 });
   }
 }

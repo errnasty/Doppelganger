@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -14,6 +13,8 @@ import { Selector, type SelectorOptionType } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
+import { explainFailure } from "@/lib/problems/browser";
+import { useSave } from "@/components/use-save";
 import type { Exercise, TodaySync, Workout } from "@/lib/vitals/types";
 import { checkGarminForToday, deleteWorkout, saveWorkout } from "@/modules/body/actions";
 import { dayLabel, fullDay } from "@/lib/days";
@@ -42,17 +43,15 @@ export function WorkoutEditor({
   workout: Workout | null;
   exercises: Exercise[];
 }) {
-  const router = useRouter();
   const confirm = useConfirm();
   const [source, setSource] = useState(workout);
   const [blocks, setBlocks] = useState<Block[]>(() => toBlocks(workout?.sets ?? []));
   const [date, setDate] = useState(workout?.date ?? "");
   const [minutes, setMinutes] = useState<number | null>(workout?.minutes ?? null);
-  const [garmin, setGarmin] = useState<{ sync: TodaySync | null; draft: Workout | null } | "checking" | null>(
+  const [garmin, setGarmin] = useState<GarminCheck | "checking" | null>(
     workout ? null : "checking",
   );
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const { error, pending, save, setError } = useSave();
   // Read when Garmin answers, which can be many seconds after typing began.
   const touched = useRef(false);
 
@@ -65,8 +64,11 @@ export function WorkoutEditor({
 
   async function check() {
     setGarmin("checking");
-    const result = await checkGarminForToday().catch(() => null);
-    if (!result?.ok) return setGarmin({ sync: null, draft: null });
+    const result = await checkGarminForToday().catch((err) => ({
+      ok: false as const,
+      error: explainFailure("Checking Garmin", err),
+    }));
+    if (!result.ok) return setGarmin({ sync: null, draft: null, problem: result.error });
     if (result.data.draft && !touched.current) {
       open(result.data.draft);
       setGarmin(null);
@@ -101,22 +103,21 @@ export function WorkoutEditor({
         .filter((b) => b.sets.length > 0),
     );
 
-  function save() {
+  function submit() {
     if (!isComplete(blocks)) {
       setError(blocks.length ? "Every set needs its reps, or a time for a hold." : "Add an exercise first.");
       return;
     }
-    startTransition(async () => {
-      setError(null);
-      const result = await saveWorkout(source?.id ?? null, {
-        date,
-        name: source?.name ?? null,
-        minutes,
-        sets: fromBlocks(blocks),
-      });
-      if (result.ok) router.push("/body/gym");
-      else setError(result.error);
-    });
+    save(
+      () =>
+        saveWorkout(source?.id ?? null, {
+          date,
+          name: source?.name ?? null,
+          minutes,
+          sets: fromBlocks(blocks),
+        }),
+      "/body/gym",
+    );
   }
 
   async function remove() {
@@ -130,11 +131,7 @@ export function WorkoutEditor({
       destructive: true,
     });
     if (!sure) return;
-    startTransition(async () => {
-      const result = await deleteWorkout(source.id);
-      if (result.ok) router.push("/body/gym");
-      else setError(result.error);
-    });
+    save(() => deleteWorkout(source.id), "/body/gym");
   }
 
   return (
@@ -289,7 +286,7 @@ export function WorkoutEditor({
         size="lg"
         width="100%"
         isLoading={pending}
-        onClick={save}
+        onClick={submit}
       />
     </Screen>
   );
@@ -307,12 +304,15 @@ function options(exercises: Exercise[]): SelectorOptionType[] {
     : rest;
 }
 
+/** `problem` says why there is no answer at all. */
+type GarminCheck = { sync: TodaySync | null; draft: Workout | null; problem?: string };
+
 function GarminNotice({
   state,
   onCheck,
   onUse,
 }: {
-  state: "checking" | { sync: TodaySync | null; draft: Workout | null };
+  state: "checking" | GarminCheck;
   onCheck: () => void;
   onUse: (draft: Workout) => void;
 }) {
@@ -323,7 +323,7 @@ function GarminNotice({
       </div>
     );
   }
-  const { sync, draft } = state;
+  const { sync, draft, problem } = state;
   if (draft) {
     return (
       <Banner
@@ -341,13 +341,13 @@ function GarminNotice({
   return (
     <Banner
       status="info"
-      title={failed ? "Garmin couldn't be reached" : "Your watch hasn't synced yet"}
+      title={problem ? "Garmin couldn't be checked" : failed ? "Garmin couldn't be reached" : "Your watch hasn't synced yet"}
       description={
         wait > 0
           ? `Log it by hand and the recording joins it later, or check again after ${new Date(
               sync!.next_check_at!,
             ).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.`
-          : "Log it by hand and the recording joins it later."
+          : [problem, "Log it by hand and the recording joins it later."].filter(Boolean).join(" ")
       }
       endContent={<Button label="Check again" onClick={onCheck} isDisabled={wait > 0} />}
     />

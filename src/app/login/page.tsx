@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BrandMark } from "@/components/shell/brand-mark";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 function LoginForm() {
   const router = useRouter();
@@ -29,7 +29,7 @@ function LoginForm() {
     e.preventDefault();
     const err = validate();
     if (err) {
-      toast.error(err);
+      toast.warning(err);
       return;
     }
     setSubmitting(true);
@@ -55,7 +55,7 @@ function LoginForm() {
       router.replace(redirectTo);
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Sign in failed.");
+      toast.failure(err, "Sign in failed");
     } finally {
       setSubmitting(false);
     }

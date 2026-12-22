@@ -1,6 +1,7 @@
 import { anthropic } from "@ai-sdk/anthropic";
 import { openai } from "@ai-sdk/openai";
 import { streamText, type LanguageModelV1 } from "ai";
+import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
 import {
   retrieveFromDirectory,
@@ -546,7 +547,7 @@ export async function POST(req: Request) {
       } catch (err) {
         // On a client disconnect the stream is already gone — don't enqueue.
         if (!req.signal.aborted) {
-          send(`\n\n_(generation error: ${err instanceof Error ? err.message : "unknown"})_`);
+          send(`\n\n_(${await failed("Mind: ask", err, "Couldn't finish the answer", userId)})_`);
         }
       } finally {
         try {

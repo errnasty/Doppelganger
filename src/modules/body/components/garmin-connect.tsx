@@ -7,6 +7,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { explainFailure } from "@/lib/problems/browser";
 import { connectGarmin, submitGarminCode } from "@/modules/body/actions";
 
 /** Sign in to Garmin once; Vitals keeps an encrypted session after that. */
@@ -23,7 +24,10 @@ export function GarminConnect({ awaitingCode, again }: { awaitingCode: boolean; 
     if (pending) return;
     startTransition(async () => {
       setMessage(null);
-      const result = needsCode ? await submitGarminCode(code) : await connectGarmin(email, password);
+      const result = await (needsCode ? submitGarminCode(code) : connectGarmin(email, password)).catch((err) => ({
+        ok: false as const,
+        error: explainFailure("Connecting Garmin", err),
+      }));
       if (!result.ok) {
         setMessage({ ok: false, text: result.error });
         // A rejected code can't be used again: Garmin wants a new sign-in.

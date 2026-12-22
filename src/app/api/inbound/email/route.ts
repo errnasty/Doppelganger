@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { equalsConstantTime } from "@/lib/cron-auth";
+import { report } from "@/lib/problems/report";
 import { ingestEmail, readInbound } from "@/modules/money";
 
 export const runtime = "nodejs";
@@ -35,8 +36,10 @@ export async function POST(request: NextRequest) {
     console.log(`inbound email: ${outcome}`);
     return NextResponse.json({ ok: true });
   } catch (err) {
-    // A 500 makes the service try again later. Never log what was in the email.
-    console.error("inbound email failed:", err instanceof Error ? err.name : "unknown");
+    // A 500 makes the service try again later. Only the kind of error is kept,
+    // never its text, which could repeat what was in the email.
+    const cause = err instanceof Error ? ((err.cause as { code?: string } | undefined) ?? (err as { code?: string })) : null;
+    report("Bank alerts: storing an email", Object.assign(new Error(err instanceof Error ? err.name : "unknown"), { code: cause?.code }));
     return NextResponse.json({ error: "Try again" }, { status: 500 });
   }
 }

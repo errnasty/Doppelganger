@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 /** Shown during navigation into /today while the brief + counts load. */
 export default function TodayLoading() {
   return (
-    <div className="h-full overflow-y-auto">
+    <div data-skeleton className="h-full overflow-y-auto">
       <div className="mx-auto max-w-3xl px-6 py-8">
         <div className="mb-6 flex items-center justify-between">
           <Skeleton className="h-7 w-40" />

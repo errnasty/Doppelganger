@@ -1,5 +1,6 @@
 "use server";
 
+import { report } from "@/lib/problems/report";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
@@ -50,7 +51,8 @@ export async function listThreads(): Promise<ThreadSummary[]> {
       .orderBy(desc(askThreads.updatedAt))
       .limit(200);
     return rows;
-  } catch {
+  } catch (err) {
+    report("Mind: Ask history", err, { userId: user.id });
     // A read hiccup / pending migration must not break the Ask page.
     return [];
   }
@@ -74,7 +76,8 @@ export async function loadThread(
       .where(and(eq(askMessages.threadId, threadId), eq(askMessages.userId, user.id)))
       .orderBy(asc(askMessages.createdAt));
     return { id: thread.id, title: thread.title, messages: rows.map(toThreadMessage) };
-  } catch {
+  } catch (err) {
+    report("Mind: Ask history", err, { userId: user.id });
     return null;
   }
 }

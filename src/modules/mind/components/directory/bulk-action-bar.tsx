@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { buildQuiz, quizReadyMessage } from "@/modules/mind/components/study/build-quiz";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { DirectoryFolder } from "@/modules/mind/db/schema";
 
 export function BulkActionBar({
@@ -50,7 +50,7 @@ export function BulkActionBar({
           toast.error(r.error);
         }
       })
-      .catch((e) => toast.error(`Quiz failed: ${e instanceof Error ? e.message : "error"}`))
+      .catch((e) => toast.failure(e, "Quiz failed"))
       .finally(() => setMakingQuiz(false));
   }
 

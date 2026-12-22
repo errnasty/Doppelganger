@@ -1,3 +1,5 @@
+import { reportMissing } from "@/lib/problems/report";
+import { LoadNotice } from "@/components/load-notice";
 import { DailyBrief, type InitialBrief } from "@/modules/mind/components/today/daily-brief";
 import { TodayGlance } from "@/modules/mind/components/today/today-glance";
 import { requireUser } from "@/lib/auth";
@@ -52,6 +54,11 @@ export default async function TodayPage() {
     loadUserBrief(user.id),
     getUserSettings(user.id),
   ]);
+  const missing = reportMissing(
+    "Mind: Today",
+    { "your name": nameResult, "cards and tasks": glanceResult, "the saved brief": briefResult, preferences: settingsResult },
+    user.id,
+  );
   const displayName = nameResult.status === "fulfilled" ? nameResult.value : null;
   const name = firstNameOf(user, displayName);
   const glance = glanceResult.status === "fulfilled" ? glanceResult.value : EMPTY_GLANCE;
@@ -93,6 +100,7 @@ export default async function TodayPage() {
 
   return (
     <div className="h-full overflow-y-auto">
+      <LoadNotice code={missing} />
       <div className="mx-auto max-w-3xl px-6 py-10">
         {/* H1 hidden on mobile — the fixed top app bar already shows the title. */}
         <header className="mb-6 lg:mb-8">

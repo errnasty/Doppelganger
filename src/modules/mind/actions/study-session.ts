@@ -30,8 +30,8 @@ export async function composeTodaySession(userId: string): Promise<SessionPlan> 
   const now = new Date();
 
   const [cards, stats, overdueTasks, quizList] = await Promise.all([
-    fetchDueCards(userId, SESSION_CARD_CAP),
-    fetchCardStats(userId),
+    fetchDueCards(SESSION_CARD_CAP),
+    fetchCardStats(),
     db
       .select({
         id: directoryTasks.id,

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
 import { retrieveFromDirectory } from "@/modules/mind/lib/ai/rag";
 import { classifyConnections } from "@/modules/mind/lib/ai/analysis";
@@ -69,7 +70,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ items });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
+    const message = await failed("Mind: connections", err, "Couldn't load connections", user.id);
     return NextResponse.json({ items: [], error: message }, { status: 500 });
   }
 }

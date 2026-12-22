@@ -104,7 +104,7 @@ export function LineChart({
         onKeyDown={onKeyDown}
       >
         {width > 0 && (
-          <svg width={width} height={HEIGHT} aria-hidden className="block overflow-visible">
+          <svg width={width} height={HEIGHT} aria-hidden className="block overflow-visible motion-safe:animate-appear">
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--color-border)" />

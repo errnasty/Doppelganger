@@ -7,7 +7,7 @@ import { FolderTree, Loader2, Sparkles, Undo2, Wand2 } from "lucide-react";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   applyAutoOrganizeAction,
@@ -309,8 +309,8 @@ function ReviewPanel({ onBack, onDone }: { onBack: () => void; onDone: () => voi
           onBack();
         }
       })
-      .catch(() => {
-        toast.error("Couldn't get organize suggestions");
+      .catch((err) => {
+        toast.failure(err, "Couldn't get organize suggestions");
         onBack();
       })
       .finally(() => setLoading(false));
@@ -338,13 +338,13 @@ function ReviewPanel({ onBack, onDone }: { onBack: () => void; onDone: () => voi
           : "";
       toast.success(`Organized ${r.routed} item${r.routed === 1 ? "" : "s"}${folderMsg}`);
       if (r.skipped > 0) {
-        toast.error(
+        toast.warning(
           `Couldn't organize ${r.skipped} item${r.skipped === 1 ? "" : "s"} — the destination folder couldn't be created or found.`,
         );
       }
       onDone();
-    } catch {
-      toast.error("Couldn't apply those changes");
+    } catch (err) {
+      toast.failure(err, "Couldn't apply those changes");
     } finally {
       setApplying(false);
     }

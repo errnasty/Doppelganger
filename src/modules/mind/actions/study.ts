@@ -1,5 +1,6 @@
 "use server";
 
+import { reportMissing } from "@/lib/problems/report";
 import { and, eq, gt, gte, isNotNull, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
@@ -28,6 +29,8 @@ export type StudyStats = {
   reviewsHistory: number[];
   // #26/#27 Retention proxy per subject (host folder), best→worst.
   retentionBySubject: SubjectRetention[];
+  /** The reference, when some of these couldn't be read and are zero for that reason. */
+  problem: string | null;
 };
 
 const WEEK_MS = 7 * 86_400_000;
@@ -64,7 +67,8 @@ function dailyHistory(dates: (Date | null)[], days: number): number[] {
 }
 
 /** Weekly activity counts + current streak. A few cheap aggregate queries. */
-export async function fetchStudyStats(userId: string): Promise<StudyStats> {
+export async function fetchStudyStats(): Promise<StudyStats> {
+  const userId = (await requireUser()).user.id;
   const weekAgo = new Date(Date.now() - WEEK_MS);
   const sixtyAgo = new Date(Date.now() - SIXTY_DAYS_MS);
 
@@ -132,27 +136,12 @@ export async function fetchStudyStats(userId: string): Promise<StudyStats> {
       ),
   ]);
 
-  for (const [name, r] of [
-    ["items", settled[0]],
-    ["cards", settled[1]],
-    ["itemDates", settled[2]],
-    ["reviewDates", settled[3]],
-    ["cardStates", settled[4]],
-    ["tasks", settled[5]],
-  ] as const) {
-    if (r.status === "rejected") {
-      // The cause carries the Postgres code and the column it objected to;
-      // Drizzle's own message is only the SQL it tried, which never says why.
-      const err = r.reason;
-      const cause = err instanceof Error ? err.cause : undefined;
-      console.error(
-        `fetchStudyStats ${name} failed:`,
-        err instanceof Error ? err.message : err,
-        cause ? `| cause: ${cause instanceof Error ? cause.message : String(cause)}` : "",
-        cause && typeof cause === "object" && "code" in cause ? `| code: ${String((cause as { code: unknown }).code)}` : "",
-      );
-    }
-  }
+  const [items, cards, itemDays, reviewDays, retention, dueTasks] = settled;
+  const problem = reportMissing(
+    "Mind: Study overview",
+    { items, cards, "days with items": itemDays, "days with reviews": reviewDays, retention, tasks: dueTasks },
+    userId,
+  );
 
   const value = <T,>(r: PromiseSettledResult<T>, fallback: T): T =>
     r.status === "fulfilled" ? r.value : fallback;
@@ -201,6 +190,7 @@ export async function fetchStudyStats(userId: string): Promise<StudyStats> {
     itemsHistory: dailyHistory(itemDates.map((r) => r.at), HISTORY_DAYS),
     reviewsHistory: dailyHistory(reviewDates.map((r) => r.at), HISTORY_DAYS),
     retentionBySubject,
+    problem,
   };
 }
 
@@ -208,11 +198,8 @@ export type CalendarEntry = { id: string; due: string; kind: "task" | "card"; te
 
 /** Tasks + flashcards with due dates in [from, to]. Raw ISO so the client can
  *  bucket them by its own local day. */
-export async function fetchCalendar(
-  userId: string,
-  fromISO: string,
-  toISO: string,
-): Promise<CalendarEntry[]> {
+export async function fetchCalendar(fromISO: string, toISO: string): Promise<CalendarEntry[]> {
+  const userId = (await requireUser()).user.id;
   const from = new Date(fromISO);
   const to = new Date(toISO);
 
@@ -245,10 +232,4 @@ export async function fetchCalendar(
   for (const t of tasks) if (t.due) out.push({ id: t.id, due: t.due.toISOString(), kind: "task", text: t.text });
   for (const c of cards) if (c.due) out.push({ id: c.id, due: c.due.toISOString(), kind: "card", text: "Flashcard review" });
   return out;
-}
-
-/** Client-callable wrapper for month navigation in the calendar. */
-export async function fetchCalendarRange(fromISO: string, toISO: string): Promise<CalendarEntry[]> {
-  const { user } = await requireUser();
-  return fetchCalendar(user.id, fromISO, toISO);
 }

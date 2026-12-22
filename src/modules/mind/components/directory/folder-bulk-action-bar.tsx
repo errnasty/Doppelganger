@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { deleteDirectoryFolderAction, moveDirectoryFolderToParentAction } from "@/modules/mind/actions/directory";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { DirectoryFolder } from "@/modules/mind/db/schema";
 

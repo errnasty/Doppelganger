@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /**
  * Signs out on this device: clears the offline mirror and the Supabase
@@ -28,7 +28,7 @@ export function useSignOut() {
       router.replace("/login");
       router.refresh();
     } catch (err) {
-      toast.error(`Couldn't sign out: ${err instanceof Error ? err.message : "unknown error"}`);
+      toast.failure(err, "Couldn't sign out");
     } finally {
       setBusy(false);
     }

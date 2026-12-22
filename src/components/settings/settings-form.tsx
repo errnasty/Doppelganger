@@ -36,7 +36,7 @@ import {
   type FontId,
   type PaletteId,
 } from "@/lib/settings";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { updateUserSettingsAction } from "@/lib/settings/actions";
 
 

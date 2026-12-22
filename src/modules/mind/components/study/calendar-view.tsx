@@ -10,7 +10,7 @@ import {
   MONTH_NAMES,
   WEEKDAY_LABELS,
 } from "@/modules/mind/lib/study/calendar";
-import { fetchCalendarRange, type CalendarEntry } from "@/modules/mind/actions/study";
+import { fetchCalendar, type CalendarEntry } from "@/modules/mind/actions/study";
 
 /** Month range [first day 00:00, last day 23:59] as ISO for a given year/month. */
 function monthRange(year: number, month: number) {
@@ -48,7 +48,7 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
     const { fromISO, toISO } = monthRange(y, mo);
     setLoadingMonth(true);
     setMonthError(false);
-    fetchCalendarRange(fromISO, toISO)
+    fetchCalendar(fromISO, toISO)
       .then((e) => {
         setEntries(e);
         setMonthError(false);

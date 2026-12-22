@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /**
  * Downloads /api/export/memory as second_brain_memory.md — a structured
@@ -31,7 +31,7 @@ export function ExportMemoryButton() {
       URL.revokeObjectURL(url);
       toast.success("Knowledge base exported");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Export failed");
+      toast.failure(err, "Export failed");
     } finally {
       setBusy(false);
     }

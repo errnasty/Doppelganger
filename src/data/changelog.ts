@@ -27,6 +27,35 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-h",
+    date: "December 22, 2026",
+    tag: "fix",
+    title: "Every tap counts",
+    summary:
+      "Tapping a button the moment a screen appears now works, even while the app is still starting. Buttons no longer stay greyed out after a save that worked.",
+  },
+  {
+    id: "2026-12-22-g",
+    date: "December 22, 2026",
+    tag: "improvement",
+    title: "Errors that say what went wrong",
+    summary:
+      "When something fails, the message now says what couldn't be done and why, with a short reference. Settings has a new Problems page that keeps the last 30 days.",
+    items: [
+      "Copy a problem's details in one tap and send them on to get it fixed",
+      "Losing your connection, a slow server and an out-of-date page each get their own message",
+      "Details leave out what you typed, and your passwords",
+    ],
+  },
+  {
+    id: "2026-12-22-f",
+    date: "December 22, 2026",
+    tag: "improvement",
+    title: "Smoother motion",
+    summary:
+      "Screens slide the way you're heading, bars and charts grow into place, and rows open gently. Nothing waits for an animation, and your device's reduced motion setting is respected.",
+  },
+  {
     id: "2026-12-22-e",
     date: "December 22, 2026",
     tag: "improvement",

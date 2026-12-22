@@ -60,7 +60,7 @@ test("the check-in is filled in, and a confirmed hour levels up", async () => {
   await row("Guitar").click();
   await page.getByRole("button", { name: "1h", exact: true }).click();
   await row("Running").click();
-  await page.getByLabel("Or the exact minutes").fill("50");
+  await page.getByLabel("Or exact minutes for Running").fill("50");
   await page.getByRole("button", { name: "Confirm" }).click();
 
   const moment = page.getByRole("dialog");

@@ -28,7 +28,7 @@
  * the one that costs no clicks.
  */
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   finishGenerationJob,
   startGenerationJob,
@@ -318,8 +318,8 @@ export async function undoSort(jobId: string): Promise<void> {
         ? { description: `${r.foldersRestored} folder${r.foldersRestored === 1 ? "" : "s"} restored` }
         : undefined,
     );
-  } catch {
-    toast.error("Couldn't undo that sort");
+  } catch (err) {
+    toast.failure(err, "Couldn't undo that sort");
   } finally {
     finishGenerationJob(id);
   }

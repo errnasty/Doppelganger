@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 type ActionResult = { ok: boolean; error?: string } | void | undefined | null;
 
@@ -32,7 +32,7 @@ export async function runOptimistic(opts: {
     return true;
   } catch (e) {
     opts.revert();
-    toast.error(`${opts.errorPrefix ?? "Failed"}: ${e instanceof Error ? e.message : "error"}`);
+    toast.failure(e, opts.errorPrefix ?? "Failed");
     return false;
   }
 }

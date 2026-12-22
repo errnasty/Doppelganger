@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { failed } from "@/lib/problems/report";
 import { db } from "@/lib/db";
 import { articles } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -37,7 +38,7 @@ export async function GET(req: Request) {
     const filtered = items.filter((i) => i.similarity > 0.35);
     return NextResponse.json({ items: filtered });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
+    const message = await failed("Mind: related", err, "Couldn't load related items", user.id);
     return NextResponse.json({ items: [], error: message }, { status: 500 });
   }
 }

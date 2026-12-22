@@ -1,12 +1,12 @@
 "use server";
 
+import { failed } from "@/lib/problems/report";
 import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { directoryFlashcards, directoryItems } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { dbErrorMessage } from "@/lib/db/errors";
 
 const PAGE_SIZE = 50;
 
@@ -99,9 +99,7 @@ export async function updateFlashcardAction(input: { id: string; question: strin
     revalidatePath("/study");
     return { ok: true as const };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't save this card");
-    console.error("updateFlashcardAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("updateFlashcardAction", err, "Couldn't save this card") };
   }
 }
 
@@ -117,8 +115,6 @@ export async function deleteFlashcardsAction(ids: string[]) {
     revalidatePath("/study");
     return { ok: true as const, count: result.length };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't delete these cards");
-    console.error("deleteFlashcardsAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("deleteFlashcardsAction", err, "Couldn't delete these cards") };
   }
 }

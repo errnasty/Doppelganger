@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { explainFailure } from "@/lib/problems/browser";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -13,7 +14,7 @@ export function useSave() {
   function save<T>(work: () => Promise<Result<T>>, next?: string | ((data: T) => void)) {
     startTransition(async () => {
       setError(null);
-      const result = await work().catch(() => ({ ok: false as const, error: "You seem to be offline. Try again." }));
+      const result = await work().catch((err) => ({ ok: false as const, error: explainFailure("Saving", err) }));
       if (!result.ok) setError(result.error);
       else if (typeof next === "string") router.push(next);
       else next?.(result.data);

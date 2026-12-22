@@ -64,6 +64,8 @@ const config: Config = {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
+      // The same curve Astryx uses, so both halves of the app settle alike.
+      transitionTimingFunction: { settle: "cubic-bezier(0.24, 1, 0.4, 1)" },
       keyframes: {
         "accordion-down": {
           from: { height: "0" },
@@ -87,6 +89,12 @@ const config: Config = {
           from: { opacity: "0", transform: "translateX(-24px)" },
           to: { opacity: "1", transform: "none" },
         },
+        // Only `from`: the bar lands on whatever value it was given.
+        meter: { from: { transform: "translateX(-100%)" } },
+        "grow-x": { from: { transform: "scaleX(0)" } },
+        "grow-y": { from: { transform: "scaleY(0)" } },
+        appear: { from: { opacity: "0" } },
+        pop: { from: { opacity: "0", transform: "scale(0.8)" } },
         "route-progress": {
           "0%": { transform: "translateX(-100%)" },
           "50%": { transform: "translateX(20%)" },
@@ -97,9 +105,14 @@ const config: Config = {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         "page-in": "page-in 0.15s ease-out",
-        "page-in-left": "page-in-left 0.18s ease-out",
-        "page-in-right": "page-in-right 0.18s ease-out",
-        "route-progress": "route-progress 1s ease-in-out infinite",
+        "page-in-left": "page-in-left 0.2s cubic-bezier(0.24, 1, 0.4, 1)",
+        "page-in-right": "page-in-right 0.2s cubic-bezier(0.24, 1, 0.4, 1)",
+        meter: "meter 0.5s cubic-bezier(0.24, 1, 0.4, 1)",
+        "grow-x": "grow-x 0.5s cubic-bezier(0.24, 1, 0.4, 1)",
+        "grow-y": "grow-y 0.4s cubic-bezier(0.24, 1, 0.4, 1)",
+        appear: "appear 0.15s ease-out",
+        pop: "pop 0.18s cubic-bezier(0.24, 1, 0.4, 1)",
+        "route-progress": "route-progress 1s ease-in-out infinite, appear 0.15s ease-out 0.12s backwards",
       },
     },
   },

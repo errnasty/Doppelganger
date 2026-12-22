@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { buildCurriculumNote } from "@/modules/mind/lib/ai/research-notes";
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: 502 });
     return NextResponse.json({ ok: true, itemId: r.itemId });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
+    const message = await failed("Mind: curriculum", err, "Couldn't make the curriculum", user.id);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

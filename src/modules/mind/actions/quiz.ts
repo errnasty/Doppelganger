@@ -1,5 +1,6 @@
 "use server";
 
+import { failed } from "@/lib/problems/report";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -22,7 +23,6 @@ import {
   QUIZ_COUNT_RANGE,
 } from "@/modules/mind/lib/ai/study-options";
 import { getDirectoryItemStudyText } from "@/modules/mind/lib/directory/item-text";
-import { dbErrorMessage } from "@/lib/db/errors";
 import { fetchDirectoryPage } from "@/modules/mind/lib/directory/query";
 import { getUserSettings } from "@/lib/settings/store";
 
@@ -37,7 +37,7 @@ export async function fetchQuizItemOptionsAction(): Promise<QuizItemOption[]> {
     const page = await fetchDirectoryPage(user.id, { offset: 0, limit: 500, sort: "updated" });
     return page.items.map((i) => ({ id: i.id, title: i.title, kind: i.kind }));
   } catch (err) {
-    console.error("fetchQuizItemOptionsAction failed:", dbErrorMessage(err, ""));
+    await failed("fetchQuizItemOptionsAction", err, "Couldn't load the list");
     return [];
   }
 }
@@ -165,9 +165,7 @@ export async function generateQuizAction(itemIds: string[]): Promise<QuizStepRes
       dropped,
     };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't create the quiz");
-    console.error("generateQuizAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("generateQuizAction", err, "Couldn't create the quiz") };
   }
 }
 
@@ -235,9 +233,7 @@ export async function continueQuizAction(quizId: string): Promise<QuizStepResult
       dropped,
     };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't add more questions");
-    console.error("continueQuizAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("continueQuizAction", err, "Couldn't add more questions") };
   }
 }
 
@@ -255,7 +251,8 @@ export type QuizListItem = {
 
 /** All of a user's quizzes with their attempt history rolled up — the Study
  *  hub's Quiz tab list (title, score history, retake). */
-export async function fetchQuizzesAction(userId: string): Promise<QuizListItem[]> {
+export async function fetchQuizzesAction(): Promise<QuizListItem[]> {
+  const userId = (await requireUser()).user.id;
   const rows = await db
     .select({
       id: quizzes.id,
@@ -377,9 +374,7 @@ export async function submitQuizAttemptAction(input: {
     revalidatePath("/study");
     return { ok: true as const, attemptId: row.id, score, total };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't save this attempt");
-    console.error("submitQuizAttemptAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("submitQuizAttemptAction", err, "Couldn't save this attempt") };
   }
 }
 
@@ -438,9 +433,7 @@ export async function addMissedToFlashcardsAction(quizId: string, attemptId: str
     revalidatePath("/study");
     return { ok: true as const, count: cards.length };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't add cards");
-    console.error("addMissedToFlashcardsAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("addMissedToFlashcardsAction", err, "Couldn't add cards") };
   }
 }
 
@@ -463,8 +456,6 @@ export async function deleteQuizAction(quizId: string) {
     revalidatePath("/study");
     return { ok: true as const };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't delete the quiz");
-    console.error("deleteQuizAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("deleteQuizAction", err, "Couldn't delete the quiz") };
   }
 }

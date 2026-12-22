@@ -1,5 +1,6 @@
 "use server";
 
+import { failed } from "@/lib/problems/report";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -11,7 +12,6 @@ import { aiAvailable } from "@/lib/ai/provider";
 import { DEFAULT_FLASHCARD_COUNT, DEFAULT_STUDY_DIFFICULTY } from "@/modules/mind/lib/ai/study-options";
 import { getDirectoryItemStudyText } from "@/modules/mind/lib/directory/item-text";
 import { scheduleFsrs, qualityToRating, seedFromSm2, LEECH_LAPSES } from "@/modules/mind/lib/srs/fsrs";
-import { dbErrorMessage } from "@/lib/db/errors";
 import { getUserSettings } from "@/lib/settings/store";
 
 export type DueCard = {
@@ -28,11 +28,8 @@ export type StudyScope = { folderId?: string | null; itemId?: string | null };
 
 /** Cards due now (oldest first), capped for a single session. Optionally scoped
  *  to one folder (cards whose source item is in it) or one item. */
-export async function fetchDueCards(
-  userId: string,
-  limit = 50,
-  scope?: StudyScope,
-): Promise<DueCard[]> {
+export async function fetchDueCards(limit = 50, scope?: StudyScope): Promise<DueCard[]> {
+  const userId = (await requireUser()).user.id;
   const conds = [eq(directoryFlashcards.userId, userId), lte(directoryFlashcards.dueDate, new Date())];
   if (scope?.itemId) conds.push(eq(directoryFlashcards.itemId, scope.itemId));
   if (scope?.folderId) conds.push(eq(directoryItems.folderId, scope.folderId));
@@ -53,10 +50,8 @@ export async function fetchDueCards(
 }
 
 /** Total + due counts for the dashboard header. Same optional scope as above. */
-export async function fetchCardStats(
-  userId: string,
-  scope?: StudyScope,
-): Promise<{ total: number; due: number }> {
+export async function fetchCardStats(scope?: StudyScope): Promise<{ total: number; due: number }> {
+  const userId = (await requireUser()).user.id;
   const conds = [eq(directoryFlashcards.userId, userId)];
   if (scope?.itemId) conds.push(eq(directoryFlashcards.itemId, scope.itemId));
   if (scope?.folderId) conds.push(eq(directoryItems.folderId, scope.folderId));
@@ -121,9 +116,7 @@ export async function generateFlashcardsAction(itemId: string) {
     revalidatePath("/review");
     return { ok: true as const, count: cards.length };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't generate flashcards");
-    console.error("generateFlashcardsAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("generateFlashcardsAction", err, "Couldn't generate flashcards") };
   }
 }
 
@@ -222,9 +215,7 @@ export async function gradeCardAction(input: z.input<typeof GradeSchema>) {
     revalidatePath("/study");
     return { ok: true as const };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't save this review");
-    console.error("gradeCardAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("gradeCardAction", err, "Couldn't save this review") };
   }
 }
 
@@ -259,9 +250,7 @@ export async function createFlashcardAction(input: {
     revalidatePath("/study");
     return { ok: true as const, id: row.id };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't create the card");
-    console.error("createFlashcardAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("createFlashcardAction", err, "Couldn't create the card") };
   }
 }
 
@@ -293,9 +282,7 @@ export async function createCardsFromTextAction(input: { title: string; text: st
     revalidatePath("/study");
     return { ok: true as const, count: cards.length };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't generate flashcards");
-    console.error("createCardsFromTextAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("createCardsFromTextAction", err, "Couldn't generate flashcards") };
   }
 }
 
@@ -308,7 +295,8 @@ export type LeechCard = {
 };
 
 /** Cards failed LEECH_LAPSES+ times — badly formulated, eating review time. */
-export async function fetchLeeches(userId: string, limit = 10): Promise<LeechCard[]> {
+export async function fetchLeeches(limit = 10): Promise<LeechCard[]> {
+  const userId = (await requireUser()).user.id;
   return db
     .select({
       id: directoryFlashcards.id,
@@ -362,9 +350,7 @@ export async function rewriteLeechAction(cardId: string) {
     revalidatePath("/study");
     return { ok: true as const, card: rewritten };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't rewrite this card");
-    console.error("rewriteLeechAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("rewriteLeechAction", err, "Couldn't rewrite this card") };
   }
 }
 
@@ -379,11 +365,10 @@ export type RecallCard = { id: string; question: string; answer: string };
  */
 export async function fetchRecallCardsAction(limit = 2): Promise<RecallCard[]> {
   try {
-    const { user } = await requireUser();
-    const cards = await fetchDueCards(user.id, Math.max(1, Math.min(limit, 5)));
+    const cards = await fetchDueCards(Math.max(1, Math.min(limit, 5)));
     return cards.map((c) => ({ id: c.id, question: c.question, answer: c.answer }));
   } catch (err) {
-    console.error("fetchRecallCardsAction failed:", dbErrorMessage(err, "Couldn't load due cards"));
+    await failed("fetchRecallCardsAction", err, "Couldn't load the list");
     return [];
   }
 }
@@ -416,8 +401,6 @@ export async function proposeCardsFromTextAction(input: { title: string; text: s
     }
     return { ok: true as const, cards: cards as ProposedCard[] };
   } catch (err) {
-    const msg = dbErrorMessage(err, "Couldn't draft flashcards");
-    console.error("proposeCardsFromTextAction failed:", msg);
-    return { ok: false as const, error: msg };
+    return { ok: false as const, error: await failed("proposeCardsFromTextAction", err, "Couldn't draft flashcards") };
   }
 }

@@ -1,3 +1,5 @@
+import { LoadNotice } from "@/components/load-notice";
+import { reportMissing } from "@/lib/problems/report";
 import { db } from "@/lib/db";
 import { and, eq } from "drizzle-orm";
 import { directoryFolders, directoryItems } from "@/modules/mind/db/schema";
@@ -50,7 +52,7 @@ export default async function StudyPage({ searchParams }: { searchParams: Search
 
   let stats: StudyStats = {
     itemsWeek: 0, notesWeek: 0, cardsReviewedWeek: 0, dueToday: 0, totalCards: 0, streak: 0,
-    dueTasks: 0, dueSubjects: [], itemsHistory: [], reviewsHistory: [], retentionBySubject: [],
+    dueTasks: 0, dueSubjects: [], problem: null, itemsHistory: [], reviewsHistory: [], retentionBySubject: [],
   };
   let tasks: TaskRow[] = [];
   let dueCards: DueCard[] = [];
@@ -64,14 +66,14 @@ export default async function StudyPage({ searchParams }: { searchParams: Search
   // allSettled (not Promise.all): one failing panel query must not blank the
   // whole Study hub. Each panel falls back to its own empty default.
   const [statsR, tasksR, dueR, cardStatsR, calR, scopeLabelR, leechR, quizzesR, sessionR] = await Promise.allSettled([
-    fetchStudyStats(user.id),
-    fetchTasks(user.id),
-    fetchDueCards(user.id, 50, isScoped ? scope : undefined),
-    fetchCardStats(user.id, isScoped ? scope : undefined),
-    fetchCalendar(user.id, from.toISOString(), to.toISOString()),
+    fetchStudyStats(),
+    fetchTasks(),
+    fetchDueCards(50, isScoped ? scope : undefined),
+    fetchCardStats(isScoped ? scope : undefined),
+    fetchCalendar(from.toISOString(), to.toISOString()),
     scopeLabelPromise,
-    fetchLeeches(user.id),
-    fetchQuizzesAction(user.id),
+    fetchLeeches(),
+    fetchQuizzesAction(),
     composeTodaySession(user.id),
   ]);
   const scopeLabel = scopeLabelR.status === "fulfilled" ? scopeLabelR.value : null;
@@ -86,29 +88,32 @@ export default async function StudyPage({ searchParams }: { searchParams: Search
   if (calR.status === "fulfilled") calendar = calR.value;
   if (quizzesR.status === "fulfilled") quizzes = quizzesR.value;
   if (sessionR.status === "fulfilled") sessionPlan = sessionR.value;
-  for (const [name, r] of [
-    ["stats", statsR], ["tasks", tasksR], ["due", dueR], ["cardStats", cardStatsR], ["calendar", calR],
-    ["quizzes", quizzesR], ["session", sessionR],
-  ] as const) {
-    if (r.status === "rejected") {
-      console.error(`StudyPage ${name} fetch failed:`, r.reason instanceof Error ? r.reason.message : r.reason);
-    }
-  }
+  const missing = reportMissing(
+    "Mind: Study",
+    {
+      "the overview": statsR, tasks: tasksR, "cards due": dueR, "card counts": cardStatsR, "the calendar": calR,
+      "difficult cards": leechR, quizzes: quizzesR, "today's session": sessionR,
+    },
+    user.id,
+  );
 
   return (
-    <StudyShell
-      defaultTab={tab}
-      stats={stats}
-      tasks={tasks}
-      dueCards={dueCards}
-      totalCards={totalCards}
-      dueCount={dueCardsCount}
-      calendar={calendar}
-      reviewScopeLabel={isScoped ? scopeLabel : null}
-      leeches={leeches}
-      quizzes={quizzes}
-      quizId={sp.quiz ?? null}
-      sessionPlan={sessionPlan}
-    />
+    <>
+      <LoadNotice code={missing ?? stats.problem} />
+      <StudyShell
+        defaultTab={tab}
+        stats={stats}
+        tasks={tasks}
+        dueCards={dueCards}
+        totalCards={totalCards}
+        dueCount={dueCardsCount}
+        calendar={calendar}
+        reviewScopeLabel={isScoped ? scopeLabel : null}
+        leeches={leeches}
+        quizzes={quizzes}
+        quizId={sp.quiz ?? null}
+        sessionPlan={sessionPlan}
+      />
+    </>
   );
 }

@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireUser } from "@/lib/auth";
-import { vitals, VitalsError } from "@/lib/vitals/client";
+import { runAction, type Result } from "@/lib/problems/action";
+import { vitals } from "@/lib/vitals/client";
 import {
   bodySettingsSchema,
   garminConnectSchema,
@@ -14,18 +14,8 @@ import {
   type Workout,
 } from "@/lib/vitals/types";
 
-export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
-
-async function run<T>(work: () => Promise<T>): Promise<Result<T>> {
-  await requireUser();
-  try {
-    return { ok: true, data: await work() };
-  } catch (err) {
-    if (err instanceof VitalsError) return { ok: false, error: err.message };
-    if (err instanceof z.ZodError) return { ok: false, error: "Check the values and try again." };
-    throw err;
-  }
-}
+/** Runs one change to body data; Vitals knows the person from their own token. */
+const run = <T,>(doing: string, work: () => Promise<T>): Promise<Result<T>> => runAction({ place: "Body", doing }, work);
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const workoutInput = z.object({
@@ -49,7 +39,7 @@ export type WorkoutInput = z.infer<typeof workoutInput>;
 
 /** Creates a workout, or saves over an existing one when `id` is given. */
 export async function saveWorkout(id: string | null, input: WorkoutInput): Promise<Result<Workout>> {
-  return run(async () => {
+  return run("save the workout", async () => {
     const body = workoutInput.parse(input);
     const saved = await vitals(id ? `/gym/workouts/${z.string().uuid().parse(id)}` : "/gym/workouts", {
       method: id ? "PUT" : "POST",
@@ -62,7 +52,7 @@ export async function saveWorkout(id: string | null, input: WorkoutInput): Promi
 }
 
 export async function deleteWorkout(id: string): Promise<Result<null>> {
-  return run(async () => {
+  return run("delete the workout", async () => {
     await vitals(`/gym/workouts/${z.string().uuid().parse(id)}`, {
       method: "DELETE",
       schema: z.null(),
@@ -79,7 +69,7 @@ export async function deleteWorkout(id: string): Promise<Result<null>> {
 export async function checkGarminForToday(): Promise<
   Result<{ sync: TodaySync; draft: Workout | null }>
 > {
-  return run(async () => {
+  return run("check Garmin", async () => {
     const sync = await vitals("/sync/today", {
       method: "POST",
       schema: todaySyncSchema,
@@ -108,7 +98,7 @@ const settingsInput = z
 export async function saveBodySettings(
   input: z.infer<typeof settingsInput>,
 ): Promise<Result<null>> {
-  return run(async () => {
+  return run("save your Body settings", async () => {
     await vitals("/body/settings", {
       method: "PUT",
       body: settingsInput.parse(input),
@@ -124,7 +114,7 @@ export async function connectGarmin(
   email: string,
   password: string,
 ): Promise<Result<z.infer<typeof garminConnectSchema>>> {
-  return run(async () => {
+  return run("connect Garmin", async () => {
     const result = await vitals("/garmin/connect", {
       method: "POST",
       body: { email: email.trim(), password },
@@ -139,7 +129,7 @@ export async function connectGarmin(
 export async function submitGarminCode(
   code: string,
 ): Promise<Result<z.infer<typeof garminConnectSchema>>> {
-  return run(async () => {
+  return run("connect Garmin", async () => {
     const result = await vitals("/garmin/connect/mfa", {
       method: "POST",
       body: { code: code.trim() },

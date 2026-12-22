@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
 import { autoTagItemAction, createNoteAction, saveUrlToDirectoryAction } from "@/modules/mind/actions/directory";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { isSeveredResponse } from "@/lib/ui/severed";
 
 /**
@@ -66,7 +66,7 @@ export function QuickCaptureImpl({ initialOpen = false }: { initialOpen?: boolea
         toast.message("Still saving in the background — the page will appear in your Directory shortly.");
         setOpen(false);
       } else {
-        toast.error(err instanceof Error ? err.message : "Couldn't save this page");
+        toast.failure(err, "Couldn't save this page");
       }
       return;
     }

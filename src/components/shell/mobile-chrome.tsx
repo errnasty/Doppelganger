@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import Link, { useLinkStatus } from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, FolderTree, Search } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { AccountMenu } from "@/components/shell/account-menu";
+import { useAddress } from "@/components/shell/address";
 import {
   activeScreen,
   parentOf,
@@ -41,7 +42,7 @@ export function TopBar({ accountName }: { accountName: string }) {
     >
       <div className="min-w-0 flex-1">
         {parent ? (
-          <Link href={parent.href} className="-ml-2 inline-flex h-11 max-w-full items-center gap-0.5 pr-3 text-base font-semibold">
+          <Link href={parent.href} className="-ml-2 inline-flex h-11 motion-safe:animate-appear max-w-full items-center gap-0.5 pr-3 text-base font-semibold">
             <ChevronLeft aria-hidden className="h-5 w-5 shrink-0" />
             <span className="sr-only">Back to </span>
             <span className="truncate">{parent.label}</span>
@@ -67,8 +68,7 @@ export function TopBar({ accountName }: { accountName: string }) {
 
 /** The screens inside a section (Read's Feeds, Trending, Directory…), phones only. */
 export function ScreenRow() {
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const { pathname, params } = useAddress();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const tab = tabFor(pathname);
   const section = tab && sectionFor(tab, pathname);
@@ -121,7 +121,7 @@ function isReading(params: { has(name: string): boolean }) {
 
 /** Phone bottom bar: the tabs, with the active tab's action button above it. */
 export function TabBar({ hidden }: { hidden: TabId[] }) {
-  const active = tabFor(usePathname());
+  const active = tabFor(useAddress().pathname);
   return (
     <nav
       aria-label="Tabs"
@@ -137,7 +137,7 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
           prefetch={true}
           aria-current={tab.id === active?.id ? "page" : undefined}
           className={cn(
-            "flex min-h-[3.25rem] flex-1 flex-col items-center justify-center gap-0.5 py-1.5 transition-colors",
+            "group flex min-h-[3.25rem] flex-1 flex-col items-center justify-center gap-0.5 py-1.5 transition-colors",
             tab.id === active?.id ? "text-brand" : "text-muted-foreground",
           )}
         >
@@ -154,18 +154,21 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
 
 function TabIcon({ icon: Icon }: { icon: Screen["icon"] }) {
   const { pending } = useLinkStatus();
-  return pending ? <Spinner className="h-5 w-5" /> : <Icon className="h-5 w-5" />;
+  return pending ? (
+    <Spinner className="h-5 w-5" />
+  ) : (
+    <Icon className="h-5 w-5 transition-transform duration-150 ease-settle motion-safe:group-active:scale-90" />
+  );
 }
 
 /** The tab's one main action. Hidden while reading and on screens with a task of their own. */
 function ActionButton({ action }: { action: Screen | undefined }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const { pathname, params } = useAddress();
   if (!action || pathname === action.href || parentOf(pathname) || isReading(params)) return null;
   const Icon = action.icon;
   return (
-    <div className="absolute bottom-full right-4 mb-4 rounded-full shadow-lg">
+    <div key={action.href} className="absolute bottom-full right-4 mb-4 rounded-full shadow-lg motion-safe:animate-pop">
       <Button
         label={action.label}
         isIconOnly
