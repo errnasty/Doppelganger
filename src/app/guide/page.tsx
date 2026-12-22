@@ -25,7 +25,7 @@ export default function GuidePage() {
         {/* Masthead */}
         <header className="editorial-rule pb-6">
           <div className="flex items-center justify-between gap-4">
-            <div className="editorial-eyebrow-brand">§ The Guide</div>
+            <div className="editorial-eyebrow-brand">The Guide</div>
             <nav className="flex items-center gap-3 text-xs">
               <Link href="/today" className="text-muted-foreground hover:text-foreground">
                 Open the app
@@ -108,19 +108,19 @@ export default function GuidePage() {
                   </div>
                   <dl className="mt-3 space-y-1.5 text-sm">
                     <div className="flex gap-2">
-                      <dt className="w-16 shrink-0 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+                      <dt className="w-16 shrink-0 text-xs text-muted-foreground">
                         What
                       </dt>
                       <dd className="leading-relaxed">{f.what}</dd>
                     </div>
                     <div className="flex gap-2">
-                      <dt className="w-16 shrink-0 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+                      <dt className="w-16 shrink-0 text-xs text-muted-foreground">
                         Why
                       </dt>
                       <dd className="leading-relaxed text-muted-foreground">{f.why}</dd>
                     </div>
                     <div className="flex gap-2">
-                      <dt className="w-16 shrink-0 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+                      <dt className="w-16 shrink-0 text-xs text-muted-foreground">
                         How
                       </dt>
                       <dd className="leading-relaxed text-muted-foreground">{f.how}</dd>
@@ -145,7 +145,7 @@ export default function GuidePage() {
                 <span className="flex shrink-0 items-center gap-1.5">
                   {s.keys.map((k, idx) => (
                     <span key={k} className="flex items-center gap-1.5">
-                      {idx > 0 && <span className="text-[10px] text-muted-foreground">/</span>}
+                      {idx > 0 && <span className="text-[11px] text-muted-foreground">/</span>}
                       <Kbd>{k}</Kbd>
                     </span>
                   ))}

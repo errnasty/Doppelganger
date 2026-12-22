@@ -111,7 +111,7 @@ export function WhatsNew({
               <Sparkles className="h-6 w-6" style={{ color: "hsl(var(--brand))" }} />
             </div>
             <div>
-              <div className="editorial-eyebrow-brand">§ What&rsquo;s New</div>
+              <div className="editorial-eyebrow-brand">What&rsquo;s New</div>
               <DialogPrimitive.Title className="editorial-display mt-1 text-2xl" style={{ letterSpacing: "-0.018em" }}>
                 {showAll ? "Recent updates" : "Since you were away"}
               </DialogPrimitive.Title>
@@ -137,14 +137,14 @@ export function WhatsNew({
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide",
+                        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs",
                         meta.className,
                       )}
                     >
                       {meta.icon}
                       {meta.label}
                     </span>
-                    <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {e.date}
                     </span>
                   </div>
@@ -165,7 +165,7 @@ export function WhatsNew({
           <div className="flex items-center justify-between gap-3 border-t border-border px-6 py-3">
             <a
               href="/guide"
-              className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground hover:text-foreground"
+              className="text-xs text-muted-foreground hover:text-foreground"
             >
               New here? Read the guide
             </a>

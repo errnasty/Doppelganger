@@ -154,7 +154,7 @@ export function ShortcutsDialog({
           <div className="max-h-[70vh] space-y-5 overflow-y-auto">
             {SHORTCUT_GROUPS.map((group) => (
               <div key={group.title}>
-                <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-2 text-xs font-semibold text-muted-foreground">
                   {group.title}
                 </div>
                 <ul className="space-y-1.5">

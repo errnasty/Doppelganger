@@ -83,17 +83,11 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
   return (
     <div className="mx-auto flex h-full max-w-2xl flex-col">
       <div className="border-b border-border px-6 py-4">
-        <div className="editorial-eyebrow mb-1.5 flex items-baseline justify-between gap-3">
-          <span>Study · Tasks</span>
-          <span style={{ color: "hsl(var(--brand))" }}>
-            {openCount} open
-          </span>
-        </div>
         <div className="flex items-end justify-between gap-3">
           <h1 className="editorial-display m-0 flex items-center gap-2" style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)" }}>
             <CheckSquare className="h-5 w-5 shrink-0" style={{ color: "hsl(var(--brand))" }} /> Tasks
           </h1>
-          <div className="flex items-center rounded-md border border-border p-0.5 font-mono text-[11px] uppercase tracking-wide">
+          <div className="flex items-center rounded-md border border-border p-0.5 text-xs">
             {(["today", "open", "done", "all"] as Filter[]).map((f) => (
               <button
                 key={f}
@@ -109,13 +103,13 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
                 )}
                 style={filter === f ? { background: "hsl(var(--brand) / 0.08)" } : undefined}
               >
-                {f === "today" ? "Due" : f}
+                {{ today: "Due", open: "Open", done: "Done", all: "All" }[f]}{f === "open" && openCount > 0 && <span className="ml-1 tabular-nums opacity-70">{openCount}</span>}
               </button>
             ))}
           </div>
         </div>
-        <p className="mt-2 text-xs italic text-muted-foreground">
-          pulled from checkboxes in your Directory notes
+        <p className="mt-2 text-xs text-muted-foreground">
+          From the checkboxes in your Directory notes
         </p>
       </div>
 
@@ -138,12 +132,12 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
                 <div className="editorial-section-row mb-2">
                   <span
                     className={cn(
-                      "font-mono text-[11px] font-semibold uppercase tracking-[0.12em]",
+                      "text-xs font-semibold",
                       bucket === "Overdue" ? "text-destructive" : "text-muted-foreground",
                     )}
                     style={bucket !== "Overdue" ? { color: "hsl(var(--brand))" } : undefined}
                   >
-                    § {bucket}
+                    {bucket}
                   </span>
                   <span className="editorial-section-rule" />
                   <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{rows.length}</span>

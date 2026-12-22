@@ -42,7 +42,7 @@ If one fails, copy it from Settings → Problems (`docs/problems.md`).
 ## 5. Later
 
 - [ ] After a month: see whether Knowledge and the skill levels feel right, and retire Aureus.
-- [ ] Ask for the move to Next.js 16 once things are calm. Until then the build carries one line of its React fixes
+- [ ] Ask for the move to Next.js 16 once things are calm. Until then the build carries three of its React fixes
       (`scripts/react-wakeup.cjs`).
 - [ ] After two weeks of using all four tabs: invite the other two people.
 - [ ] Delete the old ePub files in Supabase Storage if you don't want them.

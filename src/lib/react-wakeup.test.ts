@@ -6,7 +6,7 @@ const load = createRequire(import.meta.url)("../../scripts/react-wakeup.cjs");
 const react = () =>
   readFileSync("node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.production.js", "utf8");
 
-it("still finds the line it fixes in this version of Next", () => {
+it("still finds the lines it fixes in this version of Next", () => {
   const emitWarning = vi.fn();
   const fixed = load.call({ emitWarning }, react());
   expect(emitWarning).not.toHaveBeenCalled();

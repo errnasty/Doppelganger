@@ -22,7 +22,11 @@ const row = (name: string) => page.getByRole("main").getByRole("button", { name:
 
 test("the first run creates a double with three skills", async () => {
   await page.waitForURL("**/home/setup");
-  await expect(page.getByRole("heading", { name: "Create your double" })).toBeVisible();
+  const heading = page.getByRole("heading", { name: "Create your double" });
+  await expect(heading).toBeVisible();
+  // Tailwind's reset must rank below Astryx's styles, whichever file loads first.
+  await expect(heading).not.toHaveCSS("font-size", "16px");
+  await expect(page.getByRole("button", { name: "Next" })).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await page.getByLabel("Name").fill("Ada II");
   await page.getByRole("button", { name: "Next" }).click();
 

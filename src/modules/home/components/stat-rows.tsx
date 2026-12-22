@@ -23,13 +23,13 @@ export const change = (value: number, before: number | null) =>
 
 export function StatRows({ rows }: { rows: StatRow[] }) {
   return (
-    <ul className="flex flex-col gap-5">
+    <ul className="grid gap-5 md:grid-cols-3 md:gap-6">
       {rows.map((r) => {
         const { label, href, colour } = STATS.find((s) => s.id === r.id)!;
         const moved = r.value === null ? null : change(r.value, r.before);
         return (
           <li key={r.id} className="relative flex flex-col gap-1.5">
-            <div className="flex items-baseline justify-between gap-3">
+            <div className="flex min-h-7 items-center justify-between gap-3">
               <span className="flex items-center gap-2">
                 <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: colour }} />
                 {/* The link covers the row, so all of it can be tapped. */}
@@ -37,9 +37,7 @@ export function StatRows({ rows }: { rows: StatRow[] }) {
                   {label}
                 </Link>
               </span>
-              {r.value === null ? (
-                <Text color="secondary">{r.note}</Text>
-              ) : (
+              {r.value !== null && (
                 <span className="flex items-baseline gap-2">
                   {moved && <Text color="secondary">{moved} this week</Text>}
                   <Text type="large" weight="semibold" hasTabularNumbers>
@@ -53,6 +51,11 @@ export function StatRows({ rows }: { rows: StatRow[] }) {
               value={r.value ?? r.coverage * 100}
               colour={r.value === null ? "hsl(var(--muted-foreground) / 0.4)" : colour}
             />
+            {r.value === null && (
+              <Text type="supporting" color="secondary">
+                {r.note}
+              </Text>
+            )}
           </li>
         );
       })}

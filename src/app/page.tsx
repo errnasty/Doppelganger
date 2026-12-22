@@ -30,28 +30,24 @@ const VERIFIED_USER_HEADER = "x-sb-verified-user";
 
 const PILLARS = [
   {
-    roman: "I",
     label: "Home",
     icon: House,
     title: "Your double.",
     blurb: "Strength, Stamina and Knowledge as three numbers, plus the skills you're working on. Every hour moves one up.",
   },
   {
-    roman: "II",
     label: "Body",
     icon: Dumbbell,
     title: "Trained, not guessed.",
     blurb: "Garmin tells it how you slept, ran and lifted. It tells you how ready you are and whether you're getting stronger.",
   },
   {
-    roman: "III",
     label: "Mind",
     icon: Brain,
     title: "Read. Then remember.",
     blurb: "Feeds, a daily brief and your own library, with flashcards that make it stick and answers footnoted to what you've read.",
   },
   {
-    roman: "IV",
     label: "Money",
     icon: Wallet,
     title: "Where it went.",
@@ -80,7 +76,6 @@ export default async function LandingPage() {
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-baseline gap-3">
             <div className="editorial-display text-xl font-bold">Doppelgänger</div>
-            <div className="editorial-eyebrow hidden sm:block">Vol. III · Personal Edition</div>
           </div>
           <nav className="flex items-center gap-3 font-serif text-sm sm:gap-5">
             <Link href="/guide" className="hidden text-muted-foreground hover:text-foreground sm:inline">
@@ -125,7 +120,6 @@ export default async function LandingPage() {
 
           {/* pitch */}
           <div className="mt-12 max-w-xl sm:mt-14">
-            <div className="editorial-eyebrow mb-3">The pitch</div>
             <Reveal>
               <p className="font-serif text-lg leading-relaxed">
                 Your body, your mind and your money in one private place. Train, read and practise as you already do, and
@@ -149,8 +143,8 @@ export default async function LandingPage() {
                 </Link>
               </div>
             </Reveal>
-            <div className="mt-5 font-mono text-[11px] text-muted-foreground">
-              Free · Self-hostable · Yours, forever
+            <div className="mt-5 text-sm text-muted-foreground">
+              Free, and yours to host.
             </div>
           </div>
         </div>
@@ -159,7 +153,6 @@ export default async function LandingPage() {
       {/* ── FOUR PILLARS ────────────────────────────────────────────── */}
       <section className="mx-auto w-full max-w-6xl border-b border-foreground px-5 py-16 sm:px-8 sm:py-20">
         <LandingReveal className="mb-10 flex flex-wrap items-baseline gap-3" delay={0} as="self">
-          <span className="editorial-eyebrow font-medium text-foreground">§ 01</span>
           <div className="editorial-display text-2xl font-semibold sm:text-[2rem]">
             Four tabs. That&apos;s the whole app.
           </div>
@@ -178,8 +171,7 @@ export default async function LandingPage() {
                   }
                 >
                   <div className="mb-6 flex items-baseline gap-2">
-                    <span className="landing-pillar-roman editorial-eyebrow font-medium text-foreground">{p.roman}</span>
-                    <span className="landing-pillar-eyebrow editorial-eyebrow">{p.label}</span>
+                    <span className="landing-pillar-eyebrow text-sm font-semibold">{p.label}</span>
                     <Icon className="landing-pillar-eyebrow ml-auto h-4 w-4" />
                   </div>
                   <div className="landing-pillar-title editorial-display text-2xl font-semibold leading-tight">
@@ -199,7 +191,6 @@ export default async function LandingPage() {
       <section className="border-b border-foreground bg-muted/40">
         <div className="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
           <LandingReveal className="mb-10 flex flex-wrap items-baseline gap-3" delay={0} as="self">
-            <span className="editorial-eyebrow font-medium text-foreground">§ 02</span>
             <div className="editorial-display text-2xl font-semibold sm:text-[2rem]">
               A closer look at Mind.
             </div>
@@ -227,7 +218,7 @@ export default async function LandingPage() {
                         { tag: "Infrastructure", title: "Why megaprojects always run over" },
                       ].map((item) => (
                         <div key={item.title} className="border-l-2 border-foreground pl-3">
-                          <div className="editorial-eyebrow mb-1 text-[9px]">{item.tag}</div>
+                          <div className="editorial-eyebrow mb-1 text-[11px]">{item.tag}</div>
                           <div className="font-serif text-sm font-semibold leading-snug">{item.title}</div>
                           {item.body && (
                             <div className="mt-1 font-serif text-xs leading-snug text-muted-foreground">{item.body}</div>
@@ -239,7 +230,7 @@ export default async function LandingPage() {
                 </div>
                 <figcaption className="mt-3 flex items-baseline gap-2">
                   <span className="editorial-eyebrow font-medium text-foreground">Today</span>
-                  <span className="font-serif text-sm text-muted-foreground">— a hand-written brief, drafted from what you&apos;ve saved.</span>
+                  <span className="font-serif text-sm text-muted-foreground">A morning brief, drafted from your feeds.</span>
                 </figcaption>
               </figure>
             </Reveal>
@@ -252,15 +243,15 @@ export default async function LandingPage() {
                     <div className="editorial-eyebrow mb-3 font-medium text-foreground">Feeds</div>
                     <div className="flex flex-col gap-1.5">
                       <div className="flex justify-between bg-foreground px-2 py-1 font-serif text-xs text-background">
-                        <span>All</span><span className="font-mono text-[10px]">37</span>
+                        <span>All</span><span className="font-mono text-[11px]">37</span>
                       </div>
                       <div className="flex justify-between px-2 py-1 font-serif text-xs text-muted-foreground">
-                        <span>Starred</span><span className="font-mono text-[10px]">11</span>
+                        <span>Starred</span><span className="font-mono text-[11px]">11</span>
                       </div>
                       <div className="flex justify-between px-2 py-1 font-serif text-xs text-muted-foreground">
-                        <span>Read later</span><span className="font-mono text-[10px]">18</span>
+                        <span>Read later</span><span className="font-mono text-[11px]">18</span>
                       </div>
-                      <div className="editorial-eyebrow mt-3 px-2 text-[9px]">Folders</div>
+                      <div className="editorial-eyebrow mt-3 px-2 text-[11px]">Folders</div>
                       <div className="px-2 py-1 font-serif text-xs text-muted-foreground">Macroeconomics · 8</div>
                       <div className="px-2 py-1 font-serif text-xs text-muted-foreground">AI &amp; Tooling · 14</div>
                     </div>
@@ -272,7 +263,7 @@ export default async function LandingPage() {
                       <span className="font-serif text-[11px] text-muted-foreground">Starred</span>
                     </div>
                     <div className="border-l-2 border-foreground bg-muted/40 px-3 py-2.5">
-                      <div className="editorial-eyebrow mb-1 text-[9px]">Stratechery · 2h · 9 min</div>
+                      <div className="editorial-eyebrow mb-1 text-[11px]">Stratechery · 2h · 9 min</div>
                       <div className="font-serif text-sm font-semibold leading-snug">
                         The aggregation theory of LLM distribution
                       </div>
@@ -281,18 +272,18 @@ export default async function LandingPage() {
                       </div>
                     </div>
                     <div className="border-b border-border py-2.5">
-                      <div className="editorial-eyebrow mb-1 text-[9px]">FT Alphaville · 3h · 7 min</div>
+                      <div className="editorial-eyebrow mb-1 text-[11px]">FT Alphaville · 3h · 7 min</div>
                       <div className="font-serif text-sm font-semibold leading-snug">Japan&apos;s yield curve is telling you something</div>
                     </div>
                     <div className="py-2.5 opacity-55">
-                      <div className="editorial-eyebrow mb-1 text-[9px]">Benedict Evans · yesterday</div>
+                      <div className="editorial-eyebrow mb-1 text-[11px]">Benedict Evans · yesterday</div>
                       <div className="font-serif text-sm leading-snug">The compounding economics of compute</div>
                     </div>
                   </div>
                 </div>
                 <figcaption className="mt-3 flex items-baseline gap-2">
                   <span className="editorial-eyebrow font-medium text-foreground">Feeds</span>
-                  <span className="font-serif text-sm text-muted-foreground">— a three-pane reader that keeps up.</span>
+                  <span className="font-serif text-sm text-muted-foreground">A three-pane reader that keeps up.</span>
                 </figcaption>
               </figure>
             </Reveal>
@@ -312,30 +303,30 @@ export default async function LandingPage() {
                         Summarize what I&apos;ve read about AI safety this week.
                       </div>
                     </div>
-                    <div className="editorial-eyebrow mb-2 font-medium text-foreground text-[9px]">◆ Answer · grounded in 4 sources</div>
+                    <div className="editorial-eyebrow mb-2 font-medium text-foreground text-[11px]">◆ Answer · grounded in 4 sources</div>
                     <div className="font-serif text-xs leading-relaxed">
                       <p className="m-0 mb-2">
                         Across the four pieces you saved, the thread is a <em>shift away from capability benchmarks</em>{" "}
-                        toward elicitation-grounded evaluation. <span className="font-mono text-[10px] font-bold">[01]</span>{" "}
-                        <span className="font-mono text-[10px] font-bold">[02]</span>
+                        toward elicitation-grounded evaluation. <span className="font-mono text-[11px] font-bold">[01]</span>{" "}
+                        <span className="font-mono text-[11px] font-bold">[02]</span>
                       </p>
                       <p className="m-0 mb-2">
                         METR proposes a <em>task-time horizon</em> metric.{" "}
-                        <span className="font-mono text-[10px] font-bold">[03]</span>
+                        <span className="font-mono text-[11px] font-bold">[03]</span>
                       </p>
                     </div>
                     <div className="mt-4 border-t border-border pt-3">
-                      <div className="editorial-eyebrow mb-1.5 text-[9px]">Sources</div>
+                      <div className="editorial-eyebrow mb-1.5 text-[11px]">Sources</div>
                       <div className="font-serif text-xs leading-relaxed text-muted-foreground">
-                        <div><span className="font-mono text-[10px] font-bold">[01]</span> METR&apos;s 2025 retrospective</div>
-                        <div><span className="font-mono text-[10px] font-bold">[02]</span> AISI: Why capability evals fail</div>
+                        <div><span className="font-mono text-[11px] font-bold">[01]</span> METR&apos;s 2025 retrospective</div>
+                        <div><span className="font-mono text-[11px] font-bold">[02]</span> AISI: Why capability evals fail</div>
                       </div>
                     </div>
                   </div>
                 </div>
                 <figcaption className="mt-3 flex items-baseline gap-2">
                   <span className="editorial-eyebrow font-medium text-foreground">Ask</span>
-                  <span className="font-serif text-sm text-muted-foreground">— answers with footnotes to your own library.</span>
+                  <span className="font-serif text-sm text-muted-foreground">Answers with footnotes to your own library.</span>
                 </figcaption>
               </figure>
             </Reveal>
@@ -351,7 +342,7 @@ export default async function LandingPage() {
                     <span className="editorial-eyebrow">4 / 12</span>
                   </div>
                   <div className="mt-5 flex min-h-[200px] flex-col border border-foreground bg-muted/40 p-6">
-                    <div className="editorial-eyebrow mb-4 text-[10px]">Prompt · from &ldquo;The Aggregation Theory&rdquo;</div>
+                    <div className="editorial-eyebrow mb-4 text-[11px]">Prompt · from &ldquo;The Aggregation Theory&rdquo;</div>
                     <div className="editorial-display text-xl font-semibold leading-snug">
                       Which layer of the LLM stack does Thompson now argue captures the aggregation rents?
                     </div>
@@ -367,12 +358,12 @@ export default async function LandingPage() {
                     <div className="h-[3px] flex-1 bg-border">
                       <div className="h-full w-1/3 bg-foreground" />
                     </div>
-                    <span className="editorial-eyebrow text-[9px]">Next in 3d</span>
+                    <span className="editorial-eyebrow text-[11px]">Next in 3d</span>
                   </div>
                 </div>
                 <figcaption className="mt-3 flex items-baseline gap-2">
                   <span className="editorial-eyebrow font-medium text-foreground">Study</span>
-                  <span className="font-serif text-sm text-muted-foreground">— flashcards distilled from anything you saved.</span>
+                  <span className="font-serif text-sm text-muted-foreground">Flashcards distilled from anything you saved.</span>
                 </figcaption>
               </figure>
             </Reveal>
@@ -383,7 +374,6 @@ export default async function LandingPage() {
       {/* ── COMPARISON ─────────────────────────────────────────────── */}
       <section className="mx-auto w-full max-w-6xl border-b border-foreground px-5 py-16 sm:px-8 sm:py-20">
         <LandingReveal className="mb-9 flex flex-wrap items-baseline gap-3" delay={0} as="self">
-          <span className="editorial-eyebrow font-medium text-foreground">§ 03</span>
           <div className="editorial-display text-2xl font-semibold sm:text-[2rem]">
             Why not just use … for reading?
           </div>
@@ -399,7 +389,7 @@ export default async function LandingPage() {
               <div className="border-l border-border p-4 editorial-eyebrow">Notion</div>
               <div className="border-l border-border p-4 editorial-eyebrow">Readwise</div>
               <div className="border-l border-border p-4 editorial-eyebrow">Obsidian</div>
-              <div className="border-l border-border bg-foreground p-4 font-mono text-[11px] uppercase tracking-[0.18em] text-background">
+              <div className="border-l border-border bg-foreground p-4 text-xs font-medium text-background">
                 Doppelgänger
               </div>
             </div>
@@ -427,7 +417,6 @@ export default async function LandingPage() {
       {/* ── CLOSING CTA ────────────────────────────────────────────── */}
       <section className="border-b-4 border-double border-foreground text-center">
         <div className="mx-auto w-full max-w-3xl px-5 py-20 sm:px-8 sm:py-24">
-          <div className="editorial-eyebrow mb-5">— End of front page —</div>
           <Reveal as="div">
             <h2
               className="editorial-display font-extrabold"
@@ -461,10 +450,9 @@ export default async function LandingPage() {
 
       {/* ── FOOTER ─────────────────────────────────────────────────── */}
       <footer className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-12">
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
           <div className="col-span-2 sm:col-span-1">
             <div className="editorial-display text-lg font-bold">Doppelgänger</div>
-            <div className="editorial-eyebrow mt-1.5">Vol. III · Personal Edition</div>
             <p className="mt-3.5 font-serif text-sm leading-relaxed text-muted-foreground">
               A private home for the whole of you.
               <br />
@@ -479,15 +467,7 @@ export default async function LandingPage() {
               <Link href="/ask" className="hover:text-foreground">Ask</Link>
               <Link href="/study" className="hover:text-foreground">Study</Link>
               <Link href="/directory" className="hover:text-foreground">Directory</Link>
-            </div>
-          </div>
-          <div>
-            <div className="editorial-eyebrow mb-2.5 font-medium text-foreground">Company</div>
-            <div className="flex flex-col gap-1.5 font-serif text-sm">
               <Link href="/guide" className="hover:text-foreground">Guide</Link>
-              <Link href="/guide" className="hover:text-foreground">Roadmap</Link>
-              <Link href="/guide" className="hover:text-foreground">Changelog</Link>
-              <a href="https://github.com" className="hover:text-foreground" target="_blank" rel="noopener noreferrer">GitHub</a>
             </div>
           </div>
           <div>
@@ -497,10 +477,6 @@ export default async function LandingPage() {
               <Link href="/signup" className="hover:text-foreground">Get started</Link>
             </div>
           </div>
-        </div>
-        <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-border pt-4 sm:flex-row">
-          <div className="editorial-eyebrow text-[10px]">Set in Source Serif 4 · Made carefully · © 2026</div>
-          <div className="editorial-eyebrow text-[10px]">v0.9.1 · Phase III</div>
         </div>
       </footer>
     </main>

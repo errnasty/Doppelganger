@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { isComposing, isEnter } from "@/lib/ui/keys";
 import { globalSearchAction, type GlobalSearchHit } from "@/modules/mind/actions/search";
 
 type NavCommand = { label: string; href: string; icon: React.ReactNode; keywords?: string };
@@ -224,13 +225,14 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
   );
 
   function onKeyDown(e: React.KeyboardEvent) {
+    if (isComposing(e)) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActive((a) => Math.min(a + 1, options.length - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
-    } else if (e.key === "Enter") {
+    } else if (isEnter(e)) {
       e.preventDefault();
       const sel = options[active];
       if (sel) runOption(sel);
@@ -333,7 +335,7 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
               </>
             )}
           </div>
-          <div className="flex items-center gap-3 border-t border-border px-3 py-2 text-[10px] text-muted-foreground">
+          <div className="flex items-center gap-3 border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
             <span>↑↓ navigate</span>
             <span>⏎ open</span>
             <span>esc close</span>
@@ -347,7 +349,7 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="mb-1">
-      <div className="editorial-eyebrow-brand px-2 py-1">§ {label}</div>
+      <div className="editorial-eyebrow-brand px-2 py-1">{label}</div>
       {children}
     </div>
   );

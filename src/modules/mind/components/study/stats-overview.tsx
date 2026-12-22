@@ -1,6 +1,6 @@
 "use client";
 
-import { useTimezone } from "@/components/shell/timezone";
+import { count } from "@/lib/ui/count";
 import { useRouter } from "next/navigation";
 import { Brain, CheckSquare, FileText, Layers, NotebookPen, Play, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -51,10 +51,9 @@ export function StatsOverview({
   const router = useRouter();
   // Secondary weekly numbers, shown as a compact strip.
   const cards = [
-    { label: "Due now", value: stats.dueToday, icon: <Brain className="h-3.5 w-3.5" style={{ color: "hsl(var(--brand))" }} />, hint: "flashcards to review", history: undefined as number[] | undefined },
     { label: "Reviewed", value: stats.cardsReviewedWeek, icon: <CheckSquare className="h-3.5 w-3.5" />, hint: "cards this week", history: stats.reviewsHistory },
     { label: "Items added", value: stats.itemsWeek, icon: <Layers className="h-3.5 w-3.5" />, hint: "this week", history: stats.itemsHistory },
-    { label: "Notes written", value: stats.notesWeek, icon: <NotebookPen className="h-3.5 w-3.5" />, hint: "this week", history: undefined },
+    { label: "Notes written", value: stats.notesWeek, icon: <NotebookPen className="h-3.5 w-3.5" />, hint: "this week", history: undefined as number[] | undefined },
     { label: "Total cards", value: stats.totalCards, icon: <FileText className="h-3.5 w-3.5" />, hint: "in your deck", history: undefined },
   ];
 
@@ -70,23 +69,19 @@ export function StatsOverview({
   const heroLabel = summary.cards > 0 ? (summary.cards === 1 ? "card to review" : "cards to review") : summary.tasks > 0 ? "tasks due" : "quiz ready";
   const sessionLine = (() => {
     const parts: string[] = [];
-    if (summary.cards > 0) parts.push(`${summary.cards} ${summary.cards === 1 ? "card" : "cards"}`);
-    if (summary.tasks > 0) parts.push(`${summary.tasks} ${summary.tasks === 1 ? "task" : "tasks"}`);
-    if (summary.quizTitle) {
-      parts.push("a quiz");
-    }
-    return parts.join(" · ");
+    // What comes on top of the number above it.
+    if (summary.cards > 0 && summary.tasks > 0) parts.push(count(summary.tasks, "task"));
+    if (summary.quizTitle && heroCount > 0) parts.push("a quiz");
+    return parts.length > 0 ? `And ${parts.join(" and ")}.` : null;
   })();
 
   // #26 Weakest subject = lowest retention (with enough cards to matter).
   const ranked = stats.retentionBySubject.filter((s) => s.cards >= 3);
   const weakest = ranked.length > 1 ? ranked[ranked.length - 1] : null;
 
-  const dateLine = new Date().toLocaleDateString("en-GB", { month: "long", day: "numeric", year: "numeric", timeZone: useTimezone() });
-
   const headline =
     stats.cardsReviewedWeek > 0
-      ? `${stats.cardsReviewedWeek} reviews this week.`
+      ? `${count(stats.cardsReviewedWeek, "review")} this week.`
       : stats.dueToday > 0
         ? `${stats.dueToday} ${stats.dueToday === 1 ? "card" : "cards"} waiting.`
         : "Caught up on review.";
@@ -94,10 +89,6 @@ export function StatsOverview({
     <div className="mx-auto max-w-3xl px-6 py-8">
       {/* ── Editorial masthead ──────────────────────────────────── */}
       <header className="editorial-rule mb-7 pb-4">
-        <div className="mb-2.5 flex items-baseline justify-between gap-3 editorial-eyebrow">
-          <span>Learning · Vol. III</span>
-          <span style={{ color: "hsl(var(--brand))" }}>{dateLine}</span>
-        </div>
         <h1
           className="editorial-display m-0"
           style={{ fontSize: "clamp(1.875rem, 3.6vw, 2.625rem)" }}
@@ -105,9 +96,9 @@ export function StatsOverview({
           {headline}
         </h1>
         {stats.dueToday > 0 && stats.cardsReviewedWeek > 0 && (
-          <p className="mt-3 max-w-[60ch] text-[15px] italic leading-snug text-muted-foreground">
-            {stats.dueToday} {stats.dueToday === 1 ? "card is" : "cards are"} due now — and{" "}
-            {stats.itemsWeek} new {stats.itemsWeek === 1 ? "item" : "items"} have landed in your
+          <p className="mt-3 max-w-[60ch] text-[15px] leading-snug text-muted-foreground">
+            {stats.dueToday} {stats.dueToday === 1 ? "card is" : "cards are"} due now, and{" "}
+            {stats.itemsWeek} new {stats.itemsWeek === 1 ? "item has" : "items have"} landed in your
             library this week.
           </p>
         )}
@@ -118,7 +109,7 @@ export function StatsOverview({
         <div className="mb-7 overflow-hidden rounded-xl border border-border bg-card">
           <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <div className="editorial-eyebrow-brand mb-1.5">§ Today&apos;s session</div>
+              <div className="editorial-eyebrow-brand mb-1.5">Today&apos;s session</div>
               <div className="flex items-baseline gap-2">
                 <span
                   className="text-4xl font-semibold tabular-nums"
@@ -131,14 +122,12 @@ export function StatsOverview({
                   <span className="text-xs text-muted-foreground">(of {summary.dueCount} due)</span>
                 )}
               </div>
-              <p className="mt-1.5 text-[13px] italic text-muted-foreground">
-                {sessionLine || "A quick session."}
-              </p>
+              {sessionLine && <p className="mt-1.5 text-[13px] text-muted-foreground">{sessionLine}</p>}
             </div>
             <div className="flex shrink-0 gap-2">
               <button
                 onClick={() => (onStartSession ? onStartSession() : router.push("/study?tab=review"))}
-                className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-brand-foreground"
                 style={{ background: "hsl(var(--brand))" }}
               >
                 <Play className="h-3.5 w-3.5 fill-current" /> Start session
@@ -157,14 +146,14 @@ export function StatsOverview({
       {/* ── This week ─────────────────────────────────────────── */}
       <div className="mt-8">
         <div className="editorial-section-row mb-3">
-          <span className="editorial-eyebrow-brand">§ This week</span>
+          <span className="editorial-eyebrow-brand">This week</span>
           <span className="editorial-section-rule" />
-          <span className="text-[11px] italic text-muted-foreground">7-day summary</span>
+          <span className="text-xs text-muted-foreground">Last 7 days</span>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {cards.map((c) => (
             <div key={c.label} className="rounded-lg border border-border bg-card p-4">
-              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {c.icon}
                 {c.label}
               </div>
@@ -174,7 +163,7 @@ export function StatsOverview({
               >
                 {c.value}
               </div>
-              <div className="mt-1 text-[11px] italic text-muted-foreground">{c.hint}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{c.hint}</div>
               {c.history && <Sparkline data={c.history} />}
             </div>
           ))}
@@ -185,16 +174,16 @@ export function StatsOverview({
       {stats.retentionBySubject.length > 0 && (
         <div className="mt-8">
           <div className="editorial-section-row mb-3">
-            <span className="editorial-eyebrow-brand">§ Retention by subject</span>
+            <span className="editorial-eyebrow-brand">Retention by subject</span>
             <span className="editorial-section-rule" />
-            <span className="text-[11px] italic text-muted-foreground">SM-2 estimate</span>
+            <span className="text-xs text-muted-foreground">Estimated from your reviews</span>
           </div>
           {weakest && (
             <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-[13px]">
               <TrendingDown className="h-4 w-4 shrink-0 text-destructive" />
               <span>
                 <span className="font-semibold">Weak link:</span> {weakest.subject} is your lowest at{" "}
-                <span className="tabular-nums">{weakest.pct}%</span> — review it next.
+                <span className="tabular-nums">{weakest.pct}%</span>. Review it next.
               </span>
             </div>
           )}

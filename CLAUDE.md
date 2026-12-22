@@ -19,3 +19,39 @@ Before committing a **user-facing** change — a new feature, a visible behavior
 - `title` + `summary` (1–2 sentences) in plain, user-facing language — **no file paths, code, or internal jargon**. Optional `items` for bullets.
 
 Purely internal work (refactors, tests, infra, dependency bumps, perf with no visible change) can be skipped. Keep `AGENTS.md` and `CLAUDE.md` identical.
+
+## Modern web guidance
+
+Before writing or changing anything that runs in the browser (HTML, CSS, client-side code, forms, animation, accessibility), check the current best practice in [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance), run from the repository root:
+
+```sh
+npx -y modern-web-guidance@latest search "<2-5 words for one UI pattern>"
+npx -y modern-web-guidance@latest retrieve "<guide id>"
+```
+
+- Adapt the guides to React, Tailwind and Astryx. Follow each guide's fallback advice for features that aren't Baseline Widely available; don't add a polyfill or dependency for one without asking.
+- `.mwgrc` turns off the tool's usage reporting. Keep it off, and keep personal or project details out of searches.
+- Text fields: use `isEnter` from `@/lib/ui/keys`, never `e.key === "Enter"`. Small controls on touch screens: use the `tap-area` class.
+
+## Design check
+
+After changing how a screen looks, open it signed in at 390px and 1280px wide, in light and dark, and check it against two references:
+
+- [Impeccable](https://github.com/pbakaus/impeccable) finds measurable problems (contrast, tiny text, skipped headings). On a source folder it only sees patterns, so point it at the running app too. `DO_NOT_TRACK=1` turns off its usage reporting; keep it on:
+
+  ```sh
+  DO_NOT_TRACK=1 npx -y impeccable detect src
+  DO_NOT_TRACK=1 npx -y impeccable detect http://localhost:3000/login
+  ```
+
+- [Taste Skill](https://github.com/Leonxlnx/taste-skill) is for judgement: hierarchy, spacing, wording, and the habits that make a page look generated.
+
+Use both as references. Don't run their `install` commands or add their hooks without asking. Where they disagree with this file or Astryx, this file wins.
+
+House rules:
+
+- Controls, labels and lists use DM Sans (`--app-font-ui`). Headings use Source Serif 4 (`editorial-display`). The reading font from Settings is only for text people read at length (`prose-*`).
+- Nothing smaller than 11px, and no all-capitals labels, section numbers or decorative lines above a heading.
+- Text on `--brand` uses `text-brand-foreground`, never `text-white`. Every palette needs 4.5:1 in light and dark.
+- Icons inside `Button` need no margin; the button spaces them.
+- Every screen has one `h1`, visible or `sr-only`.

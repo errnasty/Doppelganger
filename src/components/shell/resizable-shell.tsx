@@ -90,7 +90,7 @@ export function ResizableShell({
   return (
     <PaneChromeProvider value={{ navCollapsed: collapsed, toggleNav, navControllable: true }}>
     <div className="relative flex h-full w-full overflow-hidden">
-      <PanelGroup direction="horizontal" autoSaveId={storageId} className="h-full w-full">
+      <PanelGroup id={storageId} direction="horizontal" autoSaveId={storageId} className="h-full w-full">
         <Panel
           ref={panelRef}
           collapsible

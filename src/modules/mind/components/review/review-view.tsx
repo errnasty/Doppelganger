@@ -1,5 +1,6 @@
 "use client";
 
+import { count } from "@/lib/ui/count";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Brain, Check, Loader2, RotateCcw, Wand2 } from "lucide-react";
@@ -202,10 +203,10 @@ export function ReviewView({
     <div className="mx-auto flex h-full max-w-2xl flex-col">
       <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
         <div className="min-w-0">
-          <div className="editorial-eyebrow mb-1">{scopeLabel ? `Review · ${scopeLabel}` : "Study · Review"}</div>
           <h1 className="editorial-display m-0 flex items-center gap-2" style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)" }}>
             <Brain className="h-5 w-5 shrink-0" style={{ color: "hsl(var(--brand))" }} /> Review
           </h1>
+          {scopeLabel && <p className="mt-1 truncate text-sm text-muted-foreground">{scopeLabel}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span
@@ -233,7 +234,7 @@ export function ReviewView({
         {!showAnswer ? (
           <Button onClick={() => setShowAnswer(true)} className="gap-1.5">
             <Check className="h-4 w-4" /> Show answer
-            <kbd className="ml-1 hidden rounded border border-border/50 bg-background/20 px-1 text-[10px] font-medium sm:inline">
+            <kbd className="ml-1 hidden rounded border border-border/50 bg-background/20 px-1 text-[11px] font-medium sm:inline">
               space
             </kbd>
           </Button>
@@ -247,10 +248,10 @@ export function ReviewView({
                 className={cn(
                   "flex-1 max-w-[120px] gap-1.5",
                   g.label === "Again" && "hover:border-destructive hover:text-destructive",
-                  g.label === "Easy" && "hover:border-emerald-500 hover:text-emerald-600",
+                  g.label === "Easy" && "hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-400",
                 )}
               >
-                <kbd className="hidden rounded border border-border bg-muted px-1 text-[10px] font-medium text-muted-foreground sm:inline">
+                <kbd className="hidden rounded border border-border bg-muted px-1 text-[11px] font-medium text-muted-foreground sm:inline">
                   {i + 1}
                 </kbd>
                 {g.label}
@@ -295,10 +296,10 @@ function LeechPanel({ leeches }: { leeches: LeechCard[] }) {
     <section className="border-t border-border px-6 py-4">
       <div className="mb-2 flex items-baseline justify-between">
         <span className="editorial-eyebrow">
-          Leeches · {leeches.length} card{leeches.length === 1 ? "" : "s"} you keep failing
+          {count(leeches.length, "card")} you keep failing
         </span>
-        <span className="text-[11px] italic text-muted-foreground">
-          rewrite = sharper card, scheduling resets
+        <span className="text-xs text-muted-foreground">
+          Rewriting makes a sharper card and starts it over
         </span>
       </div>
       <ul className="space-y-1.5">
@@ -310,7 +311,7 @@ function LeechPanel({ leeches }: { leeches: LeechCard[] }) {
             <span className="min-w-0 flex-1 truncate text-[13px]" title={l.question}>
               {l.question}
             </span>
-            <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-destructive/80">
+            <span className="shrink-0 text-xs text-destructive/80">
               ×{l.lapses}
             </span>
             <Button

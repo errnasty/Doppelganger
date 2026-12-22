@@ -1,21 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Crimson_Pro, DM_Sans, Lora } from "next/font/google";
+import { Crimson_Pro, DM_Sans, Lora, Source_Serif_4 } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SettingsEffects } from "@/components/settings-effects";
 import { EARLY_TAPS } from "@/lib/early-taps";
 import { SwRegister } from "@/components/shell/sw-register";
 import { Toaster } from "sonner";
-import "./layers.css";
 import "@astryxdesign/core/astryx.css";
 import "@astryxdesign/theme-neutral/theme.css";
 import "./globals.css";
 import "./astryx-theme.css";
 
-// Optional body fonts (default stays Georgia/system). next/font self-hosts them
-// and exposes CSS variables the Settings font picker switches between.
-const crimson = Crimson_Pro({ subsets: ["latin"], display: "swap", variable: "--font-crimson" });
-const lora = Lora({ subsets: ["latin"], display: "swap", variable: "--font-lora" });
+// next/font self-hosts these; the page's policy allows fonts from nowhere else.
+// Every screen uses the first two. The others are choices in Settings, fetched
+// only by someone who picks one.
 const dmSans = DM_Sans({ subsets: ["latin"], display: "swap", variable: "--font-dm-sans" });
+const sourceSerif = Source_Serif_4({ subsets: ["latin"], display: "swap", variable: "--font-source-serif" });
+const crimson = Crimson_Pro({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-crimson" });
+const lora = Lora({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-lora" });
 
 export const metadata: Metadata = {
   title: { default: "Doppelgänger", template: "%s · Doppelgänger" },
@@ -47,7 +48,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${crimson.variable} ${lora.variable} ${dmSans.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${dmSans.variable} ${sourceSerif.variable} ${crimson.variable} ${lora.variable}`}>
       <body className="theme-transition">
         {/* Set the colour palette before first paint so switching away from the
             default (parchment) doesn't flash. Mirrors next-themes' own anti-FOUC
@@ -61,7 +62,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
         <script dangerouslySetInnerHTML={{ __html: EARLY_TAPS }} />
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <SettingsEffects />
           <SwRegister />
           {children}

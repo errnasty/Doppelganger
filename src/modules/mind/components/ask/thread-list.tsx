@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, MessageSquare, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { isEnter } from "@/lib/ui/keys";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -89,7 +90,7 @@ export function ThreadList({
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") commitRename();
+                        if (isEnter(e)) commitRename();
                         if (e.key === "Escape") setEditingId(null);
                       }}
                       className="h-7 flex-1 rounded-md border border-border bg-background px-2 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"

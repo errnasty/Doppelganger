@@ -10,6 +10,7 @@ import { LoadingButton } from "@/components/ui/loading-button";
 import { Input } from "@/components/ui/input";
 import { saveUrlToDirectoryAction } from "@/modules/mind/actions/directory";
 import { toast } from "@/lib/toast";
+import { isEnter } from "@/lib/ui/keys";
 
 /**
  * Paste any web page URL and capture it into the Directory — outside of an
@@ -68,7 +69,7 @@ export function SaveUrlDialog({
             type="url"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && save()}
+            onKeyDown={(e) => isEnter(e) && save()}
             placeholder="https://…"
             disabled={loading}
           />

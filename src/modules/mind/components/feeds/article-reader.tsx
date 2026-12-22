@@ -885,7 +885,7 @@ export function ArticleReader({
             overflow-hidden edge and they became unreachable on a phone. The
             child's `truncate` cannot fix that on its own: the parent has to be
             allowed to shrink first. */}
-        <div className="flex min-w-0 flex-1 items-center gap-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
           {article?.feedIconUrl ? (
             <Image
               src={article.feedIconUrl}
@@ -966,7 +966,7 @@ export function ArticleReader({
                   <Volume2 className="mr-2 h-3.5 w-3.5" />
                 )}
                 {ttsState === "speaking" ? "Pause" : ttsState === "paused" ? "Resume" : "Listen"}
-                <span className="ml-auto text-[10px] text-muted-foreground">L</span>
+                <span className="ml-auto text-[11px] text-muted-foreground">L</span>
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={loadTakeaways} disabled={takeawaysLoading}>
@@ -983,7 +983,7 @@ export function ArticleReader({
             <DropdownMenuItem asChild>
               <a href={article?.url ?? "#"} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="mr-2 h-3.5 w-3.5" /> Open original
-                <span className="ml-auto text-[10px] text-muted-foreground">V</span>
+                <span className="ml-auto text-[11px] text-muted-foreground">V</span>
               </a>
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -1020,7 +1020,7 @@ export function ArticleReader({
               {/* Folder breadcrumb */}
               <nav
                 aria-label="Feed path"
-                className="not-prose mb-3 flex flex-wrap items-center gap-1 font-mono text-[11px] uppercase tracking-wide text-muted-foreground"
+                className="not-prose mb-3 flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
               >
                 <button
                   onClick={() => router.push("/feeds")}
@@ -1072,7 +1072,7 @@ export function ArticleReader({
                   onToggle={() => setShowSimplified((v) => !v)}
                 />
               )}
-              <div className="not-prose mt-3 mb-8 pb-6 border-b border-border flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+              <div className="not-prose mt-3 mb-8 pb-6 border-b border-border flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 {article.author && (
                   <span className="font-medium" style={{ color: "hsl(var(--brand))" }}>{article.author}</span>
                 )}
@@ -1093,11 +1093,11 @@ export function ArticleReader({
                 >
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="editorial-eyebrow-brand inline-flex items-center gap-1.5">
-                      <ListChecks className="h-3 w-3" /> § Key takeaways
+                      <ListChecks className="h-3 w-3" /> Key takeaways
                     </span>
                     <span className="flex items-center gap-2">
                       {takeawaysSecs != null && (
-                        <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           Generated · {takeawaysSecs} sec
                         </span>
                       )}
@@ -1217,7 +1217,7 @@ function HighlightsRecap({ highlights }: { highlights: string[] }) {
     <div className="not-prose mb-8 rounded-lg border border-border bg-muted/40 p-4">
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="editorial-eyebrow-brand inline-flex items-center gap-1.5">
-          <Highlighter className="h-3 w-3" /> § You highlighted
+          <Highlighter className="h-3 w-3" /> You highlighted
         </span>
         <button
           onClick={() => setOpen((v) => !v)}
@@ -1379,7 +1379,7 @@ function TranslationBar({
               className="flex items-center justify-between"
             >
               {languageName(code)}
-              {code === target && <span className="text-[10px] text-muted-foreground">current</span>}
+              {code === target && <span className="text-[11px] text-muted-foreground">current</span>}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
@@ -1443,7 +1443,7 @@ function CardsFromArticle({ title, text }: { title: string; text: string }) {
 
   return (
     <div className="not-prose mt-10 border-t border-border pt-5">
-      <div className="editorial-eyebrow-brand mb-2">§ Remember this</div>
+      <div className="editorial-eyebrow-brand mb-2">Remember this</div>
       {state !== "review" && (
         <>
           <p className="mb-3 text-xs text-muted-foreground">
@@ -1538,7 +1538,7 @@ function NextUpFooter({
   }
   return (
     <div className="not-prose mt-10 border-t border-border pt-5">
-      <div className="editorial-eyebrow-brand mb-2">§ Next up</div>
+      <div className="editorial-eyebrow-brand mb-2">Next up</div>
       <button onClick={onNext} className="group/next block w-full text-left">
         <div
           className="font-medium leading-snug transition-colors group-hover/next:text-brand"

@@ -78,6 +78,7 @@ import { parseEvents, type AgentProposal } from "@/modules/mind/lib/ai/agent/str
 import { SourceRow, SourceBadge } from "@/components/ui/source-list";
 import { toast } from "@/lib/toast";
 import { replaceUrl } from "@/lib/ui/replace-url";
+import { isEnter } from "@/lib/ui/keys";
 
 type Source = {
   n: number;
@@ -1153,7 +1154,7 @@ export function AskShell({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (isEnter(e) && !e.shiftKey) {
                     e.preventDefault();
                     submit();
                   }
@@ -1169,7 +1170,7 @@ export function AskShell({
                 {/* Model picker */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground" disabled={streaming}>
+                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground" disabled={streaming} aria-label={`Model: ${getChatModel(modelId).label}`}>
                       <Cpu className="h-3.5 w-3.5" />
                       <span className="hidden max-w-[120px] truncate sm:inline">{getChatModel(modelId).label}</span>
                       <ChevronDown className="h-3 w-3 opacity-60" />
@@ -1182,7 +1183,7 @@ export function AskShell({
                       <DropdownMenuItem key={m.id} onClick={() => chooseModel(m.id)} className="flex items-center justify-between gap-2">
                         <span className="flex flex-col">
                           <span>{m.label}</span>
-                          {m.hint && <span className="text-[10px] text-muted-foreground">{m.hint}</span>}
+                          {m.hint && <span className="text-[11px] text-muted-foreground">{m.hint}</span>}
                         </span>
                         {modelId === m.id && <Check className="h-3.5 w-3.5" />}
                       </DropdownMenuItem>
@@ -1233,7 +1234,7 @@ export function AskShell({
                     >
                       <span className="inline-flex items-center gap-2">
                         <Globe className="h-3.5 w-3.5" /> Web search
-                        {agentMode && <span className="text-[10px] text-muted-foreground">(built in)</span>}
+                        {agentMode && <span className="text-[11px] text-muted-foreground">(built in)</span>}
                       </span>
                       {web && !agentMode && <Check className="h-3.5 w-3.5" style={{ color: "hsl(var(--brand))" }} />}
                     </DropdownMenuItem>
@@ -1260,7 +1261,7 @@ export function AskShell({
                       <span className="inline-flex items-center gap-2">
                         <Brain className="h-3.5 w-3.5" /> Show thinking
                         {!isThinkingCapable(modelId) && (
-                          <span className="text-[10px] text-muted-foreground">(not supported)</span>
+                          <span className="text-[11px] text-muted-foreground">(not supported)</span>
                         )}
                       </span>
                       {showThinking && <Check className="h-3.5 w-3.5" style={{ color: "hsl(var(--brand))" }} />}
@@ -1290,7 +1291,7 @@ export function AskShell({
                       <span className="inline-flex items-center gap-2">
                         <Paperclip className="h-3.5 w-3.5" /> Attach context
                       </span>
-                      {contextItems.length > 0 && <span className="text-[10px] tabular-nums text-muted-foreground">{contextItems.length}</span>}
+                      {contextItems.length > 0 && <span className="text-[11px] tabular-nums text-muted-foreground">{contextItems.length}</span>}
                     </DropdownMenuItem>
                     {voiceSupported && (
                       <DropdownMenuItem
@@ -1321,8 +1322,8 @@ export function AskShell({
                 </div>
               </div>
             </form>
-            <p className="mt-1.5 text-center font-mono text-[10px] text-muted-foreground">
-              Enter to send · Shift+Enter for newline · grounded in your library
+            <p className="mt-1.5 hidden text-center text-xs text-muted-foreground [@media(hover:hover)]:block">
+              Enter to send, Shift+Enter for a new line
             </p>
           </div>
         </div>
@@ -1334,22 +1335,17 @@ export function AskShell({
 function Empty({ onPick }: { onPick: (s: string) => void }) {
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-5 px-4 text-center">
-      <div className="editorial-eyebrow-brand">§ Start a conversation</div>
-      <Sparkles className="h-10 w-10 text-muted-foreground/40" />
-      <p className="max-w-md text-sm italic text-muted-foreground">
-        Ask a question and Claude will search your saved articles, notes, and documents — with citations back to the
-        source.
+      <h2 className="editorial-display text-2xl">Ask your library</h2>
+      <p className="max-w-md text-sm text-muted-foreground">
+        Claude searches your saved articles, notes and documents, and links each answer to where it came from.
       </p>
       <div className="grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
-        {SUGGESTIONS.map((s, i) => (
+        {SUGGESTIONS.map((s) => (
           <button
             key={s}
             onClick={() => onPick(s)}
             className="group flex items-start gap-2.5 rounded-lg border border-border bg-card p-3 text-left text-sm text-foreground/85 transition-all hover:border-brand/40 hover:bg-accent"
           >
-            <span className="mt-px font-mono text-[10px] font-semibold tabular-nums" style={{ color: "hsl(var(--brand))" }}>
-              [{String(i + 1).padStart(2, "0")}]
-            </span>
             <span className="flex-1 leading-snug">{s}</span>
           </button>
         ))}
@@ -1438,7 +1434,7 @@ function AttachContextPanel({
 }
 
 const ACTION_BTN =
-  "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
+  "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 
 /** Grounding-strength meter — blends source count with average similarity. */
 function GroundingMeter({ message }: { message: Message }) {
@@ -1447,7 +1443,7 @@ function GroundingMeter({ message }: { message: Message }) {
   if (sources.length === 0 && web.length === 0) {
     return (
       <span
-        className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wide text-muted-foreground"
+        className="inline-flex items-center gap-1 text-xs text-muted-foreground"
         title="No sources were cited for this answer"
       >
         Ungrounded
@@ -1473,7 +1469,7 @@ function GroundingMeter({ message }: { message: Message }) {
       ? `${label} grounding · ${sources.length} ${sources.length === 1 ? "source" : "sources"} · avg ${Math.round(avgSim * 100)}% match`
       : `${label} grounding · ${web.length} web ${web.length === 1 ? "source" : "sources"}`;
   return (
-    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground" title={tip}>
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" title={tip}>
       <span className="flex items-end gap-[2px]" aria-hidden>
         {[0, 1, 2, 3, 4].map((i) => (
           <span
@@ -1493,7 +1489,7 @@ function GroundingMeter({ message }: { message: Message }) {
 
 /** Faithfulness badge — result of the opt-in verify pass against cited sources. */
 function VerificationBadge({ verification }: { verification: Verification }) {
-  const base = "inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wide";
+  const base = "inline-flex items-center gap-1 text-xs";
   if (verification === "loading") {
     return (
       <span className={cn(base, "text-muted-foreground")}>
@@ -1519,7 +1515,7 @@ function VerificationBadge({ verification }: { verification: Verification }) {
   const tip = issues.length ? issues.join("\n• ") : "Some claims go beyond the cited sources";
   return (
     <span
-      className={cn(base, verdict === "unsupported" ? "text-destructive" : "text-amber-600 dark:text-amber-400")}
+      className={cn(base, verdict === "unsupported" ? "text-destructive" : "text-amber-700 dark:text-amber-400")}
       title={`• ${tip}`}
     >
       <ShieldAlert className="h-3 w-3" /> {verdict === "unsupported" ? "Unsupported" : "Partly supported"}
@@ -1666,7 +1662,7 @@ const MessageBubble = memo(function MessageBubble({
     return (
       <div className="rounded-xl border border-border bg-card p-4">
         <div className="editorial-eyebrow-brand inline-flex items-center gap-2">
-          <GraduationCap className="h-3 w-3" /> § Study plan created
+          <GraduationCap className="h-3 w-3" /> Study plan created
         </div>
         <div className="editorial-display mt-2 text-lg" style={{ letterSpacing: "-0.014em" }}>
           {p.title}
@@ -1696,7 +1692,7 @@ const MessageBubble = memo(function MessageBubble({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <Sparkles className="h-3 w-3" style={{ color: "hsl(var(--brand))" }} /> Answer
         </div>
         <div className="flex items-center gap-3">
@@ -1746,7 +1742,7 @@ const MessageBubble = memo(function MessageBubble({
           {question && (
             <button
               onClick={() => onFollowup(question)}
-              className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide underline-offset-2 hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-xs underline-offset-2 hover:underline"
             >
               <RefreshCw className="h-3 w-3" /> Retry
             </button>
@@ -1756,7 +1752,7 @@ const MessageBubble = memo(function MessageBubble({
       {message.proposals && message.proposals.length > 0 && (
         <div className="space-y-2 border-t border-border pt-3">
           <div className="editorial-eyebrow-brand inline-flex items-center gap-2 pb-1">
-            <NotebookPen className="h-3 w-3" /> § Proposed changes
+            <NotebookPen className="h-3 w-3" /> Proposed changes
           </div>
           {message.proposals.map((p) => (
             <ProposalCard
@@ -1769,7 +1765,7 @@ const MessageBubble = memo(function MessageBubble({
         </div>
       )}
       {message.usage && message.usage.totalTokens > 0 && (
-        <div className="flex items-center gap-1.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+        <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">
           <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5">
             Tokens consumed: {message.usage.totalTokens.toLocaleString()}
           </span>
@@ -1781,7 +1777,7 @@ const MessageBubble = memo(function MessageBubble({
       {message.sources && message.sources.length > 0 && (
         <div className="space-y-1 border-t border-border pt-3">
           <div className="editorial-eyebrow-brand inline-flex items-center gap-2 pb-1">
-            <Newspaper className="h-3 w-3" /> § Sources
+            <Newspaper className="h-3 w-3" /> Sources
           </div>
           {message.sources.map((s) => (
             <SourceRow
@@ -1792,13 +1788,13 @@ const MessageBubble = memo(function MessageBubble({
               trailing={
                 s.via ? (
                   <span
-                    className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-muted-foreground"
+                    className="shrink-0 text-xs text-muted-foreground"
                     title={`Related: ${s.via}`}
                   >
-                    linked
+                    Linked
                   </span>
                 ) : (
-                  <span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                     {Math.round(s.similarity * 100)}%
                   </span>
                 )
@@ -1811,7 +1807,7 @@ const MessageBubble = memo(function MessageBubble({
       {message.webSources && message.webSources.length > 0 && (
         <div className="space-y-1 border-t border-border pt-3">
           <div className="editorial-eyebrow-brand inline-flex items-center gap-2 pb-1">
-            <Globe className="h-3 w-3" /> § Web sources
+            <Globe className="h-3 w-3" /> Web sources
           </div>
           {message.webSources.map((s) => (
             <SourceRow key={s.url} icon={<Globe className="h-3 w-3 shrink-0 text-muted-foreground" />} title={s.title} href={s.url} />
@@ -1852,7 +1848,7 @@ function ThinkingPanel({ text, answering }: { text: string; answering: boolean }
     <div className="rounded-lg border border-border bg-muted/30">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
+        className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-xs font-medium text-muted-foreground"
       >
         <Brain className="h-3 w-3" />
         Thinking

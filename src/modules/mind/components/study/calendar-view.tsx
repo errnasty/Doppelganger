@@ -80,7 +80,6 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-6">
-      <div className="editorial-eyebrow mb-1.5">Study · Calendar</div>
       <div className="mb-4 flex items-end justify-between gap-3 editorial-rule pb-3">
         <h1 className="editorial-display m-0 flex items-center gap-2" style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)" }}>
           {MONTH_NAMES[month]} {year}
@@ -105,7 +104,7 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
         </div>
       )}
 
-      <div className="grid grid-cols-7 gap-1 text-center font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+      <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">
         {WEEKDAY_LABELS.map((d) => (
           <div key={d} className="py-1">{d}</div>
         ))}
@@ -141,7 +140,7 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
       {/* Selected day detail */}
       <div className="mt-6">
         <div className="editorial-section-row mb-2">
-          <span className="editorial-eyebrow-brand">§ {selected}</span>
+          <span className="editorial-eyebrow-brand">{selected}</span>
           <span className="editorial-section-rule" />
         </div>
         {selectedEntries.length === 0 ? (

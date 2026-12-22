@@ -48,7 +48,7 @@
    Astryx's Theme puts on everything below it, so those pages keep their own. */
 .app-content {
   color: hsl(var(--foreground));
-  font-family: var(--app-font-body, Georgia, "Times New Roman", serif);
+  font-family: var(--app-font-ui);
   font-size: 1rem;
   line-height: 1.5;
 }

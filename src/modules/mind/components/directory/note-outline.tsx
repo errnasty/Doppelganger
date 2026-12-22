@@ -90,7 +90,7 @@ export function NoteOutline({
         className,
       )}
     >
-      <div className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">Outline</div>
+      <div className="text-xs text-muted-foreground">Outline</div>
 
       {headings.length > 0 ? (
         <ul className="space-y-0.5">
@@ -116,7 +116,7 @@ export function NoteOutline({
         </p>
       )}
 
-      <div className="mt-auto border-t border-border pt-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+      <div className="mt-auto border-t border-border pt-2 text-xs text-muted-foreground">
         {stats.words.toLocaleString("en-GB")} {stats.words === 1 ? "word" : "words"}
         {stats.minutes > 0 && <> · {stats.minutes} min</>}
       </div>

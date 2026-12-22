@@ -46,7 +46,7 @@ export function TransactionFilters({
       >
         <TextInput label="Search transactions" isLabelHidden placeholder="Search" type="search" value={search} onChange={setSearch} />
       </form>
-      <div className="grid grid-cols-3 gap-2 [&>*]:min-w-0">
+      <div className="grid grid-cols-[auto_auto_auto] gap-2 [&>*]:min-w-0">
         <Selector
           label="Month"
           isLabelHidden

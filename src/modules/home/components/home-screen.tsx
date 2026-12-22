@@ -21,7 +21,7 @@ export function HomeScreen({ data, setup }: { data: Data; setup: SetupItem[] }) 
   const sunday = new Date(`${today}T00:00:00Z`).getUTCDay();
   const items = [...bodySetup(data), ...setup];
   return (
-    <Screen>
+    <Screen wide>
       <LevelUpMoment levels={levelUps} />
       <div className="flex items-center justify-between gap-3">
         <Heading level={1}>{name ?? "Your double"}</Heading>
@@ -29,6 +29,7 @@ export function HomeScreen({ data, setup }: { data: Data; setup: SetupItem[] }) 
           <Button
             label={confirmed ? "Day confirmed" : "Check in"}
             variant={confirmed ? "ghost" : "primary"}
+            className={confirmed ? "-mr-3" : undefined}
             icon={confirmed ? <Check className="h-4 w-4 motion-safe:animate-pop" /> : undefined}
             href="/home/check-in"
           />
@@ -54,7 +55,7 @@ export function HomeScreen({ data, setup }: { data: Data; setup: SetupItem[] }) 
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <Heading level={2}>Skills</Heading>
-          <Button label="Add skill" variant="ghost" size="sm" href="/home/skills/new" />
+          <Button label="Add skill" variant="ghost" size="sm" className="-mr-3" href="/home/skills/new" />
         </div>
         {skills.length === 0 ? (
           <Card padding={4}>
@@ -63,7 +64,7 @@ export function HomeScreen({ data, setup }: { data: Data; setup: SetupItem[] }) 
             </Text>
           </Card>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="grid gap-3 md:grid-cols-2">
             {skills.map((s) => {
               const p = progress(s.minutes);
               return (

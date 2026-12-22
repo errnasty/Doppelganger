@@ -1,22 +1,14 @@
 /* Two component systems share the page: Astryx (the shell, Home, Body, Money)
    and Tailwind + shadcn (Mind). Astryx ships its styles in cascade layers, and
    unlayered CSS always beats layered CSS, so Tailwind's reset would strip the
-   padding and borders off every Astryx button. Putting the reset in a layer of
-   its own, below Astryx's, fixes that. Utilities stay unlayered and win over
-   both. The order itself is declared in layers.css, which loads first. */
-@layer tw-base {
+   padding and borders off every Astryx button. Putting the reset in "reset",
+   the layer Astryx ranks lowest, fixes that whichever file the browser gets
+   first. Utilities stay unlayered and win over both. */
+@layer reset {
   @tailwind base;
 }
 @tailwind components;
 @tailwind utilities;
-
-/* ───────────────────────────────────────────────────────────────────
-   Editorial display face — Source Serif 4. Used for big page headers
-   and stat numerals. Body copy stays Georgia (var(--app-font-body))
-   so user font prefs continue to work. Loaded with display:swap so
-   the page paints in Georgia first, then upgrades.
-   ─────────────────────────────────────────────────────────────────── */
-@import url("https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600;8..60,700&display=swap");
 
 @layer base {
   :root {
@@ -35,7 +27,7 @@
     --muted-foreground: 0 0% 42%;
     --accent: 0 0% 96%;
     --accent-foreground: 0 0% 4%;
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 72% 45%;
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 84%;
     --input: 0 0% 84%;
@@ -46,7 +38,9 @@
     --brand-foreground: 0 0% 100%;
     /* Optical-size display face for headings. Falls back through the body face
        so a missed network load doesn't reflow the page. */
-    --app-font-display: "Source Serif 4", var(--app-font-body, Georgia), "Times New Roman", serif;
+    --app-font-display: var(--font-source-serif), Georgia, "Times New Roman", serif;
+    /* Controls, labels and lists. Text for reading uses --app-font-body, picked in Settings. */
+    --app-font-ui: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
   }
 
   .dark {
@@ -67,8 +61,8 @@
     --muted-foreground: 38 5% 55%;
     --accent: 24 6% 15%;
     --accent-foreground: 40 12% 90%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 0 80% 68%;
+    --destructive-foreground: 0 0% 4%;
     --border: 24 6% 16%;
     --input: 24 6% 16%;
     --ring: 40 10% 76%;
@@ -143,7 +137,7 @@
     --secondary: 210 16% 93%;
     --secondary-foreground: 215 25% 12%;
     --muted: 210 16% 93%;
-    --muted-foreground: 215 12% 45%;
+    --muted-foreground: 215 12% 42%;
     --accent: 210 16% 92%;
     --accent-foreground: 215 25% 12%;
     --border: 214 15% 87%;
@@ -188,7 +182,7 @@
     --secondary: 120 12% 92%;
     --secondary-foreground: 140 20% 11%;
     --muted: 120 12% 92%;
-    --muted-foreground: 140 8% 42%;
+    --muted-foreground: 140 8% 39%;
     --accent: 120 12% 91%;
     --accent-foreground: 140 20% 11%;
     --border: 120 12% 86%;
@@ -244,13 +238,13 @@
     --secondary: 350 55% 94%;
     --secondary-foreground: 344 20% 16%;
     --muted: 174 30% 93%;
-    --muted-foreground: 344 10% 45%;
+    --muted-foreground: 344 10% 44%;
     --accent: 187 55% 92%;
     --accent-foreground: 344 20% 16%;
     --border: 344 15% 85%;
     --input: 344 15% 85%;
     --ring: 187 80% 48%;
-    --brand: 187 80% 48%;
+    --brand: 187 80% 30%;
     --brand-foreground: 0 0% 100%;
   }
   /* Soft Beach (dark) */
@@ -296,7 +290,7 @@
     --secondary: 200 40% 94%;
     --secondary-foreground: 269 25% 16%;
     --muted: 200 40% 94%;
-    --muted-foreground: 344 10% 45%;
+    --muted-foreground: 344 10% 44%;
     --accent: 261 50% 92%;
     --accent-foreground: 269 25% 16%;
     --border: 344 15% 85%;
@@ -391,9 +385,7 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    /* Body font is switchable from Settings (--app-font-body); Georgia is the
-       default + fallback so text renders before prefs hydrate. */
-    font-family: var(--app-font-body, Georgia, "Times New Roman", serif);
+    font-family: var(--app-font-ui);
     font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
     text-rendering: optimizeLegibility;
   }
@@ -407,17 +399,21 @@
     font-family: inherit;
   }
   /* Astryx's theme gives bare prose tags its own size, font and colour from the
-     root down. Mind's text inherits instead, as it always has. */
-  :where(h1, h2, h3, h4, h5, h6, p) {
+     root down. Mind's text inherits instead, as it always has. Both sit in the
+     same layer, so these need the plain tag to outweigh Astryx's :where(). */
+  h1, h2, h3, h4, h5, h6, p {
     font-family: inherit;
     font-size: inherit;
     font-weight: inherit;
     line-height: inherit;
     color: inherit;
   }
-  :where(small, code, pre) {
+  small, code, pre {
     line-height: inherit;
     color: inherit;
+  }
+  input::placeholder, textarea::placeholder {
+    color: hsl(var(--muted-foreground));
   }
   kbd {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -436,15 +432,35 @@
    Reusable building blocks for the Today / Study / section-header
    "newspaper" aesthetic. Use sparingly — one masthead per page. */
 @layer components {
-  /* Tiny brass uppercase tag — "Vol. III · Wednesday Edition", "§ I · Read now" */
+  /* Small controls keep their look but take a 44px-high tap on touch screens. Only the
+     height grows, so buttons side by side don't take each other's taps; -wide is for an
+     icon standing alone. */
+  @media (pointer: coarse) {
+    .tap-area {
+      position: relative;
+    }
+    .tap-area::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+    .tap-area-wide::after {
+      width: max(100%, 44px);
+    }
+  }
+  /* A small label, and the name of a section within a screen. */
   .editorial-eyebrow {
-    @apply font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground;
+    @apply text-xs text-muted-foreground;
   }
   .editorial-eyebrow-brand {
-    @apply font-mono text-[10px] uppercase tracking-[0.16em];
+    @apply text-sm font-semibold;
     color: hsl(var(--brand));
   }
-  /* Display-face headline. Source Serif 4 at large optical sizes. */
+  /* Headings and stat numerals, in Source Serif 4. */
   .editorial-display {
     font-family: var(--app-font-display);
     font-weight: 600;
@@ -460,7 +476,7 @@
     @apply flex items-baseline gap-3.5;
   }
   .editorial-section-rule {
-    @apply h-px flex-1 bg-border;
+    @apply h-px flex-1 self-center bg-border;
   }
 }
 
@@ -660,7 +676,7 @@
   @apply text-[1.05rem] font-semibold mt-5 mb-1.5;
 }
 .prose-note h4 {
-  @apply text-[0.95rem] font-semibold uppercase tracking-wide text-muted-foreground mt-5 mb-1;
+  @apply text-[0.95rem] font-semibold text-muted-foreground mt-5 mb-1;
 }
 .prose-note p {
   @apply my-3;
@@ -768,11 +784,13 @@
    The Daily Brief content streams as Markdown. Promote the H3 section
    markers ("### High-Priority") into editorial section dividers and
    tame paragraph rhythm so the brief feels typeset, not generated. */
+.prose-brief {
+  font-family: var(--app-font-body, Georgia), "Times New Roman", serif;
+}
 .prose-brief h3 {
-  @apply mb-4 mt-9 flex items-baseline gap-3 font-mono text-[10px] uppercase tracking-[0.16em];
+  @apply mb-3 mt-9 flex items-baseline gap-3 text-sm font-semibold;
   color: hsl(var(--brand));
-  font-weight: 600;
-  letter-spacing: 0.16em;
+  font-family: var(--app-font-ui);
 }
 .prose-brief h3::after {
   content: "";
@@ -902,13 +920,6 @@
 .landing-pillar:hover .landing-pillar-eyebrow,
 .landing-pillar:hover .landing-pillar-prose {
   color: hsl(var(--background)) !important;
-}
-.landing-pillar .landing-pillar-roman {
-  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
-  display: inline-block;
-}
-.landing-pillar:hover .landing-pillar-roman {
-  transform: translateX(4px);
 }
 
 /* Primary button — shine sweep on hover + arrow nudge. */

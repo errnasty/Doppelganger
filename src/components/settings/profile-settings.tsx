@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { updateDisplayNameAction } from "@/lib/profile/actions";
 import { updateUserSettingsAction } from "@/lib/settings/actions";
+import { isEnter } from "@/lib/ui/keys";
 
 /** Name + learning interests picked at onboarding — revisitable here.
  *  Interests raise matching stories in Trending. */
@@ -55,7 +56,7 @@ export function ProfileSettings({
 
   return (
     <section className="pt-4">
-      <h2 className="pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <h2 className="pb-1 pt-2 text-base font-semibold text-foreground">
         Profile
       </h2>
 
@@ -70,7 +71,7 @@ export function ProfileSettings({
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && name.trim() !== savedName && saveName()}
+            onKeyDown={(e) => isEnter(e) && name.trim() !== savedName && saveName()}
             placeholder="Your name"
             maxLength={60}
             className="h-9 w-44 text-sm"
@@ -110,7 +111,7 @@ export function ProfileSettings({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (isEnter(e)) {
                 e.preventDefault();
                 addInterest();
               }

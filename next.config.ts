@@ -82,7 +82,8 @@ const nextConfig: NextConfig = {
     // build time in exchange for cheaper re-renders on folder/tag switching.
     reactCompiler: true,
   },
-  // Fixes buttons that stay greyed out after a save: see the file.
+  // Fixes buttons that stay greyed out after a save, and pages that crash or
+  // redraw while starting up: see the file.
   webpack(config, { isServer, dev }) {
     if (!isServer && !dev) {
       config.module.rules.push({

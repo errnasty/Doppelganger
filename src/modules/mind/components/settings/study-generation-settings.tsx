@@ -49,11 +49,14 @@ function DifficultyPicker({
 }
 
 function CountStepper({
+  noun,
   value,
   min,
   max,
   onChange,
 }: {
+  /** What it counts, for the buttons' names. */
+  noun: string;
   value: number;
   min: number;
   max: number;
@@ -64,7 +67,8 @@ function CountStepper({
       <Button
         size="icon"
         variant="outline"
-        className="h-7 w-7"
+        className="tap-area h-7 w-7"
+        aria-label={`Fewer ${noun}`}
         onClick={() => onChange(Math.max(min, value - 1))}
         disabled={value <= min}
       >
@@ -74,7 +78,8 @@ function CountStepper({
       <Button
         size="icon"
         variant="outline"
-        className="h-7 w-7"
+        className="tap-area h-7 w-7"
+        aria-label={`More ${noun}`}
         onClick={() => onChange(Math.min(max, value + 1))}
         disabled={value >= max}
       >
@@ -111,7 +116,7 @@ export function StudyGenerationSettings({ initial }: { initial: Prefs }) {
 
   return (
     <section className="pt-4">
-      <h2 className="pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <h2 className="pb-1 pt-2 text-base font-semibold text-foreground">
         Flashcards &amp; Quiz
       </h2>
 
@@ -129,6 +134,7 @@ export function StudyGenerationSettings({ initial }: { initial: Prefs }) {
 
       <Row title="Flashcard length" desc="How many cards to generate per document.">
         <CountStepper
+          noun="cards"
           value={flashcardCount}
           min={FLASHCARD_COUNT_RANGE.min}
           max={FLASHCARD_COUNT_RANGE.max}
@@ -155,6 +161,7 @@ export function StudyGenerationSettings({ initial }: { initial: Prefs }) {
 
       <Row title="Quiz length" desc="How many questions to generate per quiz.">
         <CountStepper
+          noun="questions"
           value={quizCount}
           min={QUIZ_COUNT_RANGE.min}
           max={QUIZ_COUNT_RANGE.max}

@@ -168,7 +168,7 @@ export function SettingsForm({ serverAiModel = null }: { serverAiModel?: string 
     <div className="divide-y divide-border">
       {/* Appearance */}
       <section>
-        <h2 className="pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <h2 className="pb-1 pt-2 text-base font-semibold text-foreground">
           Appearance
         </h2>
 
@@ -181,8 +181,9 @@ export function SettingsForm({ serverAiModel = null }: { serverAiModel?: string 
                 <button
                   key={t.id}
                   onClick={() => setTheme(t.id)}
+                  aria-pressed={active}
                   className={cn(
-                    "flex items-center gap-1.5 rounded px-2.5 py-1 text-xs transition-colors",
+                    "tap-area flex items-center gap-1.5 rounded px-2.5 py-1 text-xs transition-colors",
                     active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -247,7 +248,7 @@ export function SettingsForm({ serverAiModel = null }: { serverAiModel?: string 
 
         <Separator />
 
-        <Row title="Reading font" desc="Body typeface across the app.">
+        <Row title="Reading font" desc="For articles, notes, answers and the daily brief.">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm" variant="outline" className="h-8 min-w-[9rem] justify-between gap-2">
@@ -279,6 +280,7 @@ export function SettingsForm({ serverAiModel = null }: { serverAiModel?: string 
 
         <Row title="Reduce motion" desc="Minimize animations and transitions.">
           <Checkbox
+            aria-label="Reduce motion"
             checked={reduceMotion}
             onCheckedChange={(c) => {
               const on = c === true;
@@ -291,7 +293,7 @@ export function SettingsForm({ serverAiModel = null }: { serverAiModel?: string 
 
       {/* AI */}
       <section className="pt-4">
-        <h2 className="pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <h2 className="pb-1 pt-2 text-base font-semibold text-foreground">
           AI
         </h2>
         <Row
@@ -303,8 +305,9 @@ export function SettingsForm({ serverAiModel = null }: { serverAiModel?: string 
               <button
                 key={m.id}
                 onClick={() => chooseModel(m.id)}
+                aria-pressed={model === m.id}
                 className={cn(
-                  "flex items-center gap-1.5 rounded px-2 py-0.5 text-xs transition-colors",
+                  "flex items-center gap-1.5 rounded px-2 py-0.5 text-xs transition-colors [@media(pointer:coarse)]:min-h-10",
                   model === m.id ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >

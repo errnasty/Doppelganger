@@ -207,7 +207,7 @@ export function FeedDiscoveryDialog({
                     <div className="flex items-center gap-2">
                       <span className="truncate text-[13px] font-medium leading-tight">{feed.title}</span>
                       {feed.subscribers && feed.subscribers > 0 && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] text-muted-foreground">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground">
                           <Users className="h-2.5 w-2.5" />
                           {formatSubs(feed.subscribers)}
                         </span>

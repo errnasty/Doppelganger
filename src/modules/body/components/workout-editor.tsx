@@ -166,7 +166,7 @@ export function WorkoutEditor({
           {[dayLabel(source.date), source.minutes ? `${source.minutes} min` : null].filter(Boolean).join(" · ")}
         </Text>
       ) : (
-        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
+        <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
           <DateInput
             label="Date"
             width="100%"

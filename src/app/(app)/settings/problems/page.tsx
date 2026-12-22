@@ -12,7 +12,6 @@ export default async function ProblemsPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl px-6 py-10">
         <header className="editorial-rule mb-8 pb-4">
-          <div className="editorial-eyebrow mb-2">Settings</div>
           <h1 className="editorial-display m-0" style={{ fontSize: "clamp(1.875rem, 3.6vw, 2.625rem)" }}>
             Problems
           </h1>

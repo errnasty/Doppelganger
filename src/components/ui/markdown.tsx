@@ -2,6 +2,7 @@
 
 import { Suspense, lazy } from "react";
 import type { Components } from "react-markdown";
+import { plainMarkdown } from "@/lib/ui/plain-markdown";
 
 // Code-split the unified/micromark pipeline out of the initial bundle of every
 // route that renders markdown (/today, /ask, /directory, readers).
@@ -12,8 +13,8 @@ export type { Components };
 
 /**
  * Drop-in replacement for `<ReactMarkdown remarkPlugins={[remarkGfm]}>`.
- * While the chunk loads (first render only), the raw text shows as
- * whitespace-preserved plain text so streamed AI answers stay readable.
+ * While the chunk loads (first render only), the words show without their
+ * markdown marks, so streamed AI answers stay readable.
  */
 export function Markdown({
   children,
@@ -23,7 +24,7 @@ export function Markdown({
   components?: Components;
 }) {
   return (
-    <Suspense fallback={<div className="whitespace-pre-wrap">{children}</div>}>
+    <Suspense fallback={<div className="whitespace-pre-wrap">{plainMarkdown(children)}</div>}>
       <MarkdownImpl components={components}>{children}</MarkdownImpl>
     </Suspense>
   );

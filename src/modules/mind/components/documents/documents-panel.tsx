@@ -47,7 +47,7 @@ export function DocumentsPanel({
           has its own X to come back); both panes show side-by-side at lg+. */}
       <section
         className={cn(
-          "w-full flex-col border-r border-border lg:max-w-sm lg:shrink-0",
+          "w-full flex-col border-border lg:max-w-sm lg:shrink-0 lg:border-r",
           selected ? "hidden lg:flex" : "flex",
         )}
       >

@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "@/lib/toast";
+import { isEnter } from "@/lib/ui/keys";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -389,7 +390,7 @@ export function DirectoryNav({
           {recent.length > 0 && !searching && (
             <div className="pt-4">
               <div className="editorial-section-row px-3 pb-1">
-                <span className="editorial-eyebrow-brand">§ Recent</span>
+                <span className="editorial-eyebrow-brand">Recent</span>
                 <span className="editorial-section-rule" />
               </div>
               <div className="space-y-0.5">
@@ -413,25 +414,25 @@ export function DirectoryNav({
             {creatingFolder ? (
               <input
                 autoFocus
-                className="flex-1 bg-transparent text-[10px] max-md:text-base uppercase tracking-wider outline-none border-b border-primary py-0.5"
+                className="flex-1 bg-transparent text-xs max-md:text-base outline-none border-b border-primary py-0.5"
                 placeholder="Folder name…"
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
                 onBlur={commitCreateFolder}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") { e.preventDefault(); commitCreateFolder(); }
+                  if (isEnter(e)) { e.preventDefault(); commitCreateFolder(); }
                   if (e.key === "Escape") { setCreatingFolder(false); setNewFolderName(""); }
                 }}
               />
             ) : (
               <>
-                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Folders
                 </span>
                 <button
                   onClick={() => setCreatingFolder(true)}
                   title="New folder"
-                  className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+                  className="tap-area tap-area-wide rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                 >
                   <Plus className="h-3 w-3" />
                 </button>
@@ -465,15 +466,15 @@ export function DirectoryNav({
           {(smartViews.length > 0 || (tags.length > 0 && activeTagIds.length > 0)) && (
             <div className="pt-4">
               <div className="editorial-section-row px-3 pb-1">
-                <span className="editorial-eyebrow-brand">§ Views</span>
+                <span className="editorial-eyebrow-brand">Views</span>
                 <span className="editorial-section-rule" />
                 {activeTagIds.length > 0 && (
                   <button
                     onClick={saveCurrentAsView}
                     title="Save current tag filter as a view"
-                    className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                    className="text-xs text-muted-foreground hover:text-foreground"
                   >
-                    save
+                    Save
                   </button>
                 )}
               </div>
@@ -518,14 +519,14 @@ export function DirectoryNav({
           {tags.length > 0 && (
             <div className="pt-4">
               <div className="editorial-section-row px-3 pb-1">
-                <span className="editorial-eyebrow-brand">§ Tags</span>
+                <span className="editorial-eyebrow-brand">Tags</span>
                 <span className="editorial-section-rule" />
                 {activeTagIds.length > 0 && (
                   <button
                     onClick={() => clearTags()}
-                    className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                    className="text-xs text-muted-foreground hover:text-foreground"
                   >
-                    clear
+                    Clear
                   </button>
                 )}
               </div>
@@ -846,7 +847,7 @@ function FolderRow({
                 onChange={(e) => setValue(e.target.value)}
                 onBlur={commitRename}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") { e.preventDefault(); commitRename(); }
+                  if (isEnter(e)) { e.preventDefault(); commitRename(); }
                   if (e.key === "Escape") setRenaming(false);
                   e.stopPropagation();
                 }}

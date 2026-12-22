@@ -54,7 +54,7 @@ export function SessionRunner({ plan, onExit }: { plan: SessionPlan; onExit: () 
     <div className="flex h-full flex-col">
       {/* Progress rail */}
       <div className="flex items-center gap-3 border-b border-border px-6 py-3">
-        <div className="editorial-eyebrow-brand shrink-0">§ Today&apos;s session</div>
+        <div className="editorial-eyebrow-brand shrink-0">Today&apos;s session</div>
         <div className="flex flex-1 items-center gap-2">
           {workStages.map((s) => {
             const idx = stages.indexOf(s);
@@ -76,7 +76,7 @@ export function SessionRunner({ plan, onExit }: { plan: SessionPlan; onExit: () 
                 <span className={cn(active && "text-brand")}>
                   {done ? <Check className="h-3.5 w-3.5" /> : STAGE_META[s].icon}
                 </span>
-                <span className="hidden sm:inline">{STAGE_META[s].label}</span>
+                <span className="sr-only sm:not-sr-only">{STAGE_META[s].label}</span>
               </div>
             );
           })}
@@ -169,7 +169,6 @@ function SessionTasks({
   return (
     <div className="mx-auto flex h-full max-w-2xl flex-col">
       <div className="border-b border-border px-6 py-4">
-        <div className="editorial-eyebrow mb-1">Session · Tasks</div>
         <h1 className="editorial-display m-0" style={{ fontSize: "clamp(1.25rem, 2.5vw, 1.75rem)" }}>
           Clear what&apos;s overdue
         </h1>
@@ -199,7 +198,7 @@ function SessionTasks({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={cn("block text-sm", checked && "line-through")}>{t.text}</span>
-                    <span className="mt-0.5 block truncate font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                       {t.itemTitle}
                     </span>
                   </span>

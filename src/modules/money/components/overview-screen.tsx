@@ -48,7 +48,7 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
         <div className="grid items-start gap-6 md:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-6">
             <section className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
                 <Heading level={2}>Net worth</Heading>
                 <RangeControl path="/money" value={String(days)} options={RANGES} />
               </div>
@@ -76,7 +76,7 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
             <section className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3">
                 <Heading level={2}>Accounts</Heading>
-                <Button label="Add account" variant="ghost" href="/money/accounts/new" />
+                <Button label="Add account" variant="ghost" className="-mr-3" href="/money/accounts/new" />
               </div>
               <Card padding={0}>
                 <ul className="divide-y divide-border">
@@ -100,9 +100,9 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
 
           <div className="flex min-w-0 flex-col gap-6">
             <section className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex min-h-8 items-center justify-between gap-3">
                 <Heading level={2}>Spent this month</Heading>
-                <Button label="Budgets" variant="ghost" href="/money/budgets" />
+                <Button label="Budgets" variant="ghost" className="-mr-3" href="/money/budgets" />
               </div>
               <Card padding={4}>
                 {data.spending.length === 0 ? (
@@ -132,7 +132,7 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
                     {[...data.months].reverse().map((m) => (
                       <tr key={m.month}>
                         <th scope="row" className="py-1 text-left font-normal">
-                          <Link href={`/money/transactions?month=${m.month}`}>{monthLabel(m.month)}</Link>
+                          <Link color="inherit" href={`/money/transactions?month=${m.month}`}>{monthLabel(m.month)}</Link>
                         </th>
                         <td className="py-1 text-right">{money(m.into, currency, true)}</td>
                         <td className="py-1 text-right">{money(m.out, currency, true)}</td>
@@ -161,7 +161,7 @@ function Spending({ rows, currency }: { rows: SpendRow[]; currency: string }) {
         return (
           <li key={r.categoryId ?? "none"} className="flex flex-col gap-1.5">
             <div className="flex items-baseline justify-between gap-3">
-              <Link href={`/money/transactions?category=${r.categoryId ?? "none"}`}>{r.name}</Link>
+              <Link color="inherit" href={`/money/transactions?category=${r.categoryId ?? "none"}`}>{r.name}</Link>
               <Text hasTabularNumbers>
                 {money(r.spent, currency, true)}
                 {r.limit !== null && ` of ${money(r.limit, currency, true)}`}

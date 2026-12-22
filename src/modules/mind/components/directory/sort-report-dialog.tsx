@@ -110,7 +110,7 @@ export function SortReportDialog({
                   <div className="mb-1.5 flex items-center gap-1.5 text-sm font-medium">
                     <span className="truncate">{g.folder}</span>
                     {created.has(g.folder) && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">
                         <FolderPlus className="h-2.5 w-2.5" /> new
                       </span>
                     )}

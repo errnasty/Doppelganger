@@ -111,7 +111,7 @@ export function FolderDrawer({ open, onClose }: { open: boolean; onClose: () => 
             <span>All items</span>
           </button>
 
-          <div className="px-2 pb-1 pt-3 text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="px-2 pb-1 pt-3 text-xs text-muted-foreground">
             Folders {syncing && <span className="ml-1 normal-case opacity-60">· syncing…</span>}
           </div>
           {folders.filter((f) => !f.isInbox).length === 0 ? (
@@ -122,7 +122,7 @@ export function FolderDrawer({ open, onClose }: { open: boolean; onClose: () => 
 
           {tags.length > 0 && (
             <>
-              <div className="px-2 pb-1 pt-4 text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="px-2 pb-1 pt-4 text-xs text-muted-foreground">
                 Tags
               </div>
               <div className="flex flex-wrap gap-1 px-2">

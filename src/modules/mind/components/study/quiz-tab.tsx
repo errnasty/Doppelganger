@@ -92,7 +92,6 @@ export function QuizTab({
     <div className="mx-auto max-w-2xl px-6 py-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <div className="editorial-eyebrow mb-1">Study · Quiz</div>
           <h1 className="editorial-display m-0 flex items-center gap-2" style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)" }}>
             <Brain className="h-5 w-5 shrink-0" style={{ color: "hsl(var(--brand))" }} /> Quiz
           </h1>

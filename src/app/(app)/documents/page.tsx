@@ -37,5 +37,10 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
         .then((r) => r[0] ?? null)
     : null;
 
-  return <DocumentsPanel documents={docs} folders={userFolders} selected={selected} />;
+  return (
+    <>
+      {!selected && <h1 className="sr-only">Documents</h1>}
+      <DocumentsPanel documents={docs} folders={userFolders} selected={selected} />
+    </>
+  );
 }

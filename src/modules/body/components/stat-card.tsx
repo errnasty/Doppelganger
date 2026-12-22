@@ -1,5 +1,4 @@
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
-import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Text } from "@astryxdesign/core/Text";
 import { Meter } from "@/components/meter";
 import type { Stat } from "@/lib/vitals/types";
@@ -30,7 +29,7 @@ export function StatCard({ name, stat }: { name: "strength" | "stamina"; stat: S
         ) : (
           <>
             <Text color="secondary">{calibrating}</Text>
-            <ProgressBar label={`${label} calibration`} isLabelHidden value={stat.coverage * 100} />
+            <Meter label={`${label} calibration`} value={stat.coverage * 100} colour="hsl(var(--muted-foreground) / 0.4)" />
           </>
         )}
       </div>

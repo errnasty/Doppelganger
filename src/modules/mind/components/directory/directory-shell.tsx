@@ -1,5 +1,6 @@
 "use client";
 
+import { markdownPreview } from "@/lib/ui/plain-markdown";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -44,6 +45,7 @@ import { usePromptText } from "@/components/ui/app-dialogs";
 import { pushRecent } from "@/modules/mind/lib/directory/recently-viewed";
 import { replaceUrl } from "@/lib/ui/replace-url";
 import { lastResolvedIndex, resolveVirtualRows } from "@/lib/ui/virtual-rows";
+import { isEnter } from "@/lib/ui/keys";
 import { folderPathTo } from "@/modules/mind/lib/directory/folder-tree";
 import { BulkActionBar } from "./bulk-action-bar";
 import { FolderBulkActionBar } from "./folder-bulk-action-bar";
@@ -529,13 +531,6 @@ export function DirectoryShell({
   }, [folders, activeFolder, activeTagIds]);
 
   const countLabel = `${allItems.length}${pageHasMore ? "+" : ""}`;
-  const headerMeta = activeTagIds.length > 0
-    ? "Tagged"
-    : activeFolder === "unsorted"
-      ? "Unsorted"
-      : activeFolder
-        ? "Folder"
-        : "All items";
 
   // Direct subfolders of the active folder, shown as tiles above the item
   // list so a folder that only contains subfolders (no items of its own)
@@ -598,9 +593,10 @@ export function DirectoryShell({
 
   return (
     <>
+      {!selectedId && <h1 className="sr-only">Directory</h1>}
       <section
         className={cn(
-          "w-full flex-col border-r border-border",
+          "w-full flex-col border-border lg:border-r",
           view === "board" ? "flex-1" : "lg:max-w-sm lg:shrink-0",
           selectedId ? "hidden" : "flex",
           // Collapse the list on desktop too (only in list view, only with a
@@ -637,7 +633,7 @@ export function DirectoryShell({
                 ))}
               </nav>
             ) : (
-              <span>Directory · {headerMeta}</span>
+              <span className="hidden max-lg:inline">Folders</span>
             )}
           </div>
           <div className="flex items-baseline justify-between gap-3">
@@ -648,7 +644,7 @@ export function DirectoryShell({
                 onChange={(e) => setRenameValue(e.target.value)}
                 onBlur={commitRename}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") { e.preventDefault(); commitRename(); }
+                  if (isEnter(e)) { e.preventDefault(); commitRename(); }
                   if (e.key === "Escape") { renameCancelled.current = true; setRenaming(false); }
                 }}
                 className="editorial-display m-0 min-w-0 flex-1 border-b border-primary bg-transparent outline-none"
@@ -675,8 +671,8 @@ export function DirectoryShell({
                 )}
               </button>
             )}
-            <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "hsl(var(--brand))" }}>
-              {countLabel} items
+            <span className="shrink-0 font-mono text-[11px] tabular-nums" style={{ color: "hsl(var(--brand))" }}>
+              {countLabel} {countLabel === "1" ? "item" : "items"}
             </span>
           </div>
         </header>
@@ -936,7 +932,7 @@ function FilterStrip({
             key={t.id}
             onClick={() => onType(t.id)}
             className={cn(
-              "rounded px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide transition-colors",
+              "rounded px-2 py-0.5 text-xs transition-colors",
               typeFilter === t.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -957,13 +953,13 @@ function FilterStrip({
       {hasTagFilter && (
         <button
           onClick={onClearTags}
-          className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-foreground hover:bg-accent/70"
+          className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs text-foreground hover:bg-accent/70"
           title="Clear tag filter"
         >
           Tag filter <X className="h-3 w-3" />
         </button>
       )}
-      <span className="ml-auto font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+      <span className="ml-auto text-xs text-muted-foreground">
         Showing {shown} of {total}
       </span>
     </div>
@@ -1140,7 +1136,7 @@ function DraggableItemRow({
           </div>
 
           <button onClick={onOpen} className="min-w-0 flex-1 text-left">
-            <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+            <div className="mb-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
               {KIND_META[item.kind].icon}
               <span>{KIND_META[item.kind].label}</span>
               <span className="opacity-50">·</span>
@@ -1154,7 +1150,7 @@ function DraggableItemRow({
             </div>
             {item.preview && (
               <div className="mt-1 line-clamp-2 text-[0.78rem] leading-relaxed text-muted-foreground">
-                {item.preview}
+                {markdownPreview(item.preview)}
               </div>
             )}
             {tags.length > 0 && (
@@ -1162,7 +1158,7 @@ function DraggableItemRow({
                 {tags.slice(0, 5).map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex items-center rounded-full bg-muted px-1.5 py-0 font-mono text-[10px] text-muted-foreground"
+                    className="inline-flex items-center rounded-full bg-muted px-1.5 py-0 font-mono text-[11px] text-muted-foreground"
                   >
                     #{tag}
                   </span>
@@ -1266,7 +1262,7 @@ function ChildFolderTile({
       <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2 text-left">
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{folder.name}</span>
         {count > 0 && (
-          <span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">{count}</span>
+          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{count}</span>
         )}
       </button>
     </div>
@@ -1338,7 +1334,7 @@ function SortControls({ active }: { active: DirectorySort }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 font-mono text-[11px] uppercase tracking-wide" title="Sort">
+        <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs" title="Sort">
           <ArrowDownUp className="h-3.5 w-3.5" />
           {SORT_LABELS[active]}
         </Button>

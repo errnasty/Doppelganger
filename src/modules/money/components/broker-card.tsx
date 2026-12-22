@@ -97,7 +97,7 @@ export function BrokerCard({ broker, today }: { broker: Broker | null; today: st
         )}
         {error && <Banner status="error" title={error} />}
         <TextInput label="Token" type="password" autoComplete="off" value={token} onChange={setToken} />
-        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
+        <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
           <TextInput label="Query ID" value={queryId} onChange={setQueryId} />
           <DateInput
             label="Token expires"

@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BarChart3, Brain, CalendarDays, CheckSquare, HelpCircle, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useKeepInView } from "@/components/shell/use-keep-in-view";
 import { localKey, utcKey } from "@/modules/mind/lib/study/calendar";
 import dynamic from "next/dynamic";
 import { Spinner } from "@/components/ui/spinner";
@@ -78,6 +79,7 @@ export function StudyShell({
   const [, startTransition] = useTransition();
   const [tab, setTab] = useState<StudyTab>(defaultTab);
   const [inSession, setInSession] = useState(false);
+  const strip = useKeepInView<HTMLDivElement>(tab);
 
   useEffect(() => {
     setTab(defaultTab);
@@ -131,8 +133,11 @@ export function StudyShell({
 
   return (
     <div className="flex h-full flex-col">
-      {/* Editorial tab bar */}
-      <div className="flex items-center gap-1 border-b border-border px-3 py-2.5">
+      {/* On a phone this is the same strip of words as the one under Read. */}
+      <div
+        ref={strip}
+        className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-3 py-1 [scrollbar-width:none] sm:py-2.5"
+      >
         {TABS.map((t) => {
           const active = tab === t.id;
           // Brass badges: due flashcards on Review, due tasks on Tasks.
@@ -146,24 +151,19 @@ export function StudyShell({
             <button
               key={t.id}
               onClick={() => select(t.id)}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors",
+                "tap-area flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] transition-colors sm:rounded-md sm:text-sm",
                 active
                   ? "bg-accent font-semibold text-foreground"
                   : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
               )}
             >
-              {active && (
-                <span
-                  className="absolute inset-y-1 left-0 w-[2px] rounded-full bg-brand"
-                  aria-hidden
-                />
-              )}
-              <span className={cn(active && "text-brand")}>{t.icon}</span>
-              <span className="hidden sm:inline">{t.label}</span>
+              <span className={cn("hidden sm:block", active && "text-brand")}>{t.icon}</span>
+              {t.label}
               {badge !== undefined && (
                 <span
-                  className="ml-1 rounded-full px-1.5 py-0 font-mono text-[10px] tabular-nums"
+                  className="rounded-full px-1.5 text-xs font-medium tabular-nums"
                   style={{ color: "hsl(var(--brand))", background: "hsl(var(--brand) / 0.08)" }}
                 >
                   {badge}

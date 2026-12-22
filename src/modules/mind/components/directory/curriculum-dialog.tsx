@@ -10,6 +10,7 @@ import { LoadingButton } from "@/components/ui/loading-button";
 import { BusyOverlay } from "@/components/ui/busy-overlay";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/lib/toast";
+import { isEnter } from "@/lib/ui/keys";
 import { runBackgroundJob } from "@/modules/mind/lib/ui/background-job";
 
 /**
@@ -98,7 +99,7 @@ export function CurriculumDialog({
             autoFocus
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && generate()}
+            onKeyDown={(e) => isEnter(e) && generate()}
             placeholder="e.g. Information Operations, transformers, options pricing"
             disabled={loading}
           />

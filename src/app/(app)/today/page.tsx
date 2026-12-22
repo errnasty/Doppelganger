@@ -101,19 +101,10 @@ export default async function TodayPage() {
   return (
     <div className="h-full overflow-y-auto">
       <LoadNotice code={missing} />
-      <div className="mx-auto max-w-3xl px-6 py-10">
-        {/* H1 hidden on mobile — the fixed top app bar already shows the title. */}
-        <header className="mb-6 lg:mb-8">
-          <h1 className="hidden text-3xl font-semibold tracking-tight lg:block">Daily Brief</h1>
-          <p className="text-sm text-muted-foreground lg:mt-1">
-            The biggest stories in your feeds, written up desk by desk.
-          </p>
-        </header>
-        {/* One consolidated daily-rhythm strip (review, deck cards, tasks,
-            streak) replacing the old stacked banner cards. */}
-        <TodayGlance glance={glance} />
+      <div className="mx-auto max-w-3xl px-6 py-8">
         <DailyBrief
           name={name}
+          glance={<TodayGlance glance={glance} />}
           initialBrief={initialBrief}
           level={level}
           followedTopics={followedTopics}

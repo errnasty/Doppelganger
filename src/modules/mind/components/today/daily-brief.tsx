@@ -393,6 +393,7 @@ export type InitialBrief = {
 
 export function DailyBrief({
   name,
+  glance,
   initialBrief,
   level: initialLevel,
   followedTopics: initialTopics,
@@ -400,6 +401,8 @@ export function DailyBrief({
   instructions: initialInstructions,
 }: {
   name?: string;
+  /** What is due today, shown under the greeting. */
+  glance?: React.ReactNode;
   initialBrief?: InitialBrief | null;
   level?: BriefLevel;
   followedTopics?: string[];
@@ -1313,9 +1316,7 @@ export function DailyBrief({
   useEffect(() => {
     if (generatedAt) setNow(new Date());
   }, [generatedAt]);
-  const volumeNo = history.length + 1;
-  const weekday = now.toLocaleDateString("en-GB", { weekday: "long", timeZone: timezone });
-  const dateLine = now.toLocaleDateString("en-GB", { month: "long", day: "numeric", year: "numeric", timeZone: timezone });
+  const dateLine = now.toLocaleDateString("en-GB", { weekday: "long", month: "long", day: "numeric", timeZone: timezone });
   const greeting = greetingFor(now, timezone);
 
   // A section counts as read only after it has been genuinely dwelt on; see
@@ -1447,24 +1448,18 @@ export function DailyBrief({
   ];
 
   return (
-    <article ref={rootRef} className="mx-auto max-w-[1080px] px-1">
+    <article ref={rootRef}>
       {/* ── Masthead ──────────────────────────────────────────────── */}
       <header className="editorial-rule mb-7 pb-4">
-        <div className="mb-3 flex items-baseline justify-between gap-4 editorial-eyebrow">
-          <span>
-            <span className="hidden sm:inline">Vol. III · </span>
-            {weekday} Edition · No. {volumeNo}
-          </span>
-          <span className="shrink-0" style={{ color: "hsl(var(--brand))" }}>{dateLine}</span>
-        </div>
         <h1
           className="editorial-display m-0"
           style={{ fontSize: "clamp(2.25rem, 4.6vw, 3.5rem)" }}
         >
           {greeting}{name ? `, ${name}` : ""}.
         </h1>
-        <div className="not-prose mt-3.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <Sparkles className="h-3.5 w-3.5" style={{ color: "hsl(var(--brand))" }} />
+        <div className="not-prose mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-muted-foreground">
+          <span>{dateLine}</span>
+          {(loading || generatedAt) && <span aria-hidden className="opacity-40">·</span>}
           {loading && !refreshing ? (
             <span>
               {started
@@ -1477,31 +1472,23 @@ export function DailyBrief({
           ) : generatedAt ? (
             <>
               <span>
-                Generated{" "}
+                Written{" "}
                 {isStale
                   ? generatedAt.toLocaleDateString("en-GB", { month: "short", day: "numeric", timeZone: timezone })
                   : generatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: timezone })}
               </span>
-              {usage && usage.totalTokens > 0 && (
-                <>
-                  <span className="opacity-40">·</span>
-                  <span className="tabular-nums">
-                    {usage.totalTokens.toLocaleString("en-GB")} tokens
-                  </span>
-                </>
-              )}
               {refreshing && (
-                <span className="inline-flex items-center gap-1 rounded bg-brand/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-brand">
+                <span className="inline-flex items-center gap-1 rounded bg-brand/10 px-1.5 py-0.5 text-xs text-brand">
                   <Loader2 className="h-2.5 w-2.5 animate-spin" /> Refreshing
                 </span>
               )}
               {(isStale || newArticles) && !refreshing && (
-                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                  {newArticles ? "new articles — regenerate" : "stale — regenerate"}
+                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-800 dark:text-amber-400">
+                  {newArticles ? "New articles since" : "From an earlier day"}
                 </span>
               )}
               <span
-                className="rounded bg-accent px-1.5 py-0.5 text-[10px] uppercase tracking-wider"
+                className="rounded bg-accent px-1.5 py-0.5 text-xs"
                 title={`${BRIEF_LEVEL_CONFIG[level].label} — ${BRIEF_LEVEL_CONFIG[level].blurb}`}
               >
                 ≈{briefMinutes} min read
@@ -1512,16 +1499,18 @@ export function DailyBrief({
               {instructions && (
                 <button
                   onClick={() => setSettingsOpen(true)}
-                  className="rounded bg-brand/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-brand"
+                  className="rounded bg-brand/15 px-1.5 py-0.5 text-xs text-brand"
                   title={instructions}
                 >
-                  your instructions
+                  Your instructions
                 </button>
               )}
             </>
           ) : null}
         </div>
       </header>
+
+      {glance}
 
       {/* ── Action bar ───────────────────────────────────────────── */}
       {/* flex-wrap: on narrow phones the buttons overflow the viewport
@@ -1532,8 +1521,8 @@ export function DailyBrief({
           {history.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" title="View an earlier brief">
-                  <History className="mr-1.5 h-3.5 w-3.5" />
+                <Button size="sm" variant="ghost" className="max-sm:px-2" title="View an earlier brief">
+                  <History className="hidden sm:block h-3.5 w-3.5" />
                   History
                 </Button>
               </DropdownMenuTrigger>
@@ -1566,11 +1555,11 @@ export function DailyBrief({
               rather than per browser. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" title="Choose the desks you follow">
-                <Compass className="mr-1.5 h-3.5 w-3.5" />
+              <Button size="sm" variant="ghost" className="max-sm:px-2" title="Choose the desks you follow">
+                <Compass className="hidden sm:block h-3.5 w-3.5" />
                 Desks
                 {followed.length > 0 && (
-                  <span className="ml-1.5 rounded bg-brand/15 px-1 text-[10px] text-brand">
+                  <span className="ml-1.5 rounded bg-brand/15 px-1 text-[11px] text-brand">
                     {followed.length}
                   </span>
                 )}
@@ -1587,7 +1576,7 @@ export function DailyBrief({
                   long enough to bury them underneath it. */}
               {customDesks.length > 0 && (
                 <>
-                  <DropdownMenuLabel className="text-[10px] font-normal uppercase tracking-wide text-muted-foreground">
+                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
                     Your desks
                   </DropdownMenuLabel>
                   {customDesks.map((d) => {
@@ -1679,7 +1668,7 @@ export function DailyBrief({
                   : "Add your own desk…"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-[10px] font-normal uppercase tracking-wide text-muted-foreground">
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
                 Built-in desks
               </DropdownMenuLabel>
               {BRIEF_TOPICS.map((t) => {
@@ -1709,8 +1698,8 @@ export function DailyBrief({
               implementation, and minutes are the question. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" title="How long the brief should take to read">
-                <Layers className="mr-1.5 h-3.5 w-3.5" />≈{briefMinutes} min
+              <Button size="sm" variant="ghost" className="max-sm:px-2" title="How long the brief should take to read">
+                <Layers className="hidden sm:block h-3.5 w-3.5" />≈{briefMinutes} min
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
@@ -1742,10 +1731,11 @@ export function DailyBrief({
           <Button
             size="sm"
             variant="ghost"
+            className="max-sm:px-2"
             onClick={() => setSettingsOpen((v) => !v)}
             title="Standing instructions for how the brief is written"
           >
-            <Settings className="mr-1.5 h-3.5 w-3.5" />
+            <Settings className="hidden h-3.5 w-3.5 sm:block" />
             Instructions
           </Button>
           <Button
@@ -1753,13 +1743,15 @@ export function DailyBrief({
             variant="brand"
             onClick={() => generate()}
             disabled={loading}
+            aria-label="Regenerate"
+            title="Write today's brief again"
           >
             {loading ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              <RefreshCw className="h-3.5 w-3.5" />
             )}
-            Regenerate
+            <span className="max-sm:hidden">Regenerate</span>
           </Button>
         </div>
       </div>
@@ -1769,7 +1761,7 @@ export function DailyBrief({
         <section className="not-prose mb-8">
           <div className="editorial-section-row mb-3">
             <span className="editorial-eyebrow-brand inline-flex items-center gap-2">
-              <GraduationCap className="h-3 w-3" />§ Today&apos;s plan
+              <GraduationCap className="h-3 w-3" />Today&apos;s plan
             </span>
             <span className="editorial-section-rule" />
             <span className="text-[11px] italic text-muted-foreground">{studyTasks.length} due</span>
@@ -1958,6 +1950,7 @@ export function DailyBrief({
           being written — and a section that fails retries on its own. */}
       {started && (
         <div className="prose-brief max-w-[68ch] text-[1.05rem] leading-[1.65]">
+          <h2 className="sr-only">Today&apos;s brief</h2>
           {blocks.map((b) => (
             <section
               key={b.key}
@@ -1998,7 +1991,7 @@ export function DailyBrief({
                   found in the source it cites. */}
               {checks.has(b.key) && (
                 <div className="not-prose mt-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-[11px] leading-snug text-muted-foreground">
-                  <p className="flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-400">
+                  <p className="flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-400">
                     <AlertTriangle className="h-3 w-3 shrink-0" />
                     Checked against the sources
                   </p>
@@ -2172,7 +2165,7 @@ export function DailyBrief({
         <section className="not-prose mt-10">
           <div className="editorial-section-row mb-3">
             <span className="editorial-eyebrow-brand inline-flex items-center gap-2">
-              <Newspaper className="h-3 w-3" />§ Sources in this brief
+              <Newspaper className="h-3 w-3" />Sources in this brief
             </span>
             <span className="editorial-section-rule" />
             <span className="text-[11px] italic text-muted-foreground">
@@ -2182,7 +2175,7 @@ export function DailyBrief({
               <Button
                 size="sm"
                 variant="ghost"
-                className="-my-1 h-6 gap-1 px-2 text-[10px]"
+                className="-my-1 h-6 gap-1 px-2 text-[11px]"
                 onClick={() => markRead(unreadSourceIds)}
                 title="Mark every article in this brief as read"
               >
@@ -2251,15 +2244,10 @@ export function DailyBrief({
       {/* ── Colophon ────────────────────────────────────────────── */}
       {!loading && started && (
         <footer className="not-prose mt-12 flex items-center justify-between border-t border-border pt-4 editorial-eyebrow">
-          <span>End of brief · No. {volumeNo}</span>
-          <span>
-            {usage && usage.totalTokens > 0 && (
-              <>
-                <span className="tabular-nums">{usage.promptTokens.toLocaleString("en-GB")}</span> in ·{" "}
-                <span className="tabular-nums">{usage.completionTokens.toLocaleString("en-GB")}</span> out
-              </>
-            )}
-          </span>
+          <span>End of brief</span>
+          {usage && usage.totalTokens > 0 && (
+            <span className="tabular-nums">{usage.totalTokens.toLocaleString("en-GB")} AI tokens used</span>
+          )}
         </footer>
       )}
 
@@ -2465,7 +2453,7 @@ function CitationCard({
       }}
       className="z-50 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-lg"
     >
-      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Why this is here</p>
+      <p className="text-xs text-muted-foreground">Why this is here</p>
       <p className="mt-1 line-clamp-2 text-[13px] font-medium leading-snug">{source.title}</p>
 
       <ul className="mt-2 space-y-1 text-[11px] leading-snug text-muted-foreground">
@@ -2565,7 +2553,7 @@ function RecallCheck() {
     <section className="not-prose mt-10">
       <div className="editorial-section-row mb-3">
         <span className="editorial-eyebrow-brand inline-flex items-center gap-2">
-          <Brain className="h-3 w-3" />§ Still remember?
+          <Brain className="h-3 w-3" />Still remember?
         </span>
         <span className="editorial-section-rule" />
         <span className="text-[11px] italic text-muted-foreground">
@@ -2685,7 +2673,7 @@ function WeeklySynthesisSection() {
     <section className="not-prose mt-10">
       <div className="editorial-section-row mb-3">
         <span className="editorial-eyebrow-brand inline-flex items-center gap-2">
-          <Sparkles className="h-3 w-3" />§ This week
+          <Sparkles className="h-3 w-3" />This week
         </span>
         <span className="editorial-section-rule" />
         {result?.articleCount ? (

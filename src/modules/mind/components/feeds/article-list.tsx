@@ -532,7 +532,7 @@ export function ArticleList({
   return (
     <section
       className={cn(
-        "w-full flex-col border-r border-border lg:max-w-sm lg:shrink-0",
+        "w-full flex-col border-border lg:max-w-sm lg:shrink-0 lg:border-r",
         selectedId ? "hidden" : "flex",
         // Collapse on desktop too when an article is open and the reader is widened.
         collapsed && selectedId ? "lg:hidden" : "lg:flex",
@@ -548,9 +548,6 @@ export function ArticleList({
 
       {/* ── Editorial header ──────────────────────────────────────── */}
       <header className="border-b border-border px-4 pb-3 pt-2 lg:pt-4">
-        <div className="mb-1.5 editorial-eyebrow">
-          Feeds · {metaLine}
-        </div>
         <div className="flex items-baseline justify-between gap-3">
           <h2
             className="editorial-display m-0 truncate"
@@ -558,10 +555,11 @@ export function ArticleList({
           >
             {meta.label}
           </h2>
-          <span className="font-mono text-[10px] tabular-nums" style={{ color: "hsl(var(--brand))" }}>
+          <span className="font-mono text-[11px] tabular-nums" style={{ color: "hsl(var(--brand))" }}>
             {showingSearch ? `${displayed.length} matches` : `${displayed.length}${hasMore ? "+" : ""}`}
           </span>
         </div>
+        <p className="mt-0.5 text-xs text-muted-foreground">{metaLine}</p>
       </header>
 
       {/* Search */}
@@ -892,7 +890,7 @@ function VirtualizedArticleList({
                 )}
               >
                 <div className="min-w-0 flex-1">
-                  <div className={cn("flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground", compact ? "mb-0.5" : "mb-1.5")}>
+                  <div className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", compact ? "mb-0.5" : "mb-1.5")}>
                     {item.feedIconUrl ? (
                       <Image
                         src={item.feedIconUrl}
@@ -956,7 +954,7 @@ function VirtualizedArticleList({
                       {itemTagsById[item.id].slice(0, 5).map((tag) => (
                         <span
                           key={tag}
-                          className="inline-flex items-center rounded-full bg-muted px-1.5 py-0 font-mono text-[10px] text-muted-foreground"
+                          className="inline-flex items-center rounded-full bg-muted px-1.5 py-0 font-mono text-[11px] text-muted-foreground"
                         >
                           #{tag}
                         </span>
@@ -988,7 +986,7 @@ function VirtualizedArticleList({
                     onToggleStory(item.id);
                   }}
                   className={cn(
-                    "-mt-1 mb-2 block text-left font-mono text-[10px] text-muted-foreground transition-colors hover:text-foreground",
+                    "-mt-1 mb-2 block text-left font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground",
                     selected.size > 0 ? "pl-9" : "pl-4",
                   )}
                 >

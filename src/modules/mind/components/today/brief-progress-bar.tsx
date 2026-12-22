@@ -187,7 +187,7 @@ export function BriefProgressBar({
         {measured.map((m) => (
           <div
             key={m.key}
-            className="min-w-0 truncate text-[10px] leading-tight text-muted-foreground"
+            className="min-w-0 truncate text-[11px] leading-tight text-muted-foreground"
             style={{ flexGrow: Math.max(m.weight, 0.02), flexBasis: 0 }}
           >
             <span className={cn("truncate", m.read && "text-brand")}>{m.label}</span>

@@ -61,10 +61,7 @@ export function TodayGlance({ glance }: { glance: GlanceData }) {
   chips.sort((a, b) => b.weight - a.weight);
 
   return (
-    <section className="not-prose mb-7">
-      <div className="editorial-eyebrow mb-2.5">
-        {evening ? "Wind down" : "At a glance"}
-      </div>
+    <section aria-label="Due today" className="not-prose mb-7">
       <div className="flex flex-wrap gap-2">
         {chips.map((c) => {
           const Icon = c.icon;

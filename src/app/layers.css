@@ -1,4 +1,0 @@
-/* Loaded before every other stylesheet: the first mention of a cascade layer
-   fixes its place, lowest priority first. See the note at the top of
-   globals.css. */
-@layer reset, tw-base, astryx-base, astryx-theme;

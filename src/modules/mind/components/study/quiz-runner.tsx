@@ -280,7 +280,7 @@ export function QuizRunner({
                     chosen && !isPicked && !isCorrect && "border-border opacity-60",
                   )}
                 >
-                  <kbd className="hidden h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-muted text-[10px] font-medium text-muted-foreground sm:inline-flex">
+                  <kbd className="hidden h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-muted text-[11px] font-medium text-muted-foreground sm:inline-flex">
                     {i + 1}
                   </kbd>
                   <span className="min-w-0 flex-1">{opt}</span>
@@ -324,14 +324,14 @@ export function QuizRunner({
           <div className="flex w-full flex-col gap-4">
             {openDraft.trim() && (
               <div className="rounded-lg border border-border p-3 text-sm leading-relaxed">
-                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-1 text-xs font-semibold text-muted-foreground">
                   Your answer
                 </div>
                 <div className="whitespace-pre-wrap">{openDraft}</div>
               </div>
             )}
             <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm leading-relaxed">
-              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="mb-1 text-xs font-semibold text-muted-foreground">
                 Reference answer
               </div>
               {q.answer}
@@ -389,7 +389,7 @@ export function QuizRunner({
                       : "border-destructive/40 bg-destructive/5",
                 )}
               >
-                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-1 text-xs font-semibold text-muted-foreground">
                   {grade.verdict === "correct"
                     ? "Looks right"
                     : grade.verdict === "partial"
@@ -419,8 +419,8 @@ export function QuizRunner({
               <Button
                 variant="outline"
                 className={cn(
-                  "gap-1.5 hover:border-emerald-500 hover:text-emerald-600",
-                  grade?.verdict === "correct" && "border-emerald-500 text-emerald-600",
+                  "gap-1.5 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-400",
+                  grade?.verdict === "correct" && "border-emerald-500 text-emerald-700 dark:text-emerald-400",
                 )}
                 onClick={() => advance({ questionId: q.id, type: "open", selfCorrect: true })}
               >

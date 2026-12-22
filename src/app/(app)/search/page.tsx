@@ -46,7 +46,7 @@ function HitRow({ hit }: { hit: SearchHit }) {
         )}
       </span>
       {typeof hit.similarity === "number" && (
-        <span className="ml-auto mt-0.5 shrink-0 font-mono text-[10px] text-muted-foreground">
+        <span className="ml-auto mt-0.5 shrink-0 font-mono text-[11px] text-muted-foreground">
           {(hit.similarity * 100).toFixed(0)}%
         </span>
       )}
@@ -70,7 +70,6 @@ export default async function SearchPage({
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl px-6 py-10">
         <header className="editorial-rule mb-6 pb-4">
-          <div className="editorial-eyebrow mb-2">Library · Search</div>
           <h1
             className="editorial-display m-0"
             style={{ fontSize: "clamp(1.875rem, 3.6vw, 2.625rem)" }}

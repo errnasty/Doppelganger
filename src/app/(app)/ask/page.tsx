@@ -22,6 +22,7 @@ export default async function AskPage({ searchParams }: { searchParams: Search }
 
   return (
     <div className="h-full overflow-hidden">
+      <h1 className="sr-only">Ask</h1>
       <AskShell
         initialThreads={threads}
         activeThreadId={active?.id ?? null}

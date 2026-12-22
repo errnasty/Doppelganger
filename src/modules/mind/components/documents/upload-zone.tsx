@@ -86,7 +86,14 @@ export function UploadZone({ folderId }: { folderId?: string | null }) {
         <Upload className="h-7 w-7 text-muted-foreground" />
       )}
       <div className="text-sm font-medium">
-        {pending ? "Processing…" : "Drag files here or click to upload"}
+        {pending ? (
+          "Processing…"
+        ) : (
+          <>
+            <span className="[@media(pointer:coarse)]:hidden">Drag files here or click to upload</span>
+            <span className="hidden [@media(pointer:coarse)]:inline">Choose files to upload</span>
+          </>
+        )}
       </div>
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <FileText className="h-3 w-3" />

@@ -433,7 +433,7 @@ export function DocQueryPanel({
             </div>
             {webSources.length > 0 && (
               <div className="mt-3 border-t border-border pt-2">
-                <div className="mb-1 flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground">
+                <div className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
                   <Globe className="h-3 w-3" /> Web sources
                 </div>
                 <ul className="space-y-0.5">
@@ -453,7 +453,7 @@ export function DocQueryPanel({
               </div>
             )}
             {usage && (
-              <div className="mt-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="mt-2 text-xs text-muted-foreground">
                 {usage.totalTokens.toLocaleString("en-GB")} tokens
               </div>
             )}

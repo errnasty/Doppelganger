@@ -27,6 +27,31 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-j",
+    date: "December 22, 2026",
+    tag: "improvement",
+    title: "Easier to read, on every screen",
+    summary:
+      "Every screen was checked on a phone and a computer, in light and dark. Text is larger and clearer, and nothing is cut off on a phone.",
+    items: [
+      "Buttons, lists and labels share one typeface. The reading font you picked in Settings is now for articles, notes, answers and the daily brief",
+      "Small capitals and tiny text are gone, and warnings are readable in dark mode",
+      "On a phone, Study's tabs have names and the row of screens keeps the one you are on in view",
+      "Home and Body use the full width on a computer",
+      "The app follows your device's light or dark setting until you choose one",
+      "Fixed a rare crash when opening Feeds or Directory",
+    ],
+  },
+  {
+    id: "2026-12-22-i",
+    date: "December 22, 2026",
+    tag: "fix",
+    title: "Easier typing and tapping",
+    summary:
+      "Typing in Chinese or Japanese, Enter now confirms the word instead of sending your question or saving a name half-written. Small buttons are easier to tap on a phone.",
+    items: ["Screen readers now read out the Study tabs, the Ask model picker and the Reduce motion setting"],
+  },
+  {
     id: "2026-12-22-h",
     date: "December 22, 2026",
     tag: "fix",

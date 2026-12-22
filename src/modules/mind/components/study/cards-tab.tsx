@@ -129,7 +129,6 @@ export function CardsTab() {
     <div className="mx-auto max-w-2xl px-6 py-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <div className="editorial-eyebrow mb-1">Study · Cards</div>
           <h1 className="editorial-display m-0 flex items-center gap-2" style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)" }}>
             <Layers className="h-5 w-5 shrink-0" style={{ color: "hsl(var(--brand))" }} /> Cards
           </h1>
@@ -202,7 +201,7 @@ export function CardsTab() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{c.question}</div>
                       <div className="mt-0.5 line-clamp-2 text-[13px] text-muted-foreground">{c.answer}</div>
-                      <div className="mt-1.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                      <div className="mt-1.5 text-xs text-muted-foreground">
                         {c.itemTitle ?? "General"} · due {formatRelativeTime(c.dueDate)}
                       </div>
                     </div>

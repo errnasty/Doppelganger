@@ -90,8 +90,7 @@ function SignupFormInner({ requiresInvite }: { requiresInvite: boolean }) {
     <div className="grid min-h-dvh place-items-center bg-background p-6">
       <div className="w-full max-w-sm">
         <div className="mb-5 text-center">
-          <div className="editorial-eyebrow justify-center">Vol. III · Personal Edition</div>
-          <div className="mt-1.5 flex items-center justify-center gap-2.5">
+          <div className="flex items-center justify-center gap-2.5">
             <BrandMark className="h-6 w-[29px] text-foreground" />
             <div className="editorial-display text-2xl font-semibold">Doppelgänger</div>
           </div>

@@ -31,6 +31,7 @@ import {
 } from "@/lib/settings";
 import { updateUserSettingsAction } from "@/lib/settings/actions";
 import { updateDisplayNameAction } from "@/lib/profile/actions";
+import { isEnter } from "@/lib/ui/keys";
 
 // Legacy browser-global flag (pre server-side gating). Still written as a
 // scoped fast-path cache; the server's onboardingDone is authoritative.
@@ -229,7 +230,7 @@ export function Onboarding({
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card">
         {icon}
       </div>
-      <div className="editorial-eyebrow-brand">§ {eyebrow}</div>
+      <div className="editorial-eyebrow-brand">{eyebrow}</div>
     </div>
   );
 
@@ -275,7 +276,7 @@ export function Onboarding({
                   autoFocus
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && setI(2)}
+                  onKeyDown={(e) => isEnter(e) && setI(2)}
                   placeholder="Your name"
                   maxLength={60}
                   className="mt-4"
@@ -321,7 +322,7 @@ export function Onboarding({
                     value={customInterest}
                     onChange={(e) => setCustomInterest(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") {
+                      if (isEnter(e)) {
                         e.preventDefault();
                         addCustomInterest();
                       }
@@ -403,14 +404,14 @@ export function Onboarding({
               <a
                 href="/guide"
                 onClick={finish}
-                className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                className="text-xs text-muted-foreground hover:text-foreground"
               >
                 Read the full guide →
               </a>
             ) : (
               <button
                 onClick={finish}
-                className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                className="text-xs text-muted-foreground hover:text-foreground"
               >
                 Skip
               </button>

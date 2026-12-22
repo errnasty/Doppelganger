@@ -132,6 +132,7 @@ export function FeedsShell({
 
   return (
     <>
+      {!selectedId && <h1 className="sr-only">Feeds</h1>}
       <ArticleList
         items={items}
         itemTagsById={itemTagsById}

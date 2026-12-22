@@ -19,6 +19,7 @@ import {
 } from "@/components/shell/nav";
 import { LinkPendingReporter } from "@/components/shell/route-progress";
 import { SectionControl } from "@/components/shell/section-control";
+import { useKeepInView } from "@/components/shell/use-keep-in-view";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { FolderDrawer } from "@/modules/mind/components/shell/folder-drawer";
@@ -72,14 +73,16 @@ export function ScreenRow() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const tab = tabFor(pathname);
   const section = tab && sectionFor(tab, pathname);
-  if (!section?.screens) return null;
   // An open article, document or note gets the whole screen.
-  if (isReading(params)) return null;
-  const current = activeScreen(section, pathname, params.get("sort"));
+  const shown = section?.screens && !isReading(params);
+  const current = shown ? activeScreen(section, pathname, params.get("sort")) : undefined;
+  const strip = useKeepInView<HTMLElement>(current?.href);
+  if (!shown) return null;
 
   return (
     <>
       <nav
+        ref={strip}
         aria-label={`${section.label} screens`}
         className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-2 py-1 [scrollbar-width:none] lg:hidden"
       >
@@ -90,7 +93,7 @@ export function ScreenRow() {
           icon={<FolderTree className="h-4 w-4" />}
           onClick={() => setDrawerOpen(true)}
         />
-        {section.screens.map((s) => (
+        {section.screens?.map((s) => (
           <ScreenLink key={s.href} screen={s} active={s === current} />
         ))}
       </nav>

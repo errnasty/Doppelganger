@@ -36,7 +36,7 @@ export function SourceRow({
       <span className="flex min-w-0 flex-1 flex-col items-start">
         <span className="w-full truncate group-hover:underline">{title}</span>
         {subtitle && (
-          <span className="w-full truncate text-[10px] text-muted-foreground">{subtitle}</span>
+          <span className="w-full truncate text-[11px] text-muted-foreground">{subtitle}</span>
         )}
       </span>
       {trailing}
@@ -62,7 +62,7 @@ export function SourceRow({
 /** The numbered circle chip shared by source rows. */
 export function SourceBadge({ n }: { n: number }) {
   return (
-    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
+    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
       {n}
     </span>
   );

@@ -38,7 +38,10 @@ export function MobileShell({
       {showContent ? (
         <div key="content" className="h-full motion-safe:animate-page-in">{children}</div>
       ) : (
-        <div key="nav" className="h-full overflow-y-auto motion-safe:animate-page-in">{nav}</div>
+        <div key="nav" className="h-full overflow-y-auto motion-safe:animate-page-in">
+          <h1 className="sr-only">{route === "feeds" ? "Feeds" : "Directory"}</h1>
+          {nav}
+        </div>
       )}
     </div>
   );

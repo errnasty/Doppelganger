@@ -17,6 +17,7 @@ import {
 } from "@/modules/mind/actions/tags";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { toast } from "@/lib/toast";
+import { isEnter } from "@/lib/ui/keys";
 import type { Tag } from "@/modules/mind/db/schema";
 
 type Usage = { total: number; article: number; document: number; directoryItem: number };
@@ -247,7 +248,7 @@ export function TagManager({
       <div className="mb-3 rounded-lg border border-border bg-card p-3">
         <div className="flex items-center justify-between gap-2">
           <span className="editorial-eyebrow-brand inline-flex items-center gap-1.5">
-            <Copy className="h-3 w-3" /> § Likely duplicates
+            <Copy className="h-3 w-3" /> Likely duplicates
           </span>
           <Button size="sm" variant="outline" onClick={scanDuplicates} disabled={scanning} className="h-7 text-xs">
             {scanning ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
@@ -296,7 +297,7 @@ export function TagManager({
         <div className="mb-3 rounded-lg border border-border bg-card p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="editorial-eyebrow-brand inline-flex items-center gap-1.5">
-              <Archive className="h-3 w-3" /> § Underused · {underused.length}
+              <Archive className="h-3 w-3" /> Underused · {underused.length}
             </span>
             <Button
               size="sm"
@@ -339,13 +340,13 @@ export function TagManager({
               key={m}
               onClick={() => setFilterMode(m)}
               className={cn(
-                "rounded px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide transition-colors",
+                "rounded px-2.5 py-1 text-xs transition-colors",
                 filterMode === m
                   ? "bg-accent text-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {m === "all" ? "All" : m === "active" ? `Active · ${activeCount}` : `Orphaned · ${orphanCount}`}
+              {m === "all" ? "All" : m === "active" ? `Active · ${activeCount}` : `Unused · ${orphanCount}`}
             </button>
           ))}
         </div>
@@ -360,13 +361,13 @@ export function TagManager({
           <option value="recent">Newest</option>
         </select>
       </div>
-      <p className="mb-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+      <p className="mb-2 text-xs text-muted-foreground">
         Showing {visibleTags.length} of {tags.length}
       </p>
 
       <div className="overflow-hidden rounded-lg border border-border">
         <table className="w-full text-sm">
-          <thead className="border-b border-border bg-muted/30 text-left font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+          <thead className="border-b border-border bg-muted/30 text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-3 py-2.5 w-10">
                 <Checkbox
@@ -412,7 +413,7 @@ export function TagManager({
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
                           onKeyDown={(e) => {
-                            if (e.key === "Enter") commitEdit();
+                            if (isEnter(e)) commitEdit();
                             if (e.key === "Escape") setEditingId(null);
                           }}
                           className="h-7 text-sm"
@@ -500,7 +501,7 @@ export function TagManager({
 
       {checked.size > 0 && (
         <div className="pointer-events-auto fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-border bg-card/95 px-4 py-2 shadow-lg backdrop-blur lg:bottom-6 lg:flex-nowrap lg:rounded-full">
-          <span className="font-mono text-xs font-semibold uppercase tracking-[0.08em]">
+          <span className="text-xs font-semibold">
             {checked.size} selected
           </span>
           <span className="h-4 w-px bg-border" />

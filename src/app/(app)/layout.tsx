@@ -56,6 +56,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <AppDialogProvider>
       <AstryxProvider>
         <ServedAddress>
+          <a
+            href="#content"
+            className="fixed left-3 top-3 z-[60] -translate-y-20 rounded-md bg-background px-3 py-2 text-sm font-medium focus:translate-y-0"
+          >
+            Skip to content
+          </a>
           <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
             <Suspense>
               <Sidebar accountName={accountName} hidden={hidden} />
@@ -67,7 +73,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <Suspense>
                 <ScreenRow />
               </Suspense>
-              <main className="app-content min-h-0 min-w-0 flex-1 overflow-hidden">
+              <main id="content" tabIndex={-1} className="app-content min-h-0 min-w-0 flex-1 overflow-hidden outline-none">
                 <TimezoneProvider value={timezoneResult.status === "fulfilled" ? timezoneResult.value : "Asia/Singapore"}>
                   <PageTransition>{children}</PageTransition>
                 </TimezoneProvider>

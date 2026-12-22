@@ -654,13 +654,13 @@ export function ItemViewer({
           Back
         </Button>
         <PaneToggles listCollapsed={listCollapsed} onToggleList={onToggleList} className="-ml-1 mr-0.5" />
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-xs text-muted-foreground">
           {titleStuck && title ? (
             <span className="truncate font-sans text-sm normal-case tracking-normal text-foreground">
               {title}
             </span>
           ) : (
-            <span className="truncate">{item.kind.replace("_", " ")}</span>
+            <span className="block truncate first-letter:uppercase">{item.kind.replace("_", " ")}</span>
           )}
           <span className="hidden sm:inline">·</span>
           <span className="hidden sm:inline">{formatRelativeTime(item.updatedAt)}</span>
@@ -810,7 +810,7 @@ export function ItemViewer({
           {full && (
             <nav
               aria-label="Folder path"
-              className="not-prose mb-3 flex flex-wrap items-center gap-1 font-mono text-[11px] uppercase tracking-wide text-muted-foreground"
+              className="not-prose mb-3 flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
             >
               <button
                 onClick={() => router.push("/directory")}
@@ -1056,7 +1056,7 @@ export function ItemViewer({
             <div className="not-prose mt-10 border-t border-border pt-4">
               <button
                 onClick={() => setBacklinksOpen((v) => !v)}
-                className="mb-2 flex w-full items-center gap-1.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:pointer-events-none"
+                className="mb-2 flex w-full items-center gap-1.5 text-left text-xs font-semibold text-muted-foreground sm:pointer-events-none"
               >
                 Linked from ({backlinks.length})
                 <ChevronDown

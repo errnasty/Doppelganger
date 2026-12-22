@@ -62,6 +62,7 @@ import {
   syncFeedAction,
 } from "@/modules/mind/actions/feeds";
 import { toast } from "@/lib/toast";
+import { isEnter } from "@/lib/ui/keys";
 import type { Feed as DbFeed, Folder } from "@/modules/mind/db/schema";
 
 /**
@@ -307,25 +308,25 @@ export function FeedsNav({
             {creatingFolder ? (
               <input
                 ref={newFolderRef}
-                className="flex-1 bg-transparent text-[10px] max-md:text-base uppercase tracking-wider outline-none border-b border-primary py-0.5"
+                className="flex-1 bg-transparent text-xs max-md:text-base outline-none border-b border-primary py-0.5"
                 placeholder="Folder name…"
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
                 onBlur={commitCreateFolder}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") { e.preventDefault(); commitCreateFolder(); }
+                  if (isEnter(e)) { e.preventDefault(); commitCreateFolder(); }
                   if (e.key === "Escape") setCreatingFolder(false);
                 }}
               />
             ) : (
               <>
-                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Folders
                 </span>
                 <button
                   onClick={startCreateFolder}
                   title="New folder"
-                  className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+                  className="tap-area tap-area-wide rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                 >
                   <Plus className="h-3 w-3" />
                 </button>
@@ -376,7 +377,7 @@ export function FeedsNav({
             )}
           >
             {(uncategorizedFeeds.length > 0 || feeds.length === 0) && (
-              <div className="px-3 pb-1 pt-3 text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="px-3 pb-1 pt-3 text-xs text-muted-foreground">
                 {folders.length > 0 ? "Uncategorized" : "Feeds"}
               </div>
             )}
@@ -533,7 +534,7 @@ function FolderSection({
                   onChange={(e) => setRenameValue(e.target.value)}
                   onBlur={commitRename}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") { e.preventDefault(); commitRename(); }
+                    if (isEnter(e)) { e.preventDefault(); commitRename(); }
                     if (e.key === "Escape") setRenaming(false);
                     e.stopPropagation();
                   }}
@@ -718,7 +719,7 @@ function FeedRow({
                 onChange={(e) => setRenameValue(e.target.value)}
                 onBlur={commitRename}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") { e.preventDefault(); commitRename(); }
+                  if (isEnter(e)) { e.preventDefault(); commitRename(); }
                   if (e.key === "Escape") setRenaming(false);
                 }}
               />
