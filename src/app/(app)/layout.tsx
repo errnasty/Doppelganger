@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
-import { showUnfinishedTabs } from "@/lib/flags";
+import { hiddenTabs } from "@/lib/flags";
 import { getUserSettings } from "@/lib/settings/store";
 import { getDisplayName } from "@/lib/profile/store";
 import { Sidebar } from "@/components/shell/sidebar";
@@ -42,14 +42,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (nameResult.status === "fulfilled") displayName = nameResult.value;
 
   const accountName = displayName ?? user.email ?? "Your account";
-  const showUnfinished = showUnfinishedTabs();
+  const hidden = hiddenTabs();
 
   return (
     <AppDialogProvider>
       <AstryxProvider>
         <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
           <Suspense>
-            <Sidebar accountName={accountName} showUnfinished={showUnfinished} />
+            <Sidebar accountName={accountName} hidden={hidden} />
           </Suspense>
           {/* Phones stack the top bar, the page and the tab bar; wide screens
               show only the page beside the sidebar. */}
@@ -62,7 +62,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <PageTransition>{children}</PageTransition>
             </main>
             <Suspense>
-              <TabBar showUnfinished={showUnfinished} />
+              <TabBar hidden={hidden} />
             </Suspense>
           </div>
         </div>

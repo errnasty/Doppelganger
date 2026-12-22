@@ -9,7 +9,7 @@ import { Kbd } from "@astryxdesign/core/Kbd";
 import { SideNav, SideNavItem } from "@astryxdesign/core/SideNav";
 import { AccountMenu } from "@/components/shell/account-menu";
 import { BrandMark } from "@/components/shell/brand-mark";
-import { activeScreen, sectionFor, tabFor, visibleTabs } from "@/components/shell/nav";
+import { activeScreen, sectionFor, tabFor, visibleTabs, type TabId } from "@/components/shell/nav";
 import { LinkPendingReporter } from "@/components/shell/route-progress";
 
 /** Always on screen, so each destination is fetched once and opens instantly. */
@@ -25,10 +25,10 @@ function WarmLink({ children, ...props }: ComponentProps<typeof Link>) {
 /** Navigation on wide screens: the tabs, with the open tab's screens under it. */
 export function Sidebar({
   accountName,
-  showUnfinished,
+  hidden,
 }: {
   accountName: string;
-  showUnfinished: boolean;
+  hidden: TabId[];
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
@@ -63,7 +63,7 @@ export function Sidebar({
           />
         }
       >
-        {visibleTabs(showUnfinished).map((tab) => {
+        {visibleTabs(hidden).map((tab) => {
           const Icon = tab.icon;
           const isActive = tab.id === activeTab?.id;
           const section = isActive ? sectionFor(tab, pathname) : undefined;

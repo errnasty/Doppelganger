@@ -13,6 +13,7 @@ import {
   tabFor,
   visibleTabs,
   type Screen,
+  type TabId,
 } from "@/components/shell/nav";
 import { LinkPendingReporter } from "@/components/shell/route-progress";
 import { SectionControl } from "@/components/shell/section-control";
@@ -111,7 +112,7 @@ function isReading(params: { has(name: string): boolean }) {
 }
 
 /** Phone bottom bar: the tabs, with the active tab's action button above it. */
-export function TabBar({ showUnfinished }: { showUnfinished: boolean }) {
+export function TabBar({ hidden }: { hidden: TabId[] }) {
   const active = tabFor(usePathname());
   return (
     <nav
@@ -120,7 +121,7 @@ export function TabBar({ showUnfinished }: { showUnfinished: boolean }) {
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ActionButton action={active?.action} />
-      {visibleTabs(showUnfinished).map((tab) => (
+      {visibleTabs(hidden).map((tab) => (
         <Link
           key={tab.id}
           href={tab.href}

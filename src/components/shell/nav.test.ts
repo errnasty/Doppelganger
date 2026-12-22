@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { activeScreen, sectionFor, tabFor, TABS, visibleTabs } from "./nav";
 
@@ -8,15 +8,26 @@ describe("navigation", () => {
     expect(TABS.map((t) => t.label)).toEqual(["Home", "Body", "Mind", "Money"]);
   });
 
-  it("hides unfinished tabs unless asked", () => {
-    expect(visibleTabs(false).map((t) => t.id)).toEqual(["home", "mind"]);
-    expect(visibleTabs(true)).toHaveLength(4);
+  it("leaves out the tabs a server hides", () => {
+    expect(visibleTabs(["body", "money"]).map((t) => t.id)).toEqual(["home", "mind"]);
+    expect(visibleTabs([])).toHaveLength(4);
   });
 
   it("puts every Mind page in Mind", () => {
     for (const p of ["/today", "/feeds", "/directory", "/documents", "/tags", "/ask", "/study", "/search"]) {
       expect(tabFor(p)?.id, p).toBe("mind");
     }
+  });
+
+  it("gives a nested path to its most specific section", () => {
+    const body = tabFor("/body")!;
+    const at = (p: string) => sectionFor(body, p)?.id;
+    expect([at("/body"), at("/body/stats/strength"), at("/body/gym/new"), at("/body/trends")]).toEqual([
+      "today",
+      "today",
+      "gym",
+      "trends",
+    ]);
   });
 
   it("matches whole path segments only", () => {
@@ -39,8 +50,9 @@ describe("navigation", () => {
       ...(t.action ? [t.action.href] : []),
     ]);
     for (const href of hrefs) {
-      const page = join(process.cwd(), "src/app/(app)", href.split("?")[0], "page.tsx");
-      expect(existsSync(page), href).toBe(true);
+      const path = join(process.cwd(), "src/app/(app)", href.split("?")[0]);
+      const dynamic = join(dirname(path), "[id]");
+      expect([path, dynamic].some((p) => existsSync(join(p, "page.tsx"))), href).toBe(true);
     }
   });
 });

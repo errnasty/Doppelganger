@@ -1,8 +1,8 @@
-import { notFound } from "next/navigation";
-import { showUnfinishedTabs } from "@/lib/flags";
-import { BodyScreen } from "@/modules/body";
+import { requireUser } from "@/lib/auth";
+import { attempt, BodyProblem, loadToday, TodayScreen } from "@/modules/body";
 
-export default function BodyPage() {
-  if (!showUnfinishedTabs()) notFound();
-  return <BodyScreen />;
+export default async function BodyPage() {
+  await requireUser();
+  const { data, error } = await attempt(loadToday);
+  return data ? <TodayScreen data={data} /> : <BodyProblem message={error} />;
 }

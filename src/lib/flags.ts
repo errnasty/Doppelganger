@@ -1,9 +1,15 @@
+export type HideableTab = "body" | "money";
+
 /**
- * Whether to show tabs that aren't built yet (Body, Money). On in development;
- * in production only when SHOW_UNFINISHED_TABS=true, so a half-built tab can
- * ship without anyone meeting it.
+ * Tabs left out of the navigation. Body needs a Vitals server to read from, so
+ * it stays hidden until VITALS_API_URL is set. A tab still being built is shown
+ * in development, and in production only with SHOW_UNFINISHED_TABS=true.
  */
-export function showUnfinishedTabs(): boolean {
+export function hiddenTabs(): HideableTab[] {
   const flag = process.env.SHOW_UNFINISHED_TABS;
-  return flag ? flag === "true" : process.env.NODE_ENV !== "production";
+  const showUnfinished = flag ? flag === "true" : process.env.NODE_ENV !== "production";
+  const hidden: HideableTab[] = [];
+  if (!process.env.VITALS_API_URL) hidden.push("body");
+  if (!showUnfinished) hidden.push("money");
+  return hidden;
 }

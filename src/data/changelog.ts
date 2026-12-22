@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-b",
+    date: "December 22, 2026",
+    tag: "feature",
+    title: "The Body tab",
+    summary:
+      "Your training now has a home. Connect Garmin once, and Body shows how ready you are, how strong and how fit, and keeps your gym log.",
+    items: [
+      "Strength and Stamina are scored from 0 to 100, and say what is missing while there is too little to go on",
+      "Open the gym log after training and today's session is already filled in from your watch; fix the weights and save",
+      "Workouts can be logged by hand too, and the recording joins them when your watch catches up",
+      "Set a race goal or your bodyweight from Stamina and Strength",
+      "Trends for readiness, fitness, sleep, heart-rate variability, weight and steps",
+    ],
+  },
+  {
     id: "2026-12-22-a",
     date: "December 22, 2026",
     tag: "feature",

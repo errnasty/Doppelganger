@@ -77,7 +77,7 @@ base.describe("sign-in", () => {
 
 test("every tab and screen opens without errors", async ({ page }) => {
   const errors = watchErrors(page);
-  for (const path of ["/home", "/body", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/settings"]) {
+  for (const path of ["/home", "/body", "/body/gym", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/settings"]) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     await expect(page.locator("main"), path).not.toBeEmpty();
@@ -87,7 +87,7 @@ test("every tab and screen opens without errors", async ({ page }) => {
 
 test("Today writes the brief and shows the cards due", async ({ page }) => {
   await page.goto("/today");
-  await expect(page.locator("main strong", { hasText: "line up" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("main strong", { hasText: "line up" }).first()).toBeVisible({ timeout: 20_000 });
   await expect(page.locator("main").getByText(/^\d cards? due$/).first()).toBeVisible();
 });
 
@@ -122,6 +122,25 @@ test("a flashcard review is saved with the time it took", async ({ page }) => {
     .toBe(true);
   const [card] = await sql`select due_date > now() as later from directory_flashcards where id = ${CARD.id}`;
   expect(card.later).toBe(true);
+});
+
+test("a session from the watch is corrected and saved", async ({ page }) => {
+  await page.goto("/body/gym/new");
+  await expect(page.getByText("Filled in from your watch")).toBeVisible();
+  const weight = page.getByLabel("Set 2 weight");
+  await expect(weight).toHaveValue(/50/);
+  await weight.fill("55");
+  await page.getByRole("button", { name: "Save workout" }).click();
+  await page.waitForURL("**/body/gym");
+  await expect(page.getByText("2 × 5 · 50–55 kg")).toBeVisible();
+});
+
+test("bodyweight turns Strength from calibrating into a score", async ({ page }) => {
+  await page.goto("/body/stats/strength");
+  await expect(page.getByText("Calibrating · needs bodyweight")).toBeVisible();
+  await page.getByLabel("Your bodyweight").fill("75");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("+2 since last week")).toBeVisible();
 });
 
 test("time spent on an article is recorded", async ({ page }) => {
@@ -170,7 +189,7 @@ test.describe("on a phone", () => {
   });
 
   test("no screen scrolls sideways", async ({ page }) => {
-    for (const path of ["/home", "/today", "/feeds", "/directory", "/ask", "/study", "/money"]) {
+    for (const path of ["/home", "/body", "/body/gym", "/body/gym/new", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money"]) {
       await page.goto(path);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,

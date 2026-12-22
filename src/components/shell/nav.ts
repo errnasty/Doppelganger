@@ -4,9 +4,11 @@ import {
   Dumbbell,
   FileText,
   GraduationCap,
+  HeartPulse,
   House,
   Library,
   MessageCircle,
+  Plus,
   Rss,
   Sparkles,
   Tag,
@@ -32,7 +34,19 @@ export type Tab = Screen & {
 /** The whole navigation, in tab-bar order. */
 export const TABS: Tab[] = [
   { id: "home", label: "Home", href: "/home", icon: House, match: ["/home"] },
-  { id: "body", label: "Body", href: "/body", icon: Dumbbell, match: ["/body"] },
+  {
+    id: "body",
+    label: "Body",
+    href: "/body",
+    icon: Dumbbell,
+    match: ["/body"],
+    sections: [
+      { id: "today", label: "Today", href: "/body", icon: HeartPulse, match: ["/body", "/body/stats"] },
+      { id: "gym", label: "Gym log", href: "/body/gym", icon: Dumbbell, match: ["/body/gym"] },
+      { id: "trends", label: "Trends", href: "/body/trends", icon: TrendingUp, match: ["/body/trends"] },
+    ],
+    action: { label: "Log a workout", href: "/body/gym/new", icon: Plus },
+  },
   {
     id: "mind",
     label: "Mind",
@@ -69,19 +83,25 @@ export const TABS: Tab[] = [
   { id: "money", label: "Money", href: "/money", icon: Wallet, match: ["/money"] },
 ];
 
-/** Tabs that exist but aren't built yet. */
-const UNFINISHED: TabId[] = ["body", "money"];
-
-/** Unfinished tabs are left out unless `showUnfinished` (SHOW_UNFINISHED_TABS). */
-export function visibleTabs(showUnfinished: boolean): Tab[] {
-  return showUnfinished ? TABS : TABS.filter((t) => !UNFINISHED.includes(t.id));
+/** Every tab but the ones this server hides (hiddenTabs in lib/flags). */
+export function visibleTabs(hidden: readonly TabId[]): Tab[] {
+  return TABS.filter((t) => !hidden.includes(t.id));
 }
 
 const owns = (paths: string[], pathname: string) =>
   paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
+/** The most specific match wins: /body/gym is the gym log, not Today. */
 export function sectionFor(tab: Tab, pathname: string): Section | undefined {
-  return tab.sections?.find((s) => owns(s.match, pathname));
+  let best: { section: Section; length: number } | undefined;
+  for (const section of tab.sections ?? []) {
+    for (const path of section.match) {
+      if (owns([path], pathname) && path.length > (best?.length ?? 0)) {
+        best = { section, length: path.length };
+      }
+    }
+  }
+  return best?.section;
 }
 
 /** The tab a path belongs to; undefined for Settings, the Guide and the like. */

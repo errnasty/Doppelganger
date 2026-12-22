@@ -1,0 +1,138 @@
+import { z } from "zod";
+
+/** The parts of Vitals' answers this app reads. Unknown fields are ignored. */
+
+export const statSchema = z.object({
+  value: z.number().nullable(),
+  coverage: z.number(),
+  trusted: z.boolean(),
+  progress: z.string().nullable(),
+});
+export type Stat = z.infer<typeof statSchema>;
+
+export const statsSchema = z.object({
+  as_of: z.string(),
+  strength: statSchema,
+  stamina: statSchema,
+});
+export type BodyStats = z.infer<typeof statsSchema>;
+
+const point = z.object({ date: z.string(), value: z.number() });
+
+export const statDetailSchema = z.object({
+  as_of: z.string(),
+  stat: statSchema,
+  previous: z.number().nullable(),
+  parts: z.array(
+    z.object({ label: z.string(), display: z.string(), detail: z.string(), points: z.number() }),
+  ),
+  history: z.array(point),
+});
+export type StatDetail = z.infer<typeof statDetailSchema>;
+
+export const activitySchema = z.object({
+  id: z.string(),
+  date: z.string(),
+  name: z.string(),
+  type: z.string(),
+  started_at: z.string(),
+  seconds: z.number(),
+  duration: z.string(),
+  distance: z.string().nullable(),
+  avg_hr: z.string().nullable(),
+});
+export const activitiesSchema = z.object({ activities: z.array(activitySchema) });
+export type Activity = z.infer<typeof activitySchema>;
+
+export const todaySchema = z.object({
+  date: z.string().nullable(),
+  score: z.object({ value: z.number(), trusted: z.boolean(), caption: z.string() }).nullable(),
+  headlines: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      value: z.string(),
+      meta: z.string().nullable(),
+    }),
+  ),
+  brief: z.object({ body: z.string() }).nullable(),
+  sync_warning: z.string().nullable(),
+  empty_reason: z.string().nullable(),
+});
+export type BodyToday = z.infer<typeof todaySchema>;
+
+export const trendsSchema = z.object({
+  days: z.number(),
+  score: z.array(point),
+  series: z.array(
+    z.object({ metric: z.string(), label: z.string(), latest: z.string(), points: z.array(point) }),
+  ),
+});
+export type Trends = z.infer<typeof trendsSchema>;
+
+export const garminStatusSchema = z.object({
+  connected: z.boolean(),
+  needs_login: z.boolean(),
+  trouble: z.string().nullable(),
+  awaiting_mfa: z.boolean(),
+  history: z
+    .object({ done: z.boolean(), progress: z.string().nullable() })
+    .nullable()
+    .catch(null),
+});
+export type GarminStatus = z.infer<typeof garminStatusSchema>;
+
+export const garminConnectSchema = z.object({
+  status: z.enum(["connected", "mfa_required"]),
+  detail: z.string(),
+});
+
+export const setSchema = z.object({
+  category: z.string().nullable(),
+  exercise: z.string().nullable(),
+  label: z.string(),
+  reps: z.number().nullable(),
+  weight_kg: z.number().nullable(),
+  duration_s: z.number().nullable(),
+});
+export const workoutSchema = z.object({
+  id: z.string(),
+  date: z.string(),
+  name: z.string(),
+  started_at: z.string().nullable(),
+  minutes: z.number().nullable(),
+  from_garmin: z.boolean(),
+  reviewed: z.boolean(),
+  sets: z.array(setSchema),
+  volume_kg: z.number(),
+});
+export const workoutsSchema = z.object({ workouts: z.array(workoutSchema), more: z.boolean() });
+export type Workout = z.infer<typeof workoutSchema>;
+
+export const exerciseSchema = z.object({
+  category: z.string(),
+  exercise: z.string(),
+  label: z.string(),
+  bodyweight: z.boolean(),
+  last_reps: z.number().nullable(),
+  last_weight_kg: z.number().nullable(),
+});
+export type Exercise = z.infer<typeof exerciseSchema>;
+
+export const todaySyncSchema = z.object({
+  state: z.enum(["fetched", "recent", "not_connected", "failed"]),
+  sessions: z.number(),
+  next_check_at: z.string().nullable(),
+  detail: z.string().nullable(),
+});
+export type TodaySync = z.infer<typeof todaySyncSchema>;
+
+export const bodySettingsSchema = z.object({
+  timezone: z.string(),
+  race_distance: z.enum(["5k", "10k", "half", "marathon"]).nullable(),
+  race_target_s: z.number().nullable(),
+  race_date: z.string().nullable(),
+  bodyweight_kg: z.number().nullable(),
+  bodyweight_source: z.enum(["scale", "manual"]).nullable(),
+});
+export type BodySettings = z.infer<typeof bodySettingsSchema>;

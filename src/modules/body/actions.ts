@@ -1,0 +1,152 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth";
+import { vitals, VitalsError } from "@/lib/vitals/client";
+import {
+  bodySettingsSchema,
+  garminConnectSchema,
+  todaySyncSchema,
+  workoutSchema,
+  workoutsSchema,
+  type TodaySync,
+  type Workout,
+} from "@/lib/vitals/types";
+
+export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
+
+async function run<T>(work: () => Promise<T>): Promise<Result<T>> {
+  await requireUser();
+  try {
+    return { ok: true, data: await work() };
+  } catch (err) {
+    if (err instanceof VitalsError) return { ok: false, error: err.message };
+    if (err instanceof z.ZodError) return { ok: false, error: "Check the values and try again." };
+    throw err;
+  }
+}
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const workoutInput = z.object({
+  date: day,
+  name: z.string().max(120).nullable(),
+  minutes: z.number().int().min(1).max(1440).nullable(),
+  sets: z
+    .array(
+      z.object({
+        category: z.string().max(64).nullable(),
+        exercise: z.string().max(96).nullable(),
+        reps: z.number().int().min(0).max(1000).nullable(),
+        weight_kg: z.number().min(0).max(1000).nullable(),
+        duration_s: z.number().min(0).max(86_400).nullable(),
+      }),
+    )
+    .min(1)
+    .max(200),
+});
+export type WorkoutInput = z.infer<typeof workoutInput>;
+
+/** Creates a workout, or saves over an existing one when `id` is given. */
+export async function saveWorkout(id: string | null, input: WorkoutInput): Promise<Result<Workout>> {
+  return run(async () => {
+    const body = workoutInput.parse(input);
+    const saved = await vitals(id ? `/gym/workouts/${z.string().uuid().parse(id)}` : "/gym/workouts", {
+      method: id ? "PUT" : "POST",
+      body,
+      schema: workoutSchema,
+    });
+    revalidatePath("/body", "layout");
+    return saved;
+  });
+}
+
+export async function deleteWorkout(id: string): Promise<Result<null>> {
+  return run(async () => {
+    await vitals(`/gym/workouts/${z.string().uuid().parse(id)}`, {
+      method: "DELETE",
+      schema: z.null(),
+    });
+    revalidatePath("/body", "layout");
+    return null;
+  });
+}
+
+/**
+ * Asks Garmin about today, then hands back the session it found that nobody has
+ * saved yet. Garmin is slow, so this waits longer than anything else here.
+ */
+export async function checkGarminForToday(): Promise<
+  Result<{ sync: TodaySync; draft: Workout | null }>
+> {
+  return run(async () => {
+    const sync = await vitals("/sync/today", {
+      method: "POST",
+      schema: todaySyncSchema,
+      timeoutMs: 60_000,
+    });
+    const { workouts } = await vitals("/gym/workouts?limit=5", { schema: workoutsSchema });
+    const settings = await vitals("/body/settings", { schema: bodySettingsSchema });
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: settings.timezone });
+    return {
+      sync,
+      draft: workouts.find((w) => w.from_garmin && !w.reviewed && w.date === today) ?? null,
+    };
+  });
+}
+
+const settingsInput = z
+  .object({
+    timezone: z.string().max(64),
+    race_distance: z.enum(["5k", "10k", "half", "marathon"]).nullable(),
+    race_target_s: z.number().int().nullable(),
+    race_date: day.nullable(),
+    bodyweight_kg: z.number().nullable(),
+  })
+  .partial();
+
+export async function saveBodySettings(
+  input: z.infer<typeof settingsInput>,
+): Promise<Result<null>> {
+  return run(async () => {
+    await vitals("/body/settings", {
+      method: "PUT",
+      body: settingsInput.parse(input),
+      schema: bodySettingsSchema,
+    });
+    revalidatePath("/body", "layout");
+    return null;
+  });
+}
+
+/** The password goes straight to Vitals over HTTPS. It is never logged or kept here. */
+export async function connectGarmin(
+  email: string,
+  password: string,
+): Promise<Result<z.infer<typeof garminConnectSchema>>> {
+  return run(async () => {
+    const result = await vitals("/garmin/connect", {
+      method: "POST",
+      body: { email: email.trim(), password },
+      schema: garminConnectSchema,
+      timeoutMs: 60_000,
+    });
+    if (result.status === "connected") revalidatePath("/body", "layout");
+    return result;
+  });
+}
+
+export async function submitGarminCode(
+  code: string,
+): Promise<Result<z.infer<typeof garminConnectSchema>>> {
+  return run(async () => {
+    const result = await vitals("/garmin/connect/mfa", {
+      method: "POST",
+      body: { code: code.trim() },
+      schema: garminConnectSchema,
+      timeoutMs: 60_000,
+    });
+    revalidatePath("/body", "layout");
+    return result;
+  });
+}

@@ -2,6 +2,7 @@
 // accounts, keys or network: Supabase sign-in, Voyage embeddings and Anthropic.
 // The app reaches the last two through redirect-apis.mjs.
 import { createServer } from "node:http";
+import { mockVitals } from "./mock-vitals.mjs";
 import { ANSWER, MOCK_PORT, PASSWORD, USER } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -96,6 +97,14 @@ createServer(async (req, res) => {
     });
     send("message_stop", {});
     return res.end();
+  }
+
+  // Vitals, under its own prefix. Like the real one, it wants the user's token.
+  if (url.pathname.startsWith("/vitals/")) {
+    if (req.headers.authorization !== `Bearer ${token}`) return json(401, { detail: "no token" });
+    const [status, data] =
+      mockVitals(req.method, url.pathname.slice("/vitals".length), await body(req)) ?? [404, null];
+    return status === 204 ? res.writeHead(204).end() : json(status, data);
   }
 
   json(404, { error: `mock backend has no ${req.method} ${url.pathname}` });

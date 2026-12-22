@@ -1,0 +1,352 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, Trash2, X } from "lucide-react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { DateInput, type DateInputProps } from "@astryxdesign/core/DateInput";
+import { Heading } from "@astryxdesign/core/Heading";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Selector, type SelectorOptionType } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
+import { useConfirm } from "@/components/ui/app-dialogs";
+import { Screen } from "@/components/screen";
+import type { Exercise, TodaySync, Workout } from "@/lib/vitals/types";
+import { checkGarminForToday, deleteWorkout, saveWorkout } from "@/modules/body/actions";
+import { dayLabel, localToday } from "@/modules/body/format";
+import {
+  addSet,
+  blockFor,
+  fromBlocks,
+  isComplete,
+  isTimed,
+  toBlocks,
+  type Block,
+  type SetRow,
+} from "@/modules/body/sets";
+
+type IsoDate = NonNullable<DateInputProps["value"]>;
+
+/**
+ * Logs a workout. A new one first asks Garmin for today's session, and fills
+ * itself in if the watch has synced; typing by hand works the whole time.
+ */
+export function WorkoutEditor({
+  workout,
+  exercises,
+}: {
+  workout: Workout | null;
+  exercises: Exercise[];
+}) {
+  const router = useRouter();
+  const confirm = useConfirm();
+  const [source, setSource] = useState(workout);
+  const [blocks, setBlocks] = useState<Block[]>(() => toBlocks(workout?.sets ?? []));
+  const [date, setDate] = useState(workout?.date ?? "");
+  const [minutes, setMinutes] = useState<number | null>(workout?.minutes ?? null);
+  const [garmin, setGarmin] = useState<{ sync: TodaySync | null; draft: Workout | null } | "checking" | null>(
+    workout ? null : "checking",
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  // Read when Garmin answers, which can be many seconds after typing began.
+  const touched = useRef(false);
+
+  function open(draft: Workout) {
+    setSource(draft);
+    setBlocks(toBlocks(draft.sets));
+    setDate(draft.date);
+    setMinutes(draft.minutes);
+  }
+
+  async function check() {
+    setGarmin("checking");
+    const result = await checkGarminForToday().catch(() => null);
+    if (!result?.ok) return setGarmin({ sync: null, draft: null });
+    if (result.data.draft && !touched.current) {
+      open(result.data.draft);
+      setGarmin(null);
+    } else setGarmin(result.data);
+  }
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (workout || started.current) return;
+    started.current = true;
+    // Set here, not during render: the server doesn't know the browser's day.
+    setDate(localToday());
+    void check();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
+  }, []);
+
+  function edit(change: (blocks: Block[]) => Block[]) {
+    touched.current = true;
+    setBlocks(change);
+  }
+  const editBlock = (key: number, change: (b: Block) => Block) =>
+    edit((all) => all.map((b) => (b.key === key ? change(b) : b)));
+  const editSet = (block: number, set: number, change: Partial<SetRow>) =>
+    editBlock(block, (b) => ({
+      ...b,
+      sets: b.sets.map((s) => (s.key === set ? { ...s, ...change } : s)),
+    }));
+  const removeSet = (block: number, set: number) =>
+    edit((all) =>
+      all
+        .map((b) => (b.key === block ? { ...b, sets: b.sets.filter((s) => s.key !== set) } : b))
+        .filter((b) => b.sets.length > 0),
+    );
+
+  function save() {
+    if (!isComplete(blocks)) {
+      setError(blocks.length ? "Every set needs its reps, or a time for a hold." : "Add an exercise first.");
+      return;
+    }
+    startTransition(async () => {
+      setError(null);
+      const result = await saveWorkout(source?.id ?? null, {
+        date,
+        name: source?.name ?? null,
+        minutes,
+        sets: fromBlocks(blocks),
+      });
+      if (result.ok) router.push("/body/gym");
+      else setError(result.error);
+    });
+  }
+
+  async function remove() {
+    if (!source) return;
+    const sure = await confirm({
+      title: "Delete this workout?",
+      body: source.from_garmin
+        ? "It leaves your gym log for good. The activity stays in Garmin."
+        : "This can't be undone.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!sure) return;
+    startTransition(async () => {
+      const result = await deleteWorkout(source.id);
+      if (result.ok) router.push("/body/gym");
+      else setError(result.error);
+    });
+  }
+
+  return (
+    <Screen>
+      <div className="flex items-center justify-between gap-3">
+        <Heading level={1}>{source ? source.name : "Log a workout"}</Heading>
+        {source && (
+          <IconButton
+            label="Delete workout"
+            variant="ghost"
+            icon={<Trash2 className="h-4 w-4" />}
+            onClick={() => void remove()}
+          />
+        )}
+      </div>
+
+      {garmin && (
+        <GarminNotice
+          state={garmin}
+          onCheck={() => void check()}
+          onUse={(draft) => {
+            open(draft);
+            setGarmin(null);
+          }}
+        />
+      )}
+      {source?.from_garmin && !source.reviewed && (
+        <Banner status="info" title="Filled in from your watch" description="Fix any weights, then save." />
+      )}
+      {source?.from_garmin ? (
+        <Text color="secondary">
+          {[dayLabel(source.date), source.minutes ? `${source.minutes} min` : null].filter(Boolean).join(" · ")}
+        </Text>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <DateInput
+            label="Date"
+            value={(date || undefined) as IsoDate | undefined}
+            onChange={(v) => v && setDate(v)}
+            max={localToday() as IsoDate}
+          />
+          <NumberInput
+            label="Length"
+            isOptional
+            units="min"
+            hasClear
+            isIntegerOnly
+            min={1}
+            max={1440}
+            value={minutes}
+            onChange={setMinutes}
+          />
+        </div>
+      )}
+
+      {blocks.map((block) => (
+        <Card key={block.key} padding={4}>
+          <section aria-label={block.label} className="flex flex-col gap-3">
+            <Heading level={3} accessibilityLevel={2}>
+              {block.label}
+            </Heading>
+            <div className="flex flex-col gap-2">
+              {block.sets.map((set, i) => (
+                <div key={set.key} className="flex items-center gap-2">
+                  <span className="w-5 shrink-0 text-center">
+                    <Text color="secondary" hasTabularNumbers>
+                      {i + 1}
+                    </Text>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <NumberInput
+                      label={`Set ${i + 1} weight`}
+                      isLabelHidden
+                      size="lg"
+                      units="kg"
+                      min={0}
+                      max={1000}
+                      step={2.5}
+                      value={set.weight}
+                      placeholder="0"
+                      onChange={(weight) => editSet(block.key, set.key, { weight })}
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    {isTimed(block) ? (
+                      <NumberInput
+                        label={`Set ${i + 1} seconds`}
+                        isLabelHidden
+                        size="lg"
+                        units="sec"
+                        isIntegerOnly
+                        min={1}
+                        max={86400}
+                        value={set.seconds}
+                        onChange={(seconds) => editSet(block.key, set.key, { seconds })}
+                      />
+                    ) : (
+                      <NumberInput
+                        label={`Set ${i + 1} reps`}
+                        isLabelHidden
+                        size="lg"
+                        units="reps"
+                        isIntegerOnly
+                        min={1}
+                        max={1000}
+                        value={set.reps}
+                        onChange={(reps) => editSet(block.key, set.key, { reps })}
+                      />
+                    )}
+                  </div>
+                  <IconButton
+                    label={`Remove set ${i + 1}`}
+                    variant="ghost"
+                    icon={<X className="h-4 w-4" />}
+                    onClick={() => removeSet(block.key, set.key)}
+                  />
+                </div>
+              ))}
+            </div>
+            <div>
+              <Button
+                label="Add set"
+                variant="ghost"
+                icon={<Plus className="h-4 w-4" />}
+                onClick={() => editBlock(block.key, addSet)}
+              />
+            </div>
+          </section>
+        </Card>
+      ))}
+
+      <Selector
+        label="Add an exercise"
+        placeholder="Search exercises"
+        hasSearch
+        size="lg"
+        value=""
+        options={options(exercises)}
+        onChange={(name) => {
+          const exercise = exercises.find((e) => e.exercise === name);
+          if (exercise) edit((all) => [...all, blockFor(exercise)]);
+        }}
+      />
+
+      {error && <Banner status="error" title={error} />}
+      {/* Never disabled: a number field only commits when it loses focus. */}
+      <Button
+        label="Save workout"
+        variant="primary"
+        size="lg"
+        width="100%"
+        isLoading={pending}
+        onClick={save}
+      />
+    </Screen>
+  );
+}
+
+function options(exercises: Exercise[]): SelectorOptionType[] {
+  const option = (e: Exercise) => ({ value: e.exercise, label: e.label });
+  const mine = exercises.filter((e) => e.last_reps !== null).map(option);
+  const rest = exercises.filter((e) => e.last_reps === null).map(option);
+  return mine.length
+    ? [
+        { type: "section" as const, title: "Yours", options: mine },
+        { type: "section" as const, title: "More", options: rest },
+      ]
+    : rest;
+}
+
+function GarminNotice({
+  state,
+  onCheck,
+  onUse,
+}: {
+  state: "checking" | { sync: TodaySync | null; draft: Workout | null };
+  onCheck: () => void;
+  onUse: (draft: Workout) => void;
+}) {
+  if (state === "checking") {
+    return (
+      <div role="status">
+        <Banner status="info" title="Checking Garmin for today's session…" description="You can start typing meanwhile." />
+      </div>
+    );
+  }
+  const { sync, draft } = state;
+  if (draft) {
+    return (
+      <Banner
+        status="info"
+        title="Garmin has today's session"
+        description="Using it replaces what you've typed here."
+        endContent={<Button label="Use it" onClick={() => onUse(draft)} />}
+      />
+    );
+  }
+  // No watch, or today's session is already in the log: nothing to say.
+  if (sync?.state === "not_connected" || (sync && sync.sessions > 0)) return null;
+  const wait = sync?.next_check_at ? Date.parse(sync.next_check_at) - Date.now() : 0;
+  const failed = !sync || sync.state === "failed";
+  return (
+    <Banner
+      status="info"
+      title={failed ? "Garmin couldn't be reached" : "Your watch hasn't synced yet"}
+      description={
+        wait > 0
+          ? `Log it by hand and the recording joins it later, or check again after ${new Date(
+              sync!.next_check_at!,
+            ).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.`
+          : "Log it by hand and the recording joins it later."
+      }
+      endContent={<Button label="Check again" onClick={onCheck} isDisabled={wait > 0} />}
+    />
+  );
+}

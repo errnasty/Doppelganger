@@ -57,6 +57,7 @@ export default defineConfig({
         ANTHROPIC_API_KEY: "e2e",
         EMBEDDINGS_PROVIDER: "voyage",
         VOYAGE_API_KEY: "e2e",
+        VITALS_API_URL: `http://localhost:${MOCK_PORT}/vitals`,
         SHOW_UNFINISHED_TABS: "true",
       },
     },
