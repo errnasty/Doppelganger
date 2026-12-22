@@ -16,7 +16,7 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 - [x] Sign in with the same email and password as before. Check that your notes and your Garmin history are there.
 - [x] In Supabase → Authentication → URL Configuration, set the Site URL to the new address, add
       `https://doppelganger-production.up.railway.app/**` to the redirect URLs and remove any other address.
-- [x] The one-off `copy-job` service is deleted.
+- [x] The one-off `copy-job` service and the old Vitals dashboard (`web`) are deleted.
 
 Nothing in Supabase was changed or deleted. Sign-in keeps using it, so the project must stay active.
 
