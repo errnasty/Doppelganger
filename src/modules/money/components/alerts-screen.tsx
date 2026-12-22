@@ -10,7 +10,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { useRouter } from "next/navigation";
 import { Screen } from "@/components/screen";
 import { startAlerts } from "@/modules/money/actions";
-import { useSave } from "@/modules/money/components/use-save";
+import { useSave } from "@/components/use-save";
 
 /** What Gmail's filter should match: alerts only, never statements or codes. */
 const FILTER = "from:(ibanking.alert@dbs.com) subject:(transaction alert)";

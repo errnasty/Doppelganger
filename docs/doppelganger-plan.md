@@ -261,10 +261,12 @@ Six phases, done strictly in order, each ending in a check you can see working. 
 
 ### Phase 5: Home and skills
 
-- [ ] First run: install prompt, create your double, skills with their sources; the setup list on Home.
-- [ ] `mastery_skills`, `skill_sources` and `skill_checkins`; skill detection; the pre-filled check-in screen and the reminder push.
-- [ ] Square-root levels, ranks, `level_events` and the level-up moment.
-- [ ] The Knowledge function, `stat_snapshots`, the nightly job, Home in Astryx and the weekly review.
+- [x] First run: install prompt, create your double, skills with their sources; the setup list on Home.
+- [x] `mastery_skills`, `skill_sources` and `skill_checkins`; skill detection; the pre-filled check-in screen and the reminder push.
+- [x] Square-root levels, ranks, `level_events` and the level-up moment.
+- [x] The Knowledge function, `stat_snapshots`, the nightly job, Home in Astryx and the weekly review.
+
+**As built:** level L takes L² hours, so 100 is 10,000 hours. Ranks start at 0 (Novice), 10 (Apprentice), 20 (Journeyman), 35 (Adept), 50 (Expert), 70 (Virtuoso) and 100 (Master). A Mind tag counts its reading, flashcards and quizzes together, in place of three separate sources. Knowledge is 100 × √(cards known ÷ 1,000), where a card counts fully once its memory lasts 30 days, and it needs 10 reviewed cards. A new skill starts with the last seven days already counted.
 
 **Done when:** you use all four tabs daily for two weeks and the check-in rarely needs a correction. Then invite the other two users.
 

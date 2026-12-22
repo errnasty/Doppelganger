@@ -3,7 +3,9 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
+import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { vitals, VitalsError, vitalsConfigured } from "@/lib/vitals/client";
 
 export type DeleteAccountResult = { ok: true } | { ok: false; error: string };
 
@@ -11,6 +13,8 @@ export type DeleteAccountResult = { ok: true } | { ok: false; error: string };
  * Permanently deletes the calling user's account and ALL their data.
  *
  * Order matters:
+ * 0. Body data lives in Vitals, which needs this session to agree, so it goes
+ *    while the session still works. If it fails, nothing has been deleted.
  * 1. Deleting the profiles row cascades through every other user table (each
  *    has a foreign key to profiles.id with on delete cascade).
  * 2. Then the Supabase Auth user is removed via the service-role admin API,
@@ -36,6 +40,15 @@ export async function deleteAccountAction(confirmation: string): Promise<DeleteA
       ok: false,
       error: "Server is missing SUPABASE_SERVICE_ROLE_KEY — deletion unavailable.",
     };
+  }
+
+  if (vitalsConfigured()) {
+    try {
+      await vitals("/auth/me", { method: "DELETE", schema: z.null() });
+    } catch (err) {
+      if (!(err instanceof VitalsError)) throw err;
+      return { ok: false, error: `Nothing was deleted: ${err.message}` };
+    }
   }
 
   try {

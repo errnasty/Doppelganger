@@ -1,0 +1,110 @@
+import { expect, test, type Page } from "@playwright/test";
+import { PASSWORD, TAG, USER } from "./fixtures.mjs";
+
+// From the first run to a level-up, in order: each step needs the last.
+test.describe.configure({ mode: "serial" });
+test.skip(!process.env.E2E_DATABASE_URL, "needs E2E_DATABASE_URL");
+test.use({ timezoneId: "UTC" });
+
+let page: Page;
+const errors: string[] = [];
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage({ timezoneId: "UTC" });
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(USER.email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+});
+test.afterAll(() => page.close());
+
+const row = (name: string) => page.getByRole("main").getByRole("button", { name: new RegExp(`^${name}`) });
+
+test("the first run creates a double with three skills", async () => {
+  await page.waitForURL("**/home/setup");
+  await expect(page.getByRole("heading", { name: "Create your double" })).toBeVisible();
+  await page.getByLabel("Name").fill("Ada II");
+  await page.getByRole("button", { name: "Next" }).click();
+
+  await page.getByRole("button", { name: "Running" }).click();
+  await page.getByRole("button", { name: "Guitar" }).click();
+  await page.getByLabel("Something else").fill(TAG.name);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Next with 3 skills" }).click();
+
+  // Running and the skill named like a tag are linked already.
+  await expect(page.getByText("Counted for you.")).toBeVisible();
+  await expect(page.getByText("Counts reading, flashcards and quizzes")).toBeVisible();
+  await expect(page.getByText("You'll log it in the check-in.")).toBeVisible();
+  await page.getByRole("button", { name: "Meet your double" }).click();
+  await page.waitForURL(/\/home$/);
+  await expect(page.getByRole("heading", { name: "Ada II" })).toBeVisible();
+});
+
+test("Home shows the stats, the skills and what's left to set up", async () => {
+  const main = page.getByRole("main");
+  await expect(main.getByRole("meter", { name: "Stamina: 61 of 100" })).toBeVisible();
+  await expect(main.getByText("0 of 10 cards reviewed")).toBeVisible();
+  await expect(main.getByRole("link", { name: /Running, level 0/ })).toBeVisible();
+  await expect(main.getByText("45m")).toBeVisible();
+  await expect(main.getByRole("link", { name: "Set a race goal" })).toBeVisible();
+  await main.getByRole("button", { name: "Hide" }).click();
+  await expect(main.getByText("Still to set up")).toHaveCount(0);
+});
+
+test("the check-in is filled in, and a confirmed hour levels up", async () => {
+  await page.goto("/home/check-in");
+  await expect(row("Running")).toContainText("45m");
+  await expect(row(TAG.name)).toContainText("25m");
+  await expect(row("Guitar")).toContainText("Add time");
+  await row("Guitar").click();
+  await page.getByRole("button", { name: "1h", exact: true }).click();
+  await row("Running").click();
+  await page.getByLabel("Or the exact minutes").fill("50");
+  await page.getByRole("button", { name: "Confirm" }).click();
+
+  const moment = page.getByRole("dialog");
+  await expect(moment.getByText("Guitar")).toBeVisible();
+  await expect(moment.getByText("1 hour of practice behind you.")).toBeVisible();
+  await moment.getByRole("button", { name: "Continue" }).click();
+  await expect(moment).toHaveCount(0);
+  await expect(page.getByRole("main").getByText("Day confirmed")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Guitar, level 1/ })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // The correction holds although the watch still says 45.
+  await page.goto("/home/check-in");
+  await expect(row("Running")).toContainText("50m");
+  await expect(row("Running")).toContainText("Counted 45m");
+});
+
+test("another skill can be added", async () => {
+  await page.goto("/home/skills/new");
+  await page.getByLabel("Skill", { exact: true }).fill("Chess");
+  await page.getByRole("button", { name: "Add skill" }).click();
+  await expect(page.getByRole("heading", { name: "Chess" })).toBeVisible();
+  await expect(page.getByText("Nothing yet. The first hour is level 1.")).toBeVisible();
+});
+
+test("a skill has its own page and can be stopped", async () => {
+  await page.goto("/home");
+  await page.getByRole("main").getByText("Guitar").click();
+  await expect(page.getByText("3h to level 2")).toBeVisible();
+  await expect(page.getByText("You log them in the check-in.")).toBeVisible();
+  await page.getByRole("link", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Stop tracking" }).click();
+  await page.getByRole("dialog").or(page.getByRole("alertdialog")).getByRole("button", { name: "Stop tracking" }).click();
+  await page.waitForURL(/\/home$/);
+  await expect(page.getByRole("link", { name: /Running/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Guitar/ })).toHaveCount(0);
+});
+
+test("the scheduled jobs want the secret", async () => {
+  for (const job of ["checkin", "snapshot"]) {
+    expect((await page.request.get(`/api/cron/${job}`)).status(), job).toBe(401);
+    const ok = await page.request.get(`/api/cron/${job}`, { headers: { Authorization: "Bearer e2e" } });
+    expect(ok.status(), job).toBe(200);
+  }
+  expect(errors).toEqual([]);
+});

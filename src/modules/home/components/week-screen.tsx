@@ -1,0 +1,97 @@
+import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
+import { Text } from "@astryxdesign/core/Text";
+import { Screen } from "@/components/screen";
+import { dayLabel } from "@/lib/days";
+import { duration } from "@/modules/home/format";
+import { rankOf, startsRank } from "@/modules/home/lib/levels";
+import type { loadWeek } from "@/modules/home/queries";
+import { change, STATS } from "./stat-rows";
+
+/** What the week added up to, from the snapshots and the hours. */
+export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>> }) {
+  const { start, end, skills, levels, mind, stats, statsBefore } = data;
+  const total = skills.reduce((a, s) => a + s.minutes, 0);
+  const before = skills.reduce((a, s) => a + s.before, 0);
+  const most = Math.max(1, ...skills.map((s) => s.minutes));
+  return (
+    <Screen>
+      <div className="flex flex-col gap-1">
+        <Heading level={1}>Your week</Heading>
+        <Text color="secondary">
+          {dayLabel(start)} to {dayLabel(end)}
+        </Text>
+      </div>
+
+      <Card padding={4}>
+        <dl className="grid grid-cols-3 gap-3">
+          {STATS.map((s) => {
+            const value = stats[s.id];
+            const moved = value === null ? null : change(value, statsBefore?.[s.id] ?? null);
+            return (
+              <div key={s.id} className="flex flex-col gap-0.5">
+                <dt>
+                  <Text color="secondary">{s.label}</Text>
+                </dt>
+                <dd className="flex items-baseline gap-2">
+                  <Text type="display-3" hasTabularNumbers>
+                    {value ?? "–"}
+                  </Text>
+                  {moved && <Text color="secondary">{moved}</Text>}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </Card>
+
+      {levels.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <Heading level={2}>Levels reached</Heading>
+          <ul className="flex flex-col gap-1">
+            {levels.map((l) => (
+              <li key={`${l.skillId}:${l.level}`}>
+                <Text>
+                  {l.name}: level {l.level}
+                  {startsRank(l.level) ? `, ${rankOf(l.level)}` : ""}
+                </Text>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <Heading level={2}>{duration(total)} of practice</Heading>
+          {before > 0 && <Text color="secondary">{duration(before)} the week before</Text>}
+        </div>
+        {skills.length > 0 && (
+          <Card padding={4}>
+            <ul className="flex flex-col gap-4">
+              {skills.map((s) => (
+                <li key={s.id} className="flex flex-col gap-1.5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <Link href={`/home/skills/${s.id}`} color="inherit">
+                      {s.name}
+                    </Link>
+                    <Text hasTabularNumbers>{duration(s.minutes)}</Text>
+                  </div>
+                  <div aria-hidden className="h-2 rounded-r" style={{ width: `${(s.minutes / most) * 100}%`, background: "var(--color-accent)" }} />
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <Heading level={2}>In Mind</Heading>
+        <Text>
+          {duration(mind.readingMinutes)} of reading, {mind.cardsReviewed} {mind.cardsReviewed === 1 ? "flashcard" : "flashcards"} reviewed.
+        </Text>
+      </section>
+    </Screen>
+  );
+}

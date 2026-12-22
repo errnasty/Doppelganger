@@ -61,6 +61,7 @@ export default defineConfig({
         APP_ENCRYPTION_KEY: "e2e-only-key-e2e-only-key-e2e-only-key",
         INBOUND_EMAIL_ADDRESS: "hook@example.com",
         INBOUND_EMAIL_SECRET,
+        CRON_SECRET: "e2e",
       },
     },
   ],

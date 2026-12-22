@@ -6,7 +6,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { skipStep } from "@/modules/money/actions";
-import { useSave } from "@/modules/money/components/use-save";
+import { useSave } from "@/components/use-save";
 
 type Step = "done" | "todo" | "skipped" | "unavailable";
 export type SetupState = { accounts: Step; alerts: Step; broker: Step };

@@ -25,7 +25,9 @@ const runsMiddleware = (path: string) => matcherRegex().test(path);
 
 /** Routes that authenticate themselves with a token header instead of a cookie. */
 const TOKEN_AUTHED = [
+  "/api/cron/checkin",
   "/api/cron/money",
+  "/api/cron/snapshot",
   "/api/cron/sync-feeds",
   "/api/cron/trending",
   "/api/embeddings/cron-backfill",

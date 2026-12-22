@@ -19,6 +19,7 @@ export async function updateDisplayNameAction(displayName: string) {
     .update(profiles)
     .set({ displayName: trimmed || null, updatedAt: new Date() })
     .where(eq(profiles.id, user.id));
+  revalidatePath("/home");
   revalidatePath("/today");
   revalidatePath("/settings");
   return { ok: true as const, displayName: trimmed || null };

@@ -1,7 +1,7 @@
 {
   "name": "Doppelgänger",
   "short_name": "Doppelgänger",
-  "description": "Your RSS reader, knowledge base, and AI briefing engine.",
+  "description": "Your stats, skills, body, mind and money in one place.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",

@@ -80,7 +80,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <CommandPalette />
       <QuickCapture />
       <LazyShellExtras
-        needsOnboarding={!onboardingDone}
         hasUnseenChangelog={unseenChangelog(lastSeenChangelog).length > 0}
         lastSeenChangelog={lastSeenChangelog}
         onboardingDone={onboardingDone}

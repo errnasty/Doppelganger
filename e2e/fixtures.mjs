@@ -11,6 +11,7 @@ export const NOTE = {
   id: "e2e00000-0000-4000-8000-0000000000b1",
   title: "Notes on tides",
 };
+export const TAG = { id: "e2e00000-0000-4000-8000-0000000000d1", name: "Tides" };
 export const CARD = {
   id: "e2e00000-0000-4000-8000-0000000000c1",
   question: "What causes spring tides?",

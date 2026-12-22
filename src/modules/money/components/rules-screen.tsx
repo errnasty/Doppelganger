@@ -13,7 +13,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Screen } from "@/components/screen";
 import { deleteRule, saveRule } from "@/modules/money/actions";
 import { categoryOptions } from "@/modules/money/components/category-options";
-import { useSave } from "@/modules/money/components/use-save";
+import { useSave } from "@/components/use-save";
 import type { Category, RuleRow } from "@/modules/money/store";
 
 const EMPTY = { contains: "", merchant: "", categoryId: "" };

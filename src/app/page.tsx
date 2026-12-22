@@ -69,7 +69,7 @@ const COMPARE = [
 
 export default async function LandingPage() {
   const h = await headers();
-  if (h.get(VERIFIED_USER_HEADER)) redirect("/today");
+  if (h.get(VERIFIED_USER_HEADER)) redirect("/home");
 
   return (
     <main className="min-h-dvh bg-background text-foreground">

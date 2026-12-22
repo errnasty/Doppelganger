@@ -1,0 +1,142 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Link } from "@astryxdesign/core/Link";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Text } from "@astryxdesign/core/Text";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { Screen } from "@/components/screen";
+import { useSave } from "@/components/use-save";
+import { cn } from "@/lib/utils";
+import { addDays, dayLabel } from "@/lib/days";
+import { confirmDay } from "@/modules/home/actions";
+import { duration } from "@/modules/home/format";
+import type { loadCheckin } from "@/modules/home/queries";
+
+const QUICK = [0, 15, 30, 60, 120];
+const EDITABLE_DAYS = 7;
+
+/** The day's hours, already counted. One tap confirms; a tap on a row changes it. */
+export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<typeof loadCheckin>>; canRemind: boolean }) {
+  const { day, today, rows, confirmed, reminder } = data;
+  const router = useRouter();
+  const { error, pending, save } = useSave();
+  const [edits, setEdits] = useState<Record<string, number>>({});
+  const [open, setOpen] = useState<string | null>(null);
+  const changed = Object.entries(edits)
+    .filter(([id, m]) => rows.find((r) => r.skillId === id)?.minutes !== m)
+    .map(([skillId, minutes]) => ({ skillId, minutes }));
+  const when = day === today ? "Today" : day === addDays(today, -1) ? "Yesterday" : dayLabel(day);
+  const go = (n: number) => router.push(`/home/check-in?day=${addDays(day, n)}`);
+
+  if (!rows.length) {
+    return (
+      <Screen>
+        <Heading level={1}>Check in</Heading>
+        <Text>Add a skill first, and its hours show up here.</Text>
+        <Button label="Add a skill" variant="primary" href="/home/skills/new" />
+      </Screen>
+    );
+  }
+  return (
+    <Screen>
+      <div className="flex items-center justify-between gap-3">
+        <Heading level={1}>{when}</Heading>
+        <div className="flex">
+          <IconButton
+            label="Day before"
+            variant="ghost"
+            icon={<ChevronLeft className="h-4 w-4" />}
+            isDisabled={day <= addDays(today, -EDITABLE_DAYS)}
+            onClick={() => go(-1)}
+          />
+          <IconButton
+            label="Day after"
+            variant="ghost"
+            icon={<ChevronRight className="h-4 w-4" />}
+            isDisabled={day >= today}
+            onClick={() => go(1)}
+          />
+        </div>
+      </div>
+      {error && <Banner status="error" title={error} />}
+
+      <Card padding={0}>
+        <ul className="divide-y divide-border">
+          {rows.map((r) => {
+            const minutes = edits[r.skillId] ?? r.minutes;
+            const isOpen = open === r.skillId;
+            const set = (m: number) => setEdits((e) => ({ ...e, [r.skillId]: m }));
+            return (
+              <li key={r.skillId}>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
+                  onClick={() => setOpen(isOpen ? null : r.skillId)}
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <Text weight="semibold" maxLines={1}>
+                      {r.name}
+                    </Text>
+                    {r.hasSource && minutes !== r.detected && (
+                      <Text type="supporting" color="secondary">
+                        Counted {duration(r.detected)}
+                      </Text>
+                    )}
+                  </span>
+                  <Text hasTabularNumbers color={minutes ? undefined : "secondary"}>
+                    {minutes || r.hasSource ? duration(minutes) : "Add time"}
+                  </Text>
+                  <ChevronDown aria-hidden className={cn("h-4 w-4 text-muted-foreground", isOpen && "rotate-180")} />
+                </button>
+                {isOpen && (
+                  <div className="flex flex-col gap-3 px-4 pb-4">
+                    <div className="flex flex-wrap gap-2">
+                      {QUICK.map((m) => (
+                        <ToggleButton
+                          key={m}
+                          label={m ? duration(m) : "None"}
+                          isPressed={minutes === m}
+                          onPressedChange={() => set(m)}
+                        />
+                      ))}
+                    </div>
+                    <NumberInput
+                      label="Or the exact minutes"
+                      units="min"
+                      min={0}
+                      max={480}
+                      value={minutes}
+                      onChange={(m) => set(m ?? 0)}
+                    />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+
+      <Button
+        label={confirmed ? "Save" : "Confirm"}
+        variant="primary"
+        size="lg"
+        isLoading={pending}
+        onClick={() => save(() => confirmDay(day, changed), "/home")}
+      />
+      {canRemind && reminder === null && (
+        <Text color="secondary">
+          Want a nudge in the evening? <Link href="/settings#reminder">Set a reminder</Link>
+        </Text>
+      )}
+    </Screen>
+  );
+}

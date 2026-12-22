@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { Result } from "@/modules/money/actions";
+
+type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 /** Runs an action, keeps its error to show, and goes to `next` when it worked. */
 export function useSave() {

@@ -88,3 +88,35 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// The evening check-in reminder (src/modules/home/lib/push.ts).
+self.addEventListener("push", (event) => {
+  let note = {};
+  try {
+    note = event.data ? event.data.json() : {};
+  } catch {
+    // Shown with its defaults: iPhones drop a subscription that stays silent.
+  }
+  event.waitUntil(
+    self.registration.showNotification(note.title || "Doppelgänger", {
+      body: note.body,
+      icon: "/icon-192.png",
+      tag: "check-in",
+      data: { url: note.url || "/home" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/home", self.location.origin);
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      if (open.length === 0) return self.clients.openWindow(url.href);
+      const client = await open[0].focus();
+      // Only a page this worker controls can be navigated.
+      return client.navigate(url.href).catch(() => self.clients.openWindow(url.href));
+    })(),
+  );
+});

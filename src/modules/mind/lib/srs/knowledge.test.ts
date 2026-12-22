@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { scoreKnowledge, type CardMemory } from "./knowledge";
+
+const NOW = new Date("2026-12-22T00:00:00Z");
+const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
+const cards = (n: number, card: Partial<CardMemory>): CardMemory[] =>
+  Array.from({ length: n }, () => ({ stability: null, intervalDays: 0, lastReviewedAt: null, dueDate: NOW, ...card }));
+
+describe("Knowledge", () => {
+  it("waits for ten reviewed cards", () => {
+    const few = [...cards(9, { stability: 60, lastReviewedAt: NOW }), ...cards(50, {})];
+    expect(scoreKnowledge(few, NOW)).toEqual({ value: null, coverage: 0.9, trusted: false, progress: "9 of 10 cards reviewed" });
+  });
+  it("runs from nothing to 100", () => {
+    const at = (n: number) => scoreKnowledge(cards(n, { stability: 60, lastReviewedAt: NOW }), NOW).value;
+    expect([at(10), at(250), at(1000), at(5000)]).toEqual([10, 50, 100, 100]);
+  });
+  it("fades when cards aren't reviewed, and counts young memories for less", () => {
+    const score = (c: Partial<CardMemory>) => scoreKnowledge(cards(200, c), NOW).value!;
+    expect(score({ stability: 60, lastReviewedAt: ago(200) })).toBeLessThan(score({ stability: 60, lastReviewedAt: ago(1) }));
+    expect(score({ stability: 3, lastReviewedAt: NOW })).toBeLessThan(score({ stability: 30, lastReviewedAt: NOW }));
+  });
+  it("uses the old interval for cards from before", () => {
+    expect(scoreKnowledge(cards(10, { intervalDays: 30, dueDate: NOW }), NOW).value).toBe(9);
+  });
+});

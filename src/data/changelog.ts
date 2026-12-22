@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22-d",
+    date: "December 22, 2026",
+    tag: "feature",
+    title: "Meet your double",
+    summary:
+      "Home is now a character sheet: Strength, Stamina and Knowledge, and the skills you're working on. Every hour you put into a skill moves it up a level.",
+    items: [
+      "Create your double, pick a few skills, and link them to Garmin activities or tags in Mind so hours count by themselves",
+      "The evening check-in is already filled in: confirm it with one tap, or tap a skill to correct it",
+      "Skills climb from Novice to Master, with a moment to enjoy each new level",
+      "Your week, every Sunday: what moved and where the hours went",
+      "An optional evening reminder, sent only if you haven't checked in",
+    ],
+  },
+  {
     id: "2026-12-22-c",
     date: "December 22, 2026",
     tag: "feature",

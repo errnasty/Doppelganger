@@ -1,0 +1,169 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq, inArray, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { profiles } from "@/lib/db/schema";
+import { addDays, dayIn } from "@/lib/days";
+import { getMindWeek, getStudyTime } from "@/modules/mind";
+import { homeSettings, skillCheckins } from "./db/schema";
+import { sendReminders } from "./lib/push";
+import { countHours } from "./lib/sync";
+import * as store from "./store";
+
+const [ADA, BOB] = [randomUUID(), randomUUID()];
+const TODAY = dayIn("Asia/Singapore");
+const none = { activities: [], tagIds: [] };
+const found = (id: string, ...days: [string, number][]) => new Map([[id, new Map(days)]]);
+const minutes = async (user: string, id: string) => (await store.listSkills(user)).find((s) => s.id === id)?.minutes;
+
+beforeAll(async () => {
+  await db.insert(profiles).values([{ id: ADA }, { id: BOB }]);
+});
+afterAll(async () => {
+  await db.delete(profiles).where(inArray(profiles.id, [ADA, BOB]));
+});
+
+describe("skills and hours", () => {
+  let run: string;
+  let guitar: string;
+
+  it("adds skills once per name", async () => {
+    run = await store.saveSkill(ADA, null, { name: "Running", sources: { activities: ["running"], tagIds: [] } }, []);
+    guitar = await store.saveSkill(ADA, null, { name: "Guitar", sources: none }, []);
+    await expect(store.saveSkill(ADA, null, { name: "running", sources: none }, [])).rejects.toThrow("already have");
+    await expect(store.saveSkill(ADA, null, { name: "X", sources: { activities: [], tagIds: [randomUUID()] } }, [])).rejects.toThrow("tag");
+    expect((await store.listSkills(ADA)).map((s) => s.name)).toEqual(["Running", "Guitar"]);
+  });
+
+  it("follows what is detected until someone corrects it", async () => {
+    const from = addDays(TODAY, -7);
+    await store.storeDetected(ADA, from, TODAY, found(run, [TODAY, 45], [addDays(TODAY, -1), 30]));
+    expect(await minutes(ADA, run)).toBe(75);
+    // Yesterday's run was deleted on the watch.
+    await store.storeDetected(ADA, from, TODAY, found(run, [TODAY, 50]));
+    expect(await minutes(ADA, run)).toBe(50);
+
+    await store.confirmDay(ADA, TODAY, TODAY, new Map([[guitar, 60]]));
+    expect(await store.isConfirmed(ADA, TODAY)).toBe(true);
+    // Confirmed but not corrected: a later run still counts.
+    await store.storeDetected(ADA, from, TODAY, found(run, [TODAY, 80]));
+    expect(await minutes(ADA, run)).toBe(80);
+
+    await store.confirmDay(ADA, TODAY, TODAY, new Map([[run, 20]]));
+    await store.storeDetected(ADA, from, TODAY, found(run, [TODAY, 90]));
+    await store.storeDetected(ADA, from, TODAY, found(run));
+    expect(await minutes(ADA, run)).toBe(20);
+    await store.storeDetected(ADA, from, TODAY, found(run, [TODAY, 90]));
+    // Back to the detected number: detection carries on.
+    await store.confirmDay(ADA, TODAY, TODAY, new Map([[run, 90]]));
+    await store.storeDetected(ADA, from, TODAY, found(run, [TODAY, 95]));
+    expect(await minutes(ADA, run)).toBe(95);
+    expect(await minutes(ADA, guitar)).toBe(60);
+  });
+
+  it("only changes the last week, and never the future", async () => {
+    await store.confirmDay(ADA, addDays(TODAY, -7), TODAY, new Map());
+    await expect(store.confirmDay(ADA, addDays(TODAY, -8), TODAY, new Map())).rejects.toThrow("last 7 days");
+    await expect(store.confirmDay(ADA, addDays(TODAY, 1), TODAY, new Map())).rejects.toThrow("last 7 days");
+  });
+
+  it("celebrates each level once, even after a correction down and up", async () => {
+    await store.recordLevels(ADA, TODAY);
+    expect((await store.unseenLevels(ADA)).map((l) => [l.name, l.level])).toEqual(expect.arrayContaining([["Running", 1], ["Guitar", 1]]));
+    await store.markLevelsSeen(ADA);
+    await store.confirmDay(ADA, TODAY, TODAY, new Map([[guitar, 30]]));
+    await store.recordLevels(ADA, TODAY);
+    await store.confirmDay(ADA, TODAY, TODAY, new Map([[guitar, 60]]));
+    await store.recordLevels(ADA, TODAY);
+    expect(await store.unseenLevels(ADA)).toEqual([]);
+    await store.confirmDay(ADA, TODAY, TODAY, new Map([[guitar, 240]]));
+    await store.recordLevels(ADA, TODAY);
+    expect((await store.unseenLevels(ADA)).map((l) => l.level)).toEqual([2]);
+  });
+
+  it("keeps a stopped skill's hours for when it comes back", async () => {
+    await store.archiveSkill(ADA, guitar);
+    expect((await store.listSkills(ADA)).map((s) => s.name)).toEqual(["Running"]);
+    expect(await store.saveSkill(ADA, null, { name: "guitar", sources: none }, [])).toBe(guitar);
+    expect(await minutes(ADA, guitar)).toBe(240);
+  });
+
+  it("keeps two people apart", async () => {
+    expect(await store.listSkills(BOB)).toEqual([]);
+    expect(await store.unseenLevels(BOB)).toEqual([]);
+    expect(await store.skillDays(BOB, run, "2000-01-01")).toEqual([]);
+    expect(await store.skillLevels(BOB, run)).toEqual([]);
+    await expect(store.saveSkill(BOB, run, { name: "Mine", sources: none }, [])).rejects.toThrow("no longer exists");
+    await store.archiveSkill(BOB, run);
+    await store.saveSkill(BOB, null, { name: "Chess", sources: none }, []);
+    await expect(store.confirmDay(BOB, TODAY, TODAY, new Map([[run, 5]]))).rejects.toThrow("no longer tracked");
+    // The database refuses it too, whatever the code does.
+    await expect(db.insert(skillCheckins).values({ userId: BOB, skillId: run, day: "2020-01-01", minutes: 5 })).rejects.toThrow();
+    expect((await store.listSkills(ADA)).map((s) => s.name)).toEqual(["Running", "guitar"]);
+  });
+});
+
+describe("time in Mind", () => {
+  it("counts reading, cards and quizzes by tag, once per item, on the person's own day", async () => {
+    const [tag, other, item, article] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const x = (q: ReturnType<typeof sql>) => db.execute(q);
+    await x(sql`insert into tags (id, user_id, name, slug) values (${tag}, ${BOB}, 'Chess', 'chess'), (${other}, ${BOB}, 'Go', 'go')`);
+    const [feed] = await x(sql`insert into feeds (user_id, title, url) values (${BOB}, 'F', 'https://example.com/f') returning id`);
+    await x(sql`insert into articles (id, user_id, feed_id, guid, title, url) values (${article}, ${BOB}, ${feed.id}, 'g', 'A', 'https://example.com/a')`);
+    await x(sql`insert into directory_items (id, user_id, kind, title, article_id) values (${item}, ${BOB}, 'saved_article', 'A', ${article})`);
+    // Both tags on the item; the article it was saved from has none.
+    await x(sql`insert into item_tags (tag_id, item_kind, item_id, user_id) values (${tag}, 'directory_item', ${item}, ${BOB}), (${other}, 'directory_item', ${item}, ${BOB})`);
+    await x(sql`insert into reading_sessions (user_id, item_kind, item_id, day, active_seconds, title) values (${BOB}, 'article', ${article}, '2026-12-21', 600, 'A')`);
+    // 17:00 UTC on the 20th is already the 21st in Singapore.
+    await x(sql`insert into flashcard_reviews (user_id, item_id, rating, duration_seconds, reviewed_at) values (${BOB}, ${item}, 3, 120, '2026-12-20T17:00:00Z')`);
+    const [quiz] = await x(sql`insert into quizzes (user_id, title, item_ids) values (${BOB}, 'Q', ${JSON.stringify([item])}::jsonb) returning id`);
+    await x(sql`insert into quiz_attempts (user_id, quiz_id, score, total, duration_seconds, completed_at) values (${BOB}, ${quiz.id}, 1, 1, 180, '2026-12-21T02:00:00Z')`);
+
+    const range = { from: "2026-12-21", to: "2026-12-22", timezone: "Asia/Singapore" };
+    const time = await getStudyTime(BOB, range);
+    expect(time.map((t) => [t.day, t.seconds]).sort()).toEqual([["2026-12-21", 120], ["2026-12-21", 180], ["2026-12-21", 600]]);
+    for (const t of time) expect(t.tagIds.sort()).toEqual([tag, other].sort());
+    expect(await getStudyTime(ADA, range)).toEqual([]);
+    expect(await getMindWeek(BOB, "2026-12-21", "Asia/Singapore")).toEqual({ readingMinutes: 10, cardsReviewed: 1 });
+    expect(await getMindWeek(BOB, "2026-12-20", "Asia/Singapore")).toEqual({ readingMinutes: 0, cardsReviewed: 0 });
+
+    // End to end: today's reading reaches the linked skill.
+    await x(sql`insert into reading_sessions (user_id, item_kind, item_id, day, active_seconds, title) values (${BOB}, 'directory_item', ${item}, ${TODAY}, 1500, 'A') on conflict do nothing`);
+    const go = await store.saveSkill(BOB, null, { name: "Go", sources: { activities: [], tagIds: [other] } }, [tag, other]);
+    await countHours(BOB);
+    expect(await minutes(BOB, go)).toBeGreaterThanOrEqual(25);
+  });
+});
+
+describe("stats and reminders", () => {
+  it("keeps a day's numbers when a later run has none", async () => {
+    await store.saveSnapshot(ADA, TODAY, { strength: 50, stamina: 60, knowledge: 10 });
+    await store.saveSnapshot(ADA, TODAY, { strength: null, stamina: null, knowledge: 12 });
+    expect(await store.snapshotAt(ADA, TODAY)).toMatchObject({ strength: 50, stamina: 60, knowledge: 12 });
+    expect(await store.snapshotAt(ADA, addDays(TODAY, -1))).toBeNull();
+    expect(await store.snapshotAt(BOB, TODAY)).toBeNull();
+  });
+
+  it("reminds once, only on an unconfirmed day, and retries when nothing got through", async () => {
+    process.env.VAPID_PUBLIC_KEY = "p";
+    process.env.VAPID_PRIVATE_KEY = "k";
+    process.env.VAPID_SUBJECT = "https://example.com";
+    const sent: string[] = [];
+    const send = (works: boolean) => async (user: string) => {
+      if (user === ADA || user === BOB) sent.push(user === ADA ? "ada" : "bob");
+      return works ? 1 : 0;
+    };
+    // Tomorrow at 21:05 in Singapore: nobody has confirmed that day.
+    const evening = new Date(`${addDays(TODAY, 1)}T13:05:00Z`);
+    await store.saveSettings(ADA, { reminderMinutes: 21 * 60 });
+    await sendReminders(evening, send(false));
+    await sendReminders(evening, send(true));
+    await sendReminders(evening, send(true));
+    expect(sent).toEqual(["ada", "ada"]);
+
+    await db.update(homeSettings).set({ lastRemindedOn: null }).where(eq(homeSettings.userId, ADA));
+    await store.confirmDay(ADA, addDays(TODAY, 1), addDays(TODAY, 1), new Map());
+    await sendReminders(evening, send(true));
+    expect(sent).toHaveLength(2);
+  });
+});

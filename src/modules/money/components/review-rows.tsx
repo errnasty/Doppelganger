@@ -8,7 +8,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { dayLabel } from "@/lib/days";
 import { dismissEmail, saveTransaction } from "@/modules/money/actions";
 import { categoryOptions } from "@/modules/money/components/category-options";
-import { useSave } from "@/modules/money/components/use-save";
+import { useSave } from "@/components/use-save";
 import { money, signed } from "@/modules/money/format";
 import type { Category, Transaction, WaitingEmail } from "@/modules/money/store";
 

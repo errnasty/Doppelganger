@@ -1,17 +1,23 @@
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getDisplayName } from "@/lib/profile/store";
-import { HomeScreen } from "@/modules/home";
-import { getMindWeek } from "@/modules/mind";
+import { getSettings, HomeScreen, loadHome } from "@/modules/home";
+import { forwardingAddress, getAlerts, getSettings as getMoneySettings, listAccounts } from "@/modules/money";
 
 export default async function HomePage() {
   const { user } = await requireUser();
-  const [name, mind] = await Promise.all([
-    getDisplayName(user.id).catch(() => null),
-    // Home still opens if Mind's numbers can't be read; they are left out.
-    getMindWeek(user.id).catch((err) => {
-      console.error("home: Mind's week failed to load:", err);
-      return null;
-    }),
+  if (!(await getSettings(user.id)).setUpAt) redirect("/home/setup");
+  const [data, accounts, alerts, money] = await Promise.all([
+    loadHome(user.id),
+    listAccounts(user.id),
+    getAlerts(user.id),
+    getMoneySettings(user.id),
   ]);
-  return <HomeScreen name={name} mind={mind} />;
+  // Only whether Money is set up reaches Home, never anything in it.
+  const setup = [
+    { id: "accounts", label: "Add your accounts", time: "3 minutes", href: "/money/accounts/new", done: accounts.length > 0 },
+    ...(forwardingAddress("x") && !money.skipped.includes("alerts")
+      ? [{ id: "alerts", label: "Forward your bank's alerts", time: "2 minutes", href: "/money/alerts", done: Boolean(alerts?.lastReceivedAt) }]
+      : []),
+  ];
+  return <HomeScreen data={data} setup={setup} />;
 }

@@ -1,0 +1,328 @@
+import "server-only";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { addDays } from "@/lib/days";
+import {
+  homeSettings,
+  levelEvents,
+  masterySkills,
+  pushSubscriptions,
+  skillCheckins,
+  skillSources,
+  statSnapshots,
+} from "@/modules/home/db/schema";
+import { DAILY_CAP, type Sources } from "@/modules/home/lib/detect";
+import { levelAt } from "@/modules/home/lib/levels";
+
+// Every function takes the owner's ID, which callers read from the session.
+
+/** How many past days can still be changed, besides today. */
+export const EDITABLE_DAYS = 7;
+export const MAX_SKILLS = 12;
+
+export class HomeError extends Error {}
+
+export type Skill = { id: string; name: string; sources: Sources; minutes: number };
+export type Settings = Pick<typeof homeSettings.$inferSelect, "setUpAt" | "setupListHidden" | "reminderMinutes">;
+
+// ── settings ────────────────────────────────────────────────────────────────
+
+export async function getSettings(userId: string): Promise<Settings> {
+  const [row] = await db.select().from(homeSettings).where(eq(homeSettings.userId, userId)).limit(1);
+  return row ?? { setUpAt: null, setupListHidden: false, reminderMinutes: null };
+}
+
+export async function saveSettings(userId: string, change: Partial<Settings>) {
+  await db
+    .insert(homeSettings)
+    .values({ userId, ...change })
+    .onConflictDoUpdate({ target: homeSettings.userId, set: change });
+}
+
+export async function addDevice(userId: string, device: { endpoint: string; p256dh: string; auth: string }) {
+  // A shared browser belongs to whoever turned reminders on last.
+  await db
+    .insert(pushSubscriptions)
+    .values({ userId, ...device })
+    .onConflictDoUpdate({
+      target: pushSubscriptions.endpoint,
+      set: { userId, p256dh: device.p256dh, auth: device.auth },
+    });
+}
+
+// ── skills ──────────────────────────────────────────────────────────────────
+
+export async function listSkills(userId: string): Promise<Skill[]> {
+  const [skills, sources, totals] = await Promise.all([
+    db
+      .select({ id: masterySkills.id, name: masterySkills.name })
+      .from(masterySkills)
+      .where(and(eq(masterySkills.userId, userId), eq(masterySkills.archived, false)))
+      .orderBy(asc(masterySkills.createdAt), asc(masterySkills.name)),
+    db.select().from(skillSources).where(eq(skillSources.userId, userId)),
+    db
+      .select({ skillId: skillCheckins.skillId, minutes: sql<number>`sum(${skillCheckins.minutes})::int` })
+      .from(skillCheckins)
+      .where(eq(skillCheckins.userId, userId))
+      .groupBy(skillCheckins.skillId),
+  ]);
+  return skills.map((s) => {
+    const mine = sources.filter((x) => x.skillId === s.id);
+    return {
+      ...s,
+      minutes: totals.find((t) => t.skillId === s.id)?.minutes ?? 0,
+      sources: {
+        activities: mine.flatMap((x) => x.activity ?? []),
+        tagIds: mine.flatMap((x) => x.tagId ?? []),
+      },
+    };
+  });
+}
+
+/** Adds or changes a skill. `ownTags` are the person's own tag IDs, from Mind. */
+export async function saveSkill(
+  userId: string,
+  id: string | null,
+  { name, sources }: { name: string; sources: Sources },
+  ownTags: string[],
+): Promise<string> {
+  if (sources.tagIds.some((t) => !ownTags.includes(t))) throw new HomeError("That tag no longer exists.");
+  return db.transaction(async (tx) => {
+    // One change at a time per person, so the limit and the name check hold.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`skills:${userId}`}))`);
+    const all = await tx.select().from(masterySkills).where(eq(masterySkills.userId, userId));
+    const same = all.find((s) => s.name.toLowerCase() === name.toLowerCase() && s.id !== id);
+    if (same && (id || !same.archived)) {
+      throw new HomeError(same.archived ? `You stopped tracking a skill called ${name}. Pick another name.` : `You already have ${name}.`);
+    }
+    let skillId = id ?? same?.id;
+    if (!id && all.filter((s) => !s.archived).length >= MAX_SKILLS) {
+      throw new HomeError(`${MAX_SKILLS} skills is the most you can track at once.`);
+    }
+    if (skillId) {
+      const [row] = await tx
+        .update(masterySkills)
+        .set({ name, archived: false })
+        .where(and(eq(masterySkills.id, skillId), eq(masterySkills.userId, userId)))
+        .returning({ id: masterySkills.id });
+      if (!row) throw new HomeError("That skill no longer exists.");
+    } else {
+      [{ id: skillId }] = await tx.insert(masterySkills).values({ userId, name }).returning({ id: masterySkills.id });
+    }
+    await tx.delete(skillSources).where(and(eq(skillSources.skillId, skillId), eq(skillSources.userId, userId)));
+    const rows = [
+      ...new Set(sources.activities),
+    ].map((activity) => ({ userId, skillId, activity, tagId: null as string | null }));
+    const tagRows = [...new Set(sources.tagIds)].map((tagId) => ({ userId, skillId, activity: null, tagId }));
+    if (rows.length + tagRows.length) await tx.insert(skillSources).values([...rows, ...tagRows]);
+    return skillId;
+  });
+}
+
+/** Stops tracking a skill. Its hours are kept. */
+export async function archiveSkill(userId: string, id: string) {
+  await db
+    .update(masterySkills)
+    .set({ archived: true })
+    .where(and(eq(masterySkills.id, id), eq(masterySkills.userId, userId)));
+}
+
+// ── hours ───────────────────────────────────────────────────────────────────
+
+/**
+ * Stores what was detected between two days. A day someone corrected keeps
+ * their number. Days with nothing to say are only written if a row exists.
+ */
+export async function storeDetected(
+  userId: string,
+  from: string,
+  to: string,
+  found: Map<string, Map<string, number>>,
+) {
+  if (!found.size) return;
+  const rows = [...found].flatMap(([skillId, days]) =>
+    [...days].filter(([day, m]) => m > 0 && day >= from && day <= to).map(([day, minutes]) => ({ skillId, day, minutes })),
+  );
+  await db.transaction(async (tx) => {
+    // Time that has since gone (a deleted activity, an untagged note).
+    const kept = sql.join([sql`('', '')`, ...rows.map((r) => sql`(${r.skillId}, ${r.day})`)], sql`, `);
+    await tx
+      .update(skillCheckins)
+      .set({ detectedMinutes: 0, minutes: sql`case when ${skillCheckins.corrected} then ${skillCheckins.minutes} else 0 end` })
+      .where(
+        and(
+          eq(skillCheckins.userId, userId),
+          inArray(skillCheckins.skillId, [...found.keys()]),
+          gte(skillCheckins.day, from),
+          lte(skillCheckins.day, to),
+          sql`(${skillCheckins.skillId}::text, ${skillCheckins.day}::text) not in (${kept})`,
+        ),
+      );
+    if (!rows.length) return;
+    await tx
+      .insert(skillCheckins)
+      .values(rows.map((r) => ({ userId, skillId: r.skillId, day: r.day, detectedMinutes: r.minutes, minutes: r.minutes })))
+      .onConflictDoUpdate({
+        target: [skillCheckins.skillId, skillCheckins.day],
+        set: {
+          detectedMinutes: sql`excluded.detected_minutes`,
+          minutes: sql`case when ${skillCheckins.corrected} then ${skillCheckins.minutes} else excluded.minutes end`,
+          updatedAt: sql`now()`,
+        },
+      });
+  });
+}
+
+export type CheckinRow = { skillId: string; name: string; hasSource: boolean; minutes: number; detected: number };
+
+export async function getDay(userId: string, day: string): Promise<{ rows: CheckinRow[]; confirmed: boolean }> {
+  const [skills, rows] = await Promise.all([
+    listSkills(userId),
+    db.select().from(skillCheckins).where(and(eq(skillCheckins.userId, userId), eq(skillCheckins.day, day))),
+  ]);
+  return {
+    confirmed: rows.some((r) => r.confirmed),
+    rows: skills.map((s) => {
+      const row = rows.find((r) => r.skillId === s.id);
+      return {
+        skillId: s.id,
+        name: s.name,
+        hasSource: s.sources.activities.length + s.sources.tagIds.length > 0,
+        minutes: row?.minutes ?? 0,
+        detected: row?.detectedMinutes ?? 0,
+      };
+    }),
+  };
+}
+
+/** Confirms a day. `edits` holds only the skills whose minutes were changed. */
+export async function confirmDay(userId: string, day: string, today: string, edits: Map<string, number>) {
+  if (day > today || day < addDays(today, -EDITABLE_DAYS)) {
+    throw new HomeError(`Only the last ${EDITABLE_DAYS} days can be changed.`);
+  }
+  const skills = await listSkills(userId);
+  if (!skills.length) throw new HomeError("Add a skill first.");
+  if ([...edits.keys()].some((id) => !skills.some((s) => s.id === id))) {
+    throw new HomeError("One of these skills is no longer tracked. Open the check-in again.");
+  }
+  await db.transaction(async (tx) => {
+    for (const s of skills) {
+      const minutes = edits.get(s.id);
+      const edited = minutes === undefined ? {} : { minutes: Math.min(DAILY_CAP, minutes) };
+      await tx
+        .insert(skillCheckins)
+        .values({ userId, skillId: s.id, day, ...edited, corrected: Boolean(minutes), confirmed: true })
+        .onConflictDoUpdate({
+          target: [skillCheckins.skillId, skillCheckins.day],
+          set: {
+            ...edited,
+            // Putting the detected number back lets detection carry on.
+            ...(minutes === undefined ? {} : { corrected: sql`${skillCheckins.detectedMinutes} <> ${edited.minutes}` }),
+            confirmed: true,
+            updatedAt: sql`now()`,
+          },
+        });
+    }
+  });
+}
+
+export async function isConfirmed(userId: string, day: string): Promise<boolean> {
+  const [row] = await db
+    .select({ day: skillCheckins.day })
+    .from(skillCheckins)
+    .where(and(eq(skillCheckins.userId, userId), eq(skillCheckins.day, day), eq(skillCheckins.confirmed, true)))
+    .limit(1);
+  return Boolean(row);
+}
+
+/** Minutes per skill between two days. */
+export async function minutesBetween(userId: string, from: string, to: string): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ skillId: skillCheckins.skillId, minutes: sql<number>`sum(${skillCheckins.minutes})::int` })
+    .from(skillCheckins)
+    .where(and(eq(skillCheckins.userId, userId), gte(skillCheckins.day, from), lte(skillCheckins.day, to)))
+    .groupBy(skillCheckins.skillId);
+  return new Map(rows.map((r) => [r.skillId, r.minutes]));
+}
+
+/** Minutes per day for one skill, oldest first. */
+export const skillDays = (userId: string, skillId: string, from: string) =>
+  db
+    .select({ day: skillCheckins.day, minutes: skillCheckins.minutes })
+    .from(skillCheckins)
+    .where(and(eq(skillCheckins.userId, userId), eq(skillCheckins.skillId, skillId), gte(skillCheckins.day, from)))
+    .orderBy(asc(skillCheckins.day));
+
+// ── levels ──────────────────────────────────────────────────────────────────
+
+/** Records any level reached for the first time. */
+export async function recordLevels(userId: string, day: string) {
+  const reached = (await listSkills(userId)).map((s) => ({ skillId: s.id, level: levelAt(s.minutes) })).filter((s) => s.level > 0);
+  if (!reached.length) return;
+  const best = await db
+    .select({ skillId: levelEvents.skillId, level: sql<number>`max(${levelEvents.level})::int` })
+    .from(levelEvents)
+    .where(eq(levelEvents.userId, userId))
+    .groupBy(levelEvents.skillId);
+  const fresh = reached.filter((r) => r.level > (best.find((b) => b.skillId === r.skillId)?.level ?? 0));
+  if (fresh.length) await db.insert(levelEvents).values(fresh.map((f) => ({ userId, day, ...f }))).onConflictDoNothing();
+}
+
+export type LevelUp = { skillId: string; name: string; level: number; day: string };
+
+const levelRows = () =>
+  db
+    .select({ skillId: levelEvents.skillId, name: masterySkills.name, level: levelEvents.level, day: levelEvents.day })
+    .from(levelEvents)
+    .innerJoin(masterySkills, eq(masterySkills.id, levelEvents.skillId));
+
+/** Level-ups not celebrated yet, only the highest per skill. */
+export async function unseenLevels(userId: string): Promise<LevelUp[]> {
+  const rows = await levelRows()
+    .where(and(eq(levelEvents.userId, userId), eq(levelEvents.seen, false), eq(masterySkills.archived, false)))
+    .orderBy(desc(levelEvents.level));
+  return rows.filter((r, i) => rows.findIndex((x) => x.skillId === r.skillId) === i);
+}
+
+export const markLevelsSeen = (userId: string) =>
+  db.update(levelEvents).set({ seen: true }).where(and(eq(levelEvents.userId, userId), eq(levelEvents.seen, false)));
+
+export const levelsBetween = (userId: string, from: string, to: string): Promise<LevelUp[]> =>
+  levelRows()
+    .where(and(eq(levelEvents.userId, userId), gte(levelEvents.day, from), lte(levelEvents.day, to)))
+    .orderBy(desc(levelEvents.day), desc(levelEvents.level));
+
+export const skillLevels = (userId: string, skillId: string): Promise<LevelUp[]> =>
+  levelRows()
+    .where(and(eq(levelEvents.userId, userId), eq(levelEvents.skillId, skillId)))
+    .orderBy(desc(levelEvents.level));
+
+// ── stats ───────────────────────────────────────────────────────────────────
+
+export type StatValues = { strength: number | null; stamina: number | null; knowledge: number | null };
+
+export async function saveSnapshot(userId: string, day: string, values: StatValues) {
+  await db
+    .insert(statSnapshots)
+    .values({ userId, day, ...values })
+    .onConflictDoUpdate({
+      target: [statSnapshots.userId, statSnapshots.day],
+      // A later run that couldn't reach Vitals must not erase the numbers.
+      set: {
+        strength: sql`coalesce(excluded.strength, ${statSnapshots.strength})`,
+        stamina: sql`coalesce(excluded.stamina, ${statSnapshots.stamina})`,
+        knowledge: sql`coalesce(excluded.knowledge, ${statSnapshots.knowledge})`,
+      },
+    });
+}
+
+/** The latest snapshot on or before `day`, no more than a week older than it. */
+export async function snapshotAt(userId: string, day: string): Promise<StatValues | null> {
+  const [row] = await db
+    .select()
+    .from(statSnapshots)
+    .where(and(eq(statSnapshots.userId, userId), lte(statSnapshots.day, day), gte(statSnapshots.day, addDays(day, -7))))
+    .orderBy(desc(statSnapshots.day))
+    .limit(1);
+  return row ?? null;
+}

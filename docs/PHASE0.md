@@ -126,6 +126,8 @@ It backs up the old database, restores it into the shared one, moves the tables 
 | `VITALS_SERVICE_KEY` | a new random value of 32+ characters, the same on the Vitals `api` service |
 | `APP_ENCRYPTION_KEY` | a new random value of 32+ characters (`openssl rand -hex 32`); seals IBKR tokens |
 | `INBOUND_EMAIL_ADDRESS`, `INBOUND_EMAIL_SECRET` | optional, for bank alerts; see `docs/money.md` |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | optional, for the evening reminder: a pair from `npx web-push generate-vapid-keys`, and the app's https address |
+| `CRON_SECRET` | the same value as the `CRON_SECRET` secret in GitHub Actions; the reminder and the nightly snapshot need it |
 
 `railway.json` is gone (Railway stops reading it on 2027-01-01). Before deploying this
 code, set on the web service: healthcheck path `/api/health`, timeout 300 seconds,

@@ -11,7 +11,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
 import { createAccount, deleteAccount, updateAccount } from "@/modules/money/actions";
-import { useSave } from "@/modules/money/components/use-save";
+import { useSave } from "@/components/use-save";
 import { CURRENCIES, isOwed, KINDS, money, splitEndings } from "@/modules/money/format";
 import type { Account } from "@/modules/money/store";
 

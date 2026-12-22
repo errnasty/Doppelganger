@@ -15,7 +15,7 @@ import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
 import { deleteTransaction, saveTransaction } from "@/modules/money/actions";
 import { categoryOptions } from "@/modules/money/components/category-options";
-import { useSave } from "@/modules/money/components/use-save";
+import { useSave } from "@/components/use-save";
 import type { Account, Category } from "@/modules/money/store";
 
 type IsoDate = NonNullable<DateInputProps["value"]>;

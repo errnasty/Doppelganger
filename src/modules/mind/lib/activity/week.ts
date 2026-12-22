@@ -1,35 +1,30 @@
 import "server-only";
-import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { and, eq, gte, lt, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { directoryFlashcards, flashcardReviews, readingSessions } from "@/modules/mind/db/schema";
+import { addDays } from "@/lib/days";
+import { flashcardReviews, readingSessions } from "@/modules/mind/db/schema";
 
-export type MindWeek = { readingMinutes: number; cardsReviewed: number; cardsDue: number };
+export type MindWeek = { readingMinutes: number; cardsReviewed: number };
 
-/** The last seven days in Mind, plus the flashcards due now. */
-export async function getMindWeek(userId: string, now = new Date()): Promise<MindWeek> {
-  const since = new Date(now.getTime() - 6 * 86_400_000);
-  const [reading, reviews, due] = await Promise.all([
+/** Reading and flashcards in the seven days ending on `end`, in the person's timezone. */
+export async function getMindWeek(userId: string, end: string, timezone: string): Promise<MindWeek> {
+  const start = addDays(end, -6);
+  const midnight = (day: string) => sql`(${day}::date::timestamp at time zone ${timezone})`;
+  const [[reading], [reviews]] = await Promise.all([
     db
       .select({ seconds: sql<number>`coalesce(sum(${readingSessions.activeSeconds}), 0)::int` })
       .from(readingSessions)
-      .where(
-        and(
-          eq(readingSessions.userId, userId),
-          gte(readingSessions.day, since.toISOString().slice(0, 10)),
-        ),
-      ),
+      .where(and(eq(readingSessions.userId, userId), gte(readingSessions.day, start), lte(readingSessions.day, end))),
     db
       .select({ n: sql<number>`count(*)::int` })
       .from(flashcardReviews)
-      .where(and(eq(flashcardReviews.userId, userId), gte(flashcardReviews.reviewedAt, since))),
-    db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(directoryFlashcards)
-      .where(and(eq(directoryFlashcards.userId, userId), lte(directoryFlashcards.dueDate, now))),
+      .where(
+        and(
+          eq(flashcardReviews.userId, userId),
+          gte(flashcardReviews.reviewedAt, midnight(start)),
+          lt(flashcardReviews.reviewedAt, midnight(addDays(end, 1))),
+        ),
+      ),
   ]);
-  return {
-    readingMinutes: Math.round(reading[0].seconds / 60),
-    cardsReviewed: reviews[0].n,
-    cardsDue: due[0].n,
-  };
+  return { readingMinutes: Math.round(reading.seconds / 60), cardsReviewed: reviews.n };
 }

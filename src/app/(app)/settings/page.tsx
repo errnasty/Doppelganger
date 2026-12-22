@@ -7,6 +7,7 @@ import { SettingsShortcuts } from "@/components/shell/keyboard-shortcuts";
 import { ReplayTutorial } from "@/components/settings/replay-tutorial";
 import { DangerZone } from "@/components/settings/danger-zone";
 import { SignOut } from "@/components/settings/sign-out";
+import { ReminderSettings, getSettings as getHomeSettings, pushPublicKey } from "@/modules/home";
 import { AiUsageCard } from "@/components/settings/ai-usage-card";
 import { ChangePassword } from "@/components/settings/change-password";
 import { getUserSettings } from "@/lib/settings/store";
@@ -19,14 +20,19 @@ export default async function SettingsPage() {
   // both are free cache hits from the app layout's reads this request.
   let settings: UserSettingsData = {};
   let displayName: string | null = null;
-  const [settingsResult, nameResult] = await Promise.allSettled([
+  let reminderMinutes: number | null = null;
+  const [settingsResult, nameResult, homeResult] = await Promise.allSettled([
     getUserSettings(user.id),
     getDisplayName(user.id),
+    getHomeSettings(user.id),
   ]);
   if (settingsResult.status === "fulfilled") settings = settingsResult.value;
   else console.error("SettingsPage: getUserSettings failed:", settingsResult.reason);
   if (nameResult.status === "fulfilled") displayName = nameResult.value;
   else console.error("SettingsPage: getDisplayName failed:", nameResult.reason);
+  if (homeResult.status === "fulfilled") reminderMinutes = homeResult.value.reminderMinutes;
+  else console.error("SettingsPage: home settings failed:", homeResult.reason);
+  const pushKey = pushPublicKey();
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl px-6 py-10">
@@ -48,6 +54,7 @@ export default async function SettingsPage() {
           }}
         />
         <div className="mt-8 space-y-3">
+          {pushKey && <ReminderSettings minutes={reminderMinutes} pushKey={pushKey} />}
           <AiUsageCard userId={user.id} />
           <SettingsShortcuts />
           <ReplayTutorial />

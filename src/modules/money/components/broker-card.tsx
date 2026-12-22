@@ -11,7 +11,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { addDays, dayLabel, daysBetween } from "@/lib/days";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { connectBroker, disconnectBroker, syncBrokerNow } from "@/modules/money/actions";
-import { useSave } from "@/modules/money/components/use-save";
+import { useSave } from "@/components/use-save";
 import type { Broker } from "@/modules/money/store";
 
 type IsoDate = NonNullable<DateInputProps["value"]>;

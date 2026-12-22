@@ -12,7 +12,7 @@ test.beforeAll(async ({ browser }) => {
   await page.getByLabel("Email").fill(USER.email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("**/today");
+  await page.waitForURL(/\/home/);
 });
 test.afterAll(() => page.close());
 

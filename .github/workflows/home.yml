@@ -1,0 +1,51 @@
+name: Update Home
+
+# Every 15 minutes: evening reminders for whoever's time has come. Once a day at
+# 14:50 UTC (22:50 in Singapore): everyone's skill hours, levels and stats. Uses
+# the same two secrets as the other schedules, APP_URL and CRON_SECRET
+# (trending.yml explains why the address is cleaned up and redirects refused).
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+    - cron: "50 14 * * *"
+  workflow_dispatch:
+
+jobs:
+  home:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the app
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          # A manual run takes the snapshot.
+          JOB: ${{ github.event.schedule == '*/15 * * * *' && 'checkin' || 'snapshot' }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Missing APP_URL or CRON_SECRET secret"; exit 1
+          fi
+          APP_URL="$(printf '%s' "$APP_URL" | tr -d '[:space:]' | sed 's:/*$::')"
+          case "$APP_URL" in
+            https://*) ;;
+            http://*)  APP_URL="https://${APP_URL#http://}" ;;
+            *)         APP_URL="https://$APP_URL" ;;
+          esac
+          response=$(curl -sS -o /tmp/home.json -w "%{http_code} %{redirect_url}" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            --max-time 290 \
+            "$APP_URL/api/cron/$JOB")
+          code="${response%% *}"
+          redirect="${response#* }"
+          echo "HTTP $code"
+          case "$code" in
+            3*)
+              echo "APP_URL redirects to: ${redirect:-<unknown>}"
+              echo "Set the APP_URL secret to that final URL (scheme included)."
+              echo "curl strips the Authorization header across a redirect, so the"
+              echo "server receives no token and reports it as a secret mismatch."
+              exit 1
+              ;;
+          esac
+          cat /tmp/home.json
+          if [ "$code" != "200" ]; then exit 1; fi

@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Brain,
   ChartLine,
+  Check,
   Dumbbell,
   FileText,
   GraduationCap,
@@ -41,7 +42,14 @@ export type Tab = Screen & {
 
 /** The whole navigation, in tab-bar order. */
 export const TABS: Tab[] = [
-  { id: "home", label: "Home", href: "/home", icon: House, match: ["/home"] },
+  {
+    id: "home",
+    label: "Home",
+    href: "/home",
+    icon: House,
+    match: ["/home"],
+    action: { label: "Check in", href: "/home/check-in", icon: Check },
+  },
   {
     id: "body",
     label: "Body",

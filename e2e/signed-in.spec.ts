@@ -14,7 +14,7 @@ async function signIn(page: Page) {
   await page.getByLabel("Email").fill(USER.email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("**/today");
+  await page.waitForURL(/\/home/);
 }
 
 // Signs in once per worker and reuses the cookies.
@@ -57,7 +57,7 @@ function watchErrors(page: Page): string[] {
 base.describe("sign-in", () => {
   base.skip(!DB, "set E2E_DATABASE_URL to run the signed-in tests");
 
-  base("opens Today, and signing out closes the app again", async ({ page }) => {
+  base("opens Home, and signing out closes the app again", async ({ page }) => {
     await signIn(page);
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
     await page.getByRole("button", { name: "Account" }).click();
@@ -78,7 +78,7 @@ base.describe("sign-in", () => {
 
 test("every tab and screen opens without errors", async ({ page }) => {
   const errors = watchErrors(page);
-  for (const path of ["/home", "/body", "/body/gym", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/investments", "/settings"]) {
+  for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/investments", "/settings"]) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     await expect(page.locator("main"), path).not.toBeEmpty();
@@ -190,7 +190,7 @@ test.describe("on a phone", () => {
   });
 
   test("no screen scrolls sideways", async ({ page }) => {
-    for (const path of ["/home", "/body", "/body/gym", "/body/gym/new", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money", "/money/transactions", "/money/budgets", "/money/rules", "/money/alerts", "/money/investments"]) {
+    for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/gym/new", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money", "/money/transactions", "/money/budgets", "/money/rules", "/money/alerts", "/money/investments"]) {
       await page.goto(path);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,

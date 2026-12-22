@@ -47,7 +47,7 @@ export async function updateSession(request: NextRequest) {
   const isAuthRoute =
     // Public marketing/reference pages. NOTE: "/" must be matched EXACTLY —
     // startsWith("/") would make every route public. The landing page itself
-    // redirects a logged-in visitor to /today.
+    // redirects a logged-in visitor to /home.
     pathname === "/" ||
     pathname.startsWith("/guide") ||
     pathname.startsWith("/login") ||
