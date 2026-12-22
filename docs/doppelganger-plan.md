@@ -216,12 +216,12 @@ Six phases, done strictly in order, each ending in a check you can see working. 
 
 ### Phase 1: Clean up 2nd-Brain and build the shell
 
-- [ ] Remove Rabbithole, ThinkTank, Map, Books and the fast XP layer (pages, routes, libraries, tables). Trending stays.
-- [ ] Remove the desktop app: `electron/`, the local database, the sync engine, `/api/desktop`, `DESKTOP.md`.
-- [ ] Restructure into `src/modules/<tab>`.
-- [ ] Add Astryx, pick and adjust a theme, and build the four-tab shell with it. Mind's pages keep their current components and fonts inside it.
-- [ ] Track active reading time in the reader (`reading_sessions`), and keep review and quiz durations, so history exists by the time skills arrive.
-- [ ] Finish the open optimisation items; extend the smoke tests to sign-in, Today, Ask and a flashcard review.
+- [x] Remove Rabbithole, ThinkTank, Map, Books and the fast XP layer (pages, routes, libraries, tables). Trending stays.
+- [x] Remove the desktop app: `electron/`, the local database, the sync engine, `/api/desktop`, `DESKTOP.md`.
+- [x] Restructure into `src/modules/<tab>`.
+- [x] Add Astryx, pick and adjust a theme, and build the four-tab shell with it. Mind's pages keep their current components and fonts inside it.
+- [x] Track active reading time in the reader (`reading_sessions`), and keep review and quiz durations, so history exists by the time skills arrive.
+- [x] Finish the open optimisation items (one is left: measuring slow queries on the live database, see `docs/history/OPTIMIZATION_HANDOVER.md`); extend the smoke tests to sign-in, Today, Ask and a flashcard review.
 
 **Done when:** tests pass with no trace of the cut features, and the four tabs exist (Body and Money as placeholders).
 
@@ -340,6 +340,6 @@ The biggest risks are incomplete Garmin data, the database move and the size of 
 - [ ] How is Knowledge scaled to 0–100? Calibrate after a month of real flashcard data.
 - [ ] Where does bodyweight for Strength come from: a Garmin-linked scale, or manual entry?
 - [ ] Which banks and cards do the other two users have?
-- [ ] Which Astryx theme is the starting point?
+- [x] Which Astryx theme is the starting point? Neutral, recoloured from the app's own palettes.
 - [ ] Which Garmin activity types and Mind tags feed your starting skills?
 - [ ] The domain name, which also sets the forwarding email addresses.

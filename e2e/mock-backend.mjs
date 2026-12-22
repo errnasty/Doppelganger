@@ -1,0 +1,102 @@
+// Stand-ins for the services the app talks to, so the signed-in tests need no
+// accounts, keys or network: Supabase sign-in, Voyage embeddings and Anthropic.
+// The app reaches the last two through redirect-apis.mjs.
+import { createServer } from "node:http";
+import { ANSWER, MOCK_PORT, PASSWORD, USER } from "./fixtures.mjs";
+
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const user = {
+  id: USER.id,
+  aud: "authenticated",
+  role: "authenticated",
+  email: USER.email,
+  app_metadata: {},
+  user_metadata: {},
+  created_at: "2026-01-01T00:00:00Z",
+};
+const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
+const token = `${b64({ alg: "none", typ: "JWT" })}.${b64({ sub: user.id, email: user.email, exp: expiresAt() })}.x`;
+
+async function body(req) {
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  return raw ? JSON.parse(raw) : {};
+}
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, `http://localhost:${MOCK_PORT}`);
+  const json = (status, data) => {
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(data));
+  };
+  res.setHeader("Access-Control-Allow-Origin", req.headers.origin ?? "*");
+  res.setHeader("Access-Control-Allow-Headers", req.headers["access-control-request-headers"] ?? "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,OPTIONS");
+  if (req.method === "OPTIONS") return res.writeHead(204).end();
+
+  if (url.pathname === "/health") return json(200, { ok: true });
+
+  if (url.pathname === "/auth/v1/token") {
+    const { email, password } = await body(req);
+    if (email !== USER.email || password !== PASSWORD) {
+      return json(400, { code: "invalid_credentials", msg: "Invalid login credentials" });
+    }
+    return json(200, {
+      access_token: token,
+      refresh_token: "e2e-refresh",
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: expiresAt(),
+      user,
+    });
+  }
+  if (url.pathname === "/auth/v1/user") {
+    return req.headers.authorization === `Bearer ${token}`
+      ? json(200, user)
+      : json(401, { code: "bad_jwt", msg: "invalid JWT" });
+  }
+  if (url.pathname === "/auth/v1/logout") return res.writeHead(204).end();
+
+  if (url.pathname === "/v1/embeddings") {
+    const { input } = await body(req);
+    const embedding = Array.from({ length: 1024 }, (_, i) => (i === 0 ? 1 : 0));
+    return json(200, { data: input.map(() => ({ embedding })), usage: { total_tokens: 1 } });
+  }
+
+  if (url.pathname === "/v1/messages") {
+    const { stream, model } = await body(req);
+    const message = {
+      id: "msg_e2e",
+      type: "message",
+      role: "assistant",
+      model,
+      content: [],
+      stop_reason: null,
+      stop_sequence: null,
+      usage: { input_tokens: 10, output_tokens: 1 },
+    };
+    if (!stream) {
+      return json(200, {
+        ...message,
+        content: [{ type: "text", text: ANSWER }],
+        stop_reason: "end_turn",
+      });
+    }
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+    send("message_start", { message });
+    send("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
+    for (const word of ANSWER.split(/(?<= )/)) {
+      send("content_block_delta", { index: 0, delta: { type: "text_delta", text: word } });
+    }
+    send("content_block_stop", { index: 0 });
+    send("message_delta", {
+      delta: { stop_reason: "end_turn", stop_sequence: null },
+      usage: { output_tokens: 20 },
+    });
+    send("message_stop", {});
+    return res.end();
+  }
+
+  json(404, { error: `mock backend has no ${req.method} ${url.pathname}` });
+}).listen(MOCK_PORT, () => console.log(`mock backend on ${MOCK_PORT}`));

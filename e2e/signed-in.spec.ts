@@ -1,0 +1,181 @@
+import { mkdirSync } from "node:fs";
+import { expect, test as base, type Page } from "@playwright/test";
+import postgres from "postgres";
+import { ANSWER, ARTICLE, CARD, NOTE, PASSWORD, USER } from "./fixtures.mjs";
+
+/**
+ * The signed-in app against a real Postgres, with sign-in and the AI answered
+ * by mock-backend.mjs. Needs E2E_DATABASE_URL (a local pgvector database).
+ */
+const DB = process.env.E2E_DATABASE_URL;
+
+async function signIn(page: Page) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(USER.email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL("**/today");
+}
+
+// Signs in once per worker and reuses the cookies.
+const test = base.extend<object, { session: string }>({
+  session: [
+    async ({ browser }, provide, info) => {
+      const page = await browser.newPage({ baseURL: info.project.use.baseURL });
+      await signIn(page);
+      mkdirSync("test-results", { recursive: true });
+      const path = `test-results/session-${info.workerIndex}.json`;
+      await page.context().storageState({ path });
+      await page.close();
+      await provide(path);
+    },
+    { scope: "worker" },
+  ],
+  storageState: ({ session }, provide) => provide(session),
+});
+
+test.skip(!DB, "set E2E_DATABASE_URL to run the signed-in tests");
+
+const sql = DB ? postgres(DB, { max: 2, connection: { search_path: "app,public" } }) : null!;
+test.afterAll(async () => {
+  await sql?.end();
+});
+
+/** Page errors and console errors, minus failed loads of outside images. */
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) {
+      errors.push(m.text());
+    }
+  });
+  return errors;
+}
+
+base.describe("sign-in", () => {
+  base.skip(!DB, "set E2E_DATABASE_URL to run the signed-in tests");
+
+  base("opens Today, and signing out closes the app again", async ({ page }) => {
+    await signIn(page);
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+    await page.getByRole("button", { name: "Account" }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await page.waitForURL("**/login**");
+    await page.goto("/today");
+    await page.waitForURL("**/login**");
+  });
+
+  base("refuses a wrong password", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(USER.email);
+    await page.getByLabel("Password").fill("wrong");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByText("Invalid login credentials")).toBeVisible();
+  });
+});
+
+test("every tab and screen opens without errors", async ({ page }) => {
+  const errors = watchErrors(page);
+  for (const path of ["/home", "/body", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/settings"]) {
+    const res = await page.goto(path);
+    expect(res?.status(), path).toBe(200);
+    await expect(page.locator("main"), path).not.toBeEmpty();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("Today writes the brief and shows the cards due", async ({ page }) => {
+  await page.goto("/today");
+  await expect(page.locator("main strong", { hasText: "line up" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("main").getByText(/^\d cards? due$/).first()).toBeVisible();
+});
+
+test("notes render as Markdown", async ({ page }) => {
+  await page.goto(`/directory?item=${NOTE.id}`);
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByRole("heading", { name: "Spring tides" })).toBeVisible();
+  await expect(page.locator("strong", { hasText: "sun and moon" })).toBeVisible();
+});
+
+test("Ask streams an answer and renders it", async ({ page }) => {
+  await page.goto("/ask");
+  await page.getByRole("textbox").first().fill("What causes spring tides?");
+  await page.keyboard.press("Enter");
+  const bold = ANSWER.match(/\*\*(.+?)\*\*/)![1];
+  await expect(page.locator("strong", { hasText: bold })).toBeVisible({ timeout: 20_000 });
+});
+
+test("a flashcard review is saved with the time it took", async ({ page }) => {
+  await page.goto("/study?tab=review");
+  await expect(page.getByText(CARD.question)).toBeVisible();
+  await page.waitForTimeout(1200);
+  await page.getByRole("button", { name: /Show answer/ }).click();
+  await expect(page.getByText(CARD.answer)).toBeVisible();
+  await page.getByRole("button", { name: /Good/ }).click();
+  await expect
+    .poll(async () => {
+      const [r] = await sql`select rating, duration_seconds as s from flashcard_reviews
+                            where card_id = ${CARD.id}`;
+      return r && r.rating === 3 && r.s >= 1;
+    })
+    .toBe(true);
+  const [card] = await sql`select due_date > now() as later from directory_flashcards where id = ${CARD.id}`;
+  expect(card.later).toBe(true);
+});
+
+test("time spent on an article is recorded", async ({ page }) => {
+  await page.goto(`/feeds?view=all&article=${ARTICLE.id}`);
+  await expect(page.getByRole("heading", { name: ARTICLE.title }).last()).toBeVisible();
+  await page.waitForTimeout(2200);
+  // Leaving the reader is what reports the time.
+  await page.getByRole("link", { name: "Home" }).click();
+  await page.waitForURL("**/home");
+  await expect
+    .poll(async () => {
+      const rows = await sql`select active_seconds as s, title from reading_sessions
+                             where user_id = ${USER.id} and item_id = ${ARTICLE.id}`;
+      return rows.length === 1 && rows[0].s >= 2 && rows[0].title === ARTICLE.title;
+    })
+    .toBe(true);
+});
+
+test("reading time cannot be reported for someone else's item", async ({ page }) => {
+  const id = "e2e00000-0000-4000-8000-00000000dead";
+  const day = new Date().toISOString().slice(0, 10);
+  const res = await page.request.post("/api/reading", {
+    data: { entries: [{ kind: "article", id, day, seconds: 60 }] },
+  });
+  expect(res.status()).toBe(200);
+  expect(await sql`select 1 from reading_sessions where item_id = ${id}`).toHaveLength(0);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  test("the tab bar, sections and action button work", async ({ page }) => {
+    await page.goto("/home");
+    const tabs = page.getByRole("navigation", { name: "Tabs" });
+    await expect(tabs.getByRole("link")).toHaveText(["Home", "Body", "Mind", "Money"]);
+
+    await tabs.getByRole("link", { name: "Mind" }).click();
+    await page.waitForURL("**/today");
+    await page.getByRole("radio", { name: "Read" }).click();
+    await page.waitForURL("**/feeds");
+    await page.getByRole("link", { name: "Directory" }).click();
+    await page.waitForURL("**/directory");
+    await page.getByRole("button", { name: "Ask a question" }).click();
+    await page.waitForURL("**/ask");
+    await expect(page.getByRole("button", { name: "Ask a question" })).toHaveCount(0);
+  });
+
+  test("no screen scrolls sideways", async ({ page }) => {
+    for (const path of ["/home", "/today", "/feeds", "/directory", "/ask", "/study", "/money"]) {
+      await page.goto(path);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, path).toBeLessThanOrEqual(0);
+    }
+  });
+});

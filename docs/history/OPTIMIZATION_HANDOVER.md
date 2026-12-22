@@ -10,6 +10,10 @@
 > - Item 6 ✖ blocked: direct prod-DB reads (pg_stat_statements) were denied by the session's permission policy. Run yourself: `select query, calls, mean_exec_time from pg_stat_statements order by total_exec_time desc limit 15;` in the Supabase SQL editor.
 > - Extra (not in this doc): security headers added in `next.config.ts` (nosniff, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy with `microphone=(self)` for Ask voice input) + `poweredByHeader: false`.
 
+> **STATUS UPDATE, 2026-12-22:**
+> - Item 1 ✅ `e2e/signed-in.spec.ts` checks in a real browser that Markdown renders in Today, a note and Ask, and that the article reader opens. (Rabbithole is gone.)
+> - Item 6 still open: it needs `pg_stat_statements` on the live database. Do it after the move to the shared Postgres.
+
 Written 2026-07-12 by the agent that picked up the `OPTIMIZATION_PLAN.md` handoff.
 This doc covers ONLY what was **left open** from that plan plus one follow-up. The
 prior session's P1/P2/auth/middleware work and this session's vitest fix + service-worker

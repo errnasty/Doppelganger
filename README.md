@@ -121,16 +121,18 @@ src/
                       # export, jobs, curriculum, weekly-synthesis, health…
     auth/callback/    # Magic-link / OAuth exchange
     login/ signup/    # Public auth pages
-  components/         # Feature-scoped UI + shadcn primitives in ui/
-  lib/
-    ai/ ai-jobs/      # Providers, prompts, background job queue
-    db/               # Drizzle schema + client
-    embeddings/       # Provider abstraction (voyage | openai | local)
-    feeds/ rss/ readability/   # Ingestion + extraction
-    srs/ study/ tasks/ # FSRS, study plans
-    offline/          # Service worker + sidebar mirror
-    supabase/         # Browser / server / middleware clients
+  modules/            # One folder per tab. A module may import shared code and
+                      # another module's index.ts, nothing else (lint-enforced)
+    home/ body/ money/
+    mind/             # Reading, asking, studying: actions/ components/ db/ lib/
+      lib/            # embeddings, feeds, srs, study, offline, activity
+                      # (reading time)…
+  components/         # Shared UI: shell/ (tabs, sidebar), settings/, ui/ (shadcn)
+  lib/                # Shared code: ai/ (providers, models), db/ (client, shared
+                      # tables), supabase/, auth, rate limits, flags
   middleware.ts       # Session refresh + auth gate
+e2e/                  # Playwright; signed-in tests need E2E_DATABASE_URL (a local
+                      # Postgres with pgvector) and `npm run build:e2e`
 db/migrations/        # The schema (`app`), applied by scripts/db/migrate.mjs
 supabase/             # The old Supabase schema, kept for the data copy
 .github/workflows/    # ci, sync-feeds, trending, backfill-embeddings

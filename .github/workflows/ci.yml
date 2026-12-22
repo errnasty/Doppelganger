@@ -76,7 +76,19 @@ jobs:
         run: npm audit --audit-level=high
 
   e2e:
+    # The signed-in app against a real Postgres. Sign-in and the AI are answered
+    # by e2e/mock-backend.mjs, so this needs no secrets.
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -84,13 +96,9 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci --legacy-peer-deps
-      - name: Build (placeholder env — unauthenticated surface only)
-        run: npm run build
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy
-          DATABASE_URL: postgresql://x:x@localhost:5432/x
+      - name: Build
+        run: npm run build:e2e
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: E2E smoke
+      - name: E2E tests
         run: npm run test:e2e

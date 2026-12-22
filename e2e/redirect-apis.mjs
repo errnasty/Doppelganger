@@ -1,0 +1,13 @@
+// Loaded into the app server with NODE_OPTIONS=--import during e2e runs: sends
+// its Voyage and Anthropic calls to the mock backend.
+import { MOCK_PORT } from "./fixtures.mjs";
+
+const HOSTS = new Set(["api.voyageai.com", "api.anthropic.com"]);
+const realFetch = globalThis.fetch;
+
+globalThis.fetch = (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : input);
+  if (!HOSTS.has(url.hostname)) return realFetch(input, init);
+  const target = `http://localhost:${MOCK_PORT}${url.pathname}${url.search}`;
+  return realFetch(input instanceof Request ? new Request(target, input) : target, init);
+};

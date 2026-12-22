@@ -1,15 +1,19 @@
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { MOCK_PORT, USER } from "./e2e/fixtures.mjs";
 
 /**
  * E2E smoke suite (e2e/). Runs against a production build:
  *
  *   npm run build && npm run test:e2e
  *
- * The webServer block boots `npm start` on :3123 with placeholder Supabase
- * env, so the UNAUTHENTICATED surface is testable anywhere (CI included) —
- * no real backend needed. Authenticated flows need real env + a seeded user;
- * gate those specs on process.env.E2E_AUTH when they arrive.
+ * The build and the server both need the env below (`npm run build:e2e` sets
+ * it for the build): sign-in points at e2e/mock-backend.mjs, which also answers
+ * the app's AI calls, so nothing here needs an account or a key.
+ *
+ * smoke.spec.ts needs nothing else. signed-in.spec.ts also needs
+ * E2E_DATABASE_URL, a local Postgres with pgvector; it is skipped without one.
  *
  * Agent sandboxes pre-install Chromium at /opt/pw-browsers/chromium and may
  * pin a different Playwright version than the registry layout expects, so we
@@ -31,16 +35,30 @@ export default defineConfig({
       : {}),
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: "npm start -- --port 3123",
-    url: "http://localhost:3123/login",
-    reuseExistingServer: true,
-    timeout: 60_000,
-    env: {
-      NEXT_PUBLIC_SUPABASE_URL:
-        process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://example.supabase.co",
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "dummy",
-      DATABASE_URL: process.env.DATABASE_URL ?? "postgresql://x:x@localhost:5432/x",
+  globalSetup: "./e2e/global-setup.ts",
+  webServer: [
+    {
+      command: "node e2e/mock-backend.mjs",
+      url: `http://localhost:${MOCK_PORT}/health`,
+      reuseExistingServer: !process.env.CI,
     },
-  },
+    {
+      command: "npm start -- --port 3123",
+      url: "http://localhost:3123/login",
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+      env: {
+        NODE_OPTIONS: `--import ${join(process.cwd(), "e2e/redirect-apis.mjs")}`,
+        NEXT_PUBLIC_SUPABASE_URL: `http://localhost:${MOCK_PORT}`,
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: "e2e",
+        DATABASE_URL: process.env.E2E_DATABASE_URL ?? "postgresql://x:x@localhost:5432/x",
+        ALLOWED_EMAILS: USER.email,
+        AI_PROVIDER: "anthropic",
+        ANTHROPIC_API_KEY: "e2e",
+        EMBEDDINGS_PROVIDER: "voyage",
+        VOYAGE_API_KEY: "e2e",
+        SHOW_UNFINISHED_TABS: "true",
+      },
+    },
+  ],
 });

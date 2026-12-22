@@ -1,0 +1,21 @@
+/** Shared by the mock backend, the seed and the specs. */
+export const MOCK_PORT = 54399;
+export const USER = { id: "e2e00000-0000-4000-8000-000000000001", email: "e2e@example.com" };
+export const PASSWORD = "e2e-password";
+
+export const ARTICLE = {
+  id: "e2e00000-0000-4000-8000-0000000000a1",
+  title: "How tides are predicted",
+};
+export const NOTE = {
+  id: "e2e00000-0000-4000-8000-0000000000b1",
+  title: "Notes on tides",
+};
+export const CARD = {
+  id: "e2e00000-0000-4000-8000-0000000000c1",
+  question: "What causes spring tides?",
+  answer: "The sun and moon pulling in line.",
+};
+/** Due like CARD, but no test reviews it, so something is always due. */
+export const SPARE_CARD = { question: "What is a neap tide?", answer: "The smallest tide." };
+export const ANSWER = "Spring tides happen when the sun and moon **line up** [1].";

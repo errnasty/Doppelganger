@@ -4,8 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
  * Unauthenticated smoke: catches the failure classes that unit tests and
  * `curl` can't — broken hydration (client-rendered pages stay blank), CSP
  * violations (surface as console errors), middleware regressions on PWA
- * assets. Runs with placeholder Supabase env; nothing here talks to a
- * real backend.
+ * assets. Nothing here signs in or touches the database.
  */
 
 function collectErrors(page: Page): string[] {
@@ -17,13 +16,11 @@ function collectErrors(page: Page): string[] {
   return errors;
 }
 
-// With placeholder Supabase env the middleware's auth check fails closed →
-// network noise like "Failed to load resource … example.supabase.co" is
-// expected. Anything else (CSP refusals, hydration crashes) is a bug.
+// Failed loads of outside resources (fonts) are network noise. Anything else
+// (CSP refusals, hydration crashes) is a bug.
 function realErrors(errors: string[]): string[] {
   return errors.filter(
     (e) =>
-      !e.includes("example.supabase.co") &&
       !e.includes("Failed to load resource") &&
       !e.includes("net::ERR"),
   );
