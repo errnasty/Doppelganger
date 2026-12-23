@@ -252,7 +252,7 @@ export function Onboarding({
           <div className="p-6">
             {i === 0 && (
               <>
-                {header("Welcome", <BrandMark className="h-5 w-6 text-foreground" />)}
+                {header("Welcome", <BrandMark className="h-6 w-auto text-foreground" />)}
                 <DialogPrimitive.Title className="editorial-display mt-4 text-2xl" style={{ letterSpacing: "-0.018em" }}>
                   Your double.
                 </DialogPrimitive.Title>

@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { Reveal } from "@/components/landing/reveal";
 import { LandingReveal } from "@/components/landing/landing-reveal";
+import { BrandMark } from "@/components/shell/brand-mark";
+import { BrandName } from "@/components/shell/brand-name";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 
 export const metadata: Metadata = {
@@ -74,19 +76,21 @@ export default async function LandingPage() {
       {/* ── MASTHEAD BAR ────────────────────────────────────────────── */}
       <header className="mx-auto w-full max-w-6xl border-b-4 border-double border-foreground px-5 pb-4 pt-5 sm:px-8">
         <div className="flex items-center justify-between gap-4">
-          <div className="flex items-baseline gap-3">
-            <div className="editorial-display text-xl font-bold">Doppelgänger</div>
+          <div className="flex items-center gap-2">
+            <BrandMark className="h-5 w-auto sm:h-6" />
+            <BrandName className="sm:h-6" />
           </div>
           <nav className="flex items-center gap-3 text-sm sm:gap-5">
             <Link href="/guide" className="hidden text-muted-foreground hover:text-foreground sm:inline">
               Guide
             </Link>
-            <Link href="/login" className="text-muted-foreground hover:text-foreground">
+            <Link href="/login" className="whitespace-nowrap text-muted-foreground hover:text-foreground">
               Sign in
             </Link>
+            {/* On a phone the button just below says the same, and there is no room for both. */}
             <Link
               href="/signup"
-              className="font-semibold underline decoration-2 underline-offset-2"
+              className="hidden font-semibold underline decoration-2 underline-offset-2 sm:inline"
             >
               Get started
             </Link>
@@ -456,7 +460,10 @@ export default async function LandingPage() {
       <footer className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-12">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
           <div className="col-span-2 sm:col-span-1">
-            <div className="editorial-display text-lg font-bold">Doppelgänger</div>
+            <div className="flex items-center gap-2">
+              <BrandMark className="h-5 w-auto" />
+              <BrandName />
+            </div>
             <p className="mt-3.5 text-sm leading-relaxed text-muted-foreground">
               A private home for the whole of you.
               <br />

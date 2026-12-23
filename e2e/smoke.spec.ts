@@ -103,13 +103,34 @@ test("signing up says what to fix beside each field", async ({ page }) => {
 });
 
 test("PWA assets are served without auth redirects", async ({ request }) => {
-  const manifest = await request.get("/manifest.webmanifest");
-  expect(manifest.status()).toBe(200);
-  expect(manifest.headers()["content-type"]).toContain("manifest");
+  for (const theme of ["light", "dark"]) {
+    const manifest = await request.get(`/manifest-${theme}.webmanifest`);
+    expect(manifest.status()).toBe(200);
+    expect(manifest.headers()["content-type"]).toContain("manifest");
+    for (const icon of (await manifest.json()).icons) expect((await request.get(icon.src)).status()).toBe(200);
+  }
 
   const sw = await request.get("/sw.js");
   expect(sw.status()).toBe(200);
   expect(await sw.text()).toContain("sb-static-");
+});
+
+test("the icons follow the theme, on every page", async ({ page }) => {
+  const icons = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')].map((l) => l.getAttribute("href")!),
+    );
+  const all = (theme: string) =>
+    expect.poll(async () => { const got = await icons(); return got.length >= 6 && got.every((h) => h.includes(`-${theme}.`)); }).toBe(true);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  await all("dark");
+  // A theme picked in the app wins over the device's.
+  await page.getByRole("button", { name: /theme|light|dark/i }).first().click();
+  await all("light");
+  await page.getByRole("link", { name: "Sign in" }).first().click();
+  await page.waitForURL("**/login");
+  await all("light");
 });
 
 test("security headers are present", async ({ request }) => {

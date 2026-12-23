@@ -27,6 +27,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-b",
+    date: "December 23, 2026",
+    tag: "improvement",
+    title: "A new logo and app icon",
+    summary:
+      "The triangle from Home, inside the bigger one you are growing into. The icon is white in the light theme and black in the dark one.",
+    items: [
+      "The icon in a browser tab changes along with your theme.",
+      "Your home screen keeps the icon it was given. For the new one, pick the theme you want, remove the app from your home screen, and add it again.",
+      "Removing the app can turn off your evening reminder, so check it in Settings afterwards.",
+    ],
+  },
+  {
     id: "2026-12-23-a",
     date: "December 23, 2026",
     tag: "improvement",

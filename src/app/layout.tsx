@@ -21,15 +21,17 @@ const lora = Lora({ subsets: ["latin"], display: "swap", preload: false, variabl
 export const metadata: Metadata = {
   title: { default: "Doppelgänger", template: "%s · Doppelgänger" },
   description: "A character sheet for your real life: your body, your mind and your money, and the skills you're working on, in one private place.",
-  manifest: "/manifest.webmanifest",
+  // White and black, by theme; ThemeIcons then follows the theme picked in the app.
+  manifest: "/manifest-light.webmanifest",
   icons: {
     // SVG first (crisp at any size); PNG fallback for browsers without SVG
     // favicon support. apple-touch-icon for iOS home-screen installs.
-    icon: [
-      { url: "/icon.svg", type: "image/svg+xml" },
-      { url: "/favicon.png", type: "image/png", sizes: "32x32" },
-    ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+    icon: (["light", "dark"] as const).flatMap((theme) => [
+      { url: `/icons/tab-${theme}.svg`, type: "image/svg+xml", media: `(prefers-color-scheme: ${theme})` },
+      { url: `/icons/tab-32-${theme}.png`, type: "image/png", sizes: "32x32", media: `(prefers-color-scheme: ${theme})` },
+    ]),
+    // One, without a condition: iPhones aren't documented to read it.
+    apple: [{ url: "/icons/touch-180-light.png", sizes: "180x180" }],
   },
 };
 

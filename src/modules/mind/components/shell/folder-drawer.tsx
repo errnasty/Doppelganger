@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, FolderClosed, Inbox, Library, X } from "lucide-react";
 import { BrandMark } from "@/components/shell/brand-mark";
+import { BrandName } from "@/components/shell/brand-name";
 import { cn } from "@/lib/utils";
 import type { CachedFolder } from "@/modules/mind/lib/offline/db";
 import { useSidebarData } from "@/modules/mind/lib/offline/use-sidebar-data";
@@ -88,8 +89,8 @@ export function FolderDrawer({ open, onClose }: { open: boolean; onClose: () => 
       >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div className="flex items-center gap-2">
-            <BrandMark className="h-[14px] w-[17px] text-foreground" />
-            <span className="text-sm font-semibold">Doppelgänger</span>
+            <BrandMark className="h-[18px] w-auto text-foreground" />
+            <BrandName className="h-[18px]" />
           </div>
           <button onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-accent">
             <X className="h-4 w-4" />

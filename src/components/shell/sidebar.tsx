@@ -10,6 +10,7 @@ import { SideNav, SideNavItem } from "@astryxdesign/core/SideNav";
 import { AccountMenu } from "@/components/shell/account-menu";
 import { useAddress } from "@/components/shell/address";
 import { BrandMark } from "@/components/shell/brand-mark";
+import { BrandName } from "@/components/shell/brand-name";
 import { activeScreen, sectionFor, tabFor, visibleTabs, type TabId } from "@/components/shell/nav";
 import { LinkPendingReporter } from "@/components/shell/route-progress";
 
@@ -42,8 +43,8 @@ export function Sidebar({
         style={{ width: "100%" }}
         header={
           <div className="flex items-center gap-2 px-2 py-2">
-            <BrandMark className="h-[15px] w-[18px]" />
-            <span className="flex-1 text-base font-semibold tracking-tight">Doppelgänger</span>
+            <BrandMark className="h-[19px] w-auto" />
+            <BrandName className="h-[19px] flex-1" />
             <AccountMenu name={accountName} />
           </div>
         }

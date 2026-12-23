@@ -1,39 +1,18 @@
 import { cn } from "@/lib/utils";
 
 /**
- * The Doppelgänger mark — a small layered neural net (3 inputs → 1 hidden → 2
- * outputs). Monochrome by design: strokes and nodes use `currentColor`, so the
- * mark inherits its surroundings' text color and works on any theme/palette
- * without variants. This is the simplified "funnel" form used inline at UI
- * sizes; the app-icon assets use the fuller 3×3×2 net.
+ * The logo: the triangle Home draws of someone's three stats, inside the one
+ * they are growing into. The outline takes the colour of the text around it and
+ * the inner triangle the palette's, so it fits every theme. The app icons are
+ * drawn from the same shapes by scripts/make-icons.mjs.
  *
- * viewBox is 140×120 (wider than tall) to match the wordmark lockup — pass a
- * width via `className` (e.g. `h-4 w-[19px]`) or let it fill its box.
+ * Decoration by default, since the name nearly always stands beside it.
  */
-export function BrandMark({ className, title = "Doppelgänger" }: { className?: string; title?: string }) {
+export function BrandMark({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 140 120"
-      fill="none"
-      role="img"
-      aria-label={title}
-      className={cn("shrink-0", className)}
-    >
-      <g stroke="currentColor" strokeWidth={7} strokeLinecap="round">
-        <line x1="26" y1="30" x2="70" y2="60" />
-        <line x1="26" y1="60" x2="70" y2="60" />
-        <line x1="26" y1="90" x2="70" y2="60" />
-        <line x1="70" y1="60" x2="114" y2="45" />
-        <line x1="70" y1="60" x2="114" y2="75" />
-      </g>
-      <g fill="currentColor">
-        <circle cx="26" cy="30" r="12" />
-        <circle cx="26" cy="60" r="12" />
-        <circle cx="26" cy="90" r="12" />
-        <circle cx="70" cy="60" r="14" />
-        <circle cx="114" cy="45" r="12" />
-        <circle cx="114" cy="75" r="12" />
-      </g>
+    <svg viewBox="4 7 92 83" fill="none" strokeLinejoin="round" aria-hidden className={cn("shrink-0", className)}>
+      <path d="M50 13L91 84H9Z" stroke="currentColor" strokeWidth={8} />
+      <path d="M50 41L68 71L35 66Z" className="fill-brand stroke-brand" strokeWidth={8} />
     </svg>
   );
 }

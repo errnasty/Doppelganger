@@ -1,4 +1,5 @@
 import { BrandMark } from "@/components/shell/brand-mark";
+import { BrandName } from "@/components/shell/brand-name";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 /** The frame of every signed-out form: the logo, a title and what the page is for. */
@@ -7,8 +8,8 @@ export function AuthCard({ title, text, children }: { title: string; text: strin
     <main className="grid min-h-dvh place-items-center bg-background p-6">
       <div className="w-full max-w-sm">
         <div className="mb-5 flex items-center justify-center gap-2.5">
-          <BrandMark className="h-6 w-[29px] text-foreground" />
-          <div className="editorial-display text-2xl font-semibold">Doppelgänger</div>
+          <BrandMark className="h-7 w-auto text-foreground" />
+          <BrandName className="h-7" />
         </div>
         <Card className="w-full">
           <CardHeader>

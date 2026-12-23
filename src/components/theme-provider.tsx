@@ -1,12 +1,14 @@
 "use client";
 
 import * as React from "react";
+import { ThemeIcons } from "@/components/theme-icons";
 import { ThemeProvider as NextThemesProvider, useTheme, type ThemeProviderProps } from "next-themes";
 
 export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
   return (
     <NextThemesProvider {...props}>
       <StatusBarColour />
+      <ThemeIcons />
       {children}
     </NextThemesProvider>
   );
