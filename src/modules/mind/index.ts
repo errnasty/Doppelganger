@@ -2,8 +2,10 @@
 // private to it (eslint.config.mjs enforces that).
 export { aboutStudy } from "./lib/activity/about";
 export { getDueCards } from "./lib/activity/due";
+export { getBriefForHome, getLastRead, getOpenTasks, type HomeBrief, type HomeTask, type LastRead } from "./lib/activity/for-home";
 export { getKnowledge } from "./lib/activity/knowledge";
 export { getStudyTime, listTags, type StudyTime } from "./lib/activity/study-time";
+export { toggleTaskAction } from "./actions/tasks";
 export { followsFeeds } from "./lib/feeds/follows";
 export { getMindWeek, type MindWeek } from "./lib/activity/week";
 export { hasBegun } from "./lib/activity/begun";

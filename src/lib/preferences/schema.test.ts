@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fromFile, toFile } from "./file";
 import { fromLegacy } from "./legacy";
-import { DEFAULTS, parsePreferences, parseRecord, samePreferences, SECTION_IDS } from "./schema";
+import { onHome, putOnHome } from "./home";
+import { DEFAULTS, HOME_SECTIONS, MOST_SHORTCUTS, parsePreferences, parseRecord, samePreferences, SECTION_IDS, type HomeSectionId } from "./schema";
 
 describe("preferences", () => {
   it("fall back one value at a time", () => {
@@ -20,7 +21,32 @@ describe("preferences", () => {
     expect(p.layout.tabOrder).toEqual(["ask", "home", "body", "mind", "money"]);
     expect(p.layout.hiddenTabs).toEqual(["ask"]);
     expect(p.home.order[0]).toBe("skills");
-    expect(p.home.order).toHaveLength(5);
+    expect(p.home.order).toHaveLength(HOME_SECTIONS.length);
+  });
+
+  it("put what's new since behind what it usually follows, and leave the rest alone", () => {
+    const from = (order: string[]) => parsePreferences({ home: { order } }).home.order;
+    expect(from(["double", "suggestion", "today", "daily", "skills"])).toEqual(HOME_SECTIONS);
+    const mine = from(["skills", "today", "double", "suggestion", "daily"]);
+    expect(mine.indexOf("brief")).toBe(mine.indexOf("today") + 1);
+    expect(mine.filter((id) => ["skills", "today", "double", "suggestion", "daily"].includes(id))).toEqual(["skills", "today", "double", "suggestion", "daily"]);
+  });
+
+  it("add a card to Home and take it off again", () => {
+    const start = DEFAULTS.home;
+    expect(onHome(start)).toEqual(["double", "suggestion", "today", "daily", "skills"]);
+    const put = (home: typeof start, id: HomeSectionId, on: boolean) => parsePreferences({ home: { ...home, ...putOnHome(home, id, on) } }).home;
+    const more = put(put(start, "brief", true), "today", false);
+    expect(onHome(more)).toEqual(["double", "suggestion", "brief", "daily", "skills"]);
+    expect(put(put(more, "brief", false), "today", true)).toEqual(start);
+  });
+
+  it("keep shortcuts in their order, once each and no more than fit", () => {
+    const of = (shortcuts: unknown) => parsePreferences({ home: { shortcuts } }).home.shortcuts;
+    expect(of(["ask", "note", "ask", 5, "x".repeat(200)])).toEqual(["ask", "note"]);
+    expect(of([])).toEqual([]);
+    expect(of("ask")).toEqual(DEFAULTS.home.shortcuts);
+    expect(of(Array.from({ length: 30 }, (_, i) => `s${i}`))).toHaveLength(MOST_SHORTCUTS);
   });
 
   it("only take a record that says when it was made", () => {

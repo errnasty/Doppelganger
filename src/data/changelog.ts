@@ -27,6 +27,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-h",
+    date: "December 23, 2026",
+    tag: "feature",
+    title: "Add cards and shortcuts to Home",
+    summary: "Home can now show more of your day, such as a short version of your Daily Brief. Tap Edit Home at the bottom of Home to choose what you see.",
+    items: [
+      "The Daily Brief card shows the top story, the next headlines and when it was written. Tap it to read the rest.",
+      "Shortcuts are up to eight buttons for what you do most, such as logging a workout, writing a note or adding a payment.",
+      "Other cards to add: budgets, what you were reading, tasks from your notes, and your latest activities.",
+      "Drag everything into the order you like. It follows your account to your other devices.",
+    ],
+  },
+  {
     id: "2026-12-23-g",
     date: "December 23, 2026",
     tag: "improvement",

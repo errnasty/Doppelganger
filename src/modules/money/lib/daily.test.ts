@@ -54,6 +54,15 @@ describe("daily spending", () => {
     expect(at(300)).toEqual([{ name: "Food", over: false }]);
   });
 
+  it("lists the budgets with the fullest first", () => {
+    const FUN = { id: "fun", name: "Fun", kind: "expense" as const, monthlyLimit: 40 };
+    const rows = [row("2026-12-03", "food", 90), row("2026-12-04", "fun", 50), row("2026-12-05", "fun", 0, 5), row("2026-11-30", "fun", 99)];
+    expect(dailySpending(rows, [FOOD, RENT, FUN], TODAY).budgets).toEqual([
+      { id: "fun", name: "Fun", spent: 45, limit: 40 },
+      { id: "food", name: "Food", spent: 90, limit: 300 },
+    ]);
+  });
+
   it("gives the whole of what's left to the last day of a month", () => {
     expect(dailySpending([row("2026-12-01", "food", 250)], [FOOD], "2026-12-31").allowance).toBe(50);
   });

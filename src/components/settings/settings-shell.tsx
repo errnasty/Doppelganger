@@ -49,6 +49,7 @@ const OWN: Record<OwnPart, React.ComponentType<{ unavailable: readonly TabId[] }
   "list-compact": layout.CompactSetting,
   "list-details": layout.ListDetailsSetting,
   "home-sections": layout.HomeSetting,
+  "home-shortcuts": layout.HomeShortcutsSetting,
   keys: KeysSetting,
   data: DataSetting,
   file: FileSetting,

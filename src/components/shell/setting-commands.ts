@@ -4,7 +4,7 @@ import {
   CORNER_CHOICES,
   DENSITY_CHOICES,
   HEADING_FONT_CHOICES,
-  HOME_SECTION_LABELS,
+  HOME_CHOICES,
   LOOKS,
   matchesLook,
   MODE_CHOICES,
@@ -14,6 +14,8 @@ import {
   SURFACE_CHOICES,
   UI_FONT_CHOICES,
 } from "@/lib/preferences/options";
+import { isOnHome, putOnHome } from "@/lib/preferences/home";
+import { homeChoices } from "./home-shortcuts";
 import { RANGES, type Mode, type Preferences, type SectionId } from "@/lib/preferences/schema";
 
 /** One thing the search window can change on the spot. */
@@ -66,17 +68,14 @@ export function settingCommands(now: Preferences, unavailable: readonly TabId[])
     return [{ id: `${field}:${by}`, label: `${name}: ${by > 0 ? "larger" : "smaller"} (${value}%)`, words: SETTINGS[setting].words, isOn: false, section, patch: { [field]: value } }];
   };
 
-  const show = (section: "layout" | "home", field: "hiddenTabs" | "hidden", id: string, name: string, hidden: readonly string[], where: string): SettingCommand => {
-    const gone = hidden.includes(id);
-    return {
-      id: `${field}:${id}`,
-      label: `${gone ? "Show" : "Hide"} ${name} ${where}`,
-      words: "show hide menu navigation tab section widget",
-      isOn: false,
-      section,
-      patch: { [field]: gone ? hidden.filter((x) => x !== id) : [...hidden, id] },
-    };
-  };
+  const show = (section: "layout" | "home", id: string, name: string, on: boolean, patch: SettingCommand["patch"]): SettingCommand => ({
+    id: `${section}:${id}`,
+    label: `${on ? "Hide" : "Show"} ${name} ${section === "home" ? "on Home" : "in the menu"}`,
+    words: "show hide add remove menu navigation tab section widget",
+    isOn: false,
+    section,
+    patch,
+  });
 
   return [
     // "Light or dark: Light" would match a search for either.
@@ -103,8 +102,14 @@ export function settingCommands(now: Preferences, unavailable: readonly TabId[])
     flip("layout", "listExcerpts", "list-details", "first lines in article rows"),
     flip("layout", "listImages", "list-details", "pictures in article rows"),
     flip("layout", "listTags", "list-details", "tags in article rows"),
-    ...TABS.filter((t) => t.id !== "home" && !unavailable.includes(t.id)).map((t) => show("layout", "hiddenTabs", t.id, t.label, layout.hiddenTabs, "in the menu")),
-    ...home.order.map((id) => show("home", "hidden", id, HOME_SECTION_LABELS[id], home.hidden, "on Home")),
+    ...TABS.filter((t) => t.id !== "home" && !unavailable.includes(t.id)).map((t) => {
+      const on = !layout.hiddenTabs.includes(t.id);
+      return show("layout", t.id, t.label, on, { hiddenTabs: on ? [...layout.hiddenTabs, t.id] : layout.hiddenTabs.filter((x) => x !== t.id) });
+    }),
+    ...homeChoices(home.order, unavailable).map((id) => {
+      const on = isOnHome(home, id);
+      return show("home", id, HOME_CHOICES[id].label, on, putOnHome(home, id, !on));
+    }),
   ];
 }
 

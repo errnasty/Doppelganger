@@ -5,11 +5,13 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { Slider } from "@astryxdesign/core/Slider";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Checkbox } from "@/components/ui/checkbox";
+import { HOME_SHORTCUTS, homeChoices, homeShortcuts } from "@/components/shell/home-shortcuts";
 import { MENU_SCREENS, START_SCREENS } from "@/components/shell/menu";
 import { TABS, type TabId } from "@/components/shell/nav";
-import { HOME_SECTION_LABELS } from "@/lib/preferences/options";
+import { isOnHome, putOnHome } from "@/lib/preferences/home";
+import { HOME_CHOICES } from "@/lib/preferences/options";
 import { usePreferences } from "@/lib/preferences/react";
-import { RANGES, type Preferences } from "@/lib/preferences/schema";
+import { MOST_SHORTCUTS, RANGES, type Preferences } from "@/lib/preferences/schema";
 import { setPreferences } from "@/lib/preferences/store";
 import { SETTINGS, type SettingId } from "./catalog";
 import { moved } from "./moved";
@@ -19,7 +21,7 @@ type Layout = Preferences["layout"];
 const set = (patch: Partial<Layout>) => setPreferences("layout", patch);
 const toggled = <T,>(list: readonly T[], id: T, on: boolean) => (on ? [...list, id] : list.filter((x) => x !== id));
 
-/** Things to put in order and switch on or off. The handle drags, or moves with the arrow keys once pressed. */
+/** Things to put in order and, given `hidden`, to switch on or off. The handle drags, or moves with the arrow keys once pressed. */
 function Arrangement<T extends string>({
   label,
   items,
@@ -29,12 +31,12 @@ function Arrangement<T extends string>({
   onHidden,
 }: {
   label: string;
-  items: { id: T; label: string }[];
-  hidden: readonly T[];
+  items: { id: T; label: string; about?: string }[];
+  hidden?: readonly T[];
   /** One that can move but not be switched off. */
   fixed?: T;
   onOrder: (order: T[]) => void;
-  onHidden: (hidden: T[]) => void;
+  onHidden?: (id: T, hidden: boolean) => void;
 }) {
   const reorderable = createReorderable({
     onReorder: ({ key, to }) => onOrder(moved(items.map((i) => i.id), key as T, to)),
@@ -46,15 +48,15 @@ function Arrangement<T extends string>({
           key={item.id}
           itemKey={item.id}
           label={item.label}
-          description={item.id === fixed ? "Always shown" : undefined}
+          description={item.id === fixed ? "Always shown" : item.about}
           endContent={
-            item.id === fixed ? undefined : (
+            item.id === fixed || !hidden ? undefined : (
               <span className="flex pr-2">
                 <Switch
                   label={`Show ${item.label}`}
                   isLabelHidden
                   value={!hidden.includes(item.id)}
-                  onChange={(on) => onHidden(toggled(hidden, item.id, !on))}
+                  onChange={(on) => onHidden?.(item.id, !on)}
                 />
               </span>
             )
@@ -107,7 +109,7 @@ export function TabsSetting({ unavailable }: { unavailable: readonly TabId[] }) 
         hidden={hiddenTabs}
         fixed="home"
         onOrder={(order) => set({ tabOrder: order })}
-        onHidden={(hidden) => set({ hiddenTabs: hidden })}
+        onHidden={(id, gone) => set({ hiddenTabs: toggled(hiddenTabs, id, gone) })}
       />
     </Setting>
   );
@@ -184,17 +186,56 @@ export function ListDetailsSetting() {
   );
 }
 
-export function HomeSetting() {
-  const { order, hidden } = usePreferences("home");
+type Only = { unavailable: readonly TabId[] };
+
+export function HomeSetting({ unavailable }: Only) {
+  const home = usePreferences("home");
   return (
     <Setting id="home-sections" wide>
       <Arrangement
-        label="Home sections"
-        items={order.map((id) => ({ id, label: HOME_SECTION_LABELS[id] }))}
-        hidden={hidden}
+        label={SETTINGS["home-sections"].title}
+        items={homeChoices(home.order, unavailable).map((id) => ({ id, ...HOME_CHOICES[id] }))}
+        hidden={home.order.filter((id) => !isOnHome(home, id))}
         onOrder={(order) => setPreferences("home", { order })}
-        onHidden={(hidden) => setPreferences("home", { hidden })}
+        onHidden={(id, gone) => setPreferences("home", putOnHome(home, id, !gone))}
       />
+    </Setting>
+  );
+}
+
+export function HomeShortcutsSetting({ unavailable }: Only) {
+  const home = usePreferences("home");
+  const chosen = homeShortcuts(home.shortcuts, unavailable);
+  const full = home.shortcuts.length >= MOST_SHORTCUTS;
+  function choose(id: string, on: boolean) {
+    const shortcuts = toggled(home.shortcuts, id, on);
+    // Picking the first ones is what puts them on Home; there's no second switch to find.
+    setPreferences("home", { shortcuts, ...(on && !isOnHome(home, "shortcuts") && putOnHome(home, "shortcuts", true)) });
+  }
+  return (
+    <Setting id="home-shortcuts" wide>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
+        {TABS.filter((t) => !unavailable.includes(t.id)).map((tab) => (
+          <fieldset key={tab.id}>
+            <legend className="mb-1 text-xs text-muted-foreground">{tab.label}</legend>
+            {HOME_SHORTCUTS.filter((s) => s.tab === tab.id).map((s) => {
+              const on = home.shortcuts.includes(s.id);
+              return (
+                <label key={s.id} className="flex min-h-9 items-center gap-2.5 text-sm">
+                  <Checkbox checked={on} disabled={full && !on} onCheckedChange={(now) => choose(s.id, now === true)} />
+                  {s.label}
+                </label>
+              );
+            })}
+          </fieldset>
+        ))}
+      </div>
+      {chosen.length > 1 && (
+        <div>
+          <p className="mb-1 text-xs text-muted-foreground">Their order</p>
+          <Arrangement label="Order of the shortcuts" items={chosen} onOrder={(shortcuts) => setPreferences("home", { shortcuts })} />
+        </div>
+      )}
     </Setting>
   );
 }

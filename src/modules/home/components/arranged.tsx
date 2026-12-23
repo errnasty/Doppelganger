@@ -1,24 +1,38 @@
 "use client";
 
-import { usePreferences } from "@/lib/preferences/react";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Skeleton } from "@/components/ui/skeleton";
+import { takeHomeStale } from "@/lib/home-stale";
+import { onHome } from "@/lib/preferences/home";
+import { usePreferences, usePreferencesSync } from "@/lib/preferences/react";
 import type { HomeSectionId } from "@/lib/preferences/schema";
 import { cn } from "@/lib/utils";
 
 /** Which side of a wide screen a section belongs on. A phone has one column. */
-const LEFT: readonly HomeSectionId[] = ["double", "skills"];
+const LEFT: readonly HomeSectionId[] = ["double", "skills", "budgets", "reading", "tasks", "activities"];
 
 /**
  * Home's sections in the order each person chose, without the ones they hid.
  * What a section holds comes ready from the server; only its place is decided
- * here, so a change in Settings shows the moment they come back.
+ * here, so a change in Settings shows the moment they come back. Something just
+ * added is still `undefined`: its place is kept while the server is asked again.
  *
  * The page keeps that order for screen readers and the Tab key too. On a wide
  * screen, neighbours on the right share one box, so that the usual order gives
  * two plain columns.
  */
-export function Arranged({ sections, before }: { sections: Record<HomeSectionId, React.ReactNode>; before: React.ReactNode }) {
-  const { order, hidden } = usePreferences("home");
-  const shown = order.filter((id) => !hidden.includes(id));
+export function Arranged({ sections, before }: { sections: Record<HomeSectionId, React.ReactNode | undefined>; before: React.ReactNode }) {
+  const shown = onHome(usePreferences("home"));
+  const sync = usePreferencesSync();
+  const router = useRouter();
+  const missing = shown.filter((id) => sections[id] === undefined).join();
+  // The server goes by what the account has, so it's asked once that is saved.
+  useEffect(() => {
+    if (sync === "saved" && (takeHomeStale() || missing)) router.refresh();
+  }, [missing, sync, router]);
+  const part = (id: HomeSectionId) =>
+    sections[id] === undefined && sync !== "offline" ? <Skeleton className="h-28 rounded-lg" /> : sections[id];
 
   const boxes: { left: boolean; ids: HomeSectionId[] }[] = [];
   for (const id of shown) {
@@ -65,10 +79,10 @@ export function Arranged({ sections, before }: { sections: Record<HomeSectionId,
               {box.ids.map((id) =>
                 // The double draws itself in; the others follow one another.
                 id === "double" ? (
-                  <div key={id}>{sections[id]}</div>
+                  <div key={id}>{part(id)}</div>
                 ) : (
-                  <div key={id} className="opening-rise empty:hidden" style={{ animationDelay: `${300 + step++ * 80}ms` }}>
-                    {sections[id]}
+                  <div key={id} className="opening-rise empty:hidden" style={{ animationDelay: `${300 + Math.min(step++, 6) * 80}ms` }}>
+                    {part(id)}
                   </div>
                 ),
               )}

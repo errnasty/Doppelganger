@@ -1,5 +1,6 @@
 export { aboutBody } from "./about";
 export { ActivitiesScreen } from "./components/activities-screen";
+export { ActivityList } from "./components/activity-list";
 export { AppleHealthScreen } from "./components/apple-health-screen";
 export { BodyProblem } from "./components/problem";
 export { GymScreen } from "./components/gym-screen";

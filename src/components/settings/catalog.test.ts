@@ -35,7 +35,7 @@ describe("settings in the search window", () => {
   });
 
   it("leave out tabs this server doesn't have", () => {
-    expect(settingCommands(DEFAULTS, ["body"]).some((c) => c.id === "hiddenTabs:body")).toBe(false);
+    expect(settingCommands(DEFAULTS, ["body"]).some((c) => c.id === "layout:body")).toBe(false);
   });
 });
 

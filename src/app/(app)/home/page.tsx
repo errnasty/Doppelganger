@@ -1,5 +1,9 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { hiddenTabs } from "@/lib/flags";
+import { onHome } from "@/lib/preferences/home";
+import { DEFAULTS, parseRecord } from "@/lib/preferences/schema";
+import { getUserSettings } from "@/lib/settings/store";
 import { hasBodyData } from "@/lib/vitals/types";
 import { getSettings, HomeScreen, loadHome } from "@/modules/home";
 import { forwardingAddress, getAlerts, getSettings as getMoneySettings, listAccounts } from "@/modules/money";
@@ -10,8 +14,10 @@ export const metadata = { title: "Home" };
 export default async function HomePage() {
   const { user, sampleOf } = await requireUser();
   if (!(await getSettings(user.id)).setUpAt) redirect("/welcome");
+  // The frame around this page has read the same settings already.
+  const saved = parseRecord((await getUserSettings(user.id)).preferences);
   const [data, accounts, alerts, money] = await Promise.all([
-    loadHome(user.id),
+    loadHome(user.id, onHome((saved?.preferences ?? DEFAULTS).home)),
     listAccounts(user.id),
     getAlerts(user.id),
     getMoneySettings(user.id),
@@ -29,5 +35,5 @@ export default async function HomePage() {
       ? [{ id: "alerts", label: "Forward your bank's alerts", time: "2 minutes", href: "/money/alerts", done: Boolean(alerts?.lastReceivedAt) }]
       : []),
   ];
-  return <HomeScreen data={data} setup={setup} guide={guide && <GuideCard guide={guide} />} />;
+  return <HomeScreen data={data} setup={setup} guide={guide && <GuideCard guide={guide} />} unavailable={hiddenTabs()} />;
 }

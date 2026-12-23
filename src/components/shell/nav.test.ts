@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULTS, parsePreferences } from "@/lib/preferences/schema";
+import { HOME_SHORTCUTS, homeChoices, homeShortcuts } from "./home-shortcuts";
 import { arrange, menuTabs, startScreen } from "./menu";
 import { activeScreen, directionOf, parentOf, sectionFor, tabFor, TABS, type TabId } from "./nav";
 
@@ -77,12 +78,26 @@ describe("navigation", () => {
       t.href,
       ...(t.sections ?? []).flatMap((s) => [s.href, ...(s.screens ?? []).map((x) => x.href)]),
       ...(t.action && "href" in t.action ? [t.action.href] : []),
-    ]);
+    ]).concat(HOME_SHORTCUTS.flatMap((s) => ("href" in s ? [s.href] : [])));
     for (const href of hrefs) {
       const path = join(process.cwd(), "src/app/(app)", href.split("?")[0]);
       const dynamic = join(dirname(path), "[id]");
       expect([path, dynamic].some((p) => existsSync(join(p, "page.tsx"))), href).toBe(true);
     }
+  });
+});
+
+describe("shortcuts on Home", () => {
+  it("have an id and a name of their own", () => {
+    expect(new Set(HOME_SHORTCUTS.map((s) => s.id)).size).toBe(HOME_SHORTCUTS.length);
+    expect(new Set(HOME_SHORTCUTS.map((s) => s.label)).size).toBe(HOME_SHORTCUTS.length);
+  });
+
+  it("follow the person's order, without what's gone or what this server lacks", () => {
+    const labels = (ids: string[], unavailable: TabId[] = []) => homeShortcuts(ids, unavailable).map((s) => s.label);
+    expect(labels(DEFAULTS.home.shortcuts)).toEqual(["Log a workout", "New note", "Add a payment", "Ask"]);
+    expect(labels(["ask", "removed", "workout"], ["body"])).toEqual(["Ask"]);
+    expect(homeChoices(DEFAULTS.home.order, ["body"])).not.toContain("activities");
   });
 });
 

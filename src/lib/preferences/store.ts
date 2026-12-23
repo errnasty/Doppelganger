@@ -137,7 +137,10 @@ export function attachAccount(userId: string, account: PreferencesRecord | null)
   // The same object when nothing differs, so nothing on screen is drawn again.
   if (record && samePreferences(record.preferences, best.preferences)) best.preferences = record.preferences;
   keep(best);
-  if (best !== account && best.updatedAt) void push();
+  if (best !== account && best.updatedAt) {
+    setSync("saving");
+    void push();
+  }
 }
 
 export const readPreferences = (): Preferences => now().preferences;

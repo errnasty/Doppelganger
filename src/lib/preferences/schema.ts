@@ -22,7 +22,14 @@ export const READING_FONTS = ["georgia", "crimson", "lora", "dmsans", "atkinson"
 export const PAPERS = ["theme", "sepia"] as const;
 
 export const TAB_IDS = ["home", "body", "mind", "money", "ask"] as const;
-export const HOME_SECTIONS = ["double", "suggestion", "today", "daily", "skills"] as const;
+/** Everything Home can show, in its usual order. */
+export const HOME_SECTIONS = [
+  "double", "suggestion", "shortcuts", "today", "brief", "daily", "skills", "budgets", "reading", "tasks", "activities",
+] as const;
+/** The ones that aren't on Home until someone adds them. */
+export const HOME_EXTRAS = ["shortcuts", "brief", "budgets", "reading", "tasks", "activities"] as const satisfies readonly (typeof HOME_SECTIONS)[number][];
+/** As many shortcuts as fit in two rows on a phone. */
+export const MOST_SHORTCUTS = 8;
 
 export type Mode = (typeof MODES)[number];
 export type PaletteId = (typeof PALETTES)[number];
@@ -55,17 +62,31 @@ const isShort = (v: unknown): v is string => typeof v === "string" && v.length <
 const object = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 
-/** The known ids in the order given, then any the list doesn't mention yet, such as a tab added since. */
+/**
+ * The known ids in the order given. One the list doesn't mention yet, such as a
+ * tab added since, goes behind the one it usually follows.
+ */
 export const orderOf =
   <T extends string>(all: readonly T[]): Field<T[]> =>
   (v) => {
-    const known = Array.isArray(v) ? v.filter((id): id is T => all.includes(id as T)) : [];
-    return [...new Set([...known, ...all])];
+    const order = [...new Set(Array.isArray(v) ? v.filter((id): id is T => all.includes(id as T)) : [])];
+    all.forEach((id, i) => {
+      if (order.includes(id)) return;
+      const before = all.slice(0, i).findLast((x) => order.includes(x));
+      order.splice(before === undefined ? order.length : order.indexOf(before) + 1, 0, id);
+    });
+    return order;
   };
 const someOf =
   <T extends string>(all: readonly T[]): Field<T[]> =>
   (v) =>
     Array.isArray(v) ? all.filter((id) => v.includes(id)) : [];
+
+/** Short texts such as addresses, each once. */
+const texts =
+  (most: number, fallback: readonly string[] = []): Field<string[]> =>
+  (v) =>
+    Array.isArray(v) ? [...new Set(v.filter(isShort))].slice(0, most) : [...fallback];
 
 const SCHEMA = {
   appearance: {
@@ -96,7 +117,7 @@ const SCHEMA = {
     /** Home always stays, so there is always somewhere to go. */
     hiddenTabs: ((v) => someOf(TAB_IDS)(v).filter((id) => id !== "home")) as Field<TabId[]>,
     /** Addresses of screens left out of the menus. They still open from a link or a search. */
-    hiddenScreens: ((v) => (Array.isArray(v) ? [...new Set(v.filter(isShort))].slice(0, 40) : [])) as Field<string[]>,
+    hiddenScreens: texts(40),
     tabLabels: flag(true),
     sidebarCollapsed: flag(false),
     sidebarWidth: within(RANGES.sidebarWidth, 240),
@@ -107,7 +128,11 @@ const SCHEMA = {
   },
   home: {
     order: orderOf(HOME_SECTIONS),
+    /** Of what starts on Home. The rest shows only once it's in `added`. Read both through home.ts. */
     hidden: someOf(HOME_SECTIONS),
+    added: someOf(HOME_EXTRAS) as Field<HomeSectionId[]>,
+    /** Ids from HOME_SHORTCUTS (components/shell/home-shortcuts.ts), in order. */
+    shortcuts: texts(MOST_SHORTCUTS, ["workout", "note", "payment", "ask"]),
   },
   shortcuts: {
     /** Only what differs from the defaults: an action's id and its keys, or "" for none. */

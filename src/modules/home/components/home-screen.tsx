@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, SlidersHorizontal } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
@@ -7,6 +7,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Meter } from "@/components/meter";
 import { Screen } from "@/components/screen";
+import type { TabId } from "@/components/shell/nav";
 import { cn } from "@/lib/utils";
 import { hasBodyData, waitingFor } from "@/lib/vitals/types";
 import { duration } from "@/modules/home/format";
@@ -17,9 +18,11 @@ import { OUTLINE_DAYS, type loadHome } from "@/modules/home/queries";
 import { AmountsProvider, AmountsToggle } from "./amounts";
 import { Arranged } from "./arranged";
 import { DailyChart } from "./daily-chart";
+import { Budgets, DailyBriefCard, LatestActivities, PickUpReading, Tasks } from "./extras";
 import { LevelUpMoment } from "./level-up";
 import { Opening } from "./opening";
 import { Radar } from "./radar";
+import { Shortcuts } from "./shortcuts";
 import { SetupList, type SetupItem } from "./setup-list";
 import { StatNumbers, type StatRow } from "./stats";
 import { Suggestion } from "./suggestion";
@@ -28,8 +31,18 @@ import { TodayTiles } from "./today-tiles";
 type Data = Awaited<ReturnType<typeof loadHome>>;
 
 /** Your double first, then what today asks, then how far each skill has come, unless arranged otherwise. */
-export function HomeScreen({ data, setup, guide }: { data: Data; setup: SetupItem[]; guide?: React.ReactNode }) {
-  const { name, skills, levelUps, confirmed, today, settings, suggestions } = data;
+export function HomeScreen({
+  data,
+  setup,
+  guide,
+  unavailable,
+}: {
+  data: Data;
+  setup: SetupItem[];
+  guide?: React.ReactNode;
+  unavailable: readonly TabId[];
+}) {
+  const { name, skills, levelUps, confirmed, today, settings, suggestions, extras } = data;
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
   const rows = statRows(data);
   // Nothing to report yet: rows of dashes would only be in the way of the guide, and of a skill just picked.
@@ -95,8 +108,18 @@ export function HomeScreen({ data, setup, guide }: { data: Data; setup: SetupIte
               today: empty ? <Skills skills={skills} guided={Boolean(guide)} /> : <TodayTiles data={data} />,
               daily: empty ? null : <DailyResult data={data} />,
               skills: empty ? null : <Skills skills={skills} guided={Boolean(guide)} />,
+              shortcuts: <Shortcuts unavailable={unavailable} />,
+              brief: extras.brief === undefined ? undefined : <DailyBriefCard brief={extras.brief} hasFeeds={data.hasFeeds} today={today} />,
+              budgets: <Budgets data={data.money} />,
+              reading: extras.reading === undefined ? undefined : <PickUpReading reading={extras.reading} />,
+              tasks: extras.tasks === undefined ? undefined : <Tasks tasks={extras.tasks} today={today} />,
+              activities: data.bodyOff ? null : extras.activities === undefined ? undefined : <LatestActivities activities={extras.activities} />,
             }}
           />
+
+          <div className="flex justify-center">
+            <Button label="Edit Home" variant="ghost" icon={<SlidersHorizontal className="h-4 w-4" />} href="/settings?section=home" />
+          </div>
         </AmountsProvider>
       </Opening>
     </Screen>

@@ -38,6 +38,8 @@ one place and is built around a few ideas:
 - **Today:** readiness, flashcards due, money left to spend and payments to sort.
 - **Daily result:** how investments moved at the last market close, and today's spending against your budgets.
 - **Next levels:** the time left to each skill's next level, at your recent pace.
+- **More, if you add it:** a short version of the Daily Brief, up to eight shortcuts, budgets, what you were reading, tasks from
+  your notes and your latest activities. **Edit Home** chooses what shows and in which order.
 - **Check-in:** the day's hours, already filled in, with an optional evening reminder. You can correct the last seven days.
 - **Your week:** a review on Sundays and Mondays.
 
@@ -76,7 +78,7 @@ of your data it used and links to its sources. It can also search the web, if yo
 ### Everywhere
 
 - **Search:** `Ctrl K` or `⌘K` finds anything and runs common actions.
-- **Settings:** looks, colours, fonts, text size, spacing, corners, which tabs and Home sections show and in what order,
+- **Settings:** looks, colours, fonts, text size, spacing, corners, which tabs and Home cards show and in what order,
   and keyboard shortcuts. They follow your account to other devices.
 - **Getting started:** a short welcome, an optional account full of made-up data, and a first-steps list that ticks itself off.
 - **Problems:** every unexpected error gets a short code, kept for 30 days in Settings with details that can be copied.
@@ -211,7 +213,7 @@ Settings → Help → Connections shows each person when their own sources last 
 
 ## Quality and releases
 
-- **Tests:** 1,237 unit tests, 82 database tests and 91 browser tests for the web app. Vitals has its own suite.
+- **Tests:** 1,246 unit tests, 85 database tests and 96 browser tests for the web app. Vitals has its own suite.
 - **On every change:** GitHub runs the type check, lint, unit, database and browser tests and a package check.
 - **Design:** phone first, light and dark. A test keeps the text of every colour palette at a readable contrast.
 - **Release:** changes are merged into `main`, then a chosen version is deployed to Railway. Database changes run just before

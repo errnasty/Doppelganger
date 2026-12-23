@@ -17,6 +17,8 @@ export type DailySpending = {
   left: number | null;
   /** Budgets with a tenth or less to go. */
   tight: { name: string; over: boolean }[];
+  /** Every budget this month, the fullest first. */
+  budgets: { id: string; name: string; spent: number; limit: number }[];
 };
 
 /**
@@ -43,18 +45,27 @@ export function dailySpending(rows: DayRow[], categories: Budgeted[], today: str
   });
 
   const budgets = categories.filter((c) => c.kind === "expense" && c.monthlyLimit !== null);
-  if (!budgets.length) return { days, allowance: null, left: null, tight: [] };
+  if (!budgets.length) return { days, allowance: null, left: null, tight: [], budgets: [] };
 
   const month = rows.filter((r) => monthOf(r.day) === monthOf(today));
   const counted = month.filter((r) => r.categoryId === null || budgets.some((b) => b.id === r.categoryId));
   const limit = budgets.reduce((sum, b) => sum + b.monthlyLimit!, 0);
   const leftThisMorning = limit - total(counted.filter((r) => r.day < today));
   const allowance = cents(Math.max(0, leftThisMorning) / daysBetween(today, monthStart(today, 1)));
-  const tight = budgets.flatMap((b) => {
-    const spent = total(month.filter((r) => r.categoryId === b.id));
-    return spent > 0 && spent >= b.monthlyLimit! * 0.9 ? [{ name: b.name, over: spent > b.monthlyLimit! }] : [];
-  });
-  return { days, allowance, left: cents(allowance - total(counted.filter((r) => r.day === today))), tight };
+  const used = budgets.map((b) => ({
+    id: b.id,
+    name: b.name,
+    spent: cents(Math.max(0, total(month.filter((r) => r.categoryId === b.id)))),
+    limit: b.monthlyLimit!,
+  }));
+  const share = (b: { spent: number; limit: number }) => (b.limit > 0 ? b.spent / b.limit : b.spent > 0 ? Infinity : 0);
+  return {
+    days,
+    allowance,
+    left: cents(allowance - total(counted.filter((r) => r.day === today))),
+    tight: used.filter((b) => b.spent > 0 && b.spent >= b.limit * 0.9).map((b) => ({ name: b.name, over: b.spent > b.limit })),
+    budgets: used.sort((a, b) => (share(b) === share(a) ? a.name.localeCompare(b.name) : share(b) - share(a))),
+  };
 }
 
 /** What one account was worth at the end of a day, as its broker reported it. */

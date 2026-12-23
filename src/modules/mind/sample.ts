@@ -8,6 +8,7 @@ import {
   directoryFlashcards,
   directoryFolders,
   directoryItems,
+  directoryTasks,
   feeds,
   flashcardReviews,
   itemTags,
@@ -16,6 +17,7 @@ import {
 } from "@/modules/mind/db/schema";
 import { briefSettingsKey, DEFAULT_BRIEF_LEVEL } from "@/modules/mind/lib/today/brief-plan";
 import { briefSettingsHash } from "@/modules/mind/lib/today/brief-queue";
+import { parseTasks } from "@/modules/mind/lib/tasks/parse";
 import { ARTICLES, BRIEF, FOLDERS, NOTES, QUESTIONS, SITES, TAGS, WORDS } from "./sample-content";
 
 /** How long the sample person has been learning Spanish. */
@@ -93,7 +95,7 @@ export async function seedSample(userId: string, today: string): Promise<{ tagId
     const day = addDays(today, -ago);
     const spent = 16 + ((ago * 7) % 19);
     minutes.set(day, spent);
-    sessions.push({ userId, itemKind: "directory_item", itemId: notes[0].id, day, activeSeconds: spent * 60, title: notes[0].title, folderName: FOLDERS[0] });
+    sessions.push({ userId, itemKind: "directory_item", itemId: notes[0].id, day, activeSeconds: spent * 60, title: notes[0].title, folderName: FOLDERS[0], updatedAt: at(ago, 30) });
     // Without a card to its name a review counts for the week, and not twice for the skill.
     if (ago > 0 && ago < 60) {
       for (let n = 0; n < 6 + (ago % 5); n++) {
@@ -102,12 +104,20 @@ export async function seedSample(userId: string, today: string): Promise<{ tagId
     }
   }
 
+  // The last two articles they opened.
+  for (const [ago, i] of ARTICLES.flatMap((a, i) => (a.read ? [i] : [])).slice(0, 2).entries()) {
+    sessions.push({ userId, itemKind: "article", itemId: stories[i].id, day: addDays(today, -ago), activeSeconds: 200, title: stories[i].title, folderName: null, updatedAt: at(ago) });
+  }
+
   await db.transaction(async (tx) => {
     await tx.insert(feeds).values(sites);
     await tx.insert(articles).values(stories);
     await tx.insert(directoryFolders).values(folders);
     await tx.insert(tags).values(labels);
     await tx.insert(directoryItems).values(notes);
+    await tx.insert(directoryTasks).values(
+      notes.flatMap((n) => parseTasks(n.content).map(({ dueDate: _, ...t }) => ({ ...t, userId, itemId: n.id }))),
+    );
     await tx.insert(itemTags).values(
       NOTES.flatMap((n, i) => {
         const label = labels.find((l) => l.name === n.tag);

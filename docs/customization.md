@@ -16,6 +16,7 @@ Everything a person can shape about the app is one validated object, the prefere
 | What each attribute and variable does | `src/app/preferences.css`, `tailwind.config.ts` |
 | Settings, its search and its deep links | `src/components/settings/catalog.ts` |
 | Menus after hiding and reordering | `src/components/shell/menu.ts` |
+| What is on Home, and its shortcuts | `src/lib/preferences/home.ts`, `src/components/shell/home-shortcuts.ts` |
 | Settings in the search window | `src/components/shell/setting-commands.ts` |
 | Keyboard shortcuts | `src/lib/shortcuts/registry.ts` |
 
@@ -68,6 +69,12 @@ Raise `PREFERENCES_VERSION` only when an existing field changes its meaning.
 
 **A palette:** add its light and dark blocks to `globals.css`, its id to `PALETTES` and its name to `PALETTE_CHOICES`. The contrast test picks it up.
 
-**A shortcut:** add it to `SHORTCUTS` in `registry.ts`, then handle it with `useShortcuts` where it works. The dispatcher, the reference window and Settings all read that list.
+**A keyboard shortcut:** add it to `SHORTCUTS` in `registry.ts`, then handle it with `useShortcuts` where it works. The dispatcher, the reference window and Settings all read that list.
 
-**A section on Home:** add its id to `HOME_SECTIONS`, its name to `HOME_SECTION_LABELS` and its element in `home-screen.tsx`. Existing people see it at the end of their own order.
+**A card on Home**
+1. Add its id to `HOME_SECTIONS`, in its usual place. For people with an order of their own it goes behind the card before it. Add it to `HOME_EXTRAS` too, unless everyone should see it from the start.
+2. Add its name and a few words about it to `HOME_CHOICES`.
+3. If it needs data of its own, read that in `loadExtras` (`src/modules/home/queries.ts`), which reads only for cards that are on Home. Read what is stored; never call an AI from here.
+4. Draw it in `extras.tsx` and pass it in `home-screen.tsx`: `undefined` while its data wasn't asked for, so Home keeps its place and asks again, or `null` for nothing to show.
+
+**A shortcut on Home:** add it to `HOME_SHORTCUTS` in `home-shortcuts.ts`. Screens in the menus are there already. The id is stored, so don't change it later.

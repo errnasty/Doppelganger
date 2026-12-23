@@ -63,12 +63,18 @@ export const PAPER_CHOICES: Choices<Preferences["reading"]["paper"]> = [
   { id: "sepia", label: "Sepia" },
 ];
 
-export const HOME_SECTION_LABELS: Record<HomeSectionId, string> = {
-  double: "Your double",
-  suggestion: "Suggestion",
-  today: "Today",
-  daily: "Daily result",
-  skills: "Next levels",
+export const HOME_CHOICES: Record<HomeSectionId, { label: string; about: string }> = {
+  double: { label: "Your double", about: "Strength, Stamina and Knowledge" },
+  suggestion: { label: "Suggestion", about: "One thing worth doing now" },
+  shortcuts: { label: "Shortcuts", about: "One tap to the screens you choose below" },
+  today: { label: "Today", about: "Readiness, cards due and what’s left to spend" },
+  brief: { label: "Daily Brief", about: "Its top story and the next headlines" },
+  daily: { label: "Daily result", about: "Investments and spending, day by day" },
+  skills: { label: "Next levels", about: "How far each skill is from its next level" },
+  budgets: { label: "Budgets", about: "The ones closest to their limit this month" },
+  reading: { label: "Pick up reading", about: "What you read last and haven’t finished" },
+  tasks: { label: "Tasks", about: "From your notes, the soonest first" },
+  activities: { label: "Latest activities", about: "Your last three workouts" },
 };
 
 /** Accents to start from. Each is made readable in light and dark (color.ts). */

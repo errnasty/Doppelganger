@@ -11,8 +11,8 @@ export const SECTIONS: { id: SettingsSection; label: string; about: string }[] =
   { id: "appearance", label: "Appearance", about: "Colours, type, spacing and shape, everywhere in the app." },
   { id: "reading", label: "Reading", about: "Articles, documents, notes, answers and the daily brief." },
   { id: "layout", label: "Layout", about: "What's in the menus, in which order, and how lists look." },
-  { id: "home", label: "Home", about: "What Home shows, from the top down." },
-  { id: "shortcuts", label: "Shortcuts", about: "Keys for a computer's keyboard." },
+  { id: "home", label: "Home", about: "Add cards and shortcuts, and put them in your order." },
+  { id: "shortcuts", label: "Keyboard", about: "Keys for a computer's keyboard." },
   { id: "assistant", label: "Assistant", about: "The AI that writes answers, briefs, flashcards and quizzes." },
   { id: "notifications", label: "Notifications", about: "When the app may tap you on the shoulder." },
   { id: "account", label: "Account", about: "Your name, password and this device." },
@@ -51,7 +51,8 @@ export const SETTINGS = define({
   "list-compact": { section: "layout", title: "Compact article rows", desc: "One line per article.", words: "feeds list dense" },
   "list-details": { section: "layout", title: "In each article row", desc: "Compact rows leave all of these out.", words: "excerpt image picture thumbnail tags metadata" },
 
-  "home-sections": { section: "home", title: "Sections", desc: "Drag to reorder, and switch off what you don't look at.", words: "widgets blocks double suggestion today daily skills" },
+  "home-sections": { section: "home", title: "On Home", desc: "Switch on what you'd like to see, and drag it where you want it.", words: "widgets cards sections blocks add double suggestion today daily brief skills budgets reading tasks activities" },
+  "home-shortcuts": { section: "home", title: "Shortcuts on Home", desc: "Up to eight. Choosing one puts them on Home.", words: "widgets buttons quick links launcher icons" },
 
   keys: { section: "shortcuts", title: "Keyboard shortcuts", desc: "Select one, then press the keys you'd like.", words: "hotkeys keybindings" },
 

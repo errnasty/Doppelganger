@@ -86,6 +86,7 @@ import {
 } from "@/modules/mind/lib/today/brief-blocks";
 import { useBriefReading } from "@/modules/mind/components/today/use-brief-reading";
 import { BriefProgressBar } from "@/modules/mind/components/today/brief-progress-bar";
+import { markHomeStale } from "@/lib/home-stale";
 import { toast } from "@/lib/toast";
 import { Blank } from "@/components/blank";
 import { DiscoverFeedsButton } from "@/modules/mind/components/feeds/discover-feeds-button";
@@ -962,7 +963,10 @@ export function DailyBrief({
           sources,
           usage: entry.usage,
         }),
-      }).catch(() => {});
+      })
+        // Home may have the one before on its Daily Brief card.
+        .then(markHomeStale)
+        .catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blocks]);
