@@ -27,6 +27,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-f",
+    date: "December 23, 2026",
+    tag: "improvement",
+    title: "More of Home fits on your phone",
+    summary:
+      "Your double and its three numbers now sit side by side in the top half of the screen, so what needs doing today is in view without scrolling.",
+  },
+  {
     id: "2026-12-23-e",
     date: "December 23, 2026",
     tag: "feature",

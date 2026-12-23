@@ -1,4 +1,6 @@
+import { cn } from "@/lib/utils";
 import { STATS, type StatRow } from "./stats";
+import "./radar.css";
 
 const [WIDTH, RADIUS] = [350, 128];
 const [CX, CY] = [WIDTH / 2, 176];
@@ -47,7 +49,7 @@ export function Radar({ rows, then }: { rows: StatRow[]; then: string }) {
     <figure className="m-0 flex flex-col items-center gap-3">
       {/* Three drawings on top of each other. The shape has its own so that the
           browser can keep it growing smoothly while the app is still starting. */}
-      <div role="img" aria-label={label} className="grid w-full max-w-[27rem] [&>svg]:[grid-area:1/1]">
+      <div role="img" aria-label={label} className="radar grid w-full max-w-[27rem] [&>svg]:[grid-area:1/1]">
         <svg viewBox={VIEW} className="h-auto w-full">
           {SCALE.map((v, i) => (
             <circle
@@ -75,11 +77,10 @@ export function Radar({ rows, then }: { rows: StatRow[]; then: string }) {
                 <path className="opening-fade" style={{ animationDelay: "420ms" }} d={head} />
                 <text
                   {...place}
-                  className="opening-fade"
+                  className="radar-name opening-fade"
                   style={{ animationDelay: "420ms" }}
                   fill="var(--color-text-primary)"
                   stroke="none"
-                  fontSize={15}
                   fontWeight={600}
                 >
                   {STATS.find((s) => s.id === r.id)!.label}
@@ -114,15 +115,16 @@ export function Radar({ rows, then }: { rows: StatRow[]; then: string }) {
           viewBox={VIEW}
           className="opening-fade h-auto w-full"
           style={{ animationDelay: "300ms" }}
-          fontSize={13.5}
           fill="var(--color-text-primary)"
         >
           {SCALE.map((v) => (
             <g key={v}>
               <path d={`M${CX - 3} ${at(0, v)[1]}h6`} stroke="hsl(var(--muted-foreground) / 0.75)" strokeWidth={1.5} />
               <text
+                className={cn("radar-scale", (v === 40 || v === 80) && "radar-between")}
                 x={CX + 9}
-                y={at(0, v)[1] + 4.5}
+                y={at(0, v)[1]}
+                dominantBaseline="central"
                 stroke="var(--color-background-body)"
                 strokeWidth={3}
                 strokeLinejoin="round"
@@ -134,8 +136,9 @@ export function Radar({ rows, then }: { rows: StatRow[]; then: string }) {
           ))}
         </svg>
       </div>
-      {was.length > 0 && (
-        <figcaption aria-hidden className="flex items-center gap-5 text-sm text-muted-foreground">
+      {/* One stat alone draws no outline, so there is nothing to explain. */}
+      {was.length > 1 && (
+        <figcaption aria-hidden className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
           <span className="flex items-center gap-2">
             <svg width="20" height="12">
               <rect x="1" y="1" width="18" height="10" rx="1.5" fill="var(--color-accent)" fillOpacity={0.3} stroke="var(--color-accent)" strokeWidth={2} />

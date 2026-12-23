@@ -23,7 +23,7 @@ export const change = (value: number, before: number | null) =>
 /** The numbers behind the chart, side by side. Each opens what it is made of. */
 export function StatNumbers({ rows, days }: { rows: StatRow[]; days: number }) {
   return (
-    <ul className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3">
+    <ul className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-x-3 gap-y-2">
       {rows.map((r) => {
         const { label, href } = STATS.find((s) => s.id === r.id)!;
         const moved = r.value !== null && change(r.value, r.before);
@@ -33,7 +33,7 @@ export function StatNumbers({ rows, days }: { rows: StatRow[]; days: number }) {
             <Link href={href} color="inherit" className="after:absolute after:inset-0">
               {label}
             </Link>
-            <span className="editorial-display text-[2rem] leading-tight">
+            <span className="editorial-display text-2xl leading-tight lg:text-[2rem]">
               {r.value === null ? (
                 <span className="text-muted-foreground">
                   <span aria-hidden>–</span>

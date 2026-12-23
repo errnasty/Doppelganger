@@ -1,0 +1,23 @@
+/* The chart's words are drawn with it, so they shrink when it does. In a small
+   chart they are drawn larger, to stay above 11px on screen, and the scale
+   leaves out every other number to make room. rem: they follow the text size. */
+.radar {
+  container-type: inline-size;
+}
+.radar-name {
+  font-size: 0.9375rem;
+}
+.radar-scale {
+  font-size: 0.84375rem;
+}
+@container (max-width: 18rem) {
+  .radar-name {
+    font-size: 1.3125rem;
+  }
+  .radar-scale {
+    font-size: 1.1875rem;
+  }
+  .radar-between {
+    display: none;
+  }
+}

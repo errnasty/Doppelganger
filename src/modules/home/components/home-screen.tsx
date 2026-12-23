@@ -7,6 +7,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Meter } from "@/components/meter";
 import { Screen } from "@/components/screen";
+import { cn } from "@/lib/utils";
 import { hasBodyData, waitingFor } from "@/lib/vitals/types";
 import { duration } from "@/modules/home/format";
 import { gainBars, longDay, spendingBars } from "@/modules/home/lib/daily";
@@ -70,7 +71,13 @@ export function HomeScreen({ data, setup, guide }: { data: Data; setup: SetupIte
             }
             sections={{
               double: (
-                <div className="flex flex-col gap-6">
+                // On a phone the chart and its numbers sit side by side, so that what there is to do starts half-way down.
+                <div
+                  className={cn(
+                    "max-lg:mx-auto max-lg:max-w-md lg:flex lg:flex-col lg:gap-6",
+                    empty ? "flex flex-col items-center gap-4 max-lg:[&>figure]:w-56" : "grid grid-cols-[minmax(0,8fr)_minmax(0,5fr)] items-center gap-4",
+                  )}
+                >
                   <Radar rows={rows} then={longDay(data.then)} />
                   {empty ? (
                     <Text color="secondary" className="text-center text-balance">
