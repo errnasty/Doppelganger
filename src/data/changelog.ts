@@ -35,7 +35,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "The triangle from Home, inside the bigger one you are growing into. The icon is white in the light theme and black in the dark one.",
     items: [
       "The icon in a browser tab changes along with your theme.",
-      "Your home screen keeps the icon it was given. For the new one, pick the theme you want, remove the app from your home screen, and add it again.",
+      "Your home screen keeps the icon it was given. For the new one, remove the app from your home screen, open it in your browser, pick the theme you want there, and add it again.",
       "Removing the app can turn off your evening reminder, so check it in Settings afterwards.",
     ],
   },
