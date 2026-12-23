@@ -246,4 +246,4 @@ The layout of Money was inspired by [Sure](https://github.com/we-promise/sure). 
 | [customization.md](customization.md) | Settings, design tokens and how to add a setting |
 | [onboarding.md](onboarding.md) | The welcome, sample data and first steps |
 | [problems.md](problems.md) | Tracing an error from its code |
-| [next-steps.md](next-steps.md) | What only the owner can do |
+| [next-steps.md](next-steps.md) | The to-do list: what only the owner can do |

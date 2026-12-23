@@ -1,61 +1,66 @@
-# What only you can do
+# To do
+
+What only you can do, most useful first. Updated 23 December 2026.
 
 The app is live at https://doppelganger-production.up.railway.app (Railway project `vitals`, service
-`doppelganger`). The old 2nd-Brain app was deleted on 2026-12-22. Its data is still in Supabase.
+`doppelganger`).
 
-## 1. Finish the switch-over
+## Now
 
-- [x] Your own materials are in the new database. Copied on 2026-12-22, and every count matches Supabase: 59 documents,
-      44 Directory items, 48 flashcards, 46 tags, 6 quizzes, 3 Ask conversations, 95 feeds, 32 articles, settings.
-- [x] Vitals runs the new version, and all of its history belongs to your Supabase login. The Garmin sync works.
-- [x] Copy five keys from the old project (`grateful-wonder` → `2nd-Brain` → Variables) to the new one (`vitals` →
-      `doppelganger` → Variables), then deploy: `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `VOYAGE_API_KEY`,
-      `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET`. Never paste them anywhere else.
-- [x] `OPENROUTER_API_KEY` is replaced: OpenRouter had rejected the copied one.
-- [x] Sign in with the same email and password as before. Check that your notes and your Garmin history are there.
-- [x] In Supabase → Authentication → URL Configuration, set the Site URL to the new address, add
-      `https://doppelganger-production.up.railway.app/**` to the redirect URLs and remove any other address.
-- [x] The one-off `copy-job` service and the old Vitals dashboard (`web`) are deleted.
-- [x] The Vitals server has no public address any more. The app reaches it inside Railway.
+- [ ] **Nightly copy of the database.** Make a free [Cloudflare](https://dash.cloudflare.com) account and turn on R2 (it
+      may ask for a card; the first 10 GB are free). Create a private bucket and an API token that can only read and write
+      that bucket. Then ask Claude for the nightly copy: it will say where in Railway the keys go. Never paste them in a
+      chat or in this repository.
+- [ ] **Keep the key that opens those copies** in your password manager. Without it they can't be read.
+- [ ] **Look at Settings → Help → Connections.** Anything marked "Needs a look" says what to do.
+- [ ] **Download your own copy** once: Settings → Backup and reset → Download everything.
+- [ ] **Review:** Money → Transactions → Review → **File … for me**, then check **Filed for you**.
+- [ ] **Budgets:** Money → Budgets. "Left to spend today" on Home needs them.
 
-Nothing in Supabase was changed or deleted. Sign-in keeps using it, so the project must stay active.
+## Soon
 
-## 2. Scheduled jobs
-
-Nothing to do. The app runs its own: the evening reminder, feeds, trending, embeddings, brokers and the nightly stats.
-GitHub ran them until 2026-12-22 and skipped most of them. Its five workflows are now only buttons for running one by
-hand, so making the repository private costs no Actions minutes.
-
-- [x] The repository is renamed to `doppelganger`.
-
-## 3. Connect your accounts (in the app)
-
-- [x] **Garmin:** signed in. Every activity shows under Body → Activities.
-- [x] Your race goal and weight are set in Body.
-- [x] **Phone:** the app is on the home screen, with the evening reminder on.
-- [x] **Bank alerts:** the forwarding is set up.
-- [x] **IBKR:** connected.
-- [ ] **Tiger Brokers:** Money → Investments → Connect Tiger. You approve it on Tiger's own page.
 - [ ] **Past transactions:** Money → Transactions → Import, with the CSV files your bank lets you download.
+- [ ] **Unknown costs:** where a holding says its cost isn't known, type the average your broker's app shows.
+- [ ] **Tiger Brokers**, if you use it: Money → Investments → Connect Tiger. You approve it on Tiger's own page.
 - [ ] **Apple Health**, for anyone with an iPhone or Apple Watch: Body → Apple Health. An export brings the history; an app
       or a Shortcut keeps it up to date.
-- [ ] Where a holding says its cost isn't known, type the average your broker's app shows.
 
-## 4. Check what couldn't be tested without your accounts
+## Check these once, as they need real accounts
 
-- [ ] The first real DBS alert is read correctly. Its format came from public descriptions.
-- [ ] Garmin sign-in, sync and "check for today's session" work on the live service.
-- [x] The first IBKR report loads.
-- [ ] The first evening reminder arrives on your phone.
-- [ ] The first automatic delivery from an iPhone is read. The export was tested against its published form only.
+- [ ] The evening reminder arrives on your phone.
+- [ ] The nightly stats show a time under Connections the morning after.
+- [ ] Body → Activities → "check for today's session" finds a workout from the same day.
 - [ ] Tiger's sign-in works, and its first dividend shows the right amount.
+- [ ] The first automatic delivery from an iPhone is read.
 
-If one fails, copy it from Settings → Problems (`docs/problems.md`).
+If one fails, copy it from Settings → Problems (`docs/problems.md`) and send it to Claude.
 
-## 5. Later
+## Before inviting the other two
 
+- [ ] Use all four tabs yourself for two weeks.
+- [ ] In Railway, add their emails to `ALLOWED_EMAILS` on `doppelganger`, and to `VITALS_ALLOWED_EMAILS` on `api` and `sync`
+      if it is set there. Separate them with commas, then deploy.
+- [ ] Tell them what is kept, and what goes to an AI: what Ask looks up for a question, their notes and articles, and of
+      money only totals, budgets and percentages.
+- [ ] Decide how long to keep the raw Garmin data. Now it is kept for good.
+
+## Later
+
+- [ ] Ask Claude for the move to Next.js 16, as a piece of work of its own. Until then GitHub's package check stays red and
+      the build carries three of its React fixes (`scripts/react-wakeup.cjs`).
 - [ ] After a month: see whether Knowledge and the skill levels feel right, and retire Aureus.
-- [ ] Ask for the move to Next.js 16 once things are calm. Until then the build carries three of its React fixes
-      (`scripts/react-wakeup.cjs`).
-- [ ] After two weeks of using all four tabs: invite the other two people.
 - [ ] Delete the old ePub files in Supabase Storage if you don't want them.
+
+## Good to know
+
+- Keep the Supabase project active. Sign-in and uploaded files still use it.
+- The app runs its own scheduled jobs. GitHub's workflows are only buttons for running one by hand.
+- A merge into `main` doesn't go live by itself: the live app stays on one version until the next is deployed.
+
+## Done
+
+- [x] Materials and Garmin history moved, keys copied, sign-in pointed at the new address, old apps deleted, repository
+      renamed.
+- [x] Garmin and IBKR connected, race goal and weight set, OpenRouter key replaced.
+- [x] The app is on the phone's home screen, with the evening reminder on.
+- [x] Bank alerts are forwarded from Gmail.
