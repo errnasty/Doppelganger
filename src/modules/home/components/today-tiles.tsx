@@ -4,7 +4,6 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { dayLabel } from "@/lib/days";
 import { money } from "@/modules/money";
-import { hasBodyData } from "@/lib/vitals/types";
 import type { loadHome } from "@/modules/home/queries";
 import { Amount } from "./amounts";
 import { CountUp } from "./opening";
@@ -73,9 +72,7 @@ function readiness({ body, bodyOff, today }: Data): Tile {
         ? "Waiting for your watch"
         : body.garmin.apple_at
           ? "Needs a few nights of sleep"
-          : hasBodyData(body.garmin)
-            ? "Needs a watch"
-            : "Connect Garmin";
+          : "Needs a watch";
   return { ...base, value: none, note };
 }
 

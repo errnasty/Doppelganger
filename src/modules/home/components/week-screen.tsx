@@ -1,7 +1,10 @@
+import { CalendarDays } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
+import { Blank } from "@/components/blank";
 import { Screen } from "@/components/screen";
 import { dayLabel } from "@/lib/days";
 import { duration } from "@/modules/home/format";
@@ -15,14 +18,38 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
   const total = skills.reduce((a, s) => a + s.minutes, 0);
   const before = skills.reduce((a, s) => a + s.before, 0);
   const most = Math.max(1, ...skills.map((s) => s.minutes));
+  const heading = (
+    <div className="flex flex-col gap-1">
+      <Heading level={1}>Your week</Heading>
+      <Text color="secondary">
+        {dayLabel(start)} to {dayLabel(end)}
+      </Text>
+    </div>
+  );
+  const quiet =
+    !total && !before && !levels.length && !mind.readingMinutes && !mind.cardsReviewed && STATS.every((s) => stats[s.id] === null);
+  if (quiet) {
+    return (
+      <Screen>
+        {heading}
+        <Blank
+          icon={CalendarDays}
+          title="Nothing from this week yet"
+          text="Every Sunday, this adds up your practice, your reading and how your three stats moved."
+          action={
+            skills.length ? (
+              <Button label="Check in for today" variant="primary" href="/home/check-in" />
+            ) : (
+              <Button label="Add a skill" variant="primary" href="/home/skills/new" />
+            )
+          }
+        />
+      </Screen>
+    );
+  }
   return (
     <Screen>
-      <div className="flex flex-col gap-1">
-        <Heading level={1}>Your week</Heading>
-        <Text color="secondary">
-          {dayLabel(start)} to {dayLabel(end)}
-        </Text>
-      </div>
+      {heading}
 
       <Card padding={4}>
         <dl className="grid grid-cols-3 gap-3">

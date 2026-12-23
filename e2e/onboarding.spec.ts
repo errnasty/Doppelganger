@@ -88,6 +88,11 @@ for (const [device, options, who] of [["phone", PHONE, 2], ["computer", {}, 3]] 
     await page.waitForURL(/\/home$/);
     await expect(page.getByRole("heading", { name: "Robin" })).toBeVisible();
 
+    // The skill they picked is there to see, and no rows of dashes are.
+    await expect(page.getByRole("main").getByRole("link", { name: "Guitar" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Today" })).toHaveCount(0);
+    await expect(page.getByText("No number yet")).toHaveCount(0);
+
     // The skill is ticked already, so the next thing is a note.
     await expect(guide(page).getByText("Write your first note")).toBeVisible();
     await guide(page).getByRole("button", { name: "Write a note" }).click();
@@ -168,6 +173,7 @@ test("skipping lands on a Home that says what to do, and the welcome doesn't ret
     ["/body/activities", "Your runs, rides and walks go here", "Upload activities"],
     ["/money/transactions", "Your payments go here", "Add an account"],
     ["/home/check-in", "Your day’s practice goes here", "Add a skill"],
+    ["/home/week", "Nothing from this week yet", "Add a skill"],
     ["/study", "Remember what you read", "Choose something to learn"],
     ["/directory", "Your notes go here", "New note"],
   ]) {
@@ -176,6 +182,19 @@ test("skipping lands on a Home that says what to do, and the welcome doesn't ret
     await expect(main.getByText(title), path).toBeVisible();
     await expect(main.getByRole("link", { name: button }).or(main.getByRole("button", { name: button })).last(), path).toBeVisible();
   }
+  // Mind has one thing to do until a site is followed, and then the brief itself.
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { name: "Your morning brief starts here" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Regenerate" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Find sites to follow" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add The Verge" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Add The Verge" })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Regenerate" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your morning brief starts here" })).toHaveCount(0);
+  await expect(page.getByRole("main")).toContainText(/Written \d/, { timeout: 20_000 });
+
   // Body asks before it shows a sign-in, and there is a way back from that.
   await page.goto("/body");
   await expect(page.getByLabel("Password")).toHaveCount(0);

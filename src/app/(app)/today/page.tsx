@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { getDisplayName } from "@/lib/profile/store";
 import { getUserSettings } from "@/lib/settings/store";
 import { fetchTodayGlance, type TodayGlance as GlanceData } from "@/modules/mind/lib/today/glance";
+import { followsFeeds } from "@/modules/mind/lib/feeds/follows";
 import { loadUserBrief } from "@/modules/mind/lib/brief-cache";
 import {
   DEFAULT_BRIEF_LEVEL,
@@ -48,11 +49,12 @@ export default async function TodayPage() {
   // Independent reads, in parallel; each fail-soft (a profile hiccup or a
   // pending migration must not break Today). The displayName read is usually
   // a free cache hit — the app layout already fetched it this request.
-  const [nameResult, glanceResult, briefResult, settingsResult] = await Promise.allSettled([
+  const [nameResult, glanceResult, briefResult, settingsResult, followsResult] = await Promise.allSettled([
     getDisplayName(user.id),
     fetchTodayGlance(user.id),
     loadUserBrief(user.id),
     getUserSettings(user.id),
+    followsFeeds(user.id),
   ]);
   const missing = reportMissing(
     "Mind: Today",
@@ -110,6 +112,7 @@ export default async function TodayPage() {
           followedTopics={followedTopics}
           customDesks={customDesks}
           instructions={instructions}
+          follows={followsResult.status === "rejected" || followsResult.value}
         />
       </div>
     </div>

@@ -36,6 +36,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       "Getting started is a short list on Home that ticks itself off as you do things. Hide it any time, or replay it from Settings.",
       "Screens with nothing in them say what goes there and have one button to begin.",
+      "Your brief in Mind begins with one step: follow a site you like, and the first one is written straight away.",
       "Body asks what you record workouts with first, so nobody without a Garmin meets a Garmin sign-in.",
       "Leaving a new note straight away no longer leaves an empty one behind.",
     ],

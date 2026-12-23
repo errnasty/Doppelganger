@@ -1,8 +1,8 @@
 // Loaded into the app server with NODE_OPTIONS=--import during e2e runs: sends
-// its Voyage, Anthropic and OpenRouter calls to the mock backend.
+// its Voyage, Anthropic and OpenRouter calls, and one news site, to the mock backend.
 import { MOCK_PORT } from "./fixtures.mjs";
 
-const HOSTS = new Set(["api.voyageai.com", "api.anthropic.com", "openrouter.ai"]);
+const HOSTS = new Set(["api.voyageai.com", "api.anthropic.com", "openrouter.ai", "www.theverge.com"]);
 const realFetch = globalThis.fetch;
 
 globalThis.fetch = (input, init) => {

@@ -47,6 +47,15 @@ createServer(async (req, res) => {
 
   if (url.pathname === "/last-prompt") return json(200, { prompt: lastPrompt });
   if (url.pathname === "/health") return json(200, { ok: true });
+  // The one news site that can be followed here.
+  if (url.pathname === "/rss/index.xml") {
+    const items = [1, 2, 3].map(
+      (n) =>
+        `<item><title>Made-up story ${n}</title><link>https://example.com/story-${n}</link><guid>story-${n}</guid><pubDate>${new Date(Date.now() - n * 60_000).toUTCString()}</pubDate><description>What happened in story ${n}, told in a sentence or two.</description></item>`,
+    );
+    res.writeHead(200, { "Content-Type": "application/rss+xml" });
+    return res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>The Verge</title><link>https://example.com</link><description>Made up</description>${items.join("")}</channel></rss>`);
+  }
 
   if (url.pathname === "/auth/v1/token") {
     const { email, password } = await body(req);

@@ -31,9 +31,8 @@ export function HomeScreen({ data, setup, guide }: { data: Data; setup: SetupIte
   const { name, skills, levelUps, confirmed, today, settings, suggestions } = data;
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
   const rows = statRows(data);
-  // Nothing to report yet: the guide says it all, and rows of dashes would only be in its way.
-  const empty =
-    Boolean(guide) && !skills.length && !data.cards.total && !data.money?.hasAccounts && rows.every((r) => r.value === null);
+  // Nothing to report yet: rows of dashes would only be in the way of the guide, and of a skill just picked.
+  const empty = Boolean(guide) && !data.cards.total && !data.money?.hasAccounts && rows.every((r) => r.value === null);
   return (
     <Screen wide>
       <LevelUpMoment levels={levelUps} />

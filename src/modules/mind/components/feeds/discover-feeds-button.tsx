@@ -9,14 +9,18 @@ const FeedDiscoveryDialog = dynamic(() => import("./feed-discovery-dialog").then
 const NONE: string[] = [];
 
 /** The way on from a screen that has nothing to show until a feed is followed. */
-export function DiscoverFeedsButton() {
+export function DiscoverFeedsButton({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
   const [open, setOpen] = useState(false);
+  const change = (next: boolean) => {
+    setOpen(next);
+    onOpenChange?.(next);
+  };
   return (
     <>
-      <Button onClick={() => setOpen(true)}>
+      <Button onClick={() => change(true)}>
         Find sites to follow
       </Button>
-      {open && <FeedDiscoveryDialog open={open} onOpenChange={setOpen} followedUrls={NONE} />}
+      {open && <FeedDiscoveryDialog open={open} onOpenChange={change} followedUrls={NONE} />}
     </>
   );
 }

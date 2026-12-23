@@ -87,6 +87,7 @@ import {
 import { useBriefReading } from "@/modules/mind/components/today/use-brief-reading";
 import { BriefProgressBar } from "@/modules/mind/components/today/brief-progress-bar";
 import { toast } from "@/lib/toast";
+import { Blank } from "@/components/blank";
 import { DiscoverFeedsButton } from "@/modules/mind/components/feeds/discover-feeds-button";
 
 const NOTHING_UNREAD =
@@ -415,6 +416,7 @@ export function DailyBrief({
   followedTopics: initialTopics,
   customDesks: initialCustomDesks,
   instructions: initialInstructions,
+  follows = true,
 }: {
   name?: string;
   /** What is due today, shown under the greeting. */
@@ -424,6 +426,8 @@ export function DailyBrief({
   followedTopics?: string[];
   customDesks?: CustomDesk[];
   instructions?: string;
+  /** Whether they follow any feed. Without one there is nothing to write a brief from. */
+  follows?: boolean;
 }) {
   const router = useRouter();
   const timezone = useTimezone();
@@ -1306,7 +1310,18 @@ export function DailyBrief({
   }
 
   const started = blocks.length > 0;
-  const initialLoading = loading && !started;
+  // Before the first feed there is only one thing to do, so that is all there
+  // is to see. It stays until the finder is closed, even once `follows` turns
+  // true behind it, because the finder is opened from here.
+  const [noFeeds, setNoFeeds] = useState(!follows);
+  const [finding, setFinding] = useState(false);
+  useEffect(() => {
+    if (!noFeeds || !follows || finding) return;
+    setNoFeeds(false);
+    void generate();
+  }, [noFeeds, follows, finding, generate]);
+  const bare = noFeeds && !started && !generatedAt && !error;
+  const initialLoading = loading && !started && !bare;
   const isStale = !loading && generatedAt != null && dayIn(timezone, generatedAt) !== dayIn(timezone);
   const unreadSourceIds = sources.map((s) => s.id).filter((id) => !readIds.has(id));
   // Unread and not written up: what the level left out, plus what the queue's
@@ -1476,8 +1491,8 @@ export function DailyBrief({
         </h1>
         <div className="not-prose mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-note text-muted-foreground">
           <span>{dateLine}</span>
-          {(loading || generatedAt) && <span aria-hidden className="opacity-40">·</span>}
-          {loading && !refreshing ? (
+          {((loading && !bare) || generatedAt) && <span aria-hidden className="opacity-40">·</span>}
+          {bare ? null : loading && !refreshing ? (
             <span>
               {started
                 ? `Writing section ${Math.min(
@@ -1534,12 +1549,12 @@ export function DailyBrief({
       {/* flex-wrap: on narrow phones the buttons overflow the viewport
           otherwise (Regenerate was clipped off-screen); wrapped rows keep
           everything tappable. */}
-      <div className="not-prose mb-7 flex justify-end">
-        <div className="flex flex-wrap items-center justify-end gap-1">
+      <div className={cn("not-prose mb-7 flex justify-end", bare && "hidden")}>
+        <div className="flex flex-wrap items-center justify-end gap-1 max-sm:gap-0">
           {history.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" className="max-sm:px-2" title="View an earlier brief">
+                <Button size="sm" variant="ghost" className="max-sm:px-1.5" title="View an earlier brief">
                   <History className="hidden sm:block h-3.5 w-3.5" />
                   History
                 </Button>
@@ -1573,7 +1588,7 @@ export function DailyBrief({
               rather than per browser. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="max-sm:px-2" title="Choose the topics your brief covers first">
+              <Button size="sm" variant="ghost" className="max-sm:px-1.5" title="Choose the topics your brief covers first">
                 <Compass className="hidden sm:block h-3.5 w-3.5" />
                 Topics
                 {followed.length > 0 && (
@@ -1716,7 +1731,7 @@ export function DailyBrief({
               implementation, and minutes are the question. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="max-sm:px-2" title="How long the brief should take to read">
+              <Button size="sm" variant="ghost" className="max-sm:px-1.5" title="How long the brief should take to read">
                 <Layers className="hidden sm:block h-3.5 w-3.5" />{briefMinutes} min read
               </Button>
             </DropdownMenuTrigger>
@@ -1749,7 +1764,7 @@ export function DailyBrief({
           <Button
             size="sm"
             variant="ghost"
-            className="max-sm:px-2"
+            className="max-sm:px-1.5"
             onClick={() => setSettingsOpen((v) => !v)}
             title="Standing instructions for how the brief is written"
           >
@@ -1921,7 +1936,15 @@ export function DailyBrief({
         </div>
       )}
 
-      {note && !error && (
+      {bare && (
+        <Blank
+          icon={Newspaper}
+          title="Your morning brief starts here"
+          text="Follow a few sites you like. Each day, what’s new on them becomes one short read."
+          action={<DiscoverFeedsButton onOpenChange={setFinding} />}
+        />
+      )}
+      {note && !error && !bare && (
         <div className="not-prose mb-7 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
           {note}
           {note === NOTHING_UNREAD && (
@@ -2038,11 +2061,10 @@ export function DailyBrief({
               {/* The only thing that teaches the brief anything. On finished
                   generated sections only: a stored brief's single block spans
                   every desk, so a verdict on it would say nothing the planner
-                  could act on. Dimmed rather than hidden-until-hover, because
-                  a touch device has no hover and a feedback control nobody can
-                  find collects no feedback. */}
+                  could act on. Always shown, because a touch device has no
+                  hover and a control nobody can find collects no feedback. */}
               {b.status === "done" && b.kind !== "stored" && b.text.trim() && (
-                <div className="not-prose mt-3 flex items-center gap-1 text-2xs text-muted-foreground opacity-50 transition-opacity focus-within:opacity-100 hover:opacity-100 group-hover/section:opacity-100">
+                <div className="not-prose mt-3 flex items-center gap-1 text-2xs text-muted-foreground [font-family:var(--app-font-ui)]">
                   <span className="mr-0.5">
                     {verdicts[b.key] === "more"
                       ? "More of this tomorrow"
@@ -2179,7 +2201,7 @@ export function DailyBrief({
       {!initialLoading && <RecallCheck />}
 
       {/* ── Weekly synthesis ────────────────────────────────────── */}
-      {!initialLoading && note !== NOTHING_UNREAD && <WeeklySynthesisSection />}
+      {!initialLoading && !bare && note !== NOTHING_UNREAD && <WeeklySynthesisSection />}
 
       {/* ── Sources ─────────────────────────────────────────────── */}
       {sources.length > 0 && (

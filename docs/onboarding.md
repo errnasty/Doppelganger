@@ -41,5 +41,6 @@ Everything else is read from their data each time: a skill, a note, a workout, a
 - **A step:** add it to `ownSteps`, with `done` read from their data. Only if nothing in the data can tell, add an id to `TICKED_BY_DOING` and send the tick from `milestones.tsx`.
 - **A tip:** add its sentence to `HINTS` in `src/lib/start/state.ts` and place `<Hint id="…" />` on the screen. One tip to a screen.
 - **An empty screen:** use `Blank`, with one main button.
+- **A number that can’t exist yet:** leave it out until something feeds it. Home shows the double, a sentence and their skills before it shows any tiles.
 
 `e2e/onboarding.spec.ts` walks both ways in, on a phone and on a computer.
