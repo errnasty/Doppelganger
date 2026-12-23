@@ -74,7 +74,7 @@ export function HomeScreen({ data, setup, guide }: { data: Data; setup: SetupIte
                 // On a phone the chart and its numbers sit side by side, so that what there is to do starts half-way down.
                 <div
                   className={cn(
-                    "max-lg:mx-auto max-lg:max-w-md lg:flex lg:flex-col lg:gap-6",
+                    "max-lg:-mt-2 max-lg:mx-auto max-lg:max-w-md lg:flex lg:flex-col lg:items-stretch lg:gap-6",
                     empty ? "flex flex-col items-center gap-4 max-lg:[&>figure]:w-56" : "grid grid-cols-[minmax(0,8fr)_minmax(0,5fr)] items-center gap-4",
                   )}
                 >

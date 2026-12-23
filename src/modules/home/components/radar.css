@@ -21,3 +21,11 @@
     display: none;
   }
 }
+@container (max-width: 13rem) {
+  .radar-name {
+    font-size: 1.5625rem;
+  }
+  .radar-scale {
+    font-size: 1.5rem;
+  }
+}
