@@ -106,6 +106,23 @@ app. No payment is sent to an AI.
   hides the names of people paid ("JANXX DOX"), which is how they are told from shops.
 - An amount estimated from another currency always waits.
 
+## Insights
+
+`/money/insights?by=week|month|quarter|year&at=<a day in it>`. The sums are in `src/modules/money/lib/insights.ts`, which
+has no database in it; `loadInsights` hands it the period's payments and those of the one before.
+
+- The cash flow picture (`lib/flow.ts` places it, `flow-chart.tsx` draws it) shows what came in on the left and where it
+  went on the right. Each side has up to eight bands and gathers the rest, and every band has room for its name. When more went
+  out than came in, the difference is "From savings". The names are ordinary lists, so a screen reader gets the same picture.
+- A period that is still running is compared with the same number of days of the one before. When the records don't go
+  back to the start of that one, nothing is compared.
+- Refunds lower spending. Transfers count nowhere and giving has its own figure, as on Overview. Payments nobody has
+  sorted are listed as "No category yet".
+- "A usual week" is the median of each weekday, so one rent payment doesn't make Tuesdays look dear. It needs three of
+  each day.
+- Weeks start on Monday. A quarter's bars are weeks, cut at its first and last day.
+- The idea of reports by period comes from Sure; none of its code is used (it is AGPL).
+
 ## Tithes and other giving
 
 A category of the kind "giving" is in neither spending, budgets nor "left to spend today". Money shows it on its own card

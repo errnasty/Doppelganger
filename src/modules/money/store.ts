@@ -28,6 +28,7 @@ import { waitingSignin } from "@/modules/money/lib/tiger/sync";
 import { convert, loadRates } from "@/modules/money/lib/fx";
 import { costFromTrades, heldSince, isAbout, priceHistory } from "@/modules/money/lib/holding";
 import { TEST_MINUTES } from "@/modules/money/lib/email/message";
+import { insightsFor, periodOf, type Payment, type Period } from "@/modules/money/lib/insights";
 import { groupReview, type Review } from "@/modules/money/lib/review";
 
 /** Something the person can put right, worded for them. */
@@ -321,6 +322,9 @@ export type TransactionFilter = {
   /** A category's ID, or "none". */
   categoryId?: string;
   month?: string;
+  /** The first and last day, for stretches that aren't one month. */
+  from?: string;
+  to?: string;
 };
 
 const PAGE = 100;
@@ -346,6 +350,8 @@ export async function listTransactions(userId: string, filter: TransactionFilter
               lt(transactions.day, monthStart(`${filter.month}-01`, 1)),
             )
           : undefined,
+        filter.from ? gte(transactions.day, filter.from) : undefined,
+        filter.to ? lte(transactions.day, filter.to) : undefined,
         like
           ? or(
               ilike(transactions.merchant, like),
@@ -680,6 +686,56 @@ export async function loadTotals(userId: string, today: string) {
     budgets: spending.flatMap((s) => (s.limit ? [{ name: s.name, spent: s.spent, limit: s.limit }] : [])),
   };
 }
+
+/** What a week, month, quarter or year of payments adds up to, beside the one before it. */
+export async function loadInsights(userId: string, period: Period, today: string) {
+  const [settings, rates, cats, [first], rows] = await Promise.all([
+    getSettings(userId),
+    loadRates(),
+    listCategories(userId),
+    db.select({ day: sql<string | null>`min(${transactions.day})::text` }).from(transactions).where(eq(transactions.userId, userId)),
+    db
+      .select({
+        id: transactions.id,
+        day: transactions.day,
+        amount: transactions.amount,
+        currency: accounts.currency,
+        merchant: transactions.merchant,
+        categoryId: transactions.categoryId,
+      })
+      .from(transactions)
+      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          gte(transactions.day, periodOf(period.by, period.from, -1).from),
+          lte(transactions.day, period.to < today ? period.to : today),
+        ),
+      ),
+  ]);
+  const kinds = new Map(cats.map((c) => [c.id, c.kind]));
+  const unknown = new Set<string>();
+  const payments = rows.flatMap(({ currency, ...row }): Payment[] => {
+    const amount = convert(row.amount, currency, settings.currency, rates);
+    if (amount === null) {
+      unknown.add(currency);
+      return [];
+    }
+    return [{ ...row, amount, kind: row.categoryId ? kinds.get(row.categoryId) : undefined }];
+  });
+  return {
+    ...insightsFor(period, payments, today, first.day),
+    period,
+    currency: settings.currency,
+    names: Object.fromEntries(cats.map((c) => [c.id, c.name])),
+    /** Spending and giving, in the person's own order, so each keeps its colour whatever it adds up to. */
+    order: cats.filter((c) => c.kind === "expense" || c.kind === "giving").map((c) => c.id),
+    /** The first day with a payment; null when there are none at all. */
+    since: first.day,
+    unknownCurrencies: [...unknown],
+  };
+}
+export type LoadedInsights = Awaited<ReturnType<typeof loadInsights>>;
 
 // ------------------------------------------------------------- investments
 

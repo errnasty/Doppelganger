@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Brain,
+  ChartColumn,
   ChartLine,
   Dumbbell,
   FileText,
@@ -115,6 +116,7 @@ export const TABS: Tab[] = [
         icon: ListChecks,
         match: ["/money/transactions", "/money/rules", "/money/alerts"],
       },
+      { id: "insights", label: "Insights", href: "/money/insights", icon: ChartColumn, match: ["/money/insights"] },
       {
         id: "investments",
         label: "Investments",

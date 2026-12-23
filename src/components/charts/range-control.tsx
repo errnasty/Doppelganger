@@ -4,15 +4,20 @@ import { useOptimistic, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 
-/** Picks how far back the charts on a screen go, kept in the address as ?days=. */
+/** Picks how far back the charts on a screen go, kept in the address as ?days= (or another `param`). */
 export function RangeControl({
   path,
   value,
   options,
+  param = "days",
+  keep = {},
 }: {
   path: string;
   value: string;
   options: { value: string; label: string }[];
+  param?: string;
+  /** What else the address says, and goes on saying. */
+  keep?: Record<string, string>;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -25,7 +30,7 @@ export function RangeControl({
       onChange={(next) =>
         startTransition(() => {
           setShown(next);
-          router.replace(`${path}?days=${next}`);
+          router.replace(`${path}?${new URLSearchParams({ ...keep, [param]: next })}`);
         })
       }
     >

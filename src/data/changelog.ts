@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-e",
+    date: "December 23, 2026",
+    tag: "feature",
+    title: "See where your money goes, over time",
+    summary:
+      "Money has a new Insights screen, with a picture of your money flowing in and out. Pick a week, month, quarter or year, and step back through the earlier ones.",
+    items: [
+      "Each one is compared with the one before, and it names the category that made the difference.",
+      "It shows the places you spend the most, your largest payments, and what a usual week looks like.",
+      "Tap a category or a place to see the payments behind it.",
+      "Tithes stay apart from spending here too, and moving money between your own accounts isn't counted.",
+      "Also fixed: losing your connection just as something was saved could replace the app with an error screen. It now opens the page again by itself.",
+    ],
+  },
+  {
     id: "2026-12-23-d",
     date: "December 23, 2026",
     tag: "feature",

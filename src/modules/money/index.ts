@@ -4,6 +4,7 @@ export { AlertsScreen } from "./components/alerts-screen";
 export { BudgetsScreen } from "./components/budgets-screen";
 export { HoldingScreen } from "./components/holding-screen";
 export { FiledScreen } from "./components/filed-screen";
+export { InsightsScreen } from "./components/insights-screen";
 export { InvestmentsScreen } from "./components/investments-screen";
 export { OverviewScreen } from "./components/overview-screen";
 export { ImportScreen } from "./components/import-screen";
@@ -13,6 +14,7 @@ export { TransactionsScreen } from "./components/transactions-screen";
 export { forwardingAddress, ingestEmail } from "./lib/email/ingest";
 export { readInbound } from "./lib/email/message";
 export { money, percent, signed } from "./format";
+export { isStretch, periodOf } from "./lib/insights";
 export { listImports } from "./lib/bank-file/import";
 export { classify, countFileable, countFiled, listFiled } from "./lib/filing";
 export { refreshRates } from "./lib/fx";
@@ -35,6 +37,7 @@ export {
   listWaitingEmails,
   loadDailyMoney,
   loadHolding,
+  loadInsights,
   loadInvestments,
   loadOverview,
   type DailyMoney,

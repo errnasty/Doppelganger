@@ -55,12 +55,14 @@ export function TransactionsScreen({
     if (filter.accountId) q.set("account", filter.accountId);
     if (filter.categoryId) q.set("category", filter.categoryId);
     if (filter.month) q.set("month", filter.month);
+    if (filter.from) q.set("from", filter.from);
+    if (filter.to) q.set("to", filter.to);
     if (p) q.set("page", String(p));
     return `/money/transactions?${q}`;
   };
 
   // Nothing at all, as opposed to nothing that matches.
-  const begin = !transactions.length && !page && !(filter.search || filter.accountId || filter.categoryId || filter.month);
+  const begin = !transactions.length && !page && !Object.values(filter).some(Boolean);
 
   if (review) {
     return (

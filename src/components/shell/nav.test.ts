@@ -42,7 +42,7 @@ describe("navigation", () => {
     expect(back("/money/investments/abc_77")).toBe("/money/investments");
     expect(back("/money/rules")).toBe("/money/transactions");
     expect(back("/money/budgets")).toBe("/money");
-    for (const p of ["/home", "/home/setup", "/body", "/body/gym", "/body/activities", "/money/transactions", "/money/investments", "/feeds"]) {
+    for (const p of ["/home", "/home/setup", "/body", "/body/gym", "/body/activities", "/money/transactions", "/money/insights", "/money/investments", "/feeds"]) {
       expect(back(p), p).toBeUndefined();
     }
   });

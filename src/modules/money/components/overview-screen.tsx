@@ -103,7 +103,10 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
             <section className="flex flex-col gap-3">
               <div className="flex min-h-8 items-center justify-between gap-3">
                 <Heading level={2}>Spent this month</Heading>
-                <Button label="Budgets" variant="ghost" className="-mr-3" href="/money/budgets" />
+                <div className="-mr-3 flex">
+                  <Button label="Insights" variant="ghost" href="/money/insights" />
+                  <Button label="Budgets" variant="ghost" href="/money/budgets" />
+                </div>
               </div>
               <Card padding={4}>
                 {data.spending.length === 0 ? (

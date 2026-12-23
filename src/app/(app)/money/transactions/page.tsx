@@ -12,7 +12,7 @@ import {
   listWaitingEmails,
   TransactionsScreen,
 } from "@/modules/money";
-import { month, text, uuid, type Query } from "../params";
+import { day, month, text, uuid, type Query } from "../params";
 
 export const metadata = { title: "Transactions" };
 
@@ -27,6 +27,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         accountId: uuid(q.account),
         categoryId: q.category === "none" ? "none" : uuid(q.category),
         month: month(q.month),
+        from: day(q.from),
+        to: day(q.to),
       };
   const page = Math.min(1000, Math.max(0, Math.trunc(Number(text(q.page)) || 0)));
   const [{ transactions, more }, waitingFor, waiting, toReview, fileable, filed, accounts, categories, today] = await Promise.all([

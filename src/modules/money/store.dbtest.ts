@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { addDays, dayIn } from "@/lib/days";
@@ -11,6 +11,7 @@ import { acceptFiled, classify, countFileable, countFiled, fileWaiting, listFile
 import { readStatement } from "./lib/bank-file/read";
 import { parseFlex } from "./lib/ibkr/flex";
 import { saveConnection, syncBroker } from "./lib/ibkr/sync";
+import { periodOf } from "./lib/insights";
 import { storeStatement } from "./lib/statement";
 import { checkTiger, disconnectTiger, startTiger, syncTiger } from "./lib/tiger/sync";
 import { createTiger, tigerFetch } from "../../../e2e/mock-tiger.mjs";
@@ -409,6 +410,8 @@ describe("two people", () => {
     expect(await store.getBroker(BOB)).toBeNull();
     expect(await store.getAlerts(BOB)).toBeNull();
     expect((await store.listTransactions(BOB, { accountId: card.id })).transactions).toEqual([]);
+    expect((await store.loadInsights(ADA, periodOf("year", TODAY), TODAY)).largest).not.toEqual([]);
+    expect(await store.loadInsights(BOB, periodOf("year", TODAY), TODAY)).toMatchObject({ since: null, spent: 0, largest: [], places: [], names: {} });
     expect(await store.loadOverview(BOB, TODAY, 30)).toMatchObject({ accounts: [], netWorth: [], spending: [], review: 0 });
     const invested = (await store.listAccounts(ADA)).find((a) => a.kind === "investment")!;
     expect(await store.loadHolding(ADA, invested.id, "B")).not.toBeNull();
@@ -616,5 +619,40 @@ describe("Tiger", () => {
     await disconnectTiger(EVE);
     expect(tiger.calls.at(-1)![0]).toBe("/revoke");
     expect(await saved()).toBeUndefined();
+  });
+});
+
+describe("insights", () => {
+  const GIL = randomUUID();
+  beforeAll(() => db.insert(profiles).values({ id: GIL }));
+  afterAll(() => db.delete(profiles).where(eq(profiles.id, GIL)));
+
+  it("adds up a period in the person's own currency, and says which one it can't", async () => {
+    await db.insert(fxRates).values([{ currency: "USD", day: TODAY, perEuro: 1 }, { currency: "SGD", day: TODAY, perEuro: 1.5 }]).onConflictDoUpdate({
+      target: [fxRates.currency, fxRates.day],
+      set: { perEuro: sql`excluded.per_euro` },
+    });
+    const home = await store.createAccount(GIL, { name: "Home", kind: "cash", currency: "SGD", last4: [] }, 0, "2025-01-01");
+    const away = await store.createAccount(GIL, { name: "Away", kind: "cash", currency: "USD", last4: [] }, 0, "2025-01-01");
+    const odd = await store.createAccount(GIL, { name: "Odd", kind: "cash", currency: "XTS", last4: [] }, 0, "2025-01-01");
+    const cats = await store.listCategories(GIL);
+    const food = cats.find((c) => c.name === "Groceries")!.id;
+    const add = (accountId: string, day: string, amount: number, merchant: string) =>
+      db.insert(transactions).values({ userId: GIL, accountId, day, amount, merchant, description: merchant, categoryId: food, source: "manual" });
+    await add(home, "2025-04-01", -10, "Green Basket");
+    await add(home, "2025-06-30", -30, "Green Basket");
+    await add(home, "2025-07-01", -7, "Next Door");
+    await add(away, "2025-05-05", -20, "Far Market");
+    await add(odd, "2025-05-06", -99, "Odd Shop");
+    await add(home, "2025-01-01", -5, "Green Basket");
+
+    const spring = await store.loadInsights(GIL, periodOf("quarter", "2025-05-01"), TODAY);
+    expect(spring).toMatchObject({ currency: "SGD", spent: 70, before: 5, since: "2025-01-01", unknownCurrencies: ["XTS"] });
+    expect(spring.places.map((p) => p.merchant)).toEqual(["Green Basket", "Far Market"]);
+    expect(spring.names[food]).toBe("Groceries");
+
+    // The list behind it has the same days in it.
+    const { transactions: rows } = await store.listTransactions(GIL, { from: spring.period.from, to: spring.period.to });
+    expect(rows.map((r) => r.day)).toEqual(["2025-06-30", "2025-05-06", "2025-05-05", "2025-04-01"]);
   });
 });

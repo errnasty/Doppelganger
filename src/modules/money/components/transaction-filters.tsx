@@ -4,7 +4,9 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { fullDay } from "@/lib/days";
 import { categoryOptions } from "@/modules/money/components/category-options";
 import { monthLabel } from "@/modules/money/format";
 import type { Account, Category, TransactionFilter } from "@/modules/money/store";
@@ -29,6 +31,8 @@ export function TransactionFilters({
     account: filter.accountId ?? "",
     category: filter.categoryId ?? "",
     month: filter.month ?? "",
+    from: filter.from ?? "",
+    to: filter.to ?? "",
   };
   const go = (change: Partial<typeof current>) => {
     const q = new URLSearchParams(Object.entries({ ...current, ...change }).filter(([, v]) => v));
@@ -52,7 +56,7 @@ export function TransactionFilters({
           isLabelHidden
           options={[{ value: "", label: "Month" }, ...months.map((m) => ({ value: m, label: monthLabel(m) }))]}
           value={current.month}
-          onChange={(month) => go({ month })}
+          onChange={(month) => go({ month, from: "", to: "" })}
         />
         <Selector
           label="Category"
@@ -75,7 +79,12 @@ export function TransactionFilters({
         />
       </div>
       {active && (
-        <div>
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          {filter.from && filter.to && (
+            <Text color="secondary">
+              {fullDay(filter.from)} to {fullDay(filter.to)}
+            </Text>
+          )}
           <Button
             label="Clear filters"
             variant="ghost"

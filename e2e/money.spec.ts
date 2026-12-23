@@ -125,6 +125,37 @@ test("a transaction can be added by hand and deleted", async () => {
   await expect(page.getByRole("link", { name: /Hawker stall/ })).toHaveCount(0);
 });
 
+test("a connection that drops as the answer arrives costs nothing", async () => {
+  await page.goto("/money/transactions/new");
+  await page.getByLabel("Amount").fill("7");
+  await page.getByLabel("Paid to").fill("Tunnel kiosk");
+  // Half of the next reply to a save, and then the line goes dead.
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = async (...args) => {
+      const res = await real(...args);
+      if (!new Headers(args[1]?.headers).has("next-action")) return res;
+      const all = new Uint8Array(await res.arrayBuffer());
+      const half = new ReadableStream({
+        start(c) {
+          c.enqueue(all.slice(0, all.length / 2));
+          setTimeout(() => c.error(new TypeError("network error")), 50);
+        },
+      });
+      return new Response(half, { status: res.status, headers: res.headers });
+    };
+  });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  // It opens the page again by itself, where the payment is, once.
+  await expect(page.getByRole("link", { name: /Tunnel kiosk/ })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Transactions", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: /Tunnel kiosk/ }).click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await page.waitForURL("**/money/transactions");
+  await expect(page.getByRole("link", { name: /Tunnel kiosk/ })).toHaveCount(0);
+});
+
 test("Home hides amounts until asked, and remembers the choice", async () => {
   await page.goto("/home");
   const main = page.getByRole("main");
@@ -301,6 +332,28 @@ test("a bank's file fills in past months once, and can be taken back", async () 
   await place.getByRole("button", { name: /^Category for all 3/ }).click();
   await page.getByRole("option", { name: "Transport" }).click();
   await expect(place).toHaveCount(0);
+
+  // The same payments, added up by month, year and place.
+  await page.goto("/money");
+  await page.getByRole("link", { name: "Insights", exact: true }).last().click();
+  await expect(page.getByRole("heading", { name: "Insights", level: 1 })).toBeVisible();
+  await page.getByRole("radio", { name: "Year" }).or(page.getByRole("button", { name: "Year", exact: true })).click();
+  await page.waitForURL(/by=year/);
+  await page.goto(`/money/insights?by=week&at=${ago(41).toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" })}`);
+  await expect(page.getByRole("link", { name: "Transport", exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Money in" }).getByText(/^\$\d/).first()).toBeVisible();
+  await expect(page.getByRole("list", { name: "Where it went" })).toContainText(/Transport\s*\$\d/);
+  await expect(page.getByRole("link", { name: /^Happy Noodles/ }).first()).toContainText("$6");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole("link", { name: "The week after" }).click();
+  await expect(page.getByRole("link", { name: /^Happy Noodles/ })).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByRole("link", { name: /^Happy Noodles/ }).first()).toBeVisible();
+  await page.getByRole("link", { name: "See every payment in this week" }).click();
+  await page.waitForURL(/from=\d{4}-\d\d-\d\d&to=/);
+  await expect(page.getByRole("link", { name: /Happy Noodles/ })).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.waitForURL("**/money/transactions");
 
   await page.goto("/money/transactions/import");
   // A page that is still starting misses the file, so choose until it's taken.
