@@ -9,12 +9,13 @@ import { Screen } from "@/components/screen";
 import { dayLabel } from "@/lib/days";
 import { duration } from "@/modules/home/format";
 import { rankOf, startsRank } from "@/modules/home/lib/levels";
+import type { Together } from "@/modules/home/lib/together";
 import type { loadWeek } from "@/modules/home/queries";
 import { change, STATS } from "./stats";
 
 /** What the week added up to, from the snapshots and the hours. */
 export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>> }) {
-  const { start, end, skills, levels, mind, stats, statsBefore } = data;
+  const { start, end, skills, levels, mind, stats, statsBefore, together } = data;
   const total = skills.reduce((a, s) => a + s.minutes, 0);
   const before = skills.reduce((a, s) => a + s.before, 0);
   const most = Math.max(1, ...skills.map((s) => s.minutes));
@@ -44,6 +45,8 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
             )
           }
         />
+        {/* Six months of days still say something after a week off. */}
+        {together.findings.length > 0 && <GoesTogether together={together} />}
       </Screen>
     );
   }
@@ -121,6 +124,41 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
           {duration(mind.readingMinutes)} of reading, {mind.cardsReviewed} {mind.cardsReviewed === 1 ? "flashcard" : "flashcards"} reviewed.
         </Text>
       </section>
+
+      <GoesTogether together={together} />
     </Screen>
+  );
+}
+
+function GoesTogether({ together }: { together: Together }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <Heading level={2}>What goes together</Heading>
+      {together.findings.length > 0 ? (
+        <>
+          <Card padding={0}>
+            <ul className="divide-y divide-border">
+              {together.findings.map((f) => (
+                <li key={f.id} className="flex flex-col px-4 py-3">
+                  <Text>{f.text}</Text>
+                  <Text type="supporting" color="secondary">
+                    {f.basis}
+                  </Text>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <Text type="supporting" color="secondary">
+            From your last six months. One doesn’t have to cause the other.
+          </Text>
+        </>
+      ) : (
+        <Text color="secondary">
+          {together.asked > 0
+            ? "Nothing stands out in your last six months. When your sleep, training, spending or reading clearly move together, it says so here."
+            : "After about two months of sleep, training, spending or reading, this says which of them move together."}
+        </Text>
+      )}
+    </section>
   );
 }

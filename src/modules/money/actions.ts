@@ -73,6 +73,31 @@ export async function deleteAccount(accountId: string) {
   });
 }
 
+const goalInput = z.object({
+  name,
+  target: amount.refine((n) => n > 0, "Enter how much you want to save."),
+  due: day.nullable(),
+  accountId: id.nullable(),
+  saved: amount.refine((n) => n >= 0, "What you've saved can't be below zero."),
+});
+
+/** Saves a savings goal, or adds one when there's no `goalId`. */
+export async function saveGoal(goalId: string | null, input: z.input<typeof goalInput>) {
+  return run("save the goal", async (userId) => {
+    const goal = goalInput.parse(input);
+    if (goalId) await store.updateGoal(userId, id.parse(goalId), goal);
+    else await store.addGoal(userId, goal);
+    return null;
+  });
+}
+
+export async function deleteGoal(goalId: string) {
+  return run("delete the goal", async (userId) => {
+    await store.deleteGoal(userId, id.parse(goalId));
+    return null;
+  });
+}
+
 const transactionInput = z.object({
   accountId: z.string().uuid("Pick an account."),
   day,

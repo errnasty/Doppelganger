@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { daysToGo, roughly } from "./pace";
 import { suggest, type Facts } from "./suggest";
 
-const quiet: Facts = { readiness: null, daysSinceGym: null, cards: { due: 0, minutes: 1 }, toSort: 0, hasFeeds: true, skills: [] };
+const quiet: Facts = { readiness: null, daysSinceGym: null, planned: null, cards: { due: 0, minutes: 1 }, toSort: 0, hasFeeds: true, skills: [] };
 const skill = (over: Partial<Facts["skills"][number]>) => ({ id: "s", name: "Guitar", level: 6, left: 600, idleDays: 0, ...over });
 const ids = (facts: Partial<Facts>) => suggest({ ...quiet, ...facts }).map((s) => s.id);
 const first = (facts: Partial<Facts>) => suggest({ ...quiet, ...facts })[0];
@@ -30,6 +30,13 @@ describe("suggestions", () => {
     // Neither good nor bad, or not known: it only states the gap.
     expect(first({ readiness: 55, daysSinceGym: 6 }).text).toBe("It’s been 6 days since the gym.");
     expect(first({ daysSinceGym: 6 }).text).toBe("It’s been 6 days since the gym.");
+  });
+
+  it("puts today's planned workout before the gap since the gym, but not before rest", () => {
+    const planned = { name: "Tempo run", size: "8.0 km" };
+    expect(ids({ planned, daysSinceGym: 6 })).toEqual(["plan", "brief"]);
+    expect(first({ planned }).text).toBe("Your plan has Tempo run today, 8.0 km.");
+    expect(ids({ planned, readiness: 41 })).toEqual(["rest", "brief"]);
   });
 
   it("lets rest days be, and gives up on a gym left long ago", () => {

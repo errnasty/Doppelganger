@@ -19,6 +19,8 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 
 ## Soon
 
+- [ ] **Old book files:** in the Supabase dashboard, Storage → `books` → Empty bucket, then Delete bucket. Only you can do
+      this one. Their text is already in the app.
 - [ ] **Past transactions:** Money → Transactions → Import, with the CSV files your bank lets you download.
 - [ ] **Unknown costs:** where a holding says its cost isn't known, type the average your broker's app shows.
 - [ ] **Tiger Brokers**, if you use it: Money → Investments → Connect Tiger. You approve it on Tiger's own page.
@@ -32,6 +34,7 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 - [ ] Body → Activities → "check for today's session" finds a workout from the same day.
 - [ ] Tiger's sign-in works, and its first dividend shows the right amount.
 - [ ] The first automatic delivery from an iPhone is read.
+- [ ] Your Garmin training plan shows on Body, after the first Garmin sync on the new version.
 
 If one fails, copy it from Settings → Problems (`docs/problems.md`) and send it to Claude.
 
@@ -50,8 +53,8 @@ If one fails, copy it from Settings → Problems (`docs/problems.md`) and send i
       the build carries three of its React fixes (`scripts/react-wakeup.cjs`).
 - [ ] After a month: see whether Knowledge and the skill levels feel right, and retire Aureus.
 - [ ] Clear out what the move left behind, once the nightly copy works:
-  - Supabase: the old book files and tables. Remove the old sign-up trigger together with the tables, or new people can't
-    create an account. Ask Claude to do both. Keep the project itself, for sign-in.
+  - Supabase: the old tables. Remove the old sign-up trigger together with them, or new people can't create an account.
+    Ask Claude to do both. Keep the project itself, for sign-in.
   - Railway: the empty project `grateful-wonder` (Settings → Danger).
 
 ## Good to know

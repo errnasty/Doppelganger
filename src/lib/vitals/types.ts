@@ -106,6 +106,32 @@ export const todaySchema = z.object({
   empty_reason: z.string().nullable(),
 });
 
+/** Garmin's planned workouts, today and the six days after it. */
+export const trainingPlanSchema = z.object({
+  today: z.string(),
+  name: z.string().nullable(),
+  workouts: z.array(
+    z.object({
+      date: z.string(),
+      name: z.string().nullable(),
+      type: z.string().nullable(),
+      duration: z.string().nullable(),
+      distance: z.string().nullable(),
+      rest: z.boolean(),
+      race: z.boolean(),
+      /** The recording that did it. */
+      activity_id: z.string().nullable(),
+    }),
+  ),
+});
+export type TrainingPlan = z.infer<typeof trainingPlanSchema>;
+
+/** Nights and training by day. A night is filed under the morning it ended on. */
+export const bodyDaysSchema = z.object({
+  days: z.array(z.object({ date: z.string(), asleep_s: z.number().nullable(), trained_s: z.number().nullable() })),
+});
+export type BodyDay = z.infer<typeof bodyDaysSchema>["days"][number];
+
 export const trendsSchema = z.object({
   days: z.number(),
   score: z.array(point),
@@ -184,6 +210,17 @@ export const workoutDetailSchema = workoutSchema.extend({
 export type WorkoutDetail = z.infer<typeof workoutDetailSchema>;
 export const workoutsSchema = z.object({ workouts: z.array(workoutSchema), more: z.boolean() });
 export type Workout = z.infer<typeof workoutSchema>;
+
+/** Whose turn it is among the sessions someone repeats. Null when nothing is repeated yet. */
+export const nextSessionSchema = z
+  .object({
+    like_date: z.string(),
+    /** Several sessions take turns, and this is the one not done for longest. */
+    turns: z.boolean(),
+    exercises: z.array(z.object({ label: z.string(), sets: z.array(setSchema), why: z.string() })),
+  })
+  .nullable();
+export type NextSession = z.infer<typeof nextSessionSchema>;
 
 export const exerciseSchema = z.object({
   category: z.string(),

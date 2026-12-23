@@ -21,6 +21,13 @@ export type DailySpending = {
   budgets: { id: string; name: string; spent: number; limit: number }[];
 };
 
+/** What of it was spending. `kind` is undefined for what hasn't been sorted yet. */
+export function netSpent({ into, out }: { into: number; out: number }, kind: CategoryKind | undefined): number {
+  if (kind && kind !== "expense") return 0;
+  // A refund lowers what was spent. Money in without a category may be anything.
+  return kind === "expense" ? out - into : out;
+}
+
 /**
  * Spending for each of the last seven days, and what is left for today.
  *
@@ -30,12 +37,7 @@ export type DailySpending = {
  */
 export function dailySpending(rows: DayRow[], categories: Budgeted[], today: string): DailySpending {
   const byId = new Map(categories.map((c) => [c.id, c]));
-  const net = (r: DayRow) => {
-    const kind = r.categoryId ? byId.get(r.categoryId)?.kind : undefined;
-    if (kind && kind !== "expense") return 0;
-    // A refund lowers what was spent. Money in without a category may be anything.
-    return kind === "expense" ? r.out - r.into : r.out;
-  };
+  const net = (r: DayRow) => netSpent(r, r.categoryId ? byId.get(r.categoryId)?.kind : undefined);
   const total = (some: DayRow[]) => some.reduce((sum, r) => sum + net(r), 0);
 
   const first = addDays(today, 1 - DAILY_DAYS);

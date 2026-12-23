@@ -62,6 +62,19 @@ export const categories = pgTable("categories", {
   monthlyLimit: money("monthly_limit"),
 });
 
+/** With an account, its balance is what's saved; without one, `saved` is, kept by hand. */
+export const savingsGoals = pgTable("savings_goals", {
+  id: id(),
+  userId: owner(),
+  name: text("name").notNull(),
+  currency: text("currency").notNull(),
+  target: money("target").notNull(),
+  due: date("due"),
+  accountId: uuid("account_id"),
+  saved: money("saved").default(0).notNull(),
+  createdAt: when("created_at").defaultNow().notNull(),
+});
+
 /** One bank file that was read in, so it can be taken back whole. */
 export const statementImports = pgTable("statement_imports", {
   id: id(),

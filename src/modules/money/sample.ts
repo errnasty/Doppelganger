@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { addDays, daysBetween, monthOf } from "@/lib/days";
+import { addDays, daysBetween, monthOf, monthStart } from "@/lib/days";
 import {
   accountBalances,
   accounts,
@@ -9,6 +9,7 @@ import {
   holdingDays,
   holdings,
   investmentFlows,
+  savingsGoals,
   trades,
   transactions,
 } from "@/modules/money/db/schema";
@@ -30,7 +31,7 @@ const HABITS: [merchant: string, category: string, amount: number, every: number
   ["Oak & Thread", "Shopping", 64, 41, 14],
   ["Riverside Cinema", "Fun", 15, 15, 6],
   ["Two Friends Pizzeria", "Food & drink", 38, 13, 4],
-  ["Corner Pharmacy", "Health", 18.5, 32, 11],
+  ["Corner Pharmacy", "Health", 18.5, 39, 11],
 ];
 /** On the same day each month, from the everyday account. */
 const MONTHLY: [day: number, merchant: string, category: string, amount: number][] = [
@@ -150,6 +151,10 @@ export async function seedSample(userId: string, today: string) {
       }
       balances.push({ userId, accountId: broker.id, day, balance: cents(cash + FUNDS.reduce((sum, f, i) => sum + owned[i] * priceOf(f, n), 0)) });
     }
+    await tx.insert(savingsGoals).values([
+      { userId, name: "A month in the mountains", currency: "SGD", target: 20000, due: monthStart(today, 9), accountId: savings.id, createdAt: new Date(Date.now() - 2000) },
+      { userId, name: "New bicycle", currency: "SGD", target: 1800, saved: 1150, createdAt: new Date(Date.now() - 1000) },
+    ]);
     const last = history.at(-1)!.day;
     await tx.insert(accountBalances).values(balances);
     await tx.insert(holdingDays).values(history);

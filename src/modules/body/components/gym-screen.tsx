@@ -7,11 +7,12 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Blank } from "@/components/blank";
 import { Screen } from "@/components/screen";
-import type { Workout } from "@/lib/vitals/types";
+import type { NextSession as Next, Workout } from "@/lib/vitals/types";
 import { dayLabel } from "@/lib/days";
 import { summarise, toBlocks } from "@/modules/body/sets";
+import { NextSession } from "./next-session";
 
-export function GymScreen({ workouts, more }: { workouts: Workout[]; more: boolean }) {
+export function GymScreen({ workouts, more, next }: { workouts: Workout[]; more: boolean; next: Next }) {
   // Years of imported sessions don't each need checking; this week's do.
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
   return (
@@ -33,6 +34,7 @@ export function GymScreen({ workouts, more }: { workouts: Workout[]; more: boole
           action={<Button label="Log a workout" variant="primary" href="/body/gym/new" />}
         />
       )}
+      {next && <NextSession next={next} />}
       {workouts.map((w) => (
         <ClickableCard key={w.id} label={`${w.name}, ${dayLabel(w.date)}`} href={`/body/gym/${w.id}`} padding={4}>
           <div className="flex flex-col gap-2">
@@ -59,7 +61,7 @@ export function GymScreen({ workouts, more }: { workouts: Workout[]; more: boole
             </div>
             <ul className="flex flex-col gap-0.5">
               {byExercise(w.sets).map(([label, sets]) => (
-                <li key={label} className="flex justify-between gap-3">
+                <li key={label} className="flex items-baseline justify-between gap-3">
                   <Text maxLines={1}>{label}</Text>
                   <span className="shrink-0">
                     <Text color="secondary" hasTabularNumbers>

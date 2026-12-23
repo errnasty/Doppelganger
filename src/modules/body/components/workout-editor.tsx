@@ -43,14 +43,17 @@ export function WorkoutEditor({
   workout,
   exercises,
   hasWatch = false,
+  planned = [],
 }: {
   workout: Workout | null;
+  /** Sets to begin a new workout with. */
+  planned?: Workout["sets"];
   exercises: Exercise[];
   hasWatch?: boolean;
 }) {
   const confirm = useConfirm();
   const [source, setSource] = useState(workout);
-  const [blocks, setBlocks] = useState<Block[]>(() => toBlocks(workout?.sets ?? []));
+  const [blocks, setBlocks] = useState<Block[]>(() => toBlocks(workout?.sets ?? planned));
   const [date, setDate] = useState(workout?.date ?? "");
   const [minutes, setMinutes] = useState<number | null>(workout?.minutes ?? null);
   const [garmin, setGarmin] = useState<GarminCheck | "checking" | null>(
@@ -75,7 +78,7 @@ export function WorkoutEditor({
       error: explainFailure("Checking Garmin", err),
     }));
     if (!result.ok) return setGarmin({ sync: null, draft: null, problem: result.error });
-    if (result.data.draft && !touched.current) {
+    if (result.data.draft && !touched.current && !planned.length) {
       open(result.data.draft);
       setGarmin(null);
     } else setGarmin(result.data);
@@ -111,7 +114,7 @@ export function WorkoutEditor({
     touched.current = false;
     setResumed(false);
     setSource(null);
-    setBlocks([]);
+    setBlocks(toBlocks(planned));
     setDate(localToday());
     setMinutes(null);
     setError(null);
@@ -202,6 +205,9 @@ export function WorkoutEditor({
             setGarmin(null);
           }}
         />
+      )}
+      {planned.length > 0 && !source && !resumed && (
+        <Text color="secondary">Filled in from your next session. Change what went differently, then save.</Text>
       )}
       {source?.from_garmin && !source.reviewed && (
         <Banner status="info" title="Filled in from your watch" description="Fix any weights, then save." />

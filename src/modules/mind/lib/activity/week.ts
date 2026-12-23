@@ -6,6 +6,16 @@ import { flashcardReviews, readingSessions } from "@/modules/mind/db/schema";
 
 export type MindWeek = { readingMinutes: number; cardsReviewed: number };
 
+/** Seconds of reading on each day there was any. */
+export async function getReadingDays(userId: string, from: string, to: string): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ day: readingSessions.day, seconds: sql<number>`sum(${readingSessions.activeSeconds})::int` })
+    .from(readingSessions)
+    .where(and(eq(readingSessions.userId, userId), gte(readingSessions.day, from), lte(readingSessions.day, to)))
+    .groupBy(readingSessions.day);
+  return new Map(rows.map((r) => [r.day, r.seconds]));
+}
+
 /** Reading and flashcards in the seven days ending on `end`, in the person's timezone. */
 export async function getMindWeek(userId: string, end: string, timezone: string): Promise<MindWeek> {
   const start = addDays(end, -6);

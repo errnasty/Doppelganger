@@ -17,17 +17,19 @@ import {
   investmentFlows,
   moneySettings,
   rules,
+  savingsGoals,
   trades,
   transactions,
   type AccountKind,
   type CategoryKind,
 } from "@/modules/money/db/schema";
 import { dailyBalances, type Anchor } from "@/modules/money/lib/balances";
-import { DAILY_DAYS, dailyGains, dailySpending } from "@/modules/money/lib/daily";
+import { DAILY_DAYS, dailyGains, dailySpending, netSpent } from "@/modules/money/lib/daily";
 import { waitingSignin } from "@/modules/money/lib/tiger/sync";
 import { convert, loadRates } from "@/modules/money/lib/fx";
 import { costFromTrades, heldSince, isAbout, priceHistory } from "@/modules/money/lib/holding";
 import { TEST_MINUTES } from "@/modules/money/lib/email/message";
+import { BILL_DAYS, findBills } from "@/modules/money/lib/bills";
 import { insightsFor, periodOf, type Payment, type Period } from "@/modules/money/lib/insights";
 import { groupReview, type Review } from "@/modules/money/lib/review";
 
@@ -575,6 +577,44 @@ export async function bookEmail(userId: string, id: string, input: TransactionIn
   });
 }
 
+// ------------------------------------------------------------- savings goals
+
+export type GoalInput = { name: string; target: number; due: string | null; accountId: string | null; saved: number };
+export type Goal = GoalInput & { id: string; currency: string };
+
+const myGoal = (userId: string, id: string) => and(eq(savingsGoals.userId, userId), eq(savingsGoals.id, id));
+
+async function goalValues(userId: string, input: GoalInput) {
+  if (!input.accountId) return { ...input, currency: (await getSettings(userId)).currency };
+  const [mine] = await db.select({ currency: accounts.currency }).from(accounts).where(myAccount(userId, input.accountId));
+  if (!mine) throw new MoneyError("That account no longer exists.");
+  return { ...input, saved: 0, currency: mine.currency };
+}
+
+export async function addGoal(userId: string, input: GoalInput) {
+  await db.insert(savingsGoals).values({ userId, ...(await goalValues(userId, input)) });
+}
+
+export async function updateGoal(userId: string, id: string, input: GoalInput) {
+  const done = await db.update(savingsGoals).set(await goalValues(userId, input)).where(myGoal(userId, id)).returning({ id: savingsGoals.id });
+  if (!done.length) throw new MoneyError("That goal no longer exists.");
+}
+
+export async function deleteGoal(userId: string, id: string) {
+  await db.delete(savingsGoals).where(myGoal(userId, id));
+}
+
+/** In the order they were added, each with what its account holds today. */
+export async function listGoals(userId: string, today: string, balances?: Map<string, Anchor[]>): Promise<Goal[]> {
+  const rows = await db.select().from(savingsGoals).where(eq(savingsGoals.userId, userId)).orderBy(asc(savingsGoals.createdAt));
+  if (!rows.length) return [];
+  const held = balances ?? (await balanceHistory(userId, today, today));
+  return rows.map(({ userId: _, createdAt: __, ...g }) => ({
+    ...g,
+    saved: g.accountId ? Math.max(0, held.get(g.accountId)?.at(-1)?.balance ?? 0) : g.saved,
+  }));
+}
+
 // ---------------------------------------------------------------- overview
 
 export type SpendRow = { categoryId: string | null; name: string; spent: number; limit: number | null };
@@ -603,12 +643,13 @@ export async function loadOverview(userId: string, today: string, days: number) 
   }));
   // Before the first account there was nothing to know; don't draw zeros.
   const known = await firstKnownDay(userId);
-  const { months, spending, giving } = await cashFlow(userId, today, inBase, cats);
+  const [{ months, spending, giving }, goals] = await Promise.all([cashFlow(userId, today, inBase, cats), listGoals(userId, today, history)]);
 
   return {
     currency: settings.currency,
     netWorth: netWorth.filter((p) => known !== null && p.date >= known),
     accounts: open.map((a) => ({ ...a, balance: history.get(a.id)?.at(-1)?.balance ?? 0 })),
+    goals,
     months,
     spending,
     giving,
@@ -744,6 +785,10 @@ export async function loadTotals(userId: string, today: string) {
 
 /** What a week, month, quarter or year of payments adds up to, beside the one before it. */
 export async function loadInsights(userId: string, period: Period, today: string) {
+  const before = periodOf(period.by, period.from, -1).from;
+  // What comes back every month is about now, so it goes with the period today is in.
+  const now = period.to >= today;
+  const billsFrom = addDays(today, -BILL_DAYS);
   const [settings, rates, cats, [first], rows] = await Promise.all([
     getSettings(userId),
     loadRates(),
@@ -757,29 +802,33 @@ export async function loadInsights(userId: string, period: Period, today: string
         currency: accounts.currency,
         merchant: transactions.merchant,
         categoryId: transactions.categoryId,
+        accountId: transactions.accountId,
       })
       .from(transactions)
       .innerJoin(accounts, eq(accounts.id, transactions.accountId))
       .where(
         and(
           eq(transactions.userId, userId),
-          gte(transactions.day, periodOf(period.by, period.from, -1).from),
+          gte(transactions.day, now && billsFrom < before ? billsFrom : before),
           lte(transactions.day, period.to < today ? period.to : today),
         ),
       ),
   ]);
   const kinds = new Map(cats.map((c) => [c.id, c.kind]));
   const unknown = new Set<string>();
-  const payments = rows.flatMap(({ currency, ...row }): Payment[] => {
+  const payments = rows.flatMap(({ currency, ...row }): (Payment & { accountId: string })[] => {
     const amount = convert(row.amount, currency, settings.currency, rates);
     if (amount === null) {
-      unknown.add(currency);
+      if (row.day >= before) unknown.add(currency);
       return [];
     }
     return [{ ...row, amount, kind: row.categoryId ? kinds.get(row.categoryId) : undefined }];
   });
   return {
-    ...insightsFor(period, payments, today, first.day),
+    ...insightsFor(period, payments.filter((p) => p.day >= before), today, first.day),
+    bills: now
+      ? findBills(payments.map((p) => ({ ...p, amount: p.kind === "expense" || p.kind === undefined ? -p.amount : 0 })), today)
+      : [],
     period,
     currency: settings.currency,
     names: Object.fromEntries(cats.map((c) => [c.id, c.name])),
@@ -1103,6 +1152,38 @@ export type MoneyTodo = { id: string; text: string; href: string };
 const TOKEN_NOTICE_DAYS = 14;
 
 /** Today in money: what went out, what the investments did, and what's waiting. */
+/**
+ * What was spent on each day with a payment, for comparing days with each
+ * other. Money moved, invested or given away isn't spending, and leaves a zero.
+ */
+export async function spentByDay(userId: string, from: string, to: string): Promise<Map<string, number>> {
+  const [settings, cats, rates, rows] = await Promise.all([
+    getSettings(userId),
+    listCategories(userId),
+    loadRates(),
+    db
+      .select({
+        day: transactions.day,
+        currency: accounts.currency,
+        categoryId: transactions.categoryId,
+        into: sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} > 0), 0)::float8`,
+        out: sql<number>`coalesce(-sum(${transactions.amount}) filter (where ${transactions.amount} < 0), 0)::float8`,
+      })
+      .from(transactions)
+      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+      .where(and(eq(transactions.userId, userId), gte(transactions.day, from), lte(transactions.day, to)))
+      .groupBy(transactions.day, accounts.currency, transactions.categoryId),
+  ]);
+  const kinds = new Map(cats.map((c) => [c.id, c.kind]));
+  const days = new Map<string, number>();
+  for (const { day, currency, categoryId, into, out } of rows) {
+    const inBase = (amount: number) => convert(amount, currency, settings.currency, rates) ?? 0;
+    const spent = netSpent({ into: inBase(into), out: inBase(out) }, categoryId ? kinds.get(categoryId) : undefined);
+    days.set(day, (days.get(day) ?? 0) + spent);
+  }
+  return new Map([...days].map(([day, spent]) => [day, Math.max(0, spent)]));
+}
+
 export async function loadDailyMoney(userId: string, today: string) {
   const since = [monthStart(today), addDays(today, 1 - DAILY_DAYS)].sort()[0];
   // Enough report days for a full chart across weekends and public holidays.

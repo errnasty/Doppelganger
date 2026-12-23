@@ -168,7 +168,7 @@ const PARENTS: [RegExp, Screen["href"], string][] = [
   [/^\/body\/activities\/.+/, "/body/activities", "Activities"],
   [/^\/money\/investments\/.+/, "/money/investments", "Investments"],
   [/^\/money\/(transactions\/.+|rules|alerts)/, "/money/transactions", "Transactions"],
-  [/^\/money\/(accounts\/.+|budgets)/, "/money", "Money"],
+  [/^\/money\/((accounts|goals)\/.+|budgets)/, "/money", "Money"],
   [/^\/settings$/, "/home", "Home"],
   [/^\/settings\/.+/, "/settings", "Settings"],
 ];

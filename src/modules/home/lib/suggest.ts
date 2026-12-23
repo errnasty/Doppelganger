@@ -5,6 +5,8 @@ export type Facts = {
   /** Today's readiness, 0–100, when there is enough behind it. */
   readiness: number | null;
   daysSinceGym: number | null;
+  /** What the training plan still asks for today. */
+  planned: { name: string; size: string | null } | null;
   cards: { due: number; minutes: number };
   toSort: number;
   /** Without feeds there is no brief to open. */
@@ -27,11 +29,18 @@ const within = (n: number | null, [from, to]: number[]) => n !== null && n >= fr
  * Things worth doing now, from all four tabs, the most useful first. Plain
  * rules, so nothing here is sent to an AI. There is always at least one.
  */
-export function suggest({ readiness, daysSinceGym, cards, toSort, hasFeeds, skills }: Facts): Suggestion[] {
+export function suggest({ readiness, daysSinceGym, planned, cards, toSort, hasFeeds, skills }: Facts): Suggestion[] {
   const all: Suggestion[] = [];
   const strained = readiness !== null && readiness < STRAINED;
   if (strained) {
     all.push({ id: "rest", text: "Your body needs an easy day.", action: "See why", href: "/body" });
+  } else if (planned) {
+    all.push({
+      id: "plan",
+      text: `Your plan has ${planned.name} today${planned.size ? `, ${planned.size}` : ""}.`,
+      action: "See the plan",
+      href: "/body",
+    });
   } else if (within(daysSinceGym, GYM_GAP)) {
     const gap = `been ${daysSinceGym} days since the gym.`;
     const text = readiness !== null && readiness >= READY ? `You’re ready to train, and it’s ${gap}` : `It’s ${gap}`;

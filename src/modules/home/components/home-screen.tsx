@@ -1,4 +1,4 @@
-import { Check, SlidersHorizontal } from "lucide-react";
+import { CalendarRange, Check, SlidersHorizontal } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
@@ -117,7 +117,8 @@ export function HomeScreen({
             }}
           />
 
-          <div className="flex justify-center">
+          <div className="flex justify-center gap-2">
+            {!empty && <Button label="Your week" variant="ghost" icon={<CalendarRange className="h-4 w-4" />} href="/home/week" />}
             <Button label="Edit Home" variant="ghost" icon={<SlidersHorizontal className="h-4 w-4" />} href="/settings?section=home" />
           </div>
         </AmountsProvider>

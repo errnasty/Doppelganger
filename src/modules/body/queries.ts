@@ -10,9 +10,11 @@ import {
   bodySettingsSchema,
   exerciseSchema,
   garminStatusSchema,
+  nextSessionSchema,
   statDetailSchema,
   statsSchema,
   todaySchema,
+  trainingPlanSchema,
   trendsSchema,
   uploadsHeldSchema,
   workoutDetailSchema,
@@ -24,15 +26,24 @@ import { phoneLink } from "@/modules/body/lib/apple/phone";
 
 /** Everything here reads the signed-in user's own data; Vitals checks the token. */
 
+/** For what a screen can do without: null instead of an error, which goes to Settings > Problems. */
+const orWithout = <T>(what: string, asked: Promise<T>): Promise<T | null> =>
+  asked.catch(async (err) => {
+    const { user } = await requireUser();
+    report(`Body: ${what}`, err, { userId: user.id });
+    return null;
+  });
+
 export async function loadToday() {
-  const [garmin, today, stats, activities, settings] = await Promise.all([
+  const [garmin, today, stats, activities, settings, plan] = await Promise.all([
     vitals("/garmin/status", { schema: garminStatusSchema }),
     vitals("/today", { schema: todaySchema }),
     vitals("/stats", { schema: statsSchema }),
     vitals("/activities", { schema: activitiesSchema }),
     vitals("/body/settings", { schema: bodySettingsSchema }),
+    orWithout("reading the training plan", vitals("/training-plan", { schema: trainingPlanSchema })),
   ]);
-  return { garmin, today, stats, activities: activities.activities, settings };
+  return { garmin, today, stats, activities: activities.activities, settings, plan };
 }
 
 export async function loadUploads() {
@@ -68,6 +79,9 @@ export const loadWorkouts = (before?: string) =>
   vitals(`/gym/workouts?limit=20${before ? `&before=${encodeURIComponent(before)}` : ""}`, {
     schema: workoutsSchema,
   });
+
+/** What to do at the gym next. Null without a routine to go by. */
+export const loadNextSession = () => orWithout("reading the next gym session", vitals("/gym/next", { schema: nextSessionSchema }));
 
 /** Every kind of activity, newest first. `before` is when the last one shown started. */
 export function loadActivities({ type, before }: { type?: string; before?: string }) {

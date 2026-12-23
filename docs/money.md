@@ -136,7 +136,20 @@ has no database in it; `loadInsights` hands it the period's payments and those o
 - "A usual week" is the median of each weekday, so one rent payment doesn't make Tuesdays look dear. It needs three of
   each day.
 - Weeks start on Monday. A quarter's bars are weeks, cut at its first and last day.
+- "Regular bills" (`lib/bills.ts`) shows only on the period that is still running. It looks back 400 days for payments to
+  one place that come a month, a quarter or a year apart, on about the same date. Three in a row are enough at one price;
+  a bill that varies takes four. A place paid more than four times a month is somewhere you go, not a bill. Giving and
+  transfers are left out, and a bill that didn't come when it was due drops off by itself.
 - The idea of reports by period comes from Sure; none of its code is used (it is AGPL).
+
+## Net worth and savings goals
+
+Net worth starts hidden each time Overview opens, chart included; **Show** reveals it until you leave. It hides the
+total from someone looking over your shoulder and isn't a lock. Account balances stay visible.
+
+A goal has a name, an amount and, if you like, a date. It follows either an amount you update yourself or everything in
+one account, in that account's currency. `lib/goals.ts` works out what is left and what that is a month. Deleting the
+account keeps the goal and starts it at zero, by hand.
 
 ## Tithes and other giving
 

@@ -259,6 +259,44 @@ test("a session from the watch is corrected and saved", async ({ page }) => {
   await expect(page.getByText(/^Best set .* from 60 kg × 5 on /)).toBeVisible();
 });
 
+test("the next gym session is worked out, and starts filled in", async ({ page }) => {
+  await page.goto("/body/gym");
+  const next = page.getByRole("region", { name: "Next session" });
+  await expect(next).toContainText("the one you haven’t done for longest");
+  await expect(next).toContainText("3 × 5 · 65 kg");
+  await expect(next).toContainText("You finished every set, so 2.5 kg more.");
+  await next.getByRole("link", { name: "Start with this" }).click();
+  await expect(page.getByText("Filled in from your next session.")).toBeVisible();
+  const squat = page.getByRole("region", { name: "Back squat" });
+  await expect(squat.getByLabel("Set 3 weight")).toHaveValue(/80/);
+  // Garmin's answer arrives while someone may already be lifting; it changes nothing by itself.
+  await expect(page.getByText("Checking Garmin")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Bench press" }).getByLabel("Set 1 weight")).toHaveValue(/65/);
+  // Nothing was typed, so there is nothing unsaved to come back to.
+  await page.goto("/body/gym/new");
+  await expect(page.getByText("These sets aren't saved yet.")).toHaveCount(0);
+});
+
+test("Garmin's training plan is on Body, ticked off by what was done", async ({ page }) => {
+  await page.goto("/body");
+  const plan = page.locator("section").filter({ has: page.getByRole("heading", { name: "Training plan" }) }).last();
+  await expect(plan).toContainText("10K plan, from Garmin");
+  await expect(plan).toContainText("8.0 km");
+  await expect(plan).not.toContainText("Rest day");
+  await expect(plan.getByRole("listitem").filter({ hasText: "Club 10K" })).toContainText("Race");
+  await plan.getByRole("link", { name: /Easy run.*Done/ }).click();
+  await page.waitForURL(/\/body\/activities\/1$/);
+});
+
+test("Your week says what goes together", async ({ page }) => {
+  await page.goto("/home");
+  await page.getByRole("link", { name: "Your week", exact: true }).last().click();
+  await page.waitForURL(/\/home\/week$/);
+  const together = page.locator("section").filter({ has: page.getByRole("heading", { name: "What goes together" }) }).last();
+  await expect(together.getByText(/^On nights after you train, you sleep about \d+ minutes longer\.$/)).toBeVisible();
+  await expect(together).toContainText("One doesn’t have to cause the other.");
+});
+
 test("a gym session opens with the watch's recording, and back again after an edit", async ({ page }) => {
   await page.goto("/body/gym");
   await page.getByText("Push day").click();

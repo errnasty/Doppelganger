@@ -404,4 +404,66 @@ test("a bank's file fills in past months once, and can be taken back", async () 
   await expect(page.getByText("Nothing matches.")).toBeVisible();
 });
 
+test("net worth is hidden until asked for, and again after leaving", async () => {
+  await page.goto("/money");
+  const worth = page.locator("section").filter({ has: page.getByRole("heading", { name: "Net worth" }) }).last();
+  await expect(worth.getByText("Hidden").first()).toBeAttached();
+  await expect(worth.getByText(/\$\d/)).toHaveCount(0);
+  await worth.getByRole("button", { name: "Show net worth" }).click();
+  await expect(worth.getByText(/\$\d/).first()).toBeVisible();
+  await worth.getByRole("button", { name: "Hide net worth" }).click();
+  await expect(worth.getByText(/\$\d/)).toHaveCount(0);
+  await worth.getByRole("button", { name: "Show net worth" }).click();
+  await page.reload();
+  await expect(worth.getByRole("button", { name: "Show net worth" })).toBeVisible();
+  await expect(worth.getByText(/\$\d/)).toHaveCount(0);
+});
+
+test("a savings goal is added, moved along and deleted", async () => {
+  const goal = page.getByRole("link", { name: /^New guitar/ });
+  await page.getByRole("link", { name: "Add goal" }).click();
+  await page.getByLabel("Name").fill("New guitar");
+  await page.getByRole("button", { name: "Add goal" }).click();
+  await expect(page.getByText("Enter how much you want to save.")).toBeVisible();
+  await page.getByRole("spinbutton", { name: "How much" }).fill("800");
+  await page.getByRole("spinbutton", { name: "Saved so far" }).fill("200");
+  await page.getByRole("button", { name: "Add goal" }).click();
+  await page.waitForURL("**/money");
+  await expect(page.getByText("25%, $600 to go")).toBeVisible();
+  await goal.click();
+  await page.waitForURL(/\/money\/goals\/.+/);
+  await page.getByRole("spinbutton", { name: "Saved so far" }).fill("800");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.waitForURL("**/money");
+  await expect(goal).toBeVisible();
+  await expect(page.getByText("25%, $600 to go")).toHaveCount(0);
+  await goal.click();
+  await page.waitForURL(/\/money\/goals\/.+/);
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Delete" }).click();
+  await page.waitForURL("**/money");
+  await expect(goal).toHaveCount(0);
+});
+
+test("what comes back every month is found, with its price rise", async () => {
+  const sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1 });
+  const ago = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10);
+  try {
+    const [card] = await sql`select a.id, a.user_id from app.accounts a join app.profiles p on p.id = a.user_id where a.name = 'DBS card' and p.sample_of is null`;
+    await sql`insert into app.transactions ${sql(
+      [[95, 12], [65, 12], [35, 12], [5, 14]].map(([n, amount]) => ({ user_id: card.user_id, account_id: card.id, day: ago(n), amount: -amount, merchant: "Film Club", description: "FILM CLUB", source: "manual" })),
+    )}`;
+    await page.goto("/money/insights");
+    const bills = page.locator("section").filter({ has: page.getByRole("heading", { name: "Regular bills" }) }).last();
+    await expect(bills).toContainText("About $14 a month");
+    await expect(bills.getByRole("link", { name: /^Film Club/ })).toContainText(/Monthly, due \d+ \w+ · up from \$12\.00/);
+    await bills.getByRole("link", { name: /^Film Club/ }).click();
+    await page.waitForURL(/transactions\?q=Film/);
+    await expect(page.getByRole("link", { name: /^Film Club/ })).toHaveCount(4);
+  } finally {
+    await sql`delete from app.transactions where merchant = 'Film Club'`;
+    await sql.end();
+  }
+});
+
 test("no screen here started with an error", () => expect(errors).toEqual([]));

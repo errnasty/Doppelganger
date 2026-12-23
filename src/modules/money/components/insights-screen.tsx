@@ -14,6 +14,7 @@ import { Screen } from "@/components/screen";
 import { dayLabel, monthOf } from "@/lib/days";
 import { money, monthLabel, signed } from "@/modules/money/format";
 import { FlowChart, type FlowLabel } from "@/modules/money/components/flow-chart";
+import { monthly, type Bill } from "@/modules/money/lib/bills";
 import { layoutFlow, type Flow, type FlowNode } from "@/modules/money/lib/flow";
 import { periodLabel, periodOf, type Period, type Stretch } from "@/modules/money/lib/insights";
 import type { LoadedInsights } from "@/modules/money/store";
@@ -100,7 +101,10 @@ export function InsightsScreen({ data, today, hasAccounts }: { data: LoadedInsig
         />
       )}
       {quiet ? (
-        <Text color="secondary">No payments in this {period.by}.</Text>
+        <>
+          <Text color="secondary">No payments in this {period.by}.</Text>
+          <Bills bills={data.bills} currency={currency} />
+        </>
       ) : (
         <>
         {data.flow && (
@@ -149,6 +153,7 @@ export function InsightsScreen({ data, today, hasAccounts }: { data: LoadedInsig
                 </div>
               </Card>
             </section>
+            <Bills bills={data.bills} currency={currency} />
             {data.weekdays && (
               <section className="flex flex-col gap-3">
                 <Heading level={3}>A usual week</Heading>
@@ -244,6 +249,42 @@ export function InsightsScreen({ data, today, hasAccounts }: { data: LoadedInsig
         <Link href={listOf(period)}>See every payment in this {period.by}</Link>
       </div>
     </Screen>
+  );
+}
+
+const EVERY = { month: "Monthly", quarter: "Every 3 months", year: "Yearly" };
+
+/** What comes back by itself, and what it all comes to in a month. */
+function Bills({ bills, currency }: { bills: Bill[]; currency: string }) {
+  if (!bills.length) return null;
+  const total = bills.reduce((sum, b) => sum + monthly(b), 0);
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <Heading level={3}>Regular bills</Heading>
+        <Text color="secondary" hasTabularNumbers>
+          About {money(total, currency, true)} a month
+        </Text>
+      </div>
+      <Card padding={0}>
+        <ul className="divide-y divide-border">
+          {bills.map((b) => (
+            <Row
+              key={`${b.merchant}:${b.last}:${b.amount}`}
+              href={`/money/transactions?${new URLSearchParams({ q: b.merchant })}`}
+              name={b.merchant}
+              note={[
+                `${EVERY[b.every]}, due ${dayLabel(b.next).slice(4)}`,
+                b.was && `up from ${money(b.was.amount, currency)} in ${monthLabel(monthOf(b.was.until)).split(" ")[0]}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              amount={`${b.varies ? "About " : ""}${money(b.amount, currency, b.varies)}`}
+            />
+          ))}
+        </ul>
+      </Card>
+    </section>
   );
 }
 

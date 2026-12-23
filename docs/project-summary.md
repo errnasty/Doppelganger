@@ -41,15 +41,17 @@ one place and is built around a few ideas:
 - **More, if you add it:** a short version of the Daily Brief, up to eight shortcuts, budgets, what you were reading, tasks from
   your notes and your latest activities. **Edit Home** chooses what shows and in which order.
 - **Check-in:** the day's hours, already filled in, with an optional evening reminder. You can correct the last seven days.
-- **Your week:** a review on Sundays and Mondays.
+- **Your week:** a review on Sundays and Mondays. **What goes together** compares your own days, such as how long you sleep
+  after training, and only says what holds up against chance.
 
 ### Body
 
 - **Today:** how recovered you are, and what is behind it.
 - **Strength and Stamina:** what each score is made of, and its history.
 - **Activities:** every run, ride and session. Open one for its route, laps, heart rate, pace and zones.
+- **Training plan:** the coming days of the plan you follow in Garmin, ticked off by what you did.
 - **Gym log:** sets are filled in from the watch, so you only correct the weights. Open a session to compare it with the
-  last one.
+  last one. **Next session** suggests exercises and weights from what you lifted last time.
 - **Trends** over time.
 - **Where the data comes from:** Garmin, Apple Health, a Strava export, or FIT, GPX and TCX files from another watch app.
 
@@ -63,10 +65,11 @@ one place and is built around a few ideas:
 
 ### Money
 
-- **Overview:** net worth, cash flow, spending by category and budgets. Tithes and other giving are counted apart from spending.
+- **Overview:** net worth (hidden until you tap Show), savings goals, cash flow, spending by category and budgets. Tithes and other giving are counted apart from spending.
 - **Transactions:** from forwarded DBS and POSB alert emails, from bank CSV files, or typed in. Rules file most of them, and
   the rest wait in Review.
 - **Insights:** where money came from and went, by week, month, quarter or year, compared with the period before.
+  **Regular bills** lists what comes back every month, quarter or year, when it is next due, and price rises.
 - **Investments:** holdings, trades and dividends from Interactive Brokers and Tiger Brokers. Open a stock or ETF for its
   value over time, average cost and gain.
 
@@ -163,9 +166,9 @@ Normalised and calculated data can be rebuilt from what was stored at any time.
 |---|---|
 | **Home** | Skills and their sources, check-ins, nightly stat records, level-ups |
 | **Mind** | Feeds, articles, documents, directory, tags, flashcards, reviews, quizzes, reading time, briefs, Ask chats |
-| **Money** | Accounts, balances, transactions, categories with budgets, rules, imports, holdings, trades, exchange rates |
+| **Money** | Accounts, balances, transactions, categories with budgets, savings goals, rules, imports, holdings, trades, exchange rates |
 | **Shared** | Profiles, settings, problem reports, job records |
-| **Vitals** | Raw data, activities, gym workouts, sleep, daily readings, calculated figures, goals |
+| **Vitals** | Raw data, activities, gym workouts, training plans, sleep, daily readings, calculated figures, goals |
 
 ### Timed jobs
 

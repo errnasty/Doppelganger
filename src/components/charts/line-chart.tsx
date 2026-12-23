@@ -47,6 +47,8 @@ export function LineChart({
   range?: [number, number];
   /** A dashed line across the chart. Say what it is beside the chart. */
   level?: number;
+  /** Leaves the numbers off the side. Each point's `label` is the caller's to hide. */
+  hideValues?: boolean;
 }) {
   if (points.length === 0) return null;
   return (
@@ -109,6 +111,7 @@ function Plot({
   range,
   level,
   pace = false,
+  hideValues = false,
 }: {
   title: string;
   hint: string;
@@ -121,6 +124,7 @@ function Plot({
   range?: [number, number];
   level?: number;
   pace?: boolean;
+  hideValues?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -196,17 +200,19 @@ function Plot({
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--color-border)" />
-                <text
-                  x={PAD.left - 8}
-                  y={y(t)}
-                  dy="0.32em"
-                  textAnchor="end"
-                  fontSize={11}
-                  fill="var(--color-text-secondary)"
-                  style={{ fontVariantNumeric: "tabular-nums" }}
-                >
-                  {pace ? clock(t) : axisLabel(t, Math.max(Math.abs(min), Math.abs(max)))}
-                </text>
+                {!hideValues && (
+                  <text
+                    x={PAD.left - 8}
+                    y={y(t)}
+                    dy="0.32em"
+                    textAnchor="end"
+                    fontSize={11}
+                    fill="var(--color-text-secondary)"
+                    style={{ fontVariantNumeric: "tabular-nums" }}
+                  >
+                    {pace ? clock(t) : axisLabel(t, Math.max(Math.abs(min), Math.abs(max)))}
+                  </text>
+                )}
               </g>
             ))}
             <text x={PAD.left} y={HEIGHT - 5} fontSize={11} fill="var(--color-text-secondary)">

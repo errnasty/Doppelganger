@@ -742,4 +742,58 @@ describe("insights", () => {
     const { transactions: rows } = await store.listTransactions(GIL, { from: spring.period.from, to: spring.period.to });
     expect(rows.map((r) => r.day)).toEqual(["2025-06-30", "2025-05-06", "2025-05-05", "2025-04-01"]);
   });
+
+  it("finds regular bills beside the period today is in, and leaves tithes and moves out", async () => {
+    const [home] = await store.listAccounts(GIL);
+    const cats = await store.listCategories(GIL);
+    const kind = (name: string) => cats.find((c) => c.name === name)!.id;
+    const monthly = (merchant: string, categoryId: string | null) =>
+      [92, 61, 31, 0].map((ago) => ({ userId: GIL, accountId: home.id, day: addDays("2026-06-15", -ago), amount: -12, merchant, description: merchant, categoryId, source: "manual" as const }));
+    await db.insert(transactions).values([...monthly("Cloudline", kind("Bills")), ...monthly("Unsorted plan", null), ...monthly("A church", kind("Tithes")), ...monthly("To savings", kind("Transfer"))]);
+    const now = await store.loadInsights(GIL, periodOf("week", "2026-06-20"), "2026-06-20");
+    expect(now.bills.map((b) => [b.merchant, b.every, b.amount, b.next]).sort()).toEqual([
+      ["Cloudline", "month", 12, "2026-07-15"],
+      ["Unsorted plan", "month", 12, "2026-07-15"],
+    ]);
+    // Looking further back for them changes nothing else, and an older period has none.
+    expect(now.spent).toBe(24);
+    expect((await store.loadInsights(GIL, periodOf("month", "2026-04-10"), "2026-06-20")).bills).toEqual([]);
+    // Day by day, and only what counts as spending; nobody else's.
+    expect([...(await store.spentByDay(GIL, "2026-05-01", "2026-06-20"))]).toEqual([["2026-05-15", 24], ["2026-06-15", 24]]);
+    expect((await store.spentByDay(randomUUID(), "2026-05-01", "2026-06-20")).size).toBe(0);
+  });
+});
+
+describe("savings goals", () => {
+  const [HAL, IDA] = [randomUUID(), randomUUID()];
+  beforeAll(() => db.insert(profiles).values([{ id: HAL }, { id: IDA }]));
+  afterAll(() => db.delete(profiles).where(inArray(profiles.id, [HAL, IDA])));
+  const trip = { name: "Trip", target: 3000, due: "2027-06-01", accountId: null, saved: 500 };
+
+  it("follow an amount kept by hand, or what an account holds", async () => {
+    await store.addGoal(HAL, trip);
+    const pot = await store.createAccount(HAL, { name: "Pot", kind: "cash", currency: "USD", last4: [] }, 1200, TODAY);
+    await store.addGoal(HAL, { ...trip, name: "Deposit", due: null, accountId: pot, saved: 77 });
+    const [byHand, held] = await store.listGoals(HAL, TODAY);
+    expect(byHand).toMatchObject({ name: "Trip", saved: 500, currency: "SGD", due: "2027-06-01" });
+    expect(held).toMatchObject({ name: "Deposit", saved: 1200, currency: "USD", accountId: pot });
+    expect((await store.loadOverview(HAL, TODAY, 30)).goals).toEqual([byHand, held]);
+
+    await store.updateGoal(HAL, byHand.id, { ...trip, saved: 800 });
+    // An account that goes leaves its goal behind, to be filled in by hand.
+    await store.deleteAccount(HAL, pot);
+    expect(await store.listGoals(HAL, TODAY)).toMatchObject([{ saved: 800 }, { name: "Deposit", accountId: null, saved: 0 }]);
+  });
+
+  it("belong to one person", async () => {
+    const [goal] = await store.listGoals(HAL, TODAY);
+    const mine = await store.createAccount(HAL, { name: "Mine", kind: "cash", currency: "SGD", last4: [] }, 5, TODAY);
+    expect(await store.listGoals(IDA, TODAY)).toEqual([]);
+    await expect(store.addGoal(IDA, { ...trip, accountId: mine })).rejects.toThrow("no longer exists");
+    await expect(store.updateGoal(IDA, goal.id, trip)).rejects.toThrow("no longer exists");
+    await store.deleteGoal(IDA, goal.id);
+    expect(await store.listGoals(HAL, TODAY)).toHaveLength(2);
+    await store.deleteGoal(HAL, goal.id);
+    expect(await store.listGoals(HAL, TODAY)).toHaveLength(1);
+  });
 });

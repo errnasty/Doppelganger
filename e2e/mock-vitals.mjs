@@ -307,6 +307,40 @@ export function mockVitals(method, path, body, query, noWatch = null) {
           series: [{ metric: "ctl", label: "Fitness", latest: "48", points: series(60, (i) => 30 + i * 0.3) }],
         },
       ];
+    // Today's run is recorded already, so Home has nothing to say about the plan.
+    case "GET /training-plan": {
+      const planned = (ago, name, more) => ({ date: day(ago), name, type: "running", duration: "45m", distance: null, rest: false, race: false, activity_id: null, ...more });
+      const workouts = garmin
+        ? [planned(0, "Easy run", { activity_id: "1" }), planned(-1, null, { rest: true, duration: null }), planned(-2, "Tempo run", { distance: "8.0 km" }), planned(-5, "Club 10K", { race: true, distance: "10.0 km", duration: null })]
+        : [];
+      return [200, { today: day(), name: garmin ? "10K plan" : null, workouts }];
+    }
+    case "GET /gym/next":
+      if (!garmin) return [200, null];
+      return [
+        200,
+        {
+          like_date: day(10),
+          turns: true,
+          exercises: [
+            { label: "Bench press", why: "You finished every set, so 2.5 kg more.", sets: view("", { sets: [bench(5, 65), bench(5, 65), bench(5, 65)] }).sets },
+            { label: "Back squat", why: "Last time was 5, 5, 3. Stay at 80 kg and aim for 5 every set.", sets: view("", { sets: [1, 2, 3].map(() => ({ ...bench(5, 80), category: "SQUAT", exercise: "BARBELL_BACK_SQUAT" })) }).sets },
+          ],
+        },
+      ];
+    // Training every other day or so brings half an hour more sleep.
+    case "GET /days":
+      if (!garmin) return [200, { days: [] }];
+      return [
+        200,
+        {
+          days: Array.from({ length: 150 }, (_, i) => {
+            const trained = (ago) => (ago * 7) % 13 < 6;
+            const ago = 150 - i;
+            return { date: day(ago), asleep_s: 25_000 + ((ago * 37) % 40) * 60 + (trained(ago + 1) ? 1800 : 0), trained_s: trained(ago) ? 2700 : 0 };
+          }),
+        },
+      ];
     case "GET /body/settings":
       return [200, settings];
     case "PUT /body/settings":

@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "@/lib/days";
-import type { Activity, ActivityDetail, BodySettings, BodyStats, Exercise, Stat, StatDetail, Workout, WorkoutDetail } from "@/lib/vitals/types";
+import type { Activity, ActivityDetail, BodyDay, BodySettings, BodyStats, Exercise, NextSession, Stat, StatDetail, TrainingPlan, Workout, WorkoutDetail } from "@/lib/vitals/types";
 
 /**
  * The body data of a sample account. Real body data lives in Vitals, which must
@@ -78,6 +78,9 @@ function sessionOn(day: string): Session | null {
       return null;
   }
 }
+
+/** Hours slept in the night before a day. A day with training behind it brings a longer one. */
+const sleptBefore = (day: string) => 6.2 + 1.5 * chance(day, 9) + (sessionOn(addDays(day, -1)) ? 0.5 : 0);
 
 const LABELS: Record<string, string> = { running: "Running", strength_training: "Strength training", cycling: "Cycling" };
 const activityOn = (day: string): Activity | null => {
@@ -170,6 +173,50 @@ function workoutInFull(w: Workout, all: Workout[]): WorkoutDetail {
     }),
   };
 }
+
+/** The gym day not done for longest, a step heavier. */
+function nextSession(now: Now): NextSession {
+  const latest = [...Map.groupBy(workouts(now).filter((w) => w.from_garmin && w.sets.length), (w) => w.name).values()].map(([w]) => w);
+  const like = latest.at(-1);
+  if (!like) return null;
+  return {
+    like_date: like.date,
+    turns: latest.length > 1,
+    exercises: [...Map.groupBy(like.sets, (s) => s.label)].map(([label, sets]) => {
+      const top = heaviest(sets).weight_kg;
+      if (!top) return { label, sets, why: "The same as last time." };
+      return {
+        label,
+        sets: sets.map((s) => (s.weight_kg === top ? { ...s, weight_kg: top + 2.5 } : s)),
+        why: "You finished every set, so 2.5 kg more.",
+      };
+    }),
+  };
+}
+
+/** The usual week again, as a plan for the days ahead. */
+const trainingPlan = (today: string): TrainingPlan => ({
+  today,
+  name: "Half marathon plan",
+  workouts: Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((date) => {
+    const s = sessionOn(date);
+    return {
+      date,
+      name: s?.name ?? null,
+      type: s?.type ?? null,
+      duration: s && long(Math.round(s.seconds / 300) * 300),
+      distance: s?.km ? `${Math.round(s.km)}.0 km` : null,
+      rest: !s,
+      race: false,
+      activity_id: null,
+    };
+  }),
+});
+
+const bodyDays = (today: string, back: number): BodyDay[] =>
+  days(today, Math.min(back, HISTORY_DAYS))
+    .reverse()
+    .map((date) => ({ date, asleep_s: Math.round(sleptBefore(date) * 3600), trained_s: sessionOn(date)?.seconds ?? 0 }));
 
 function activityInFull(a: Activity, now: Now): ActivityDetail {
   const s = sessionOn(a.date)!;
@@ -376,7 +423,7 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
       const count = Math.min(span, 90);
       const fitness = line(today, span, count, (d) => 46 - daysBetween(d, today) * 0.11 + 2 * Math.sin(numberOf(d) / 6));
       const resting = line(today, span, count, (d) => 51 + daysBetween(d, today) * 0.025 + 1.5 * Math.sin(numberOf(d) / 4));
-      const asleep = line(today, span, count, (d) => 6.6 + 1.5 * chance(d, 9));
+      const asleep = line(today, span, count, sleptBefore);
       return {
         data: {
           days: span,
@@ -391,6 +438,12 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
     }
     case "GET /about":
       return { data: about(today) };
+    case "GET /days":
+      return { data: { days: bodyDays(today, Number(query.get("days")) || HISTORY_DAYS) } };
+    case "GET /training-plan":
+      return { data: trainingPlan(today) };
+    case "GET /gym/next":
+      return { data: nextSession(now) };
     case "GET /body/settings":
       return { data: settingsOf(now) };
     case "PUT /body/settings": {

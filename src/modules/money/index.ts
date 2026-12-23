@@ -4,6 +4,7 @@ export { AlertsScreen } from "./components/alerts-screen";
 export { BudgetsScreen } from "./components/budgets-screen";
 export { HoldingScreen } from "./components/holding-screen";
 export { FiledScreen } from "./components/filed-screen";
+export { GoalForm } from "./components/goal-form";
 export { InsightsScreen } from "./components/insights-screen";
 export { InvestmentsScreen } from "./components/investments-screen";
 export { OverviewScreen } from "./components/overview-screen";
@@ -31,11 +32,13 @@ export {
   getSettings,
   listAccounts,
   listCategories,
+  listGoals,
   listReview,
   listRules,
   listTransactions,
   listWaitingEmails,
   loadDailyMoney,
+  spentByDay,
   loadHolding,
   loadInsights,
   loadInvestments,

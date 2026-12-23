@@ -21,6 +21,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Query 
     <OverviewScreen
       data={data}
       days={days}
+      today={today}
       setup={{
         accounts: step("accounts", data.accounts.length > 0),
         alerts: forwardingAddress("x") ? step("alerts", !!alerts?.lastReceivedAt) : "unavailable",

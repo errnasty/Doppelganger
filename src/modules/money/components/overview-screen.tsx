@@ -6,11 +6,14 @@ import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
-import { LineChart } from "@/components/charts/line-chart";
 import { RangeControl } from "@/components/charts/range-control";
+import { Meter } from "@/components/meter";
 import { Screen } from "@/components/screen";
+import { fullDay } from "@/lib/days";
 import { money, monthLabel, signed } from "@/modules/money/format";
-import type { Overview, SpendRow } from "@/modules/money/store";
+import { paceOf } from "@/modules/money/lib/goals";
+import type { Goal, Overview, SpendRow } from "@/modules/money/store";
+import { NetWorth } from "@/modules/money/components/net-worth";
 import { SetupCard, type SetupState } from "@/modules/money/components/setup-card";
 
 export const RANGES = [
@@ -22,10 +25,8 @@ export const RANGES = [
 /** Past this many, the review queue is worth clearing before Sunday. */
 const NUDGE = 20;
 
-export function OverviewScreen({ data, days, setup }: { data: Overview; days: number; setup: SetupState }) {
+export function OverviewScreen({ data, days, today, setup }: { data: Overview; days: number; today: string; setup: SetupState }) {
   const { currency } = data;
-  const total = data.netWorth.at(-1)?.value ?? 0;
-  const change = total - (data.netWorth[0]?.value ?? total);
   const given = data.months.some((m) => m.given !== 0);
   return (
     <Screen wide>
@@ -53,26 +54,7 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
                 <Heading level={2}>Net worth</Heading>
                 <RangeControl path="/money" value={String(days)} options={RANGES} />
               </div>
-              <Card padding={4}>
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-wrap items-baseline gap-x-3">
-                    <Text type="display-2" hasTabularNumbers>
-                      {money(total, currency, true)}
-                    </Text>
-                    {data.netWorth.length > 1 && (
-                      <Text color="secondary" hasTabularNumbers>
-                        {signed(change, currency, true)}
-                      </Text>
-                    )}
-                  </div>
-                  {data.netWorth.length > 1 && (
-                    <LineChart
-                      title="Net worth"
-                      points={data.netWorth.map((p) => ({ ...p, label: money(p.value, currency, true) }))}
-                    />
-                  )}
-                </div>
-              </Card>
+              <NetWorth points={data.netWorth} currency={currency} />
             </section>
             <section className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3">
@@ -97,6 +79,17 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
                 </ul>
               </Card>
             </section>
+            <section className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <Heading level={2}>Savings goals</Heading>
+                <Button label="Add goal" variant="ghost" className="-mr-3" href="/money/goals/new" />
+              </div>
+              {data.goals.length === 0 ? (
+                <Text color="secondary">Saving for something? Give it an amount and a date, and see what it takes each month.</Text>
+              ) : (
+                <Goals goals={data.goals} today={today} />
+              )}
+            </section>
           </div>
 
           <div className="flex min-w-0 flex-col gap-6">
@@ -117,42 +110,78 @@ export function OverviewScreen({ data, days, setup }: { data: Overview; days: nu
               </Card>
             </section>
             <GivingCard giving={data.giving} into={data.months.at(-1)!.into} currency={currency} />
-            <section className="flex flex-col gap-3">
-              <Heading level={2}>Cash flow</Heading>
-              <Card padding={4}>
-                <table className="w-full text-sm tabular-nums">
-                  <thead>
-                    <tr className="text-muted-foreground">
-                      <th scope="col" className="pb-2 text-left font-normal">
-                        <span className="sr-only">Month</span>
-                      </th>
-                      {["In", "Out", ...(given ? [givingName(data.giving)] : []), "Left"].map((h) => (
-                        <th key={h} scope="col" className="pb-2 text-right font-normal">
-                          {h}
+            {data.months.some((m) => m.into || m.out || m.given) && (
+              <section className="flex flex-col gap-3">
+                <Heading level={2}>Cash flow</Heading>
+                <Card padding={4}>
+                  <table className="w-full text-sm tabular-nums">
+                    <thead>
+                      <tr className="text-muted-foreground">
+                        <th scope="col" className="pb-2 text-left font-normal">
+                          <span className="sr-only">Month</span>
                         </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...data.months].reverse().map((m) => (
-                      <tr key={m.month}>
-                        <th scope="row" className="py-1 text-left font-normal">
-                          <Link color="inherit" href={`/money/transactions?month=${m.month}`}>{monthLabel(m.month)}</Link>
-                        </th>
-                        <td className="py-1 text-right">{money(m.into, currency, true)}</td>
-                        <td className="py-1 text-right">{money(m.out, currency, true)}</td>
-                        {given && <td className="py-1 text-right">{money(m.given, currency, true)}</td>}
-                        <td className="py-1 text-right font-semibold">{signed(m.into - m.out - m.given, currency, true)}</td>
+                        {["In", "Out", ...(given ? [givingName(data.giving)] : []), "Left"].map((h) => (
+                          <th key={h} scope="col" className="pb-2 text-right font-normal">
+                            {h}
+                          </th>
+                        ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </Card>
-            </section>
+                    </thead>
+                    <tbody>
+                      {[...data.months].reverse().map((m) => (
+                        <tr key={m.month}>
+                          <th scope="row" className="py-1 text-left font-normal">
+                            <Link color="inherit" href={`/money/transactions?month=${m.month}`}>{monthLabel(m.month)}</Link>
+                          </th>
+                          <td className="py-1 text-right">{money(m.into, currency, true)}</td>
+                          <td className="py-1 text-right">{money(m.out, currency, true)}</td>
+                          {given && <td className="py-1 text-right">{money(m.given, currency, true)}</td>}
+                          <td className="py-1 text-right font-semibold">{signed(m.into - m.out - m.given, currency, true)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </Card>
+              </section>
+            )}
           </div>
         </div>
       )}
     </Screen>
+  );
+}
+
+function Goals({ goals, today }: { goals: Goal[]; today: string }) {
+  return (
+    <Card padding={0}>
+      <ul className="divide-y divide-border">
+        {goals.map((g) => {
+          const pace = paceOf(g, today);
+          const whole = (n: number) => money(n, g.currency, true);
+          const by = g.due && fullDay(g.due);
+          return (
+            <li key={g.id}>
+              <NextLink href={`/money/goals/${g.id}`} className="flex flex-col gap-2 px-4 py-3 -outline-offset-2 hover:bg-accent">
+                <span className="flex items-baseline justify-between gap-3">
+                  <Text maxLines={1}>{g.name}</Text>
+                  <span className="shrink-0">
+                    <Text hasTabularNumbers>
+                      {whole(g.saved)} of {whole(g.target)}
+                    </Text>
+                  </span>
+                </span>
+                <Meter label={`${g.name}, saved so far`} value={pace.percent} colour="var(--color-accent)" />
+                <Text type="supporting" color="secondary" hasTabularNumbers>
+                  {!pace.left
+                    ? "All there."
+                    : [`${pace.percent}%`, pace.late ? `was due ${by}` : pace.aMonth !== null ? `${whole(Math.ceil(pace.aMonth))} a month to have it by ${by}` : `${whole(pace.left)} to go`].join(", ")}
+                </Text>
+              </NextLink>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
 

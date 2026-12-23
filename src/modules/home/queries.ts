@@ -5,13 +5,14 @@ import { getDisplayName } from "@/lib/profile/store";
 import type { HomeSectionId } from "@/lib/preferences/schema";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured } from "@/lib/vitals/client";
-import { activityLogSchema, garminStatusSchema, statsSchema, todaySchema, workoutsSchema } from "@/lib/vitals/types";
-import { followsFeeds, getBriefForHome, getDueCards, getKnowledge, getLastRead, getMindWeek, getOpenTasks, listTags } from "@/modules/mind";
-import { loadDailyMoney } from "@/modules/money";
+import { activityLogSchema, bodyDaysSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema } from "@/lib/vitals/types";
+import { followsFeeds, getBriefForHome, getDueCards, getKnowledge, getLastRead, getMindWeek, getOpenTasks, getReadingDays, listTags } from "@/modules/mind";
+import { loadDailyMoney, spentByDay } from "@/modules/money";
 import { progress } from "@/modules/home/lib/levels";
 import { daysToGo, PACE_DAYS } from "@/modules/home/lib/pace";
 import { suggest } from "@/modules/home/lib/suggest";
 import { bodySettings, countHours, statValues, without } from "@/modules/home/lib/sync";
+import { fillReading, fillSpending, findTogether } from "@/modules/home/lib/together";
 import * as store from "@/modules/home/store";
 
 /** How far back the outline of the double looks. */
@@ -22,13 +23,14 @@ async function loadBody(userId: string, then: string) {
   if (!vitalsConfigured()) return null;
   try {
     const settings = await bodySettings(userId);
-    const [garmin, stats, before, day, gym] = await Promise.all([
+    const [garmin, stats, before, day, gym, plan] = await Promise.all([
       vitals("/garmin/status", { schema: garminStatusSchema }),
       vitals("/stats", { schema: statsSchema }),
-      // Home does without any of these three.
+      // Home does without any of these four.
       vitals(`/stats?date=${then}`, { schema: statsSchema }).catch(without(userId, "reading the stats of 90 days ago")),
       vitals("/today", { schema: todaySchema }).catch(without(userId, "reading readiness")),
       vitals("/gym/workouts?limit=1", { schema: workoutsSchema }).catch(without(userId, "reading the last gym session")),
+      vitals("/training-plan", { schema: trainingPlanSchema }).catch(without(userId, "reading the training plan")),
     ]);
     return {
       garmin,
@@ -38,6 +40,7 @@ async function loadBody(userId: string, then: string) {
       before: before?.as_of === then ? before : null,
       readiness: day?.score && day.date ? { ...day.score, date: day.date } : null,
       lastGym: gym?.workouts[0]?.date ?? null,
+      planned: plan?.workouts.find((w) => w.date === plan.today && !w.rest && !w.activity_id) ?? null,
     };
   } catch (err) {
     report("Home: reading Strength and Stamina", err, { userId });
@@ -111,10 +114,11 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
       idleDays: done ? daysBetween(done.last, today) : null,
     };
   });
-  const { readiness, lastGym } = body ?? { readiness: null, lastGym: null };
+  const { readiness, lastGym, planned } = body ?? { readiness: null, lastGym: null, planned: null };
   const suggestions = suggest({
     readiness: readiness?.trusted && readiness.date === today ? readiness.value : null,
     daysSinceGym: lastGym ? daysBetween(lastGym, today) : null,
+    planned: planned && { name: planned.name ?? "a workout", size: planned.distance ?? planned.duration },
     cards,
     toSort: money?.toSort ?? 0,
     hasFeeds,
@@ -170,12 +174,35 @@ export const loadSkillForm = async (userId: string) => ({ tags: await listTags(u
 /** The seven days ending on the last Sunday (today, on a Sunday). */
 export const weekEnd = (today: string) => addDays(today, -((weekday(today) + 1) % 7));
 
+/** How far back days are compared with each other. */
+const TOGETHER_DAYS = 180;
+
+/** Sleep, training, spending and reading, set against each other. Amounts stay in here. */
+async function loadTogether(userId: string, today: string) {
+  const [from, to] = [addDays(today, -TOGETHER_DAYS), addDays(today, -1)];
+  const [body, spent, read] = await Promise.all([
+    vitalsConfigured()
+      ? vitals(`/days?days=${TOGETHER_DAYS}`, { schema: bodyDaysSchema }).catch(without(userId, "reading sleep and training by day"))
+      : null,
+    spentByDay(userId, from, to).catch(without(userId, "reading spending by day")),
+    getReadingDays(userId, from, to),
+  ]);
+  const series = (pick: "asleep_s" | "trained_s") =>
+    new Map((body?.days ?? []).flatMap((d) => (d[pick] === null ? [] : [[d.date, d[pick]] as const])));
+  return findTogether({
+    asleep: series("asleep_s"),
+    trained: series("trained_s"),
+    spent: fillSpending(spent ?? new Map()),
+    read: fillReading(read, to),
+  });
+}
+
 export async function loadWeek(userId: string) {
   const [today, timezone] = await Promise.all([todayFor(userId), getTimezone(userId)]);
   const end = weekEnd(today);
   const start = addDays(end, -6);
   await count(userId);
-  const [skills, now, before, levels, mind, stats, statsBefore] = await Promise.all([
+  const [skills, now, before, levels, mind, stats, statsBefore, together] = await Promise.all([
     store.listSkills(userId),
     store.minutesBetween(userId, start, end),
     store.minutesBetween(userId, addDays(start, -7), addDays(end, -7)),
@@ -183,6 +210,7 @@ export async function loadWeek(userId: string) {
     getMindWeek(userId, end, timezone),
     store.snapshotAt(userId, end),
     store.snapshotAt(userId, addDays(end, -7)),
+    loadTogether(userId, today),
   ]);
   return {
     start,
@@ -194,5 +222,6 @@ export async function loadWeek(userId: string) {
     mind,
     stats: stats ?? statValues(null, null),
     statsBefore,
+    together,
   };
 }

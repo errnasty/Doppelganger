@@ -1,0 +1,92 @@
+"use client";
+
+import { useState } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { DateInput, type DateInputProps } from "@astryxdesign/core/DateInput";
+import { Heading } from "@astryxdesign/core/Heading";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { useConfirm } from "@/components/ui/app-dialogs";
+import { Screen } from "@/components/screen";
+import { useSave } from "@/components/use-save";
+import { fullDay } from "@/lib/days";
+import { deleteGoal, saveGoal } from "@/modules/money/actions";
+import { isOwed } from "@/modules/money/format";
+import type { Account, Goal } from "@/modules/money/store";
+
+type IsoDate = NonNullable<DateInputProps["value"]>;
+const BY_HAND = "hand";
+
+/** Adds a savings goal, or changes one. */
+export function GoalForm({ goal, accounts, currency, today }: { goal: Goal | null; accounts: Account[]; currency: string; today: string }) {
+  const confirm = useConfirm();
+  const { error, pending, save } = useSave();
+  const [name, setName] = useState(goal?.name ?? "");
+  const [target, setTarget] = useState<number | null>(goal?.target ?? null);
+  const [due, setDue] = useState(goal?.due ?? null);
+  const [from, setFrom] = useState(goal?.accountId ?? BY_HAND);
+  const [saved, setSaved] = useState<number | null>(goal && !goal.accountId ? goal.saved : null);
+  const holds = accounts.filter((a) => a.id === goal?.accountId || (!a.closed && !isOwed(a.kind)));
+  const account = holds.find((a) => a.id === from);
+  const units = account?.currency ?? currency;
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    save(
+      () => saveGoal(goal?.id ?? null, { name, target: target ?? 0, due, accountId: account?.id ?? null, saved: account ? 0 : (saved ?? 0) }),
+      "/money",
+    );
+  }
+
+  async function remove() {
+    if (!goal) return;
+    const sure = await confirm({
+      title: `Delete ${goal.name}?`,
+      body: "Only the goal goes. Your accounts and payments stay as they are.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (sure) save(() => deleteGoal(goal.id), "/money");
+  }
+
+  return (
+    <Screen>
+      <Heading level={1}>{goal ? goal.name : "Add a savings goal"}</Heading>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <TextInput label="Name" placeholder="Trip to Japan" value={name} onChange={setName} />
+        <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+          <NumberInput label="How much" units={units} hasClear min={0} step={0.01} value={target} onChange={setTarget} />
+          <DateInput
+            label="By when"
+            isOptional
+            hasClear
+            width="100%"
+            format={fullDay}
+            min={(goal?.due && goal.due < today ? goal.due : today) as IsoDate}
+            value={(due ?? undefined) as IsoDate | undefined}
+            onChange={(v) => setDue(v ?? null)}
+          />
+        </div>
+        {holds.length > 0 && (
+          <Selector
+            label="Count"
+            description={account ? "Everything in this account counts towards the goal." : undefined}
+            options={[{ value: BY_HAND, label: "An amount I update myself" }, ...holds.map((a) => ({ value: a.id, label: `What's in ${a.name}` }))]}
+            value={from}
+            onChange={setFrom}
+          />
+        )}
+        {!account && <NumberInput label="Saved so far" units={units} hasClear min={0} step={0.01} value={saved} placeholder="0" onChange={setSaved} />}
+        {error && <Banner status="error" title={error} />}
+        <Button type="submit" label={goal ? "Save" : "Add goal"} variant="primary" size="lg" isLoading={pending} />
+      </form>
+      {goal && (
+        <div>
+          <Button label="Delete" variant="ghost" isDisabled={pending} onClick={() => void remove()} />
+        </div>
+      )}
+    </Screen>
+  );
+}

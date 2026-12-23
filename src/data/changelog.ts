@@ -27,6 +27,30 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-j",
+    date: "December 23, 2026",
+    tag: "feature",
+    title: "Your training plan, and your next gym session",
+    summary: "Body now shows the plan you follow in Garmin, and the gym log suggests what to lift next.",
+    items: [
+      "Training plan is on Body: the coming days, ticked off as you do them.",
+      "Next session is in the Gym log. It takes the workout you haven’t done for longest and suggests each weight from last time. Start with this fills it in for you.",
+      "What goes together is in Your week on Home. It compares your own days, such as how long you sleep after training, and stays quiet until there’s enough to go on.",
+    ],
+  },
+  {
+    id: "2026-12-23-i",
+    date: "December 23, 2026",
+    tag: "feature",
+    title: "Regular bills and savings goals",
+    summary: "Money finds the payments that keep coming back, and helps you save towards something.",
+    items: [
+      "Regular bills is in Insights: what you pay every month, when it’s next due, and what went up in price.",
+      "Savings goals are on Money’s Overview. Give one an amount and a date to see what it takes each month.",
+      "Your net worth is now hidden until you tap Show.",
+    ],
+  },
+  {
     id: "2026-12-23-h",
     date: "December 23, 2026",
     tag: "feature",
