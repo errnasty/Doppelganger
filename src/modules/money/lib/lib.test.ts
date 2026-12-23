@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { addDays, dayIn, daysBetween, isDay, monthStart } from "@/lib/days";
-import { amountText } from "../format";
+import { amountText, percent } from "../format";
 import { dailyBalances } from "./balances";
 import { addressTokens, readInbound, type InboundEmail } from "./email/message";
 import { gmailConfirmation, insideForward, readAlert } from "./email/parsers";
@@ -311,4 +311,10 @@ describe("IBKR reports", () => {
 it("writes an amount with the decimals its currency has", () => {
   expect(amountText(12.4, "SGD")).toBe("12.40");
   expect(amountText(1200, "JPY")).toBe("1,200");
+});
+
+describe("percent", () => {
+  it("shows a small change in two decimals, and never a signed zero", () => {
+    expect([0.0123, -0.0123, 0, -0.0002, 0.0004, -0.00001].map(percent)).toEqual(["+1.2%", "−1.2%", "0.0%", "−0.02%", "+0.04%", "0.00%"]);
+  });
 });

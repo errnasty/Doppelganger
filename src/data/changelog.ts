@@ -27,6 +27,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-r",
+    date: "December 23, 2026",
+    tag: "fix",
+    title: "More of Home fits on a phone",
+    summary: "The numbers beside the chart take less room, so Today no longer ends underneath the tab bar on many phones.",
+    items: ["A very small gain or loss now shows as, say, −0.02% instead of −0.0%."],
+  },
+  {
     id: "2026-12-23-q",
     date: "December 23, 2026",
     tag: "feature",

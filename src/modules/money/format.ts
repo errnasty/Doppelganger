@@ -20,8 +20,12 @@ export const amountText = (amount: number, currency: string) =>
 export const signed = (amount: number, currency: string, whole = false) =>
   `${amount > 0 ? "+" : ""}${money(amount, currency, whole)}`;
 
-export const percent = (share: number) =>
-  `${share > 0 ? "+" : ""}${(share * 100).toFixed(1)}%`.replace("-", "−");
+/** One decimal, or two for a change too small to show in one. */
+export const percent = (share: number) => {
+  const digits = share !== 0 && Math.abs(share) < 0.0005 ? 2 : 1;
+  const text = (Math.abs(share) * 100).toFixed(digits);
+  return `${Number(text) === 0 ? "" : share > 0 ? "+" : "−"}${text}%`;
+};
 
 /** "2026-12" → "Dec 2026" */
 export const monthLabel = (month: string) =>

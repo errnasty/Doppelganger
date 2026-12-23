@@ -54,31 +54,45 @@ test("Home shows the stats and the skills, and the guide can be put away", async
   await expect(main.getByText("15m to level 1, about 3 days at this pace")).toBeVisible();
 });
 
-test("the double takes the top half of a phone, and has its numbers under it on a computer", async () => {
-  const before = page.viewportSize()!;
-  const main = page.getByRole("main");
+test("the double takes the top half of a phone, and has its numbers under it on a computer", async ({ browser }) => {
+  // Touch screens get larger text, so a narrow window alone isn't a phone.
+  const phone = await browser.newPage({
+    storageState: await page.context().storageState(),
+    viewport: { width: 384, height: 783 },
+    hasTouch: true,
+    isMobile: true,
+    timezoneId: "UTC",
+  });
   const place = async (of: Locator) => (await of.boundingBox())!;
-  const chart = main.getByRole("img", { name: /^Your double/ });
-  const stat = (name: string) => main.getByRole("listitem").filter({ has: page.getByRole("link", { name, exact: true }) });
+  const chartOn = (p: Page) => p.getByRole("main").getByRole("img", { name: /^Your double/ });
+  const statOn = (p: Page, name: string) =>
+    p.getByRole("main").getByRole("listitem").filter({ has: p.getByRole("link", { name, exact: true }) });
   /** The smallest words in the chart, in pixels on screen. */
   const smallest = () =>
-    chart.evaluate((el) =>
+    chartOn(phone).evaluate((el) =>
       Math.min(
         ...[...el.querySelectorAll("text")]
           .filter((t) => getComputedStyle(t).display !== "none")
           .map((t) => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM()!.a),
       ),
     );
+  await phone.goto("/home");
+  await expect(chartOn(phone)).toBeVisible();
+  for (const [width, height] of [[412, 838], [390, 844], [384, 783], [360, 740], [320, 780]]) {
+    await phone.setViewportSize({ width, height });
+    const [c, first, last] = [await place(chartOn(phone)), await place(statOn(phone, "Strength")), await place(statOn(phone, "Knowledge"))];
+    expect(first.x).toBeGreaterThanOrEqual(c.x + c.width);
+    expect(Math.max(c.y + c.height, last.y + last.height)).toBeLessThanOrEqual(height / 2);
+    // About as tall as the chart, give or take a note on two lines, so that Today isn't pushed under the tab bar.
+    if (width >= 384) expect(last.y + last.height - first.y).toBeLessThanOrEqual(c.height + 40);
+    expect(await smallest()).toBeGreaterThanOrEqual(11);
+  }
+  await phone.close();
+
+  const before = page.viewportSize()!;
   try {
-    for (const [width, height] of [[412, 838], [390, 844], [360, 740], [320, 780]]) {
-      await page.setViewportSize({ width, height });
-      const [c, first, last] = [await place(chart), await place(stat("Strength")), await place(stat("Knowledge"))];
-      expect(first.x).toBeGreaterThanOrEqual(c.x + c.width);
-      expect(Math.max(c.y + c.height, last.y + last.height)).toBeLessThanOrEqual(height / 2);
-      expect(await smallest()).toBeGreaterThanOrEqual(11);
-    }
     await page.setViewportSize({ width: 1280, height: 900 });
-    const [c, first, last] = [await place(chart), await place(stat("Strength")), await place(stat("Knowledge"))];
+    const [c, first, last] = [await place(chartOn(page)), await place(statOn(page, "Strength")), await place(statOn(page, "Knowledge"))];
     expect(c.width).toBeGreaterThan(350);
     expect(first.y).toBeGreaterThanOrEqual(c.y + c.height);
     expect(last.y).toBe(first.y);

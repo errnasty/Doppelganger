@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { STATS, type StatRow } from "./stats";
+import { STATS, hasOutline, type StatRow } from "./stats";
 import "./radar.css";
 
 const [WIDTH, RADIUS] = [350, 128];
@@ -150,9 +150,9 @@ export function Radar({ rows, then }: { rows: StatRow[]; then: string }) {
           ))}
         </svg>
       </div>
-      {/* One stat alone draws no outline, so there is nothing to explain. */}
-      {was.length > 1 && (
-        <figcaption aria-hidden className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
+      {/* On a phone the numbers beside the chart explain the outline (stats.tsx). */}
+      {hasOutline(rows) && (
+        <figcaption aria-hidden className="hidden flex-wrap items-center justify-center gap-x-5 gap-y-1 text-sm text-muted-foreground lg:flex">
           <span className="flex items-center gap-2">
             <svg width="20" height="12">
               {rows.map((r, i) => (
