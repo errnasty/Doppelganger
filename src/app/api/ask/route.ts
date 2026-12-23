@@ -12,7 +12,7 @@ import {
 } from "@/modules/mind/lib/ai/rag";
 import { backfillEmbeddings } from "@/modules/mind/lib/embeddings/backfill";
 import { getChatModel, DEFAULT_CHAT_MODEL, isThinkingCapable } from "@/lib/ai/models";
-import { openrouterClient, openrouterReasoningClient, openrouterKey } from "@/lib/ai/provider";
+import { claudeStandIn, openrouterClient, openrouterReasoningClient, openrouterKey } from "@/lib/ai/provider";
 import { rewriteQuery } from "@/modules/mind/lib/ai/retrieval/rewrite";
 import { rerankSources, unionByItem } from "@/modules/mind/lib/ai/retrieval/rerank";
 import { expandByGraph, describePath } from "@/modules/mind/lib/ai/retrieval/graph";
@@ -21,9 +21,11 @@ import { streamWebAnswer } from "@/modules/mind/lib/ai/web-answer";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { checkAiBudget, recordAiUsage, budgetExceededMessage } from "@/lib/ai/budget";
 import { validateAskBody, withTimeout, TimeoutError } from "./validate";
-import { areasFor } from "@/lib/about/areas";
+import { AREAS, areasFor } from "@/lib/about/areas";
+import { withRescue } from "@/lib/ai/rescue";
+import { labelOf, reportRescue } from "@/lib/ai/user-model";
 import { aboutYou } from "./about-you";
-import { AREAS_SENTINEL, RAGSOURCES_SENTINEL, STATUS_SENTINEL, THINKING_SENTINEL, FRAME_END } from "@/modules/mind/lib/ai/stream-markers";
+import { AREAS_SENTINEL, NOTE_SENTINEL, RAGSOURCES_SENTINEL, STATUS_SENTINEL, THINKING_SENTINEL, FRAME_END } from "@/modules/mind/lib/ai/stream-markers";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -139,7 +141,8 @@ const SYSTEM_WEB = `${SYSTEM}
 WEB SEARCH: You also have a web_search tool. Treat the user's DIRECTORY context
 as the priority, higher-trust source — prefer and lead with it. Use web_search
 only to fill gaps the library can't answer, or to add current/external facts.
-When you use web results, make clear which claims came from the web.`;
+When you use web results, make clear which claims came from the web. A search leaves
+this app: never put anything about the person, or any of their figures, in one.`;
 
 type Message = { role: "user" | "assistant"; content: string };
 
@@ -256,6 +259,7 @@ export async function POST(req: Request) {
           /* controller closed */
         }
       };
+      const note = (text: string) => send(frame(NOTE_SENTINEL, text));
       try {
         // Their own figures, when the question is about them. Read alongside the
         // library, and enough on their own when the library has nothing to add.
@@ -296,7 +300,7 @@ export async function POST(req: Request) {
             );
             return;
           }
-          report("Ask: searching the library", err, { userId });
+          note(`Your library couldn't be searched, so this leaves it out. Reference ${report("Ask: searching the library", err, { userId })}.`);
         }
 
         // Multi-query expansion: union in results for any sub-queries the rewrite
@@ -487,6 +491,9 @@ export async function POST(req: Request) {
         const about = await aboutPromise;
         const userContent = `${about.text}\n\nDIRECTORY MAP:\n${directoryMap}\n\nQUESTION:\n${question}\n\nCONTEXT:\n${contextBlock}${groundingNote}`;
 
+        if (about.missed.length) {
+          note(`${about.missed.map((a) => AREAS[a].label).join(" and ")} couldn't be read, so this leaves ${about.missed.length > 1 ? "them" : "it"} out. Settings, Problems says why.`);
+        }
         if (about.used.length) send(frame(AREAS_SENTINEL, about.used));
         send(frame(RAGSOURCES_SENTINEL, sourceMap));
 
@@ -501,12 +508,15 @@ export async function POST(req: Request) {
         if (body.web) {
           const chosen = getChatModel(body.model);
           const webModelId = chosen.provider === "anthropic" ? chosen.id : DEFAULT_CHAT_MODEL;
+          if (webModelId !== chosen.id) note(`Web search only works with Claude, so ${labelOf(webModelId)} answered instead of ${chosen.label}.`);
           const webStream = streamWebAnswer({
             model: webModelId,
             system: SYSTEM_WEB + memory,
             userContent,
             history: history.map((m) => ({ role: m.role, content: m.content })),
             signal: req.signal,
+            onUsage: (tokens) => void recordAiUsage(userId, tokens),
+            explain: (err) => failed("Mind: ask with web search", err, "Couldn't finish searching the web", userId),
           });
           const reader = webStream.getReader();
           while (true) {
@@ -539,8 +549,15 @@ export async function POST(req: Request) {
             : undefined
         ) as Parameters<typeof streamText>[0]["providerOptions"];
 
+        // Claude answers when the chosen model refuses, and the reader is told.
+        const standIn = provider === "anthropic" ? null : claudeStandIn();
+        let told: Promise<void> | null = null;
         const result = streamText({
-          model,
+          model: standIn
+            ? withRescue(model, standIn, (err) => {
+                told = reportRescue(getChatModel(body.model).id, err).then(note, () => {});
+              })
+            : model,
           system: SYSTEM + memory,
           messages,
           ...(wantsThinking ? {} : { temperature: 0.3 }),
@@ -563,6 +580,7 @@ export async function POST(req: Request) {
           }
         }
         const usage = await result.usage;
+        await told;
         const payload = {
           promptTokens: usage?.promptTokens ?? 0,
           completionTokens: usage?.completionTokens ?? 0,

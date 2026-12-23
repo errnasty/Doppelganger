@@ -11,3 +11,5 @@ export { UploadScreen } from "./components/upload-screen";
 export { WorkoutEditor } from "./components/workout-editor";
 export { deliver, keyOwner } from "./lib/apple/phone";
 export { attempt, loadActivities, loadAppleHealth, loadExercises, loadNewWorkout, loadSession, loadStat, loadToday, loadTrends, loadUploads, loadWorkout, loadWorkouts } from "./queries";
+export { exportBody } from "./export";
+export { bodySources } from "./lib/sources";

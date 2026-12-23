@@ -92,7 +92,7 @@ test("Today writes the brief and shows the cards due", async ({ page }) => {
   await expect(page.locator("main").getByText(/^\d cards? due$/).first()).toBeVisible();
 });
 
-test("when the chosen model refuses, Claude writes the brief and says why", async ({ page }) => {
+test("when the chosen model refuses, Claude writes the brief and answers in Ask, and says why", async ({ page }) => {
   const sql = postgres(DB!, { max: 1 });
   const choose = (model: string | null) =>
     sql`update app.user_settings set settings = settings || ${sql.json({ aiModel: model })} where user_id = ${USER.id}`;
@@ -104,6 +104,19 @@ test("when the chosen model refuses, Claude writes the brief and says why", asyn
       page.getByText(/DeepSeek V4 Flash didn't answer, so Claude did\. The AI service is out of credit\. Reference \w+\./),
     ).toBeVisible({ timeout: 20_000 });
     await expect(page.locator("main strong", { hasText: "line up" }).first()).toBeVisible();
+
+    await page.goto("/ask");
+    await page.getByRole("textbox").first().fill("Why do tides come twice a day?");
+    await page.keyboard.press("Enter");
+    const note = page.getByText(/DeepSeek V4 Flash didn't answer, so Claude did\. The AI service is out of credit\. Reference \w+\./);
+    await expect(note).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("main strong", { hasText: "line up" }).first()).toBeVisible();
+    // Kept with the chat.
+    await page.waitForURL(/thread=/);
+    await expect(async () => {
+      await page.reload();
+      await expect(note).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
   } finally {
     await choose(null);
     await sql.end();

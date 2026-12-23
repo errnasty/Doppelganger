@@ -401,11 +401,43 @@ export async function assertAccount(userId: string, id: string) {
   return mine;
 }
 
-export async function addTransaction(userId: string, input: TransactionInput) {
+/** A payment already here that one being added looks like. */
+export type Twin = { day: string; merchant: string; amount: number; currency: string };
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** The same amount in the same account on the same day, or a day either side at the same place. */
+async function findTwin(tx: Tx, userId: string, input: TransactionInput): Promise<Twin | null> {
+  // Holds the account, so the same thing added twice at once is seen the second time.
+  await tx.select({ id: accounts.id }).from(accounts).where(myAccount(userId, input.accountId)).for("update");
+  const [twin] = await tx
+    .select({ day: transactions.day, merchant: transactions.merchant, amount: transactions.amount, currency: accounts.currency })
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        eq(transactions.accountId, input.accountId),
+        eq(transactions.amount, input.amount),
+        gte(transactions.day, addDays(input.day, -1)),
+        lte(transactions.day, addDays(input.day, 1)),
+        or(eq(transactions.day, input.day), sql`lower(${transactions.merchant}) = lower(${input.merchant})`),
+      ),
+    )
+    .orderBy(sql`abs(${transactions.day} - ${input.day}::date)`)
+    .limit(1);
+  return twin ?? null;
+}
+
+/** Adds it, unless it looks like one already here. `anyway` is for someone who has been asked. */
+export async function addTransaction(userId: string, input: TransactionInput, { anyway = false } = {}): Promise<Twin | null> {
   await Promise.all([assertAccount(userId, input.accountId), assertCategory(userId, input.categoryId)]);
-  await db
-    .insert(transactions)
-    .values({ userId, ...input, description: input.merchant, source: "manual" });
+  return db.transaction(async (tx) => {
+    const twin = anyway ? null : await findTwin(tx, userId, input);
+    if (twin) return twin;
+    await tx.insert(transactions).values({ userId, ...input, description: input.merchant, source: "manual" });
+    return null;
+  });
 }
 
 /** Saving is also what reviews it. */
@@ -435,8 +467,11 @@ export async function listWaitingEmails(userId: string) {
       parsed: emailIngestLog.parsed,
       excerpt: emailIngestLog.excerpt,
       receivedAt: emailIngestLog.receivedAt,
+      /** The payment it may be about, when one like it is here. */
+      twin: { day: transactions.day, merchant: transactions.merchant },
     })
     .from(emailIngestLog)
+    .leftJoin(transactions, and(eq(transactions.id, emailIngestLog.transactionId), eq(transactions.userId, userId)))
     .where(and(eq(emailIngestLog.userId, userId), eq(emailIngestLog.status, "waiting")))
     .orderBy(desc(emailIngestLog.receivedAt))
     .limit(100);
@@ -486,18 +521,33 @@ export async function fileTransactions(userId: string, ids: string[], categoryId
     .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids), eq(transactions.needsReview, true)));
 }
 
+/** It's no payment, or it's the one here already that it was held next to. */
 export async function dismissEmail(userId: string, id: string) {
   await db
     .update(emailIngestLog)
-    .set({ status: "dismissed", excerpt: null, parsed: null })
-    .where(and(eq(emailIngestLog.userId, userId), eq(emailIngestLog.id, id)));
+    .set({
+      status: sql`case when ${emailIngestLog.transactionId} is null then 'dismissed' else 'here' end`,
+      excerpt: null,
+      parsed: null,
+    })
+    .where(and(eq(emailIngestLog.userId, userId), eq(emailIngestLog.id, id), eq(emailIngestLog.status, "waiting")));
 }
 
-/** Books a waiting email as the person read it, and learns the card's ending. */
-export async function bookEmail(userId: string, id: string, input: TransactionInput) {
+/**
+ * Books a waiting email as the person read it, and learns the card's ending.
+ * Like `addTransaction`, it stops at a payment that looks the same, unless the
+ * person has been asked: here, or by the email waiting next to that payment.
+ */
+export async function bookEmail(userId: string, id: string, input: TransactionInput, { anyway = false } = {}): Promise<Twin | null> {
   const account = await assertAccount(userId, input.accountId);
   await assertCategory(userId, input.categoryId);
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    const [asked] = await tx
+      .select({ twin: emailIngestLog.transactionId })
+      .from(emailIngestLog)
+      .where(and(eq(emailIngestLog.userId, userId), eq(emailIngestLog.id, id), eq(emailIngestLog.status, "waiting")));
+    const twin = anyway || !asked || asked.twin ? null : await findTwin(tx, userId, input);
+    if (twin) return twin;
     const [email] = await tx
       .update(emailIngestLog)
       .set({ status: "booked", excerpt: null })
@@ -506,17 +556,22 @@ export async function bookEmail(userId: string, id: string, input: TransactionIn
       )
       .returning();
     if (!email) throw new MoneyError("That email was already dealt with.");
-    await tx.insert(transactions).values({
-      userId,
-      ...input,
-      description: email.parsed?.description ?? input.merchant,
-      source: "email",
-      externalId: `email:${email.messageId}`,
-    });
+    const [booked] = await tx
+      .insert(transactions)
+      .values({
+        userId,
+        ...input,
+        description: email.parsed?.description ?? input.merchant,
+        source: "email",
+        externalId: `email:${email.messageId}`,
+      })
+      .returning({ id: transactions.id });
+    await tx.update(emailIngestLog).set({ transactionId: booked.id }).where(eq(emailIngestLog.id, email.id));
     const ending = email.parsed?.last4;
     if (ending && !account.last4.includes(ending)) {
       await tx.update(accounts).set({ last4: [...account.last4, ending] }).where(myAccount(userId, account.id));
     }
+    return null;
   });
 }
 

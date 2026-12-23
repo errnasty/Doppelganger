@@ -1,3 +1,4 @@
+import { userModelChoice } from "@/lib/ai/user-model";
 import { requireUser } from "@/lib/auth";
 import { getStart } from "@/lib/start/store";
 import { listSkills } from "@/modules/home";
@@ -38,10 +39,11 @@ export default async function AskPage({ searchParams }: { searchParams: Search }
 
   // Thread list for the sidebar + the active thread's messages for instant
   // paint (deep-linkable via ?thread=<id>). Both fail-soft inside the actions.
-  const [threads, active, start] = await Promise.all([
+  const [threads, active, start, model] = await Promise.all([
     listThreads(),
     sp.thread ? loadThread(sp.thread) : Promise.resolve(null),
     suggest(user.id, sampleOf !== null),
+    userModelChoice(),
   ]);
   const initialMessages: ThreadMessage[] = active?.messages ?? [];
 
@@ -54,6 +56,7 @@ export default async function AskPage({ searchParams }: { searchParams: Search }
         initialMessages={initialMessages}
         initialPrefill={sp.prefill}
         initialAttachId={sp.attach}
+        accountModel={model?.id ?? null}
         {...start}
       />
     </div>

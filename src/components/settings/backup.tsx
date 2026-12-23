@@ -27,6 +27,31 @@ const SYNC = {
   offline: "Saved on this device. Your account gets it once you're back online.",
 } as const;
 
+export function DataSetting() {
+  return (
+    <Setting id="data" wide>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" asChild>
+          <a href="/api/export/data" download>
+            <Download className="h-3.5 w-3.5" />
+            Download everything
+          </a>
+        </Button>
+        <Button size="sm" variant="outline" asChild>
+          <a href="/api/export/transactions" download>
+            <Download className="h-3.5 w-3.5" />
+            Transactions for a spreadsheet
+          </a>
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        A long history can take a minute. From Body it has every activity and gym session, and a year of daily figures. Of
+        uploaded PDFs and ePubs it has the text, not the files.
+      </p>
+    </Setting>
+  );
+}
+
 export function FileSetting() {
   const input = useRef<HTMLInputElement>(null);
   const sync = usePreferencesSync();

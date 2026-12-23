@@ -139,7 +139,14 @@ export async function POST(req: Request) {
     const chosen = getChatModel(body.model);
     const webModelId = chosen.provider === "anthropic" ? chosen.id : DEFAULT_CHAT_MODEL;
     return new Response(
-      streamWebAnswer({ model: webModelId, system: SYSTEM_WEB, userContent: userMessage, signal: req.signal }),
+      streamWebAnswer({
+        model: webModelId,
+        system: SYSTEM_WEB,
+        userContent: userMessage,
+        signal: req.signal,
+        onUsage: (tokens) => void recordAiUsage(userId, tokens),
+        explain: (err) => failed("Mind: ask a document with web search", err, "Couldn't finish searching the web", userId),
+      }),
       { headers: { "content-type": "text/plain; charset=utf-8" } },
     );
   }

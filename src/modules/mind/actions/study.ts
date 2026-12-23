@@ -10,7 +10,7 @@ import {
   directoryFolders,
 } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { computeStreak, dayKey } from "@/modules/mind/lib/study/streak";
+import { dayKey } from "@/modules/mind/lib/study/day-key";
 
 export type SubjectRetention = { subject: string; pct: number; cards: number };
 
@@ -20,7 +20,6 @@ export type StudyStats = {
   cardsReviewedWeek: number;
   dueToday: number;
   totalCards: number;
-  streak: number;
   // #24 Recommended interleaved session: what's due right now.
   dueTasks: number;
   dueSubjects: string[];
@@ -34,7 +33,6 @@ export type StudyStats = {
 };
 
 const WEEK_MS = 7 * 86_400_000;
-const SIXTY_DAYS_MS = 60 * 86_400_000;
 const HISTORY_DAYS = 14;
 
 /**
@@ -66,15 +64,15 @@ function dailyHistory(dates: (Date | null)[], days: number): number[] {
   return out;
 }
 
-/** Weekly activity counts + current streak. A few cheap aggregate queries. */
+/** Weekly activity counts. A few cheap aggregate queries. */
 export async function fetchStudyStats(): Promise<StudyStats> {
   const userId = (await requireUser()).user.id;
   const weekAgo = new Date(Date.now() - WEEK_MS);
-  const sixtyAgo = new Date(Date.now() - SIXTY_DAYS_MS);
+  const historyFrom = new Date(Date.now() - HISTORY_DAYS * 86_400_000);
 
   // allSettled, for the same reason the page uses it around this function: one
   // failing query must not blank the rest. It previously did — a single broken
-  // count took out items-this-week, the streak, retention by subject and the
+  // count took out items-this-week, retention by subject and the
   // due-task count along with it, and the whole Overview tab read as zero.
   const settled = await Promise.allSettled([
     db
@@ -98,14 +96,14 @@ export async function fetchStudyStats(): Promise<StudyStats> {
     db
       .select({ at: directoryItems.createdAt })
       .from(directoryItems)
-      .where(and(eq(directoryItems.userId, userId), gte(directoryItems.createdAt, sixtyAgo))),
+      .where(and(eq(directoryItems.userId, userId), gte(directoryItems.createdAt, historyFrom))),
     db
       .select({ at: directoryFlashcards.updatedAt })
       .from(directoryFlashcards)
       .where(
         and(
           eq(directoryFlashcards.userId, userId),
-          gte(directoryFlashcards.updatedAt, sixtyAgo),
+          gte(directoryFlashcards.updatedAt, historyFrom),
           gt(directoryFlashcards.updatedAt, directoryFlashcards.createdAt),
         ),
       ),
@@ -158,10 +156,6 @@ export async function fetchStudyStats(): Promise<StudyStats> {
   }[]);
   const taskRow = value(settled[5], [] as { due: number }[]);
 
-  const activeDays = new Set<string>();
-  for (const r of itemDates) if (r.at) activeDays.add(dayKey(r.at));
-  for (const r of reviewDates) if (r.at) activeDays.add(dayKey(r.at));
-
   // Retention by subject + which subjects have due cards right now.
   const now = Date.now();
   const bySubject = new Map<string, { sum: number; cards: number }>();
@@ -184,7 +178,6 @@ export async function fetchStudyStats(): Promise<StudyStats> {
     cardsReviewedWeek: cardRow[0]?.reviewedWeek ?? 0,
     dueToday: cardRow[0]?.due ?? 0,
     totalCards: cardRow[0]?.total ?? 0,
-    streak: computeStreak(activeDays),
     dueTasks: taskRow[0]?.due ?? 0,
     dueSubjects: [...dueSubjects],
     itemsHistory: dailyHistory(itemDates.map((r) => r.at), HISTORY_DAYS),

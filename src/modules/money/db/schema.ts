@@ -123,9 +123,14 @@ export const emailIngestLog = pgTable("email_ingest_log", {
   messageId: text("message_id").notNull(),
   sender: text("sender").notNull(),
   subject: text("subject").notNull(),
-  status: text("status").$type<"booked" | "waiting" | "ignored" | "dismissed">().notNull(),
+  /** "here": its payment was already in the account, as `transactionId`. */
+  status: text("status").$type<"booked" | "waiting" | "ignored" | "dismissed" | "here">().notNull(),
   parsed: jsonb("parsed").$type<ParsedAlert>(),
   excerpt: text("excerpt"),
+  /** Of the email's words, to know the same one sent twice. */
+  fingerprint: text("fingerprint"),
+  /** The payment it became or was, or while it waits, the one it may be. */
+  transactionId: uuid("transaction_id"),
   receivedAt: when("received_at").defaultNow().notNull(),
 });
 

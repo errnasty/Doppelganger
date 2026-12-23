@@ -56,13 +56,13 @@ function instantiate(m: ChatModel): LanguageModelV1 {
   return anthropic(m.id);
 }
 
-const labelOf = (id: string) => CHAT_MODELS.find((m) => m.id === id)?.label ?? id;
+export const labelOf = (id: string) => CHAT_MODELS.find((m) => m.id === id)?.label ?? id;
 
 /**
  * Files why a model refused, under Settings → Problems, and returns what to tell
  * its owner. Lazy imports for the same reason as above.
  */
-async function reportRescue(id: string, err: unknown): Promise<string> {
+export async function reportRescue(id: string, err: unknown): Promise<string> {
   const [{ describe }, { report }, { getApiUser }] = await Promise.all([
     import("@/lib/problems/describe"),
     import("@/lib/problems/report"),

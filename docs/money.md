@@ -75,6 +75,21 @@ waits in the review queue and is in no balance.
 **Adding a bank:** add a parser to `PARSERS` in `lib/email/parsers.ts` and a fixture test. The DBS one reads
 card, PayNow and NETS payments and transfers received, in the wording DBS used in December 2026.
 
+### The same payment twice
+
+Alerts, files and typing can all tell of one payment, so each is checked against what the account holds:
+
+- **The same email again**, under the same ID or another, adds nothing if its text has a time of day in it.
+- **An alert for a payment typed in or in a file on that day** adds nothing, and is marked "Already here".
+- **Anything less certain**, such as one a day off or a card and a PayNow alert for one amount, waits in Review with
+  the payment it may be.
+- **Typing one in** that is like another within a day asks first.
+
+An alert remembers the payment it became. Taking a file back puts the alerts it settled back in Review.
+
+An email's text is kept only while it waits. After 30 days the text and what was read from it are cleared; a payment
+still waiting keeps its amount, day and shop.
+
 ## Bank files
 
 For the months before the alerts started: Money → Transactions → Import takes one or more CSV files from the bank's

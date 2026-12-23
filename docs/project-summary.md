@@ -179,6 +179,10 @@ The web app starts its own jobs. Garmin has its own schedule on Railway.
 | Brokers and exchange rates | Daily at 06:40 |
 | Nightly stats and level-ups | Daily at 14:50, which is 22:50 in Singapore |
 
+Each job runs once at a time, even while a new version is starting. A failed or cut-off run is tried again after 10
+minutes, then at longer gaps, up to five times. A late nightly run still counts for the day it was meant for.
+Settings → Help → Connections shows each person when their own sources last worked.
+
 ### How three things travel
 
 - **A run:** watch → Garmin → sync → Vitals → Activities, Stamina and the hours of the linked skill.
@@ -201,11 +205,13 @@ The web app starts its own jobs. Garmin has its own schedule on Railway.
 - Broker and Garmin credentials are encrypted before they are stored.
 - Broker connections only read. The app cannot place a trade.
 - Bank files are read for the import and never stored, and card numbers are cut to their last four digits.
+- Everyone can download their own data as JSON, and their transactions as CSV. Keys and sign-ins to other services are left out.
+- The text of bank emails is cleared after 30 days.
 - Deleting an account removes its data from the web app and Vitals, then the sign-in itself.
 
 ## Quality and releases
 
-- **Tests:** 1,232 unit tests, 65 database tests and 88 browser tests for the web app. Vitals has its own suite.
+- **Tests:** 1,237 unit tests, 82 database tests and 91 browser tests for the web app. Vitals has its own suite.
 - **On every change:** GitHub runs the type check, lint, unit, database and browser tests and a package check.
 - **Design:** phone first, light and dark. A test keeps the text of every colour palette at a readable contrast.
 - **Release:** changes are merged into `main`, then a chosen version is deployed to Railway. Database changes run just before

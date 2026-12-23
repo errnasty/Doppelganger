@@ -266,6 +266,9 @@ test("nothing is a trap: the menu, the keyboard and the back button all work", a
   }).toPass();
   await add.click();
   await expect(refusal).toBeVisible();
+  // A copy of the sample says that's what it is.
+  const copy = await (await page.request.get("/api/export/data")).json();
+  expect(copy.about.sample).toBe(true);
   await page.goto("/settings?section=help");
   await expect(page.getByRole("button", { name: "Replay getting started" })).toBeVisible();
   await page.context().close();

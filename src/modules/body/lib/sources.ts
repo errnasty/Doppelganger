@@ -1,0 +1,46 @@
+import "server-only";
+import { quietFor, type Source } from "@/lib/sources";
+import { vitals } from "@/lib/vitals/client";
+import { garminStatusSchema } from "@/lib/vitals/types";
+import { phoneLink } from "./apple/phone";
+
+/** Garmin is asked every six hours, and a phone sends once a day. */
+const GARMIN_HOURS = 30;
+const PHONE_HOURS = 72;
+
+const dateOf = (text: string | null | undefined) => (text ? new Date(text) : null);
+
+/** What tells the app about the signed-in person's body, and when each last did. */
+export async function bodySources(userId: string): Promise<Source[]> {
+  const [garmin, phone] = await Promise.all([vitals("/garmin/status", { schema: garminStatusSchema }), phoneLink(userId)]);
+  const at = dateOf(garmin.last_success_at);
+  const quiet = !garmin.needs_login && quietFor(at, GARMIN_HOURS);
+  const appleAt = phone?.lastAt ?? dateOf(garmin.apple_at);
+  const phoneQuiet = phone !== null && quietFor(phone.lastAt, PHONE_HOURS);
+  return [
+    {
+      id: "garmin",
+      name: "Garmin",
+      state: garmin.needs_login && !at ? "off" : garmin.needs_login || garmin.trouble || quiet ? "problem" : "working",
+      at,
+      says: garmin.trouble ?? (garmin.needs_login && at ? "Garmin signed you out. Sign in again." : quiet ? "Nothing has come from Garmin for a while." : null),
+      href: "/body",
+    },
+    {
+      id: "apple",
+      name: "Apple Health",
+      state: !appleAt && !phone?.problem ? "off" : phone?.problem || phoneQuiet ? "problem" : "working",
+      at: appleAt,
+      says: phone?.problem ?? (phoneQuiet ? "Your phone hasn't sent anything for a while." : null),
+      href: "/body/apple-health",
+    },
+    {
+      id: "uploads",
+      name: "Activity files",
+      state: garmin.uploads ? "working" : "off",
+      at: null,
+      says: garmin.uploads ? `${garmin.uploads.toLocaleString("en-GB")} ${garmin.uploads === 1 ? "activity" : "activities"} so far. You add these yourself.` : null,
+      href: "/body/activities/upload",
+    },
+  ];
+}

@@ -101,7 +101,7 @@ export function AlertsTest({ check, address, timezone }: { check: AlertCheck; ad
   );
 }
 
-const OUTCOME = { booked: "Added", waiting: "In Review", ignored: "Not a payment", dismissed: "Dismissed" };
+const OUTCOME = { booked: "Added", waiting: "In Review", ignored: "Not a payment", dismissed: "Dismissed", here: "Already here" };
 
 function Step({ done, title, children }: { done: boolean; title: string; children: string }) {
   const Icon = done ? Check : Circle;

@@ -23,6 +23,8 @@ export const RAGSOURCES_SENTINEL = "<<<SB_RAGSOURCES:";
 /** The areas of someone's own data an answer looked at (lib/about/areas). */
 export const AREAS_SENTINEL = "<<<SB_AREAS:";
 export const STATUS_SENTINEL = "<<<SB_STATUS:";
+/** Something the reader should know about how it was answered, as a JSON string. */
+export const NOTE_SENTINEL = "<<<SB_NOTE:";
 export const THINKING_SENTINEL = "<<<SB_THINKING:";
 export const FRAME_END = ":SB_END>>>";
 

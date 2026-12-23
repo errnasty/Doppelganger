@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-g",
+    date: "December 23, 2026",
+    tag: "improvement",
+    title: "See your connections, and take your data with you",
+    summary: "Settings now shows what brings your data in and when each last worked, and lets you download what the app keeps about you.",
+    items: [
+      "Settings → Help → Connections covers Garmin, Apple Health, bank alerts, brokers, feeds and the nightly stats in one list.",
+      "Settings → Backup and reset has a full download, and your transactions for a spreadsheet.",
+      "A payment that seems to be here already is asked about instead of added twice, whether it came from an alert, a file or by hand.",
+      "Ask tells you when Claude answered in place of the model you chose, and when part of your data couldn't be read.",
+      "Nightly stats and daily updates are tried again by themselves if they fail.",
+      "The text of bank emails is cleared after 30 days.",
+    ],
+  },
+  {
     id: "2026-12-23-f",
     date: "December 23, 2026",
     tag: "improvement",

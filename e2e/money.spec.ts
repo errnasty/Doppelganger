@@ -82,6 +82,8 @@ test("the inbound address needs its secret", async () => {
 test("a bank alert becomes a transaction, and one tap files it", async () => {
   // Sent twice, booked once.
   for (let i = 0; i < 2; i++) expect((await post(mail("one", paid("12.50", "1234")))).status()).toBe(200);
+  // And again under another ID, as a mail server does when it tries twice.
+  expect((await post(mail("one-again", paid("12.50", "1234")))).status()).toBe(200);
 
   await page.goto("/money/transactions?review=1");
   const row = page.getByRole("region", { name: "Corner Stall" });
@@ -123,6 +125,35 @@ test("a transaction can be added by hand and deleted", async () => {
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await page.waitForURL("**/money/transactions");
   await expect(page.getByRole("link", { name: /Hawker stall/ })).toHaveCount(0);
+});
+
+test("one that seems to be here already is asked about, not added twice", async () => {
+  await page.goto("/money/transactions/new");
+  await page.getByLabel("Amount").fill("12.50");
+  await page.getByLabel("Paid to").fill("Corner Stall");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("This may be here already")).toBeVisible();
+  await page.getByRole("button", { name: "Don't add it" }).or(page.getByRole("link", { name: "Don't add it" })).click();
+  await page.waitForURL("**/money/transactions");
+  await expect(page.getByRole("link", { name: /Corner Stall.*12\.50/ })).toHaveCount(1);
+});
+
+test("everything here can be downloaded by the person it's about, and nobody else", async ({ browser }) => {
+  const sheet = await page.request.get("/api/export/transactions");
+  expect(sheet.headers()["content-disposition"]).toContain("attachment");
+  expect(await sheet.text()).toContain("Corner Stall");
+  const all = await (await page.request.get("/api/export/data")).json();
+  expect(all.money.transactions.length).toBeGreaterThan(1);
+  expect(all.about.sample).toBeUndefined();
+  expect(JSON.stringify(all)).not.toContain(FORWARD_TOKEN);
+  expect(all.body.activities.length).toBeGreaterThan(50);
+
+  const stranger = await browser.newContext();
+  for (const path of ["data", "transactions"]) {
+    const said = await stranger.request.get(`/api/export/${path}`, { maxRedirects: 0 });
+    expect([307, 401], path).toContain(said.status());
+  }
+  await stranger.close();
 });
 
 test("a connection that drops as the answer arrives costs nothing", async () => {

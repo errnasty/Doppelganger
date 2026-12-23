@@ -1,36 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { computeStreak, dayKey } from "./streak";
+import { dayKey } from "./day-key";
 import { buildMonthGrid, localKey } from "./calendar";
 
 const D = (s: string) => new Date(`${s}T12:00:00Z`);
 
-describe("computeStreak", () => {
-  it("returns 0 with no activity", () => {
-    expect(computeStreak([], D("2026-06-06"))).toBe(0);
-  });
-
-  it("counts consecutive days including today", () => {
-    const days = ["2026-06-06", "2026-06-05", "2026-06-04"];
-    expect(computeStreak(days, D("2026-06-06"))).toBe(3);
-  });
-
-  it("continues through yesterday when today is empty", () => {
-    const days = ["2026-06-05", "2026-06-04"];
-    expect(computeStreak(days, D("2026-06-06"))).toBe(2);
-  });
-
-  it("breaks on a gap", () => {
-    const days = ["2026-06-06", "2026-06-04", "2026-06-03"];
-    expect(computeStreak(days, D("2026-06-06"))).toBe(1);
-  });
-
-  it("resets if neither today nor yesterday active", () => {
-    expect(computeStreak(["2026-06-01"], D("2026-06-06"))).toBe(0);
-  });
-
-  it("dayKey is UTC YYYY-MM-DD", () => {
-    expect(dayKey(D("2026-06-06"))).toBe("2026-06-06");
-  });
+it("dayKey is UTC YYYY-MM-DD", () => {
+  expect(dayKey(D("2026-06-06"))).toBe("2026-06-06");
 });
 
 describe("buildMonthGrid", () => {

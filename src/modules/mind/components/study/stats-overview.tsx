@@ -80,6 +80,9 @@ export function StatsOverview({
   const ranked = stats.retentionBySubject.filter((s) => s.cards >= 3);
   const weakest = ranked.length > 1 ? ranked[ranked.length - 1] : null;
 
+  // With part of it unread, a zero may not be one.
+  const shown = (n: number) => (stats.problem && n === 0 ? "–" : n);
+
   const headline =
     stats.cardsReviewedWeek > 0
       ? `${count(stats.cardsReviewedWeek, "review")} this week.`
@@ -87,10 +90,12 @@ export function StatsOverview({
         ? `${stats.dueToday} ${stats.dueToday === 1 ? "card" : "cards"} waiting.`
         : stats.totalCards > 0
           ? "Caught up on review."
-          : "No flashcards yet.";
+          : stats.problem
+            ? "Your study figures."
+            : "No flashcards yet.";
 
   // Before the first card, a week of zeros says nothing. The way to begin does.
-  if (stats.totalCards === 0 && stats.cardsReviewedWeek === 0 && !hasSession) {
+  if (stats.totalCards === 0 && stats.cardsReviewedWeek === 0 && !hasSession && !stats.problem) {
     return (
       <div className="flex min-h-full flex-col items-center justify-center px-6 py-16">
         <h1 className="sr-only">Study</h1>
@@ -174,7 +179,7 @@ export function StatsOverview({
                 className="mt-2 text-3xl font-semibold tabular-nums"
                 style={{ fontFamily: "var(--app-font-display)", letterSpacing: "-0.02em", lineHeight: 1 }}
               >
-                {c.value}
+                {shown(c.value)}
               </div>
               <div className="mt-1 text-xs text-muted-foreground">{c.hint}</div>
               {c.history && <Sparkline data={c.history} />}

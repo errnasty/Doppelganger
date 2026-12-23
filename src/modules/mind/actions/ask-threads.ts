@@ -27,6 +27,7 @@ export type ThreadMessage = {
   sources: AskSourceRef[];
   webSources: AskWebSource[];
   areas: Area[];
+  notes: string[];
   usage: AskUsage | null;
   model: string | null;
 };
@@ -92,6 +93,7 @@ function toThreadMessage(m: AskMessage): ThreadMessage {
     sources: m.sources,
     webSources: m.webSources,
     areas: m.areas,
+    notes: m.notes,
     usage: m.usage,
     model: m.model,
   };
@@ -118,6 +120,7 @@ export type AppendMessageInput = {
   sources?: AskSourceRef[];
   webSources?: AskWebSource[];
   areas?: Area[];
+  notes?: string[];
   usage?: AskUsage | null;
   model?: string | null;
 };
@@ -149,6 +152,7 @@ export async function appendMessage(
         sources: input.sources ?? [],
         webSources: input.webSources ?? [],
         areas: input.areas ?? [],
+        notes: input.notes ?? [],
         usage: input.usage ?? null,
         model: input.model ?? null,
       })

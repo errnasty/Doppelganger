@@ -1,8 +1,7 @@
 import { isNull } from "drizzle-orm";
-import { NextResponse, type NextRequest } from "next/server";
-import { checkCronAuth } from "@/lib/cron-auth";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
+import { jobRoute } from "@/lib/jobs/lease";
 import { report } from "@/lib/problems/report";
 import { backfillEmbeddings } from "@/modules/mind/lib/embeddings/backfill";
 
@@ -11,55 +10,30 @@ export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 /**
- * Unauthenticated-but-token-secured backfill for cron.
- *
- * Verifies `Authorization: Bearer $CRON_SECRET`, then runs backfillEmbeddings
- * for every user — embedding any articles, document chunks, and notes that
- * don't have a vector yet. Idempotent and cheap when there's nothing to do.
- *
- * Driven by .github/workflows/backfill-embeddings.yml every 6 hours.
+ * Every 6 hours, by src/lib/jobs: prepares anything not searchable yet, for
+ * everyone. Cheap when there's nothing to do.
  */
-export async function GET(request: NextRequest) {
-  const denied = checkCronAuth(request);
-  if (denied) return denied;
-
-  const url = new URL(request.url);
-  const perUserLimit = Math.min(Number(url.searchParams.get("limit") ?? 500), 2000);
-
+export const GET = jobRoute("/api/embeddings/cron-backfill", async (request) => {
+  const limit = Math.min(Number(request.nextUrl.searchParams.get("limit")) || 500, 2000);
   const users = await db.select({ id: profiles.id }).from(profiles).where(isNull(profiles.sampleOf));
-
-  let articles = 0;
-  let chunks = 0;
-  let notes = 0;
-  let failed = 0;
-  const perUser: Array<{ userId: string; articles: number; chunks: number; notes: number }> = [];
-
-  for (const u of users) {
+  const embedded = { articles: 0, chunks: 0, notes: 0 };
+  // One unreadable item is no reason to run again; a person, or everything, failing is.
+  let [failed, missed] = [0, 0];
+  for (const { id } of users) {
     try {
-      const r = await backfillEmbeddings(u.id, perUserLimit);
-      articles += r.articlesEmbedded;
-      chunks += r.chunksEmbedded;
-      notes += r.notesEmbedded;
+      const r = await backfillEmbeddings(id, limit);
+      embedded.articles += r.articlesEmbedded;
+      embedded.chunks += r.chunksEmbedded;
+      embedded.notes += r.notesEmbedded;
       failed += r.failed;
-      if (r.articlesEmbedded + r.chunksEmbedded + r.notesEmbedded > 0) {
-        perUser.push({
-          userId: u.id,
-          articles: r.articlesEmbedded,
-          chunks: r.chunksEmbedded,
-          notes: r.notesEmbedded,
-        });
-      }
     } catch (err) {
-      failed += 1;
-      report("Scheduled: preparing search", err, { userId: u.id });
+      missed += 1;
+      report("Scheduled: preparing search", err, { userId: id });
     }
   }
-
-  return NextResponse.json({
-    ok: true,
-    users: users.length,
-    embedded: { articles, chunks, notes },
-    failed,
-    perUser,
-  });
-}
+  const nothing = failed > 0 && embedded.articles + embedded.chunks + embedded.notes === 0;
+  return {
+    body: { users: users.length, embedded, failed, missed },
+    problem: missed || nothing ? `Search couldn't be prepared: ${missed} people missed, ${failed} items failed` : null,
+  };
+});

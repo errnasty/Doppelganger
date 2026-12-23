@@ -169,11 +169,23 @@ test("Back and bad links always lead somewhere", async () => {
   await page.waitForURL(/\/home$/);
 });
 
+test("Connections shows what each source is doing, and leads to it", async () => {
+  await page.goto("/settings?section=help");
+  await page.getByRole("link", { name: "See connections" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
+  for (const part of ["Body", "Money", "Mind", "Home"]) await expect(page.getByRole("heading", { level: 2, name: part })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Interactive Brokers/ })).toContainText("Not set up");
+  await page.getByRole("link", { name: /^Bank files/ }).click();
+  await page.waitForURL("**/money/transactions/import");
+});
+
 test("the scheduled jobs want the secret", async () => {
   for (const job of ["checkin", "snapshot"]) {
     expect((await page.request.get(`/api/cron/${job}`)).status(), job).toBe(401);
     const ok = await page.request.get(`/api/cron/${job}`, { headers: { Authorization: "Bearer e2e" } });
     expect(ok.status(), job).toBe(200);
+    // Logs keep what a job says, so it names nobody.
+    expect(await ok.text()).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
   }
   expect(errors).toEqual([]);
 });

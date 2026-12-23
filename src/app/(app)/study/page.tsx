@@ -50,7 +50,7 @@ export default async function StudyPage({ searchParams }: { searchParams: Search
   const to = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
 
   let stats: StudyStats = {
-    itemsWeek: 0, notesWeek: 0, cardsReviewedWeek: 0, dueToday: 0, totalCards: 0, streak: 0,
+    itemsWeek: 0, notesWeek: 0, cardsReviewedWeek: 0, dueToday: 0, totalCards: 0,
     dueTasks: 0, dueSubjects: [], problem: null, itemsHistory: [], reviewsHistory: [], retentionBySubject: [],
   };
   let tasks: TaskRow[] = [];
@@ -95,6 +95,9 @@ export default async function StudyPage({ searchParams }: { searchParams: Search
     },
     user.id,
   );
+
+  // Without the overview or the card counts, its zeros mean nothing.
+  if (statsR.status === "rejected" || cardStatsR.status === "rejected") stats = { ...stats, problem: stats.problem ?? missing };
 
   return (
     <>

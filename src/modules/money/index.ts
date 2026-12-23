@@ -11,7 +11,7 @@ export { ImportScreen } from "./components/import-screen";
 export { RulesScreen } from "./components/rules-screen";
 export { TransactionEditor } from "./components/transaction-editor";
 export { TransactionsScreen } from "./components/transactions-screen";
-export { forwardingAddress, ingestEmail } from "./lib/email/ingest";
+export { forgetOldEmails, forwardingAddress, ingestEmail } from "./lib/email/ingest";
 export { readInbound } from "./lib/email/message";
 export { money, percent, signed } from "./format";
 export { isStretch, periodOf } from "./lib/insights";
@@ -44,3 +44,5 @@ export {
   type MoneyTodo,
 } from "./store";
 export { seedSample } from "./sample";
+export { exportMoney, transactionRows } from "./export";
+export { moneySources } from "./lib/sources";

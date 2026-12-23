@@ -1,5 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { checkCronAuth } from "@/lib/cron-auth";
+import { jobRoute } from "@/lib/jobs/lease";
 import { report } from "@/lib/problems/report";
 import { pruneProblems } from "@/lib/problems/store";
 import { snapshotEveryone } from "@/modules/home";
@@ -8,11 +7,10 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
-/** Nightly, by src/lib/jobs: hours, levels and the day's stats. */
-export async function GET(request: NextRequest) {
-  const denied = checkCronAuth(request);
-  if (denied) return denied;
+/** Nightly, by src/lib/jobs: hours, levels and the day's stats. A later try still saves them under that night. */
+export const GET = jobRoute("/api/cron/snapshot", async (_request, at) => {
   await pruneProblems().catch((err) => void report("Scheduled: clearing old problems", err));
-  const result = await snapshotEveryone();
-  return NextResponse.json(result, { status: result.failed ? 500 : 200 });
-}
+  const { people, failed, withoutBody } = await snapshotEveryone(at);
+  const missed = [failed && `${failed} not updated`, withoutBody && `${withoutBody} without Strength and Stamina`].filter(Boolean);
+  return { body: { people, failed, withoutBody }, problem: missed.length ? `Of ${people} people: ${missed.join(", ")}` : null };
+});

@@ -18,6 +18,7 @@ import {
   FileText,
   Globe,
   GraduationCap,
+  Info,
   Loader2,
   Menu,
   Mic,
@@ -55,6 +56,7 @@ import {
   STATUS_SENTINEL,
   AREAS_SENTINEL,
   RAGSOURCES_SENTINEL,
+  NOTE_SENTINEL,
   THINKING_SENTINEL,
   displayText,
   extractFrames,
@@ -97,7 +99,7 @@ type Source = {
 type Usage = { promptTokens: number; completionTokens: number; totalTokens: number };
 type WebSource = { title: string; url: string };
 /** What a stream carries besides the answer's text. */
-type Frames = { rest: string; statusLabel?: string; sources?: Source[]; areas?: Area[]; thinking?: string };
+type Frames = { rest: string; statusLabel?: string; sources?: Source[]; areas?: Area[]; thinking?: string; notes?: string[] };
 type StudyPlanResult = {
   itemId: string;
   title: string;
@@ -123,6 +125,8 @@ type Message = {
   webSources?: WebSource[];
   /** Which of the person's own figures the answer looked at. */
   areas?: Area[];
+  /** How it was answered, when that differs from what was asked for. */
+  notes?: string[];
   usage?: Usage;
   plan?: StudyPlanResult;
   followups?: string[];
@@ -146,6 +150,7 @@ function stripInlineFrames(raw: string): Frames {
   const { payloads: ragPayloads, rest: r2 } = extractFrames(r1, RAGSOURCES_SENTINEL);
   const { payloads: areaPayloads, rest: r3 } = extractFrames(r2, AREAS_SENTINEL);
   const { payloads: thinkingPayloads, rest: r4 } = extractFrames(r3, THINKING_SENTINEL);
+  const { payloads: notePayloads, rest: r5 } = extractFrames(r4, NOTE_SENTINEL);
 
   let statusLabel: string | undefined;
   if (statusPayloads.length) {
@@ -184,7 +189,14 @@ function stripInlineFrames(raw: string): Frames {
       })
       .join("");
   }
-  return { rest: r4, statusLabel, sources, areas, thinking };
+  const notes = notePayloads.flatMap((p) => {
+    try {
+      return [decodeFramePayload<string>(p)];
+    } catch {
+      return [];
+    }
+  });
+  return { rest: r5, statusLabel, sources, areas, thinking, notes };
 }
 
 
@@ -197,6 +209,7 @@ function hydrate(m: ThreadMessage): Message {
     sources: m.sources.length ? m.sources : undefined,
     webSources: m.webSources.length ? m.webSources : undefined,
     areas: m.areas.length ? m.areas : undefined,
+    notes: m.notes.length ? m.notes : undefined,
     usage: m.usage ?? undefined,
   };
 }
@@ -240,6 +253,7 @@ export function AskShell({
   initialPrefill,
   initialAttachId,
   suggestions,
+  accountModel,
   fresh,
 }: {
   initialThreads: ThreadSummary[];
@@ -249,6 +263,8 @@ export function AskShell({
   initialPrefill?: string;
   initialAttachId?: string;
   suggestions: string[];
+  /** The model chosen in Settings, for a device where none was picked in Ask. */
+  accountModel: string | null;
   /** There is nothing of theirs to ask about yet. */
   fresh: boolean;
 }) {
@@ -262,7 +278,7 @@ export function AskShell({
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [modelId, setModelId] = useState<string>(DEFAULT_CHAT_MODEL);
+  const [modelId, setModelId] = useState<string>(accountModel ?? DEFAULT_CHAT_MODEL);
   const [web, setWeb] = useState(false);
   const [agentMode, setAgentMode] = useState(false);
   const [verifyMode, setVerifyMode] = useState(false);
@@ -530,6 +546,7 @@ export function AskShell({
       let latestSources: Source[] = [];
       let latestAreas: Area[] = [];
       let latestThinking = "";
+      let latestNotes: string[] = [];
 
       try {
         const res = await fetch("/api/ask", {
@@ -560,15 +577,16 @@ export function AskShell({
         let frameQueued = false;
         const flush = () => {
           frameQueued = false;
-          const { rest, statusLabel, sources, areas, thinking } = stripInlineFrames(acc);
+          const { rest, statusLabel, sources, areas, thinking, notes } = stripInlineFrames(acc);
           if (sources) latestSources = sources;
           if (areas) latestAreas = areas;
+          if (notes) latestNotes = notes;
           if (thinking !== undefined) latestThinking = thinking;
           const display = displayText(rest);
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
-                ? { ...m, content: display, thinking: latestThinking || undefined, status: display ? undefined : statusLabel }
+                ? { ...m, content: display, thinking: latestThinking || undefined, notes: latestNotes, status: display ? undefined : statusLabel }
                 : m,
             ),
           );
@@ -647,6 +665,7 @@ export function AskShell({
             sources,
             webSources,
             areas: latestAreas,
+            notes: latestNotes,
             usage: usage ?? null,
             model: modelId,
           }).then(() => refreshThreads()).catch(() => {});
@@ -689,6 +708,7 @@ export function AskShell({
               sources: latestSources,
               webSources: undefined,
               areas: latestAreas,
+              notes: latestNotes,
               usage: null,
               model: modelId,
             })
@@ -1736,6 +1756,12 @@ const MessageBubble = memo(function MessageBubble({
         </div>
       )}
       {message.thinking && <ThinkingPanel text={message.thinking} answering={!!message.content} />}
+      {message.notes?.map((note) => (
+        <p key={note} className="flex items-start gap-2 text-sm text-muted-foreground">
+          <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+          {note}
+        </p>
+      ))}
       <div className="prose-reader prose-answer max-w-none">
         {message.content ? (
           <CitedMarkdown

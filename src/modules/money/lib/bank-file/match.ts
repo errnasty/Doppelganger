@@ -15,6 +15,37 @@ export type Held = {
 /** A bank's alert is right about the day, give or take midnight. A person may not be. */
 const DAYS_OFF = { email: 1, manual: 3, file: 0 } as const;
 
+/** A payment about to be booked from an alert, next to what the account holds. */
+export type Incoming = {
+  day: string;
+  amount: number;
+  /** What was charged abroad. The amount is then an estimate, and no use to compare. */
+  original: { amount: number; currency: string } | null;
+  merchant: string;
+  /** Alerts of one kind share a subject. */
+  subject: string;
+};
+
+/**
+ * The payment an alert is about, when it seems to be here already. `sure` is
+ * safe to act on; otherwise its owner has to say. Two alerts of the same kind are
+ * two payments, but a card's and a PayNow alert for one amount on one day may not be.
+ */
+export function twinOf(p: Incoming, held: (Held & { subject: string | null })[]): { id: string; sure: boolean } | null {
+  const same = (h: Held) =>
+    p.original
+      ? h.originalCurrency === p.original.currency && h.originalAmount !== null && cents(h.originalAmount) === cents(p.original.amount)
+      : cents(h.amount) === cents(p.amount);
+  const found = held.filter(same).flatMap((h) => {
+    const off = Math.abs(daysBetween(h.day, p.day));
+    const named = h.merchant.toLowerCase() === p.merchant.toLowerCase();
+    if (h.source === "email") return off === 0 && h.subject !== p.subject ? [{ id: h.id, off, sure: false }] : [];
+    return off <= 1 ? [{ id: h.id, off, sure: off === 0 && (h.source === "manual" || named) }] : [];
+  });
+  found.sort((a, b) => Number(b.sure) - Number(a.sure) || a.off - b.off);
+  return found[0] ? { id: found[0].id, sure: found[0].sure } : null;
+}
+
 const cents = (n: number) => Math.round(n * 100);
 
 /**

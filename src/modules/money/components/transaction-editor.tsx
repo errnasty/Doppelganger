@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
@@ -13,15 +14,15 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
-import { deleteTransaction, saveTransaction } from "@/modules/money/actions";
-import { amountText } from "@/modules/money/format";
+import { deleteTransaction, dismissEmail, saveTransaction } from "@/modules/money/actions";
+import { amountText, signed } from "@/modules/money/format";
 import { categoryOptions } from "@/modules/money/components/category-options";
 import { fullDay } from "@/lib/days";
 import { Resumed } from "@/components/resumed";
 import { useDraft } from "@/components/use-draft";
 import { useSave } from "@/components/use-save";
 import { dropDraft } from "@/lib/ui/drafts";
-import type { Account, Category } from "@/modules/money/store";
+import type { Account, Category, Twin } from "@/modules/money/store";
 
 const TRANSACTION = "transaction";
 
@@ -57,12 +58,18 @@ export function TransactionEditor({
   back: string;
 }) {
   const confirm = useConfirm();
+  const router = useRouter();
   const { error, pending, save, setError } = useSave();
   const [value, setValue] = useState(draft);
   const [out, setOut] = useState((draft.amount ?? -1) < 0);
   const [size, setSize] = useState(draft.amount === null ? null : Math.abs(draft.amount));
   const [always, setAlways] = useState(false);
-  const set = (change: Partial<Draft>) => setValue((v) => ({ ...v, ...change }));
+  /** The payment this looks like, until something here changes. */
+  const [twin, setTwin] = useState<Twin | null>(null);
+  const set = (change: Partial<Draft>) => {
+    setTwin(null);
+    setValue((v) => ({ ...v, ...change }));
+  };
   const currency = accounts.find((a) => a.id === value.accountId)?.currency;
 
   // Only one added by hand is kept: the others are already stored somewhere.
@@ -93,14 +100,23 @@ export function TransactionEditor({
     setResumed(false);
   }
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
+  function submit(anyway = false) {
     if (!size) return setError("Enter an amount.");
-    save(async () => {
-      const result = await saveTransaction(from, { ...value, amount: out ? -size : size }, always);
-      if (result.ok && byHand) dropDraft(TRANSACTION);
-      return result;
-    }, back);
+    save(
+      async () => {
+        const result = await saveTransaction({ ...from, anyway }, { ...value, amount: out ? -size : size }, always);
+        if (result.ok && !result.data.twin && byHand) dropDraft(TRANSACTION);
+        return result;
+      },
+      (saved) => (saved.twin ? setTwin(saved.twin) : router.push(back)),
+    );
+  }
+
+  /** It was here already, so what's typed isn't needed, and an email about it is settled. */
+  function leave() {
+    if (byHand) dropDraft(TRANSACTION);
+    if (from.email) save(() => dismissEmail(from.email!), back);
+    else router.push(back);
   }
 
   async function remove() {
@@ -118,12 +134,24 @@ export function TransactionEditor({
       <Heading level={1}>{from.transaction ? "Transaction" : "Add a transaction"}</Heading>
       {resumed && <Resumed what="This isn't saved yet." onStartOver={startOver} />}
       {hint && <Banner status="info" title={hint} />}
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <SegmentedControl label="Direction" value={out ? "out" : "in"} onChange={(v) => setOut(v === "out")} layout="fill">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+        className="flex flex-col gap-4"
+      >
+        <SegmentedControl label="Direction" value={out ? "out" : "in"} onChange={(v) => {
+            setTwin(null);
+            setOut(v === "out");
+          }} layout="fill">
           <SegmentedControlItem value="out" label="Money out" />
           <SegmentedControlItem value="in" label="Money in" />
         </SegmentedControl>
-        <NumberInput label="Amount" size="lg" units={currency} min={0} step={0.01} formatValue={(n) => amountText(n, currency ?? "SGD")} value={size} onChange={setSize} />
+        <NumberInput label="Amount" size="lg" units={currency} min={0} step={0.01} formatValue={(n) => amountText(n, currency ?? "SGD")} value={size} onChange={(n) => {
+            setTwin(null);
+            setSize(n);
+          }} />
         <TextInput
           label={out ? "Paid to" : "From"}
           size="lg"
@@ -159,7 +187,23 @@ export function TransactionEditor({
         </div>
         <TextInput label="Note" isOptional value={value.note ?? ""} onChange={(note) => set({ note })} />
         {error && <Banner status="error" title={error} />}
-        <Button type="submit" label="Save" variant="primary" size="lg" isLoading={pending} />
+        {twin ? (
+          <>
+            <div role="status">
+              <Banner
+                status="warning"
+                title="This may be here already"
+                description={`${twin.merchant}, ${signed(twin.amount, twin.currency)}, ${fullDay(twin.day)}. Add this one only if you paid twice.`}
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button label="Add it anyway" size="lg" isLoading={pending} onClick={() => submit(true)} />
+              <Button label="Don't add it" variant="ghost" size="lg" isDisabled={pending} onClick={leave} />
+            </div>
+          </>
+        ) : (
+          <Button type="submit" label="Save" variant="primary" size="lg" isLoading={pending} />
+        )}
       </form>
       {from.transaction && (
         <div className="flex items-center justify-between gap-3">

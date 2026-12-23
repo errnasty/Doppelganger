@@ -1,29 +1,27 @@
+import { jobRoute } from "@/lib/jobs/lease";
 import { report } from "@/lib/problems/report";
-import { NextResponse, type NextRequest } from "next/server";
-import { checkCronAuth } from "@/lib/cron-auth";
-import { refreshRates, syncAllBrokers } from "@/modules/money";
+import { forgetOldEmails, refreshRates, syncAllBrokers } from "@/modules/money";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 /**
- * Daily, by src/lib/jobs: exchange rates, then everyone's
- * brokers. A person's own problem (an expired token) is shown to them in
- * Money → Investments and doesn't fail the job.
+ * Daily, by src/lib/jobs: exchange rates, everyone's brokers, and what bank
+ * alerts no longer need to keep. A person's own problem (an expired token) is
+ * shown to them in Money → Investments and doesn't fail the job.
  */
-export async function GET(request: NextRequest) {
-  const denied = checkCronAuth(request);
-  if (denied) return denied;
-  const [rates, brokers] = await Promise.allSettled([refreshRates(), syncAllBrokers()]);
-  const failed = [rates, brokers].some((r) => r.status === "rejected");
-  if (rates.status === "rejected") report("Scheduled: exchange rates", rates.reason);
-  if (brokers.status === "rejected") report("Scheduled: brokers", brokers.reason);
-  return NextResponse.json(
-    {
-      rates: rates.status === "fulfilled" ? rates.value : String(rates.reason?.message ?? "failed"),
-      brokers: brokers.status === "fulfilled" ? brokers.value : "failed",
-    },
-    { status: failed ? 500 : 200 },
+export const GET = jobRoute("/api/cron/money", async () => {
+  const parts = { rates: refreshRates(), brokers: syncAllBrokers(), emailsCleared: forgetOldEmails() };
+  const results = await Promise.allSettled(Object.values(parts));
+  const missed: string[] = [];
+  const body = Object.fromEntries(
+    Object.keys(parts).map((name, i) => {
+      const result = results[i];
+      if (result.status === "fulfilled") return [name, result.value];
+      missed.push(name);
+      return [name, `failed, reference ${report(`Scheduled: ${name}`, result.reason)}`];
+    }),
   );
-}
+  return { body, problem: missed.length ? `Couldn't finish: ${missed.join(", ")}` : null };
+});

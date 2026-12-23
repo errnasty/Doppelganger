@@ -83,9 +83,13 @@ const transactionInput = z.object({
 });
 export type TransactionForm = z.input<typeof transactionInput>;
 
-/** `from` says what is being saved: nothing yet, a transaction, or a waiting email. */
+/**
+ * `from` says what is being saved: nothing yet, a transaction, or a waiting email.
+ * Something new that looks like a payment already here isn't saved: the answer is
+ * that payment, and `anyway` saves it once the person has said it's another one.
+ */
 export async function saveTransaction(
-  from: { transaction?: string; email?: string },
+  from: { transaction?: string; email?: string; anyway?: boolean },
   input: TransactionForm,
   always: boolean,
 ) {
@@ -95,11 +99,13 @@ export async function saveTransaction(
       throw new store.MoneyError("That date hasn't happened yet.");
     }
     let bankText: string | null = null;
+    let twin: store.Twin | null = null;
+    const anyway = from.anyway === true;
     if (from.transaction) {
       const saved = await store.updateTransaction(userId, id.parse(from.transaction), values);
       bankText = saved.description;
-    } else if (from.email) await store.bookEmail(userId, id.parse(from.email), values);
-    else await store.addTransaction(userId, values);
+    } else if (from.email) twin = await store.bookEmail(userId, id.parse(from.email), values, { anyway });
+    else twin = await store.addTransaction(userId, values, { anyway });
     if (always && bankText && values.categoryId) {
       await store.saveRule(userId, {
         contains: ruleText(bankText),
@@ -107,7 +113,7 @@ export async function saveTransaction(
         categoryId: values.categoryId,
       });
     }
-    return null;
+    return { twin };
   });
 }
 
@@ -306,11 +312,15 @@ export async function startTiger() {
 
 /** Asked every few seconds while someone is on Tiger's page, so the screen isn't refreshed each time. */
 export async function checkTiger() {
-  return runAction({ place: "Money", doing: "finish the Tiger sign-in", known }, (userId) => tiger.checkTiger(userId));
+  return runAction({ place: "Money", doing: "finish the Tiger sign-in", known }, async (userId) => {
+    await refuseInSample();
+    return tiger.checkTiger(userId);
+  });
 }
 
 export async function cancelTiger() {
   return run("stop the Tiger sign-in", async (userId) => {
+    await refuseInSample();
     await tiger.cancelTiger(userId);
     return null;
   });
@@ -318,6 +328,7 @@ export async function cancelTiger() {
 
 export async function syncTigerNow() {
   return run("update from Tiger", async (userId) => {
+    await refuseInSample();
     const result = await tiger.syncTiger(userId);
     if (!result.ok) throw new store.MoneyError(result.error!);
     return null;
@@ -326,6 +337,7 @@ export async function syncTigerNow() {
 
 export async function disconnectTiger() {
   return run("disconnect Tiger", async (userId) => {
+    await refuseInSample();
     await tiger.disconnectTiger(userId);
     return null;
   });

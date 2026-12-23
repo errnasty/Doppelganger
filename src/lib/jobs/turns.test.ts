@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { turnOf } from "./turns";
+import { JOBS, LANES, turnOf } from "./turns";
 
 const turn = (job: { everyMinutes: number } | { at: string }, now: string) =>
-  turnOf({ path: "/x", ...job }, new Date(now)).toISOString().slice(0, 16);
+  turnOf(job, new Date(now)).toISOString().slice(0, 16);
+
+it("every job has one lane", () => {
+  expect(LANES.flat().map((j) => j.path).sort()).toEqual(JOBS.map((j) => j.path).sort());
+});
 
 describe("a job's turn", () => {
   it("starts on the clock for one that repeats", () => {

@@ -8,3 +8,5 @@ export { followsFeeds } from "./lib/feeds/follows";
 export { getMindWeek, type MindWeek } from "./lib/activity/week";
 export { hasBegun } from "./lib/activity/begun";
 export { seedSample } from "./sample";
+export { exportMind } from "./export";
+export { mindSources } from "./lib/feeds/source";

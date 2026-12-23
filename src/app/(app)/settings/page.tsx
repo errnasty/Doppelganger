@@ -5,6 +5,7 @@ import { ProfileSettings } from "@/components/settings/profile-settings";
 import { getDisplayName } from "@/lib/profile/store";
 import { StudyGenerationSettings } from "@/modules/mind/components/settings/study-generation-settings";
 import { DangerZone } from "@/components/settings/danger-zone";
+import { ConnectionsLink } from "@/components/settings/connections";
 import { ProblemsCard } from "@/components/settings/problems-card";
 import { SignOut } from "@/components/settings/sign-out";
 import { ReminderSettings, getSettings as getHomeSettings, pushPublicKey } from "@/modules/home";
@@ -62,6 +63,7 @@ export default async function SettingsPage() {
         "sign-out": <SignOut />,
         delete: <DangerZone />,
         guide: <div className="py-4"><StartAgain sample={sampleOf !== null} /></div>,
+        connections: <ConnectionsLink />,
         problems: <div className="py-4"><ProblemsCard /></div>,
       }}
     />

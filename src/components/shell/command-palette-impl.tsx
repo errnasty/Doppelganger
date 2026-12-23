@@ -86,7 +86,7 @@ const NAV: NavCommand[] = [
   { label: "Today's Brief", href: "/today", icon: <Sparkles className="h-4 w-4" />, keywords: "daily brief ai" },
   { label: "Feeds", href: "/feeds", icon: <Rss className="h-4 w-4" />, keywords: "articles rss reader" },
   { label: "Directory", href: "/directory", icon: <FolderTree className="h-4 w-4" />, keywords: "notes docs folders" },
-  { label: "Study", href: "/study", icon: <GraduationCap className="h-4 w-4" />, keywords: "learn dashboard stats streak" },
+  { label: "Study", href: "/study", icon: <GraduationCap className="h-4 w-4" />, keywords: "learn dashboard stats" },
   { label: "Tasks", href: "/study?tab=tasks", icon: <CheckSquare className="h-4 w-4" />, keywords: "todo checkbox due" },
   { label: "Review", href: "/study?tab=review", icon: <Brain className="h-4 w-4" />, keywords: "flashcards spaced repetition srs" },
   { label: "Calendar", href: "/study?tab=calendar", icon: <GraduationCap className="h-4 w-4" />, keywords: "study plan schedule due" },

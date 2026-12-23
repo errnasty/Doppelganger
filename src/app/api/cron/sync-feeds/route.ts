@@ -1,7 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { checkCronAuth } from "@/lib/cron-auth";
-import { describe } from "@/lib/problems/describe";
-import { report } from "@/lib/problems/report";
+import { jobRoute } from "@/lib/jobs/lease";
 import { syncAllFeeds } from "@/modules/mind/lib/rss/sync";
 
 export const runtime = "nodejs";
@@ -9,27 +6,10 @@ export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 /**
- * Cron entry point, hit by .github/workflows/sync-feeds.yml with
- * `Authorization: Bearer $CRON_SECRET`.
- *
- * The GitHub workflow fails the job on any non-200 and prints the JSON body,
- * so we always return a JSON body that explains what happened:
- *   401 → CRON_SECRET mismatch between the GitHub secret and the host env var
- *   500 → the error message from syncAllFeeds (now surfaced, not hidden)
- *   200 → { total, ok, failed } summary
+ * Every 2 hours, by src/lib/jobs. One feed's failure is kept with that feed and
+ * shown to whoever follows it, so it doesn't fail the job.
  */
-export async function GET(request: NextRequest) {
-  const denied = checkCronAuth(request);
-  if (denied) return denied;
-
-  try {
-    const summary = await syncAllFeeds();
-    return NextResponse.json(summary);
-  } catch (err) {
-    // syncFeed isolates per-feed errors already; this only fires on a
-    // top-level failure (e.g. DB connection). Surface it so the cron log is
-    // actually diagnosable instead of a bare 500.
-    const reference = report("Scheduled: sync-feeds", err);
-    return NextResponse.json({ error: describe(err).detail, reference }, { status: 500 });
-  }
-}
+export const GET = jobRoute("/api/cron/sync-feeds", async () => {
+  const { total, ok, failed } = await syncAllFeeds();
+  return { body: { total, ok, failed }, problem: total > 0 && ok === 0 ? `None of ${total} feeds could be read` : null };
+});

@@ -1,7 +1,7 @@
 // Puts a bank file's transactions into an account, once each however many files
 // have them. The file is read for each import and never stored.
 import { createHash } from "node:crypto";
-import { and, arrayOverlaps, desc, eq, gte, inArray, like, lte, ne, sql } from "drizzle-orm";
+import { and, arrayOverlaps, desc, eq, gte, inArray, isNotNull, like, lte, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays } from "@/lib/days";
 import {
@@ -142,7 +142,8 @@ export async function importStatement(userId: string, accountId: string, file: S
         await tx.update(statementImports).set({ balanceDay: day }).where(eq(statementImports.id, id));
       }
     }
-    await settleEmails(tx, userId, file);
+    const matchedKeys = new Map([...matched].map(([i, id]) => [fresh[i].key, id]));
+    await settleEmails(tx, userId, file, keys, matchedKeys);
 
     if (!values.length) await tx.delete(statementImports).where(eq(statementImports.id, id));
     return {
@@ -172,7 +173,7 @@ async function newEndings(tx: Tx, userId: string, account: { id: string; last4: 
 }
 
 /** Alerts still waiting to be booked by hand, when the file has just brought the same payment. */
-async function settleEmails(tx: Tx, userId: string, file: Statement) {
+async function settleEmails(tx: Tx, userId: string, file: Statement, keys: string[], matched: Map<string, string>) {
   const waiting = await tx
     .select({ id: emailIngestLog.id, parsed: emailIngestLog.parsed })
     .from(emailIngestLog)
@@ -182,12 +183,18 @@ async function settleEmails(tx: Tx, userId: string, file: Statement) {
       ? [{ id, day: p.day, amount: p.amount, originalAmount: p.amount, originalCurrency: p.currency, merchant: p.description, source: "email" }]
       : [],
   );
-  const done = [...alreadyHere(file.rows, held).values()];
-  if (done.length) {
+  const found = [...alreadyHere(file.rows, held)].map(([i, emailId]) => ({ key: keys[i], emailId }));
+  if (!found.length) return;
+  const rows = await tx
+    .select({ id: transactions.id, key: transactions.externalId })
+    .from(transactions)
+    .where(and(eq(transactions.userId, userId), inArray(transactions.externalId, found.map((f) => f.key))));
+  const byKey = new Map([...rows.map((r) => [r.key ?? "", r.id] as const), ...matched]);
+  for (const { key, emailId } of found) {
     await tx
       .update(emailIngestLog)
-      .set({ status: "dismissed", excerpt: null, parsed: null })
-      .where(and(eq(emailIngestLog.userId, userId), inArray(emailIngestLog.id, done)));
+      .set({ status: "here", excerpt: null, transactionId: byKey.get(key) ?? null })
+      .where(and(eq(emailIngestLog.userId, userId), eq(emailIngestLog.id, emailId)));
   }
 }
 
@@ -211,9 +218,29 @@ export async function listImports(userId: string) {
     .limit(20);
 }
 
-/** Takes an import back: its transactions, the balance it set and the endings it taught. */
+/**
+ * Takes an import back: its transactions, the balance it set and the endings it
+ * taught. Alerts that had left their payment to the file wait for their owner again.
+ */
 export async function undoImport(userId: string, id: string) {
   await db.transaction(async (tx) => {
+    await tx
+      .update(emailIngestLog)
+      .set({ status: "waiting", transactionId: null })
+      .where(
+        and(
+          eq(emailIngestLog.userId, userId),
+          eq(emailIngestLog.status, "here"),
+          isNotNull(emailIngestLog.parsed),
+          inArray(
+            emailIngestLog.transactionId,
+            tx
+              .select({ id: transactions.id })
+              .from(transactions)
+              .where(and(eq(transactions.userId, userId), eq(transactions.importId, id))),
+          ),
+        ),
+      );
     const [gone] = await tx
       .delete(statementImports)
       .where(and(eq(statementImports.userId, userId), eq(statementImports.id, id)))

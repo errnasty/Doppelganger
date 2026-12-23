@@ -18,8 +18,8 @@ const READ: Record<Area, (userId: string) => Promise<AboutSection[]>> = {
 /** Vitals may be waking up; an answer shouldn't wait longer than this for it. */
 const PATIENCE_MS = 12_000;
 
-/** What the app knows about the signed-in person in these areas, for the model. */
-export async function aboutYou(userId: string, areas: Area[]): Promise<{ text: string; used: Area[] }> {
+/** What the app knows about the signed-in person in these areas, for the model. `missed` couldn't be read. */
+export async function aboutYou(userId: string, areas: Area[]): Promise<{ text: string; used: Area[]; missed: Area[] }> {
   const read = await Promise.all(
     areas.map(async (area) => {
       try {
@@ -31,5 +31,9 @@ export async function aboutYou(userId: string, areas: Area[]): Promise<{ text: s
     }),
   );
   const today = await todayFor(userId);
-  return { text: aboutBlock(`${dayLabel(today)} ${today.slice(0, 4)}`, read), used: read.filter((r) => r.sections !== null).map((r) => r.area) };
+  return {
+    text: aboutBlock(`${dayLabel(today)} ${today.slice(0, 4)}`, read),
+    used: read.filter((r) => r.sections !== null).map((r) => r.area),
+    missed: read.filter((r) => r.sections === null).map((r) => r.area),
+  };
 }

@@ -32,6 +32,10 @@ type StreamArgs = {
   history?: { role: "user" | "assistant"; content: string }[];
   /** Aborts the Anthropic stream when the client disconnects. */
   signal?: AbortSignal;
+  /** Tokens it took, for the daily budget. */
+  onUsage: (tokens: number) => void;
+  /** Files what went wrong, and returns what to tell the reader. */
+  explain: (err: unknown) => Promise<string>;
 };
 
 /**
@@ -117,7 +121,7 @@ export async function plainAnswerOnce({
   return { text };
 }
 
-export function streamWebAnswer({ model, system, userContent, history, signal }: StreamArgs): ReadableStream<Uint8Array> {
+export function streamWebAnswer({ model, system, userContent, history, signal, onUsage, explain }: StreamArgs): ReadableStream<Uint8Array> {
   const client = getAnthropic(process.env.ANTHROPIC_API_KEY);
   const encoder = new TextEncoder();
 
@@ -169,12 +173,13 @@ export function streamWebAnswer({ model, system, userContent, history, signal }:
           completionTokens: final.usage?.output_tokens ?? 0,
           totalTokens: (final.usage?.input_tokens ?? 0) + (final.usage?.output_tokens ?? 0),
         };
+        onUsage(usage.totalTokens);
         controller.enqueue(encoder.encode(`\n${USAGE_SENTINEL}${JSON.stringify(usage)}`));
       } catch (err) {
         if (!signal?.aborted) {
-          const msg = err instanceof Error ? err.message : "unknown";
+          const said = await explain(err);
           try {
-            controller.enqueue(encoder.encode(`\n\n_(web search error: ${msg})_`));
+            controller.enqueue(encoder.encode(`\n\n_(${said})_`));
           } catch {
             /* controller closed */
           }

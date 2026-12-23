@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { dayLabel } from "@/lib/days";
 import { todayFor } from "@/lib/profile/timezone";
 import {
   classify,
@@ -47,7 +48,8 @@ export default async function NewTransactionPage({ searchParams }: { searchParam
           ? [
               parsed.last4 && !account ? `Pick the account ending in ${parsed.last4}. It's remembered after this.` : null,
               foreign ? `This was charged as ${parsed.currency} ${Math.abs(parsed.amount).toFixed(2)}.` : null,
-              account && !foreign ? "Check this one: the alert didn't read like an ordinary payment." : null,
+              email?.twin ? `You already have ${email.twin.merchant} on ${dayLabel(email.twin.day)} for this amount. Add this only if you paid twice.` : null,
+              account && !foreign && !email?.twin ? "Check this one: the alert didn't read like an ordinary payment." : null,
             ]
               .filter(Boolean)
               .join(" ")

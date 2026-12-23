@@ -901,6 +901,8 @@ export const askMessages = pgTable(
     sources: jsonb("sources").$type<AskSourceRef[]>().notNull().default([]),
     webSources: jsonb("web_sources").$type<AskWebSource[]>().notNull().default([]),
     areas: jsonb("areas").$type<Area[]>().notNull().default([]),
+    /** What the reader was told about how it was answered. */
+    notes: jsonb("notes").$type<string[]>().notNull().default([]),
     usage: jsonb("usage").$type<AskUsage | null>(),
     model: text("model"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

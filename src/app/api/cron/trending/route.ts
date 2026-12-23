@@ -1,7 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { checkCronAuth } from "@/lib/cron-auth";
-import { describe } from "@/lib/problems/describe";
-import { report } from "@/lib/problems/report";
+import { jobRoute } from "@/lib/jobs/lease";
 import { runTrending } from "@/modules/mind/lib/trending/run";
 
 export const runtime = "nodejs";
@@ -9,30 +6,8 @@ export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 /**
- * Cron entry point for trending, hit by .github/workflows/trending.yml with
- * `Authorization: Bearer $CRON_SECRET`.
- *
- * Separate from /api/cron/sync-feeds on purpose. The two jobs have different
- * cadences (feeds every 2h, trending hourly — trending has to decay), and more
- * importantly different failure modes: a wedged trending pass must never stop
- * new articles from arriving, which is what sharing a route would risk.
- *
- * Always returns a JSON body the workflow log can be read from:
- *   401 → CRON_SECRET mismatch between the GitHub secret and the host env var
- *   500 → a top-level failure (per-user errors are collected, not thrown)
- *   200 → the run summary, including `budgetExhausted` when the wall-clock
- *         budget ran out before every user was scored (expected and harmless —
- *         the next run resumes from the oldest cursor).
+ * Hourly, by src/lib/jobs. Separate from the feeds on purpose: a stuck pass here
+ * must never stop new articles from arriving. The summary says `budgetExhausted`
+ * when time ran out before everyone was scored; the next run goes on from there.
  */
-export async function GET(request: NextRequest) {
-  const denied = checkCronAuth(request);
-  if (denied) return denied;
-
-  try {
-    const summary = await runTrending();
-    return NextResponse.json(summary);
-  } catch (err) {
-    const reference = report("Scheduled: trending", err);
-    return NextResponse.json({ error: describe(err).detail, reference }, { status: 500 });
-  }
-}
+export const GET = jobRoute("/api/cron/trending", async () => ({ body: await runTrending() }));

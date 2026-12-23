@@ -4,7 +4,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { addDays, dayIn } from "@/lib/days";
-import { ensureAddress, forwardingAddress, ingestEmail, startTest } from "./lib/email/ingest";
+import { ensureAddress, forgetOldEmails, forwardingAddress, ingestEmail, KEEP_EMAIL_DAYS, startTest } from "./lib/email/ingest";
 import type { InboundEmail } from "./lib/email/message";
 import { importStatement, listImports, undoImport } from "./lib/bank-file/import";
 import { acceptFiled, classify, countFileable, countFiled, fileWaiting, listFiled, refile, unfile } from "./lib/filing";
@@ -15,7 +15,7 @@ import { periodOf } from "./lib/insights";
 import { storeStatement } from "./lib/statement";
 import { checkTiger, disconnectTiger, startTiger, syncTiger } from "./lib/tiger/sync";
 import { createTiger, tigerFetch } from "../../../e2e/mock-tiger.mjs";
-import { brokerConnections, categories, fxRates, holdingDays, holdings, investmentFlows, tigerConnections, trades, transactions } from "./db/schema";
+import { brokerConnections, categories, emailIngestLog, fxRates, holdingDays, holdings, investmentFlows, tigerConnections, trades, transactions } from "./db/schema";
 import { aboutMoney } from "./about";
 import * as store from "./store";
 
@@ -218,6 +218,13 @@ describe("a bank's file", () => {
     expect(await store.listWaitingEmails(EVE)).toEqual([]);
     // On the day of a balance already set, the bank's line was part of it.
     expect(await store.accountBalance(EVE, account, TODAY)).toBe(500);
+  });
+
+  it("gives the alert back when the file that settled it is taken back", async () => {
+    await undoImport(EVE, (await listImports(EVE))[0].id);
+    const waiting = await store.listWaitingEmails(EVE);
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]).toMatchObject({ twin: null, parsed: { amount: -7.7 } });
   });
 });
 
@@ -459,6 +466,86 @@ describe("two people", () => {
       gmailCode: "987654321",
       gmailLink: "https://mail-settings.google.com/mail/vf-abc",
     });
+  });
+});
+
+describe("the same payment, told more than once", () => {
+  const [GIL, HAL] = [randomUUID(), randomUUID()];
+  let bank: string;
+  let token: string;
+  beforeAll(async () => {
+    await db.insert(profiles).values([{ id: GIL }, { id: HAL }]);
+    bank = await store.createAccount(GIL, { name: "Bank", kind: "cash", currency: "SGD", last4: ["1234"] }, 100, TODAY);
+    await store.createAccount(HAL, { name: "Bank", kind: "cash", currency: "SGD", last4: ["1234"] }, 100, TODAY);
+    token = (await ensureAddress(GIL)).token;
+  });
+  afterAll(async () => {
+    await db.delete(profiles).where(inArray(profiles.id, [GIL, HAL]));
+  });
+  const all = async () => (await store.listTransactions(GIL, {})).transactions;
+  const typed = (amount: number, merchant: string, day = TODAY) => ({ accountId: bank, day, amount, merchant, categoryId: null, note: null });
+
+  it("is booked once when the bank or Gmail sends it again under another ID", async () => {
+    expect(await ingestEmail(alert(token, "g1", "SGD3.10"))).toBe("booked");
+    const again = alert(token, "g1-again", "SGD3.10");
+    expect(await ingestEmail({ ...again, text: again.text.replaceAll("\n", "\r\n ") })).toBe("here");
+    expect(await all()).toHaveLength(1);
+    // Another person's alert in the same words is theirs.
+    expect(await ingestEmail(alert((await ensureAddress(HAL)).token, "h1", "SGD3.10"))).toBe("booked");
+    // A minute later is another coffee.
+    const later = alert(token, "g2", "SGD3.10");
+    expect(await ingestEmail({ ...later, text: later.text.replace("00:01", "00:02") })).toBe("booked");
+    expect(await all()).toHaveLength(2);
+  });
+
+  it("is booked once when two copies arrive at the same moment", async () => {
+    const said = await Promise.all(["r1", "r2", "r3", "r4"].map((id) => ingestEmail(alert(token, id, "SGD6.60"))));
+    expect(said.sort()).toEqual(["booked", "here", "here", "here"]);
+  });
+
+  it("stays as it was typed in, and each alert answers for one of them", async () => {
+    await store.addTransaction(GIL, typed(-9.9, "lunch"));
+    const before = (await all()).length;
+    expect(await ingestEmail(alert(token, "g3", "SGD9.90"))).toBe("here");
+    expect((await all()).length).toBe(before);
+    const second = alert(token, "g4", "SGD9.90");
+    expect(await ingestEmail({ ...second, text: second.text.replace("00:01", "00:09") })).toBe("booked");
+  });
+
+  it("waits for its owner when it may be another one, and is added only if they say so", async () => {
+    await store.addTransaction(GIL, typed(-20, "Dinner", addDays(TODAY, -1)));
+    expect(await ingestEmail(alert(token, "g5", "SGD20.00"))).toBe("waiting");
+    const [asked] = await store.listWaitingEmails(GIL);
+    expect(asked.twin).toEqual({ day: addDays(TODAY, -1), merchant: "Dinner" });
+    // Nobody else can answer for them.
+    await store.dismissEmail(HAL, asked.id);
+    expect(await store.listWaitingEmails(GIL)).toHaveLength(1);
+    const count = (await all()).length;
+    await store.dismissEmail(GIL, asked.id);
+    expect(await store.listWaitingEmails(GIL)).toEqual([]);
+    expect((await all()).length).toBe(count);
+  });
+
+  it("is asked about when typed in twice, and can be added anyway", async () => {
+    expect(await store.addTransaction(GIL, typed(-1.7, "Bus"))).toBeNull();
+    expect(await store.addTransaction(GIL, typed(-1.7, "Bus"))).toMatchObject({ day: TODAY, merchant: "Bus", amount: -1.7 });
+    expect(await store.addTransaction(GIL, typed(-1.7, "Bus", addDays(TODAY, -1)))).not.toBeNull();
+    expect((await all()).filter((t) => t.amount === -1.7)).toHaveLength(1);
+    expect(await store.addTransaction(GIL, typed(-1.7, "Bus"), { anyway: true })).toBeNull();
+    expect((await all()).filter((t) => t.amount === -1.7)).toHaveLength(2);
+  });
+
+  it("forgets what old emails said, but not a payment that still waits", async () => {
+    await ingestEmail({ ...alert(token, "g6", "SGD55.00"), text: alert(token, "", "SGD55.00").text.replace("1234", "7777") });
+    await db.update(emailIngestLog).set({ receivedAt: sql`now() - make_interval(days => ${KEEP_EMAIL_DAYS + 1})` }).where(eq(emailIngestLog.userId, GIL));
+    await forgetOldEmails();
+    const rows = await db.select().from(emailIngestLog).where(eq(emailIngestLog.userId, GIL));
+    expect(rows.every((r) => r.excerpt === null)).toBe(true);
+    expect(rows.filter((r) => r.parsed).map((r) => r.status)).toEqual(["waiting"]);
+    // It is still known when it comes again.
+    expect(await ingestEmail(alert(token, "g1-late", "SGD3.10"))).toBe("here");
+    // Someone else's recent ones are left alone.
+    expect((await db.select().from(emailIngestLog).where(eq(emailIngestLog.userId, HAL)))[0].parsed).not.toBeNull();
   });
 });
 

@@ -10,6 +10,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -143,8 +144,17 @@ export const userSettings = pgTable(
 
 export type UserSettings = typeof userSettings.$inferSelect;
 
-/** The last turn taken of each scheduled job (src/lib/jobs). */
+/** The last turn taken of each scheduled job, and how it went (src/lib/jobs). */
 export const jobRuns = pgTable("job_runs", {
   name: text("name").primaryKey(),
   turn: timestamp("turn", { withTimezone: true }).notNull(),
+  done: boolean("done").default(true).notNull(),
+  tries: smallint("tries").default(0).notNull(),
+  retryAt: timestamp("retry_at", { withTimezone: true }),
+  runId: uuid("run_id"),
+  runningUntil: timestamp("running_until", { withTimezone: true }),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  succeededAt: timestamp("succeeded_at", { withTimezone: true }),
+  problem: text("problem"),
 });

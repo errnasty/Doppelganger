@@ -78,7 +78,7 @@ describe("middleware matcher", () => {
         else if (entry.name === "route.ts") {
           const src = readFileSync(next, "utf8");
           const tokenAuthed =
-            /checkCronAuth|CRON_SECRET/.test(src) || /x-mcp-token|MCP_TOKEN|INBOUND_EMAIL_SECRET|get\("authorization"\)/i.test(src);
+            /jobRoute|checkCronAuth|CRON_SECRET/.test(src) || /x-mcp-token|MCP_TOKEN|INBOUND_EMAIL_SECRET|get\("authorization"\)/i.test(src);
           if (tokenAuthed) routes.push(url);
         }
       }

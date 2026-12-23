@@ -17,7 +17,7 @@ export const SECTIONS: { id: SettingsSection; label: string; about: string }[] =
   { id: "notifications", label: "Notifications", about: "When the app may tap you on the shoulder." },
   { id: "account", label: "Account", about: "Your name, password and this device." },
   { id: "help", label: "Help", about: "Getting started, the guide and what went wrong." },
-  { id: "backup", label: "Backup and reset", about: "Your settings as a file, or back to how they started." },
+  { id: "backup", label: "Backup and reset", about: "Your data and settings as files, or settings back to how they started." },
 ];
 
 const define = <const T extends Record<string, { section: SettingsSection; title: string; desc?: string; words?: string }>>(all: T) => all;
@@ -67,8 +67,10 @@ export const SETTINGS = define({
   delete: { section: "account", title: "Delete account", words: "danger erase data remove" },
 
   guide: { section: "help", title: "Getting started", desc: "The first steps, the tips and the sample data, whenever you want them again.", words: "tutorial onboarding tour replay reset guide sample demo tips what's new" },
+  connections: { section: "help", title: "Connections", desc: "What brings your data in, and when each last worked.", words: "sync status garmin bank alerts ibkr tiger apple health feeds import health" },
   problems: { section: "help", title: "Problems", words: "errors reference debug" },
 
+  data: { section: "backup", title: "Your data as a file", desc: "What the app keeps about you, as JSON. Passwords and sign-ins to other services are left out.", words: "export download copy backup privacy csv transactions spreadsheet" },
   file: { section: "backup", title: "Settings as a file", desc: "Move them to another account, or keep a copy.", words: "export import json download upload" },
   reset: { section: "backup", title: "Start again", desc: "Every setting about the look, menus, Home and shortcuts. Your data stays.", words: "reset default restore original" },
 });

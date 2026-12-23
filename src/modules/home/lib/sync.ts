@@ -3,10 +3,10 @@ import { cache } from "react";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
-import { addDays } from "@/lib/days";
+import { addDays, dayIn } from "@/lib/days";
 import { report } from "@/lib/problems/report";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
-import { vitals, vitalsAsService, vitalsConfigured } from "@/lib/vitals/client";
+import { vitals, vitalsAsService, vitalsConfigured, VitalsError } from "@/lib/vitals/client";
 import { activitiesSchema, bodySettingsSchema, statsSchema, type BodyStats } from "@/lib/vitals/types";
 import { homeSettings } from "@/modules/home/db/schema";
 import { getKnowledge, getStudyTime } from "@/modules/mind";
@@ -76,8 +76,14 @@ export const statValues = (body: BodyStats | null, knowledge: { value: number | 
   knowledge: trusted(knowledge ?? undefined),
 });
 
-/** The nightly job: everyone's hours, levels and stats. One person's failure doesn't stop the rest. */
-export async function snapshotEveryone(): Promise<{ people: number; failed: number; withoutBody: number }> {
+/** Someone who has never opened Body has nothing there, which is no failure. */
+const neverUsedBody = (err: unknown) => err instanceof VitalsError && err.status === 404;
+
+/**
+ * The nightly job: everyone's hours, levels and stats, kept under the day it was
+ * at `at`. One person's failure doesn't stop the rest. Safe to run again.
+ */
+export async function snapshotEveryone(at = new Date()): Promise<{ people: number; failed: number; withoutBody: number }> {
   const people = await db
     .select({ userId: homeSettings.userId })
     .from(homeSettings)
@@ -87,13 +93,18 @@ export async function snapshotEveryone(): Promise<{ people: number; failed: numb
   for (const { userId } of people) {
     try {
       await countHours(userId, { asService: true });
-      const [day, body, knowledge] = await Promise.all([
-        todayFor(userId),
-        vitalsConfigured() ? vitalsAsService(userId, "/stats", statsSchema).catch(without(userId, "reading body stats")) : null,
+      const [timezone, body, knowledge] = await Promise.all([
+        getTimezone(userId),
+        vitalsConfigured()
+          ? vitalsAsService(userId, "/stats", statsSchema).catch((err) => {
+              if (neverUsedBody(err)) return null;
+              withoutBody += 1;
+              return without(userId, "reading body stats")(err);
+            })
+          : null,
         getKnowledge(userId),
       ]);
-      if (vitalsConfigured() && !body) withoutBody += 1;
-      await store.saveSnapshot(userId, day, statValues(body, knowledge));
+      await store.saveSnapshot(userId, dayIn(timezone, at), statValues(body, knowledge));
     } catch (err) {
       failed += 1;
       report("Home: the nightly update", err, { userId });

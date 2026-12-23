@@ -117,7 +117,7 @@ export function PlaceRow({ place: p, categories }: { place: Place; categories: C
 /** An email that couldn't be booked by itself. It is in no balance yet. */
 export function WaitingRow({ email }: { email: WaitingEmail }) {
   const { error, pending, save } = useSave();
-  const { parsed } = email;
+  const { parsed, twin } = email;
   return (
     <Card padding={4}>
       <section aria-label={email.subject || "Email"} className="flex flex-col gap-3">
@@ -126,16 +126,32 @@ export function WaitingRow({ email }: { email: WaitingEmail }) {
             {parsed ? `${parsed.description}: ${signed(parsed.amount, parsed.currency)}` : email.subject || "An email we couldn't read"}
           </Text>
           <Text type="supporting" color="secondary">
-            {parsed?.last4 ? `Which account ends in ${parsed.last4}?` : `From ${email.sender}`}
+            {twin
+              ? `This may be here already, as ${twin.merchant} on ${dayLabel(twin.day)}.`
+              : parsed?.last4
+                ? `Which account ends in ${parsed.last4}?`
+                : `From ${email.sender}`}
           </Text>
         </div>
         {!parsed && email.excerpt && (
           <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-xs">{email.excerpt}</pre>
         )}
+        {!parsed && !email.excerpt && (
+          <Text color="secondary">It came on {dayLabel(email.receivedAt.toISOString().slice(0, 10))}. Emails are only kept for a month, so look for it in your mail.</Text>
+        )}
         {error && <Banner status="error" title={error} />}
-        <div className="flex gap-2">
-          <Button label="Add it" href={`/money/transactions/new?email=${email.id}`} />
-          <Button label="Not a transaction" variant="ghost" isLoading={pending} onClick={() => save(() => dismissEmail(email.id))} />
+        <div className="flex flex-wrap gap-2">
+          {twin ? (
+            <>
+              <Button label="It's the same one" isLoading={pending} onClick={() => save(() => dismissEmail(email.id))} />
+              <Button label="Add it too" variant="ghost" href={`/money/transactions/new?email=${email.id}`} />
+            </>
+          ) : (
+            <>
+              <Button label="Add it" href={`/money/transactions/new?email=${email.id}`} />
+              <Button label="Not a transaction" variant="ghost" isLoading={pending} onClick={() => save(() => dismissEmail(email.id))} />
+            </>
+          )}
         </div>
       </section>
     </Card>

@@ -13,3 +13,5 @@ export { snapshotEveryone } from "./lib/sync";
 export { loadCheckin, loadHome, loadSkill, loadSkillForm, loadWeek } from "./queries";
 export { getSettings, listSkills } from "./store";
 export { seedSample } from "./sample";
+export { exportHome } from "./export";
+export { homeSources } from "./lib/source";

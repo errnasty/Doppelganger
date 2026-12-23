@@ -13,13 +13,13 @@ import { DEFAULTS, SECTION_IDS, type SectionId } from "@/lib/preferences/schema"
 import { cn } from "@/lib/utils";
 import * as look from "./appearance";
 import * as layout from "./arrange";
-import { FileSetting, resetWithUndo, ResetSetting } from "./backup";
+import { DataSetting, FileSetting, resetWithUndo, ResetSetting } from "./backup";
 import { findSettings, SECTIONS, SETTING_IDS, SETTINGS, type SettingId, type SettingsSection } from "./catalog";
 import { KeysSetting } from "./keys";
 import { LookPreview, ReadingPreview } from "./preview";
 
 /** The parts that come from the server, or belong to a module. */
-type ServerPart = "model" | "study" | "usage" | "reminder" | "profile" | "password" | "sign-out" | "delete" | "guide" | "problems";
+type ServerPart = "model" | "study" | "usage" | "reminder" | "profile" | "password" | "sign-out" | "delete" | "guide" | "connections" | "problems";
 type OwnPart = Exclude<SettingId, ServerPart>;
 
 const OWN: Record<OwnPart, React.ComponentType<{ unavailable: readonly TabId[] }>> = {
@@ -50,6 +50,7 @@ const OWN: Record<OwnPart, React.ComponentType<{ unavailable: readonly TabId[] }
   "list-details": layout.ListDetailsSetting,
   "home-sections": layout.HomeSetting,
   keys: KeysSetting,
+  data: DataSetting,
   file: FileSetting,
   reset: ResetSetting,
 };
