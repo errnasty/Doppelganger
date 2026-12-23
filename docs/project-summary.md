@@ -1,0 +1,243 @@
+# Doppelgänger: project summary
+
+What the app is for, what it does and how it is built, as of 23 December 2026.
+
+## In short
+
+Doppelgänger is one private web app that brings a person's training, reading and money together and shows how
+they are coming along. It draws them as a character, their "double", with three stats from 0 to 100 (Strength, Stamina
+and Knowledge) and a level for each skill they practise.
+
+| | |
+|---|---|
+| **For** | Three people. Only invited email addresses can sign in, and nobody sees anyone else's data |
+| **Runs on** | Phone and computer, as a website that can be added to the home screen |
+| **Tabs** | Home, Body, Mind, Money and Ask |
+| **Built from** | A web app in TypeScript, a health engine in Python called Vitals, and one shared database |
+| **Hosted on** | Railway. Supabase handles sign-in only |
+| **Live at** | https://doppelganger-production.up.railway.app |
+
+## Why it exists
+
+Training, notes and money usually sit in separate apps that know nothing about each other. Doppelgänger puts them in
+one place and is built around a few ideas:
+
+- **The app does the counting.** Watch activities, reading time and flashcard reviews become skill hours without a
+  timer. In the evening you confirm the day in about ten seconds.
+- **Home says what to do next.** It shows one suggestion at a time, chosen by fixed rules rather than by an AI.
+- **Honest numbers.** A stat with too little data behind it says it is still calibrating instead of showing a score.
+- **Progress without guilt.** There are levels and ranks, but no streaks to keep alive.
+- **Private by default.** Money amounts on Home stay hidden until you ask for them.
+
+## What it does
+
+### Home
+
+- **Your double:** a chart of the three stats, with a dashed outline of where you were 90 days ago.
+- **One suggestion**, with "Something else" to see the next one.
+- **Today:** readiness, flashcards due, money left to spend and payments to sort.
+- **Daily result:** how investments moved at the last market close, and today's spending against your budgets.
+- **Next levels:** the time left to each skill's next level, at your recent pace.
+- **Check-in:** the day's hours, already filled in, with an optional evening reminder. You can correct the last seven days.
+- **Your week:** a review on Sundays and Mondays.
+
+### Body
+
+- **Today:** how recovered you are, and what is behind it.
+- **Strength and Stamina:** what each score is made of, and its history.
+- **Activities:** every run, ride and session. Open one for its route, laps, heart rate, pace and zones.
+- **Gym log:** sets are filled in from the watch, so you only correct the weights. Open a session to compare it with the
+  last one.
+- **Trends** over time.
+- **Where the data comes from:** Garmin, Apple Health, a Strava export, or FIT, GPX and TCX files from another watch app.
+
+### Mind
+
+- **Today:** a daily brief written from your feeds, with numbered links to the articles behind each line.
+- **Read:** RSS feeds, trending stories, a directory of saved articles, notes and documents, uploads (PDF, ePub, Word,
+  PowerPoint, Excel, Markdown and text) and tags.
+- **While reading:** full text, summaries, simpler wording, translation, related items and questions about a document.
+- **Study:** flashcards that come back just before you would forget them, quizzes, tasks and a study calendar.
+
+### Money
+
+- **Overview:** net worth, cash flow, spending by category and budgets. Tithes and other giving are counted apart from spending.
+- **Transactions:** from forwarded DBS and POSB alert emails, from bank CSV files, or typed in. Rules file most of them, and
+  the rest wait in Review.
+- **Insights:** where money came from and went, by week, month, quarter or year, compared with the period before.
+- **Investments:** holdings, trades and dividends from Interactive Brokers and Tiger Brokers. Open a stock or ETF for its
+  value over time, average cost and gain.
+
+### Ask
+
+One chat that answers from your training, sleep, skills, study, notes, articles and money totals. Each answer shows which
+of your data it used and links to its sources. It can also search the web, if you turn that on.
+
+### Everywhere
+
+- **Search:** `Ctrl K` or `⌘K` finds anything and runs common actions.
+- **Settings:** looks, colours, fonts, text size, spacing, corners, which tabs and Home sections show and in what order,
+  and keyboard shortcuts. They follow your account to other devices.
+- **Getting started:** a short welcome, an optional account full of made-up data, and a first-steps list that ticks itself off.
+- **Problems:** every unexpected error gets a short code, kept for 30 days in Settings with details that can be copied.
+- **Offline:** screens you have already opened still load, and flashcard answers are saved until you are back online.
+
+## How the scores work
+
+| Score | Made from | Trusted once there is |
+|---|---|---|
+| **Strength** | 75% best lifts of the last 12 weeks against body weight, 25% weekly volume over 4 weeks | Five weeks with training in them, covering three main kinds of lift |
+| **Stamina** | 50% VO2max, 30% training over the last 42 days, 20% predicted time against your race goal | About five weeks of data |
+| **Knowledge** | How many flashcards you still remember; 1,000 well-learned cards make 100 | 10 reviewed cards |
+
+**Skills:** a level is the square root of the hours practised, so level 1 takes 1 hour, level 10 takes 100 and level 100
+takes 10,000. Ranks run from Novice to Master, and a skill counts at most eight hours a day.
+
+## Architecture
+
+```text
+   Phone or computer (installable web app)
+              |                    \
+              |                     \---- sign-in ----> Supabase Auth
+              v
+ +---------------------------+   private network   +---------------------------+
+ | doppelganger              | ------------------> | api (Vitals)              |
+ | Next.js, TypeScript       |  the user's token   | FastAPI, Python           |
+ | Home Mind Money Ask       |                     | body data and formulas    |
+ | runs its own timed jobs   |                     +-------------+-------------+
+ +------------+--------------+                                   |
+              |                    +---------------------------+ |
+              |                    | sync (Vitals)             | |
+              |                    | Garmin, every six hours   | |
+              |                    +-------------+-------------+ |
+              v                                  v               v
+ +-------------------------------------------------------------------------+
+ | Postgres:   `app` schema (web app)      |   `vitals` schema (Vitals)     |
+ +-------------------------------------------------------------------------+
+
+ Coming in:   bank alert emails, Interactive Brokers, Tiger Brokers, RSS feeds, Apple Health, Garmin
+ AI services: Anthropic, OpenRouter (writing), Voyage (search by meaning)
+```
+
+### The parts
+
+| Part | Job | Main technology |
+|---|---|---|
+| **doppelganger** | Every screen, plus the data for Home, Mind, Money and Ask | Next.js 15, React 19, TypeScript, Drizzle, Tailwind, Astryx |
+| **api** | Body data: activities, gym sets, sleep, readiness, Strength and Stamina. Has no public address | FastAPI, SQLAlchemy, Python |
+| **sync** | Fetches Garmin data every six hours, then recalculates | The same Python code |
+| **Postgres** | Everything the app stores, in two separate areas | PostgreSQL 18 with `pgvector` |
+| **Supabase** | Email and password sign-in | Supabase Auth |
+
+The web app is about 93,000 lines of TypeScript with its unit tests, and Vitals about 23,000 lines of Python without them.
+
+### Inside the web app
+
+Each tab is a module with its own screens, logic and tables. A module may use only what another one offers through its
+index file, and lint rules enforce this.
+
+| Folder | Holds |
+|---|---|
+| `src/app` | Routes and API endpoints |
+| `src/modules/{home,body,mind,money,start}` | One module per tab, plus getting started |
+| `src/components` | Shared interface pieces, the menus and Settings |
+| `src/lib` | Shared code: sign-in, database, preferences, jobs, AI, problem reports, the Vitals client |
+| `db/migrations` | Database changes in plain SQL |
+| `e2e` | Browser tests, with stand-ins for the outside services |
+
+### Inside Vitals
+
+Data moves one way, so a change at Garmin can't damage what is already stored:
+
+1. **Raw:** each answer from Garmin is kept exactly as it arrived.
+2. **Normalised:** readings from every source are turned into the same units and names.
+3. **Calculated:** daily figures, readiness, Strength and Stamina, all worked out in Python.
+
+Normalised and calculated data can be rebuilt from what was stored at any time.
+
+### Database
+
+| Area | Main tables |
+|---|---|
+| **Home** | Skills and their sources, check-ins, nightly stat records, level-ups |
+| **Mind** | Feeds, articles, documents, directory, tags, flashcards, reviews, quizzes, reading time, briefs, Ask chats |
+| **Money** | Accounts, balances, transactions, categories with budgets, rules, imports, holdings, trades, exchange rates |
+| **Shared** | Profiles, settings, problem reports, job records |
+| **Vitals** | Raw data, activities, gym workouts, sleep, daily readings, calculated figures, goals |
+
+### Timed jobs
+
+The web app starts its own jobs. Garmin has its own schedule on Railway.
+
+| Job | When (UTC) |
+|---|---|
+| Evening reminder | Checks every 5 minutes for anyone whose chosen time has come |
+| Trending stories | Every hour |
+| RSS feeds | Every 2 hours |
+| Preparing new items for search | Every 6 hours |
+| Garmin | Every 6 hours |
+| Brokers and exchange rates | Daily at 06:40 |
+| Nightly stats and level-ups | Daily at 14:50, which is 22:50 in Singapore |
+
+### How three things travel
+
+- **A run:** watch → Garmin → sync → Vitals → Activities, Stamina and the hours of the linked skill.
+- **A card payment:** bank alert → Gmail filter → CloudMailin → the app reads it → a rule files it, or it waits in Review.
+- **A question in Ask:** fixed rules decide which areas it needs → the figures and matching notes are gathered → the
+  chosen AI model writes the answer with links to its sources.
+
+## Where AI is used, and where it isn't
+
+- **Used for:** the daily brief, Ask, summaries, simpler wording, tags, flashcards and quizzes. Each person picks
+  the model in Settings. If that model refuses, Claude answers instead and the app says so.
+- **Not used for:** scores, levels, Home's suggestion, sorting payments or any sum. Those are fixed formulas and rules.
+- **Money:** only Ask uses it, and only for a question that needs it. It sends monthly totals, budgets and percentages,
+  never single payments, shops, account names or holdings.
+
+## Privacy and security
+
+- Only listed email addresses are let in, checked by both the web app and Vitals.
+- Whose data to show always comes from the sign-in, never from the request. Tests check that one person can't read another's.
+- Broker and Garmin credentials are encrypted before they are stored.
+- Broker connections only read. The app cannot place a trade.
+- Bank files are read for the import and never stored, and card numbers are cut to their last four digits.
+- Deleting an account removes its data from the web app and Vitals, then the sign-in itself.
+
+## Quality and releases
+
+- **Tests:** 1,232 unit tests, 65 database tests and 88 browser tests for the web app. Vitals has its own suite.
+- **On every change:** GitHub runs the type check, lint, unit, database and browser tests and a package check.
+- **Design:** phone first, light and dark. A test keeps the text of every colour palette at a readable contrast.
+- **Release:** changes are merged into `main`, then a chosen version is deployed to Railway. Database changes run just before
+  the new version starts, and it must pass a health check before it takes over.
+
+## Main design decisions
+
+| Decision | Why | What it costs |
+|---|---|---|
+| One app with a module per tab | One thing to open, deploy and maintain | A bad release affects every tab |
+| Vitals stays separate, in Python | Its formulas were already built and tested, and the Garmin library is Python | Two languages to look after |
+| One database with two areas | Cheaper, and one thing to back up | Separation is kept in code |
+| Bank alerts by email | No bank feed suits a personal app in Singapore | Each bank's wording needs its own reader |
+| Garmin through an unofficial connection | Garmin's official access is for companies only | It can break without warning, so raw data is always kept |
+| Strava by file, not by connection | Strava's rules don't allow its data to be kept long term or read by an AI | New activities are uploaded by hand |
+
+The layout of Money was inspired by [Sure](https://github.com/we-promise/sure). None of its code is used.
+
+## Still to come
+
+- **To confirm with real use:** Tiger sign-in and dividends, and automatic Apple Health deliveries.
+- **To review after a month:** whether Knowledge and the skill levels feel right.
+- **Before the other two people join:** a one-page privacy note, and their agreement to the Garmin connection.
+- **Maintenance:** the move to Next.js 16.
+
+## Read more
+
+| Document | About |
+|---|---|
+| [doppelganger-plan.md](doppelganger-plan.md) | The full plan, with its reasons and phases |
+| [money.md](money.md) | Accounts, bank alerts, imports, insights and brokers |
+| [customization.md](customization.md) | Settings, design tokens and how to add a setting |
+| [onboarding.md](onboarding.md) | The welcome, sample data and first steps |
+| [problems.md](problems.md) | Tracing an error from its code |
+| [next-steps.md](next-steps.md) | What only the owner can do |

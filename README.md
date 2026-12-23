@@ -6,6 +6,8 @@
 > described below. Phase 0 moved the data off Supabase into a shared Railway
 > Postgres (`app` schema here, `vitals` schema for the Vitals engine); Supabase
 > now handles sign-in only. See [docs/PHASE0.md](docs/PHASE0.md).
+>
+> For the whole app as it is now, read [docs/project-summary.md](docs/project-summary.md).
 
 A self-hosted reading, research, and study system. It pulls your RSS feeds and
 uploaded documents into one library, embeds everything for semantic search,
