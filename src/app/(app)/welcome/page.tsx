@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { ensureProfile } from "@/lib/profile/ensure";
 import { getDisplayName } from "@/lib/profile/store";
 import { hiddenTabs } from "@/lib/flags";
 import { getSettings, Radar } from "@/modules/home";
@@ -15,6 +16,7 @@ const EXAMPLE = [
 
 export default async function WelcomePage({ searchParams }: { searchParams: Promise<{ own?: string; again?: string }> }) {
   const { user, sampleOf } = await requireUser();
+  if (!sampleOf) await ensureProfile(user.id, user.email, { again: true });
   const [{ own, again }, settings, name] = await Promise.all([searchParams, getSettings(user.id), getDisplayName(user.id)]);
   // The sample is already set up, and has its own way out.
   if (sampleOf || (settings.setUpAt && !again)) redirect("/home");

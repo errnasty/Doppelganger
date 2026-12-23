@@ -140,8 +140,11 @@ test("Ask streams an answer and renders it", async ({ page }) => {
 });
 
 test("Ask answers about the person, and sends only what the question needs", async ({ page }) => {
-  const sent = async () => (await (await page.request.get(`http://localhost:${MOCK_PORT}/last-prompt`)).json()).prompt as string;
+  let asked = "";
+  const sent = async () =>
+    (await (await page.request.get(`http://localhost:${MOCK_PORT}/last-prompt`, { params: { asked } })).json()).prompt as string;
   const ask = async (question: string) => {
+    asked = question;
     const before = await page.getByText("Sources", { exact: true }).or(page.getByText("From your data")).count();
     await page.getByRole("textbox").first().fill(question);
     await page.keyboard.press("Enter");

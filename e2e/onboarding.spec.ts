@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import postgres from "postgres";
 import { NEWCOMERS, PASSWORD } from "./fixtures.mjs";
 
 // Someone's first minutes, each time with an account that has never been used.
@@ -203,6 +204,30 @@ test("skipping lands on a Home that says what to do, and the welcome doesn't ret
   await page.getByRole("button", { name: "Choose another way" }).click();
   await expect(page.getByRole("heading", { name: "What do you record workouts with?" })).toBeVisible();
   await page.context().close();
+});
+
+test("someone whose account was emptied can start again, whichever way they choose", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1 });
+  try {
+    const page = await arrive(browser, 6);
+    // The server has seen them by now, and the row goes away behind its back.
+    for (const way of ["Skip", "Start with my own", "Look around with sample data"]) {
+      await sql`delete from app.profiles where id = ${NEWCOMERS[6].id}`;
+      await page.goto("/home");
+      await page.waitForURL(/\/welcome$/);
+      await page.getByRole("button", { name: way }).click();
+      if (way === "Start with my own") {
+        await page.getByRole("button", { name: "Guitar" }).click();
+        await page.getByRole("button", { name: "Go to my Home" }).click();
+      }
+      await page.waitForURL(/\/home$/);
+      await expect(page.getByRole("region", { name: "Getting started" }), way).toBeVisible();
+    }
+    await page.context().close();
+  } finally {
+    await sql.end();
+  }
 });
 
 test("nothing is a trap: the menu, the keyboard and the back button all work", async ({ browser }) => {

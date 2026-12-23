@@ -21,7 +21,7 @@ const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, ...NEWCOMERS].map(({
   },
 }));
 const tiger = createTiger();
-let lastPrompt = "";
+const prompts = [];
 /** Everyone else has a watch. */
 const noWatch = new Set([UPLOAD_USER, ...NEWCOMERS].map((u) => u.id));
 const watchless = (id) => (noWatch.has(id) ? id : null);
@@ -45,7 +45,10 @@ createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
   if (req.method === "OPTIONS") return res.writeHead(204).end();
 
-  if (url.pathname === "/last-prompt") return json(200, { prompt: lastPrompt });
+  // The newest one with this question in it: other tests ask things at the same time.
+  if (url.pathname === "/last-prompt") {
+    return json(200, { prompt: prompts.findLast((p) => p.includes(url.searchParams.get("asked"))) ?? "" });
+  }
   if (url.pathname === "/health") return json(200, { ok: true });
   // The one news site that can be followed here.
   if (url.pathname === "/rss/index.xml") {
@@ -94,7 +97,7 @@ createServer(async (req, res) => {
   if (url.pathname === "/v1/messages") {
     const { stream, model, messages } = await body(req);
     // For tests that check what leaves the app. Only streamed answers: Ask's.
-    if (stream) lastPrompt = JSON.stringify(messages);
+    if (stream) prompts.push(JSON.stringify(messages));
     const message = {
       id: "msg_e2e",
       type: "message",

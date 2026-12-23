@@ -8,7 +8,7 @@ export const LOOK_USER = { id: "e2e00000-0000-4000-8000-000000000004", email: "e
 /** Has no Garmin watch: activities come from files. */
 export const UPLOAD_USER = { id: "e2e00000-0000-4000-8000-000000000003", email: "e2e-uploads@example.com" };
 /** People who have only just signed up: no profile, no settings, nothing connected. */
-export const NEWCOMERS = [0, 1, 2, 3, 4, 5].map((n) => ({ id: `e2e00000-0000-4000-8000-00000000090${n}`, email: `new${n}@example.com` }));
+export const NEWCOMERS = [0, 1, 2, 3, 4, 5, 6].map((n) => ({ id: `e2e00000-0000-4000-8000-00000000090${n}`, email: `new${n}@example.com` }));
 export const PASSWORD = "e2e-password";
 
 export const ARTICLE = {
