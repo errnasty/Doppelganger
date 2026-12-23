@@ -13,6 +13,8 @@ import { fetchAndParseFeed } from "@/modules/mind/lib/rss/parser";
 import { bustUnreadCounts, syncFeed, syncUserFeeds } from "@/modules/mind/lib/rss/sync";
 import { parseOpml } from "@/modules/mind/lib/opml/import";
 import { feedAddress } from "@/modules/mind/lib/feeds/address";
+import { unfollow } from "@/modules/mind/lib/feeds/unfollow";
+import { findAddress } from "@/modules/mind/lib/feeds/find-address";
 import { parseFeedSort, type FeedSort } from "@/modules/mind/lib/feeds/sort";
 
 const AddFeedSchema = z.object({
@@ -78,7 +80,8 @@ export async function addFeedAction(input: { url: string; folderId?: string | nu
 
 export async function deleteFeedAction(feedId: string) {
   const { user } = await requireUser();
-  await db.delete(feeds).where(and(eq(feeds.id, feedId), eq(feeds.userId, user.id)));
+  await unfollow(user.id, feedId);
+  bustUnreadCounts(user.id);
   revalidatePath("/feeds");
 }
 
@@ -88,6 +91,37 @@ export async function syncFeedAction(feedId: string) {
   bustUnreadCounts(user.id);
   revalidatePath("/feeds");
   return result;
+}
+
+/** Looks on the site for where a feed that stopped working has gone. */
+export async function findFeedAddressAction(feedId: string) {
+  const { user } = await requireUser();
+  const [feed] = await db
+    .select({ url: feeds.url, siteUrl: feeds.siteUrl })
+    .from(feeds)
+    .where(and(eq(feeds.id, feedId), eq(feeds.userId, user.id)));
+  return feed ? findAddress(feed) : null;
+}
+
+/** Points a feed somewhere else. What it already brought in stays. */
+export async function changeFeedAddressAction(feedId: string, address: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { user } = await requireUser();
+  if (!/^https?:/.test(address) || !URL.canParse(address)) return { ok: false, error: "That isn't a web address." };
+  const there = await fetchAndParseFeed(address).catch(() => null);
+  if (!there) return { ok: false, error: "There's no feed at that address." };
+  try {
+    await db
+      .update(feeds)
+      .set({ url: address, etag: null, lastModified: null })
+      .where(and(eq(feeds.id, feedId), eq(feeds.userId, user.id)));
+  } catch (err) {
+    if (isDuplicate(err)) return { ok: false, error: "You already follow that one, so you can unfollow this." };
+    throw err;
+  }
+  const { errored } = await syncFeed(feedId, user.id);
+  bustUnreadCounts(user.id);
+  revalidatePath("/feeds");
+  return errored ? { ok: false, error: "That address stopped answering. Try again later." } : { ok: true };
 }
 
 export type SyncAllResult =

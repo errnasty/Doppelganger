@@ -48,7 +48,7 @@ const parser: Parser<Record<string, never>, CustomItem> = new Parser({
 
 // A real browser UA — plain bot UAs get 403'd by Cloudflare/WAF on many news
 // sites (RT, Bloomberg, WEF, sciencemag, …).
-const BROWSER_UA =
+export const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
 // Per-attempt fetch timeout. No longer squeezed under an 8-second run budget,
@@ -62,6 +62,13 @@ const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type FetchResult =
   | { notModified: true }
   | { notModified: false; text: string; etag: string | null; lastModified: string | null };
+
+/** How long a site that says "too many requests" wants us to wait, within reason. */
+export function pauseFor(retryAfter: string | null, now = Date.now()): number {
+  const seconds = Number(retryAfter);
+  const ms = !retryAfter ? NaN : Number.isNaN(seconds) ? Date.parse(retryAfter) - now : seconds * 1000;
+  return Number.isNaN(ms) ? 2_000 : Math.min(Math.max(ms, 1_000), 15_000);
+}
 
 /**
  * Fetch the raw feed XML with a bounded timeout, browser UA, and a single
@@ -104,9 +111,9 @@ async function fetchFeedText(url: string, conditional?: Conditional): Promise<Fe
         };
 
       lastError = `Status code ${res.status}`;
-      // Retry once on transient blocks; a brief pause for 429 (rate limit).
+      // Retry once on transient blocks; for as long as the site asks on a 429.
       if (attempt === 0 && (res.status === 403 || res.status === 429)) {
-        await delay(res.status === 429 ? 1200 : 400);
+        await delay(res.status === 429 ? pauseFor(res.headers.get("retry-after")) : 400);
         continue;
       }
       throw new Error(lastError);

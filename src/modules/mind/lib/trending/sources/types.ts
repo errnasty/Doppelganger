@@ -60,33 +60,38 @@ export const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
 /**
- * Per-source fetch timeout. Kept well under the cron's own wall-clock budget so
- * one unresponsive endpoint aborts itself rather than eating the whole run —
- * the sources are fetched in parallel, so this is the ceiling for all of them
- * together, not each.
+ * How long a source may take. They're slowest on the hour, when everyone's
+ * scheduled jobs ask at once: Hacker News takes up to half a minute then, and
+ * GDELT over ten seconds at any time. Nothing waits for them but this job.
  */
-export const SIGNAL_TIMEOUT_MS = 4000;
+export const SIGNAL_TIMEOUT_MS = 40_000;
+/** GDELT takes one question every five seconds. */
+const ASK_AGAIN_MS = 6_000;
+
+export type Fetched = { text: string; error?: undefined } | { text?: undefined; error: string };
 
 /**
- * Fetch with a bounded timeout and a browser UA. Returns null instead of
- * throwing: a dead signal must degrade the score, never fail the run.
+ * Asks a source, and once more if it was busy. Never throws: a source that
+ * doesn't answer leaves the others to go on, and says why in the job's log.
  */
-export async function fetchSignal(
-  url: string,
-  init: RequestInit = {},
-): Promise<Response | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SIGNAL_TIMEOUT_MS);
-  try {
-    const res = await fetch(url, {
-      ...init,
-      signal: controller.signal,
-      headers: { "user-agent": BROWSER_UA, accept: "*/*", ...(init.headers ?? {}) },
-    });
-    return res.ok ? res : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+export async function fetchSignal(url: string, { waitMs = ASK_AGAIN_MS }: { waitMs?: number } = {}): Promise<Fetched> {
+  let error = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await new Promise((done) => setTimeout(done, waitMs));
+    try {
+      const res = await fetch(url, {
+        // Covers reading the answer too.
+        signal: AbortSignal.timeout(SIGNAL_TIMEOUT_MS),
+        headers: { "user-agent": BROWSER_UA, accept: "*/*" },
+      });
+      if (res.ok) return { text: await res.text() };
+      error = `answered ${res.status}`;
+      if (res.status !== 429 && res.status < 500) break;
+    } catch (err) {
+      if (err instanceof Error && err.name === "TimeoutError") return { error: `no answer in ${SIGNAL_TIMEOUT_MS / 1000} seconds` };
+      const cause = err instanceof Error && err.cause instanceof Error ? `: ${err.cause.message}` : "";
+      error = `couldn't be reached${cause}`;
+    }
   }
+  return { error };
 }

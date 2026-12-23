@@ -12,7 +12,7 @@
  * the feed carries no scores.
  */
 
-import { XMLParser } from "fast-xml-parser";
+import { xmlParser } from "@/lib/xml";
 import { rankTerms } from "../terms";
 import { emptyResult, fetchSignal, type ExternalStory, type SignalResult } from "./types";
 
@@ -49,7 +49,7 @@ const FEEDS: { url: string; topicId: string | null }[] = [
 /** Items to take from each feed. The tail of a ranked list isn't trending. */
 const ITEMS_PER_FEED = 12;
 
-const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" });
+const parser = xmlParser({ ignoreAttributes: false, attributeNamePrefix: "@_" });
 
 /**
  * Google News titles arrive as "Real headline text - The Publisher". Splitting
@@ -88,7 +88,7 @@ export function rankWeight(position: number, total: number): number {
 
 type RssItem = { title?: string; link?: string; pubDate?: string; source?: unknown };
 
-function itemsOf(xml: string): RssItem[] {
+export function itemsOf(xml: string): RssItem[] {
   const doc = parser.parse(xml) as {
     rss?: { channel?: { item?: RssItem | RssItem[] } };
   };
@@ -100,21 +100,9 @@ function itemsOf(xml: string): RssItem[] {
 async function fetchOne(
   feed: { url: string; topicId: string | null },
 ): Promise<ExternalStory[]> {
-  const res = await fetchSignal(feed.url);
-  if (!res) return [];
-  let xml: string;
-  try {
-    xml = await res.text();
-  } catch {
-    return [];
-  }
-
-  let items: RssItem[];
-  try {
-    items = itemsOf(xml).slice(0, ITEMS_PER_FEED);
-  } catch {
-    return [];
-  }
+  const { text, error } = await fetchSignal(feed.url);
+  if (text === undefined) throw new Error(error);
+  const items = itemsOf(text).slice(0, ITEMS_PER_FEED);
 
   return items.flatMap((item, i) => {
     const rawTitle = typeof item.title === "string" ? item.title : "";
@@ -144,7 +132,10 @@ export async function fetchGoogleNews(): Promise<SignalResult> {
   const settled = await Promise.allSettled(FEEDS.map(fetchOne));
   const stories = settled.flatMap((s) => (s.status === "fulfilled" ? s.value : []));
 
-  if (stories.length === 0) return emptyResult("gnews", "no items");
+  if (stories.length === 0) {
+    const failure = settled.find((s) => s.status === "rejected")?.reason;
+    return emptyResult("gnews", failure instanceof Error ? failure.message : "no items");
+  }
 
   const terms = rankTerms(
     stories.map((s) => ({ title: s.title, weight: s.volume })),

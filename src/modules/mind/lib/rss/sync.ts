@@ -103,7 +103,7 @@ export async function syncFeed(feedId: string, userId: string): Promise<SyncResu
   }
 }
 
-// Max feeds processed concurrently. Feeds are network-bound (each is a remote
+// Max sites read concurrently. Feeds are network-bound (each is a remote
 // fetch+parse), so the worker mostly idles on I/O — higher concurrency cuts
 // wall-clock sharply. With conditional GET most feeds return a bodyless 304, so
 // each slot frees fast; 24 stays well within socket/memory limits.
@@ -116,44 +116,62 @@ const SYNC_BATCH = 24;
 // many cron passes to get through one lap, so the tail was always stale.
 const SYNC_BUDGET_MS = 240_000;
 
+type Listed = { id: string; userId: string; url: string };
+
+/** Feeds from one site together, in the order they came. */
+export function bySite<T extends { url: string }>(list: T[]): T[][] {
+  const sites = new Map<string, T[]>();
+  for (const feed of list) {
+    const host = URL.canParse(feed.url) ? new URL(feed.url).host : feed.url;
+    sites.set(host, [...(sites.get(host) ?? []), feed]);
+  }
+  return [...sites.values()];
+}
+
 /**
- * Run syncFeed across feeds in bounded-concurrency chunks via Promise.allSettled
- * (one slow/broken feed can't reject the batch). Time-boxed: bails out of the
- * loop once SYNC_BUDGET_MS elapses so the request never hits the edge timeout.
+ * Reads many sites at once, but only one feed of each at a time: asked for six
+ * at the same moment, a site answers "too many requests". Stops starting new
+ * ones when the time is up; the next run goes on with the oldest.
  */
-async function runSyncBatched(feedList: { id: string; userId: string }[]): Promise<SyncResult[]> {
+async function runSyncBatched(feedList: Listed[]): Promise<SyncResult[]> {
   const start = Date.now();
   const results: SyncResult[] = [];
-  for (let i = 0; i < feedList.length; i += SYNC_BATCH) {
-    if (Date.now() - start > SYNC_BUDGET_MS) break; // out of budget — rest next run
-    const batch = feedList.slice(i, i + SYNC_BATCH);
-    const settled = await Promise.allSettled(batch.map((f) => syncFeed(f.id, f.userId)));
-    for (let j = 0; j < settled.length; j += 1) {
-      const s = settled[j];
-      if (s.status === "fulfilled") {
-        results.push(s.value);
-      } else {
-        results.push({
-          feedId: batch[j].id,
-          inserted: 0,
-          skipped: 0,
-          errored: true,
-          error: s.reason instanceof Error ? s.reason.message : String(s.reason),
-        });
+  const sites = bySite(feedList);
+  const reader = async () => {
+    for (let site = sites.shift(); site; site = sites.shift()) {
+      for (const feed of site) {
+        if (Date.now() - start > SYNC_BUDGET_MS) return;
+        results.push(
+          await syncFeed(feed.id, feed.userId).catch((err) => ({
+            feedId: feed.id,
+            inserted: 0,
+            skipped: 0,
+            errored: true,
+            error: err instanceof Error ? err.message : String(err),
+          })),
+        );
       }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: SYNC_BATCH }, reader));
   return results;
 }
+
+/** How many failed for each reason, for the job's log. */
+const reasons = (results: SyncResult[]) => {
+  const tally: Record<string, number> = {};
+  for (const r of results) if (r.errored) tally[r.error ?? "?"] = (tally[r.error ?? "?"] ?? 0) + 1;
+  return tally;
+};
 
 // Oldest-synced feeds first, so each time-boxed run makes forward progress
 // across the whole set instead of re-doing the same head every time.
 const STALEST_FIRST = sql`last_fetched_at asc nulls first`;
 
 /** Sync every feed in the database. Used by the cron route. */
-export async function syncAllFeeds(): Promise<{ total: number; processed: number; ok: number; failed: number; results: SyncResult[] }> {
+export async function syncAllFeeds(): Promise<{ total: number; processed: number; ok: number; failed: number; why: Record<string, number>; results: SyncResult[] }> {
   const all = await db
-    .select({ id: feeds.id, userId: feeds.userId })
+    .select({ id: feeds.id, userId: feeds.userId, url: feeds.url })
     .from(feeds)
     .innerJoin(profiles, eq(profiles.id, feeds.userId))
     .where(isNull(profiles.sampleOf))
@@ -169,6 +187,7 @@ export async function syncAllFeeds(): Promise<{ total: number; processed: number
     processed: results.length,
     ok: results.filter((r) => !r.errored).length,
     failed: results.filter((r) => r.errored).length,
+    why: reasons(results),
     results,
   };
 }
@@ -178,7 +197,7 @@ export async function syncUserFeeds(
   userId: string,
 ): Promise<{ total: number; processed: number; ok: number; failed: number; results: SyncResult[] }> {
   const all = await db
-    .select({ id: feeds.id, userId: feeds.userId })
+    .select({ id: feeds.id, userId: feeds.userId, url: feeds.url })
     .from(feeds)
     .where(eq(feeds.userId, userId))
     .orderBy(STALEST_FIRST);

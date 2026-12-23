@@ -10,6 +10,6 @@ export const dynamic = "force-dynamic";
  * shown to whoever follows it, so it doesn't fail the job.
  */
 export const GET = jobRoute("/api/cron/sync-feeds", async () => {
-  const { total, ok, failed } = await syncAllFeeds();
-  return { body: { total, ok, failed }, problem: total > 0 && ok === 0 ? `None of ${total} feeds could be read` : null };
+  const { total, ok, failed, why } = await syncAllFeeds();
+  return { body: { total, ok, failed, why }, problem: total > 0 && ok === 0 ? `None of ${total} feeds could be read` : null };
 });

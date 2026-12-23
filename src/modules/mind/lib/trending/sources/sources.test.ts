@@ -1,8 +1,36 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { groupGdeltArticles, parseSeenDate } from "./gdelt";
-import { rankWeight, splitOutlet } from "./gnews";
+import { itemsOf, rankWeight, splitOutlet } from "./gnews";
 import { hnVolume, toStories } from "./hn";
 import { parseTraffic, toTerms } from "./trends";
+import { fetchSignal } from "./types";
+
+describe("asking a source", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answers = (...list: (Response | Error)[]) => {
+    const fetch = vi.fn(async () => {
+      const next = list.shift()!;
+      if (next instanceof Error) throw next;
+      return next;
+    });
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  };
+
+  it("asks once more when the source is busy", async () => {
+    const fetch = answers(new Response("slow down", { status: 429 }), new Response("news"));
+    expect(await fetchSignal("https://news.test", { waitMs: 0 })).toEqual({ text: "news" });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("says why there is nothing, and doesn't repeat a hopeless question", async () => {
+    const fetch = answers(new Response("", { status: 404 }));
+    expect(await fetchSignal("https://news.test", { waitMs: 0 })).toEqual({ error: "answered 404" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    answers(new Error("x", { cause: new Error("ENOTFOUND") }), new Error("x", { cause: new Error("ENOTFOUND") }));
+    expect((await fetchSignal("https://news.test", { waitMs: 0 })).error).toBe("couldn't be reached: ENOTFOUND");
+  });
+});
 
 describe("gdelt", () => {
   // GDELT's seendate is YYYYMMDDTHHMMSSZ, which new Date() reads as Invalid.
@@ -35,6 +63,16 @@ describe("gdelt", () => {
 });
 
 describe("gnews", () => {
+  // Every description is a written-out list of links. With the reader's own
+  // limit, no page of Google News could be read.
+  it("reads a page with thousands of written-out characters", () => {
+    const list = "&lt;li&gt;&amp;nbsp;&lt;/li&gt;".repeat(60);
+    const page = Array.from({ length: 30 }, (_, i) => `<item><title>Story ${i} &amp; more - Paper</title><link>https://n.test/${i}</link><description>${list}</description></item>`).join("");
+    const items = itemsOf(`<rss><channel>${page}</channel></rss>`);
+    expect(items).toHaveLength(30);
+    expect(items[0].title).toBe("Story 0 & more - Paper");
+  });
+
   // " - Reuters" on every item would otherwise rank "reuters" the hottest term
   // in the world.
   it("splits the trailing publisher off a Google News title", () => {

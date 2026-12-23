@@ -1,7 +1,7 @@
 import JSZip from "jszip";
-import { XMLParser } from "fast-xml-parser";
+import { xmlParser } from "@/lib/xml";
 
-const xml = new XMLParser({
+const xml = xmlParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
   parseAttributeValue: false,

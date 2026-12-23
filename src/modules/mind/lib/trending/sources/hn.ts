@@ -70,12 +70,12 @@ export function toStories(hits: HnHit[]): ExternalStory[] {
 }
 
 export async function fetchHackerNews(): Promise<SignalResult> {
-  const res = await fetchSignal(ENDPOINT);
-  if (!res) return emptyResult("hn", "fetch failed");
+  const { text, error } = await fetchSignal(ENDPOINT);
+  if (text === undefined) return emptyResult("hn", error);
 
   let parsed: { hits?: HnHit[] };
   try {
-    parsed = (await res.json()) as { hits?: HnHit[] };
+    parsed = JSON.parse(text) as { hits?: HnHit[] };
   } catch {
     return emptyResult("hn", "unparseable response");
   }

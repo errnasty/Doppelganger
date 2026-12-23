@@ -12,7 +12,7 @@
  * The daily-trends RSS feed is keyless and public.
  */
 
-import { XMLParser } from "fast-xml-parser";
+import { xmlParser } from "@/lib/xml";
 import { normalizeTerm } from "../terms";
 import { emptyResult, fetchSignal, type SignalResult, type TrendingTerm } from "./types";
 
@@ -25,7 +25,7 @@ const ENDPOINT = "https://trends.google.com/trending/rss?geo=US";
  */
 const MAX_TERMS = 15;
 
-const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" });
+const parser = xmlParser({ ignoreAttributes: false, attributeNamePrefix: "@_" });
 
 type TrendItem = { title?: string; "ht:approx_traffic"?: string };
 
@@ -65,19 +65,12 @@ export function toTerms(items: TrendItem[]): TrendingTerm[] {
 }
 
 export async function fetchGoogleTrends(): Promise<SignalResult> {
-  const res = await fetchSignal(ENDPOINT);
-  if (!res) return emptyResult("trends", "fetch failed");
-
-  let xml: string;
-  try {
-    xml = await res.text();
-  } catch {
-    return emptyResult("trends", "unreadable response");
-  }
+  const { text, error } = await fetchSignal(ENDPOINT);
+  if (text === undefined) return emptyResult("trends", error);
 
   let items: TrendItem[];
   try {
-    const doc = parser.parse(xml) as {
+    const doc = parser.parse(text) as {
       rss?: { channel?: { item?: TrendItem | TrendItem[] } };
     };
     const raw = doc?.rss?.channel?.item;

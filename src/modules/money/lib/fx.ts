@@ -1,5 +1,5 @@
 import { desc, sql } from "drizzle-orm";
-import { XMLParser } from "fast-xml-parser";
+import { xmlParser } from "@/lib/xml";
 import { db } from "@/lib/db";
 import { fxRates } from "@/modules/money/db/schema";
 
@@ -24,7 +24,7 @@ export async function loadRates(): Promise<Rates> {
 
 /** Reads the European Central Bank's daily reference file. */
 export function parseEcb(xml: string): { day: string; rates: { currency: string; perEuro: number }[] } {
-  const doc = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "" }).parse(xml);
+  const doc = xmlParser({ ignoreAttributes: false, attributeNamePrefix: "" }).parse(xml);
   const cube = doc?.["gesmes:Envelope"]?.Cube?.Cube;
   const entries: { currency?: string; rate?: string }[] = Array.isArray(cube?.Cube) ? cube.Cube : [];
   const rates = entries

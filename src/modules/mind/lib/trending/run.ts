@@ -37,7 +37,7 @@ export const RUN_BUDGET_MS = 240_000;
  * keeping it separate means a slow signal fetch eats its own allowance rather
  * than every user's.
  */
-export const SIGNAL_BUDGET_MS = 20_000;
+export const SIGNAL_BUDGET_MS = 90_000;
 
 /** Users per run, whatever the clock says — a sanity ceiling. */
 export const MAX_USERS_PER_RUN = 200;

@@ -41,6 +41,13 @@ function withSlugs(slugs: string[]) {
 }
 
 describe("withLiteModel", () => {
+  it("goes straight to the fast model unless others are named", async () => {
+    delete process.env.OPENROUTER_LITE_MODELS;
+    const seen: string[] = [];
+    await withLiteModel(async (m) => seen.push((m as unknown as { id: string }).id));
+    expect(seen).toEqual(["fast"]);
+  });
+
   it("uses the first free model that works", async () => {
     withSlugs(["free-a", "free-b"]);
     const seen: string[] = [];

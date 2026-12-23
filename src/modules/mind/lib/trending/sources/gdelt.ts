@@ -26,10 +26,11 @@ const ENDPOINT = "https://api.gdeltproject.org/api/v2/doc/doc";
  * A broad, deliberately generic query. GDELT requires SOME query — there is no
  * "just give me everything" mode — so this asks for the domains the app's desks
  * actually cover rather than a topic-specific slice, and lets term ranking
- * decide what's hot within the results.
+ * decide what's hot within the results. Brackets only go around alternatives,
+ * and each theme is a whole name, not the start of one.
  */
 const QUERY =
-  '(sourcelang:english) (theme:LEADER OR theme:ECON_ OR theme:TAX_FNCACT OR theme:WB_ OR theme:EPU_POLICY OR theme:SCIENCE)';
+  "sourcelang:english (theme:LEADER OR theme:TAX_FNCACT OR theme:EPU_POLICY OR theme:SCIENCE)";
 
 /** Records to ask for. GDELT caps `maxrecords` at 250. */
 const MAX_RECORDS = 200;
@@ -110,16 +111,15 @@ export async function fetchGdelt(): Promise<SignalResult> {
     `${ENDPOINT}?query=${encodeURIComponent(QUERY)}` +
     `&mode=artlist&maxrecords=${MAX_RECORDS}&timespan=24h&format=json&sort=hybridrel`;
 
-  const res = await fetchSignal(url);
-  if (!res) return emptyResult("gdelt", "fetch failed");
+  const { text, error } = await fetchSignal(url);
+  if (text === undefined) return emptyResult("gdelt", error);
 
   let parsed: { articles?: GdeltArticle[] };
   try {
-    // GDELT answers malformed JSON (or an HTML error page) under load often
-    // enough that this needs to be a caught case, not an exceptional one.
-    parsed = (await res.json()) as { articles?: GdeltArticle[] };
+    // A question it doesn't accept gets a sentence saying so, not JSON.
+    parsed = JSON.parse(text) as { articles?: GdeltArticle[] };
   } catch {
-    return emptyResult("gdelt", "unparseable response");
+    return emptyResult("gdelt", `answered "${text.trim().slice(0, 120)}"`);
   }
 
   const stories = groupGdeltArticles(parsed.articles ?? []);

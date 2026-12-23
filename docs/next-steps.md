@@ -1,19 +1,19 @@
 # To do
 
-What only you can do, most useful first. Updated 23 December 2026.
+What only you can do, most useful first. Updated 24 December 2026.
 
 The app is live at https://doppelganger-production.up.railway.app (Railway project `vitals`, service
 `doppelganger`).
 
 ## Now
 
-- [ ] **Nightly copy of the database.** Make a free [Cloudflare](https://dash.cloudflare.com) account and turn on R2 (it
-      may ask for a card; the first 10 GB are free). Create a private bucket and an API token that can only read and write
-      that bucket. Then ask Claude for the nightly copy: it will say where in Railway the keys go. Never paste them in a
-      chat or in this repository.
-- [ ] **Keep the key that opens those copies** in your password manager. Without it they can't be read.
+- [ ] **Backups in Railway.** Turn on point-in-time recovery for the `Postgres` service, or ask Claude to. It saves every
+      change to a Railway bucket and can go back to any moment in about the last four weeks. The database restarts once.
+      Restoring makes a second database beside the live one, so nothing is overwritten. It covers only what happens after
+      it is turned on, and it is in the same Railway account as the app, so keep the next item too.
 - [ ] **Look at Settings → Help → Connections.** Anything marked "Needs a look" says what to do.
-- [ ] **Download your own copy** once: Settings → Backup and reset → Download everything.
+- [ ] **Download your own copy** now and then, and keep it outside Railway: Settings → Backup and reset → Download
+      everything.
 - [ ] **Review:** Money → Transactions → Review → **File … for me**, then check **Filed for you**.
 - [ ] **Budgets:** Money → Budgets. "Left to spend today" on Home needs them.
 

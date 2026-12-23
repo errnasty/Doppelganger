@@ -1,7 +1,10 @@
 // Resets the e2e users in the test database: one feed, article, note and due
 // flashcard. Only ever runs against a database on this machine.
 import postgres from "postgres";
-import { ARTICLE, CARD, FORWARD_TOKEN, LOOK_USER, MONEY_USER, NEWCOMERS, NOTE, SPARE_CARD, TABS_USER, TAG, UPLOAD_USER, USER } from "./fixtures.mjs";
+import { ARTICLE, CARD, FORWARD_TOKEN, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, NOTE, SPARE_CARD, TABS_USER, TAG, UPLOAD_USER, USER } from "./fixtures.mjs";
+
+/** The stand-in for every website. */
+const SITE = `http://localhost:${MOCK_PORT}`;
 
 export async function seed(url) {
   const host = new URL(url).hostname;
@@ -58,6 +61,10 @@ export async function seed(url) {
                  values (${who.id}, ${tx.json({ onboardingDone: true, lastSeenChangelog: "9999" })})`;
         await tx`insert into home_settings (user_id, set_up_at) values (${who.id}, now())`;
       }
+      // One feed that has moved on its own site, and one that was only busy.
+      await tx`insert into feeds (user_id, title, url, site_url, last_error) values
+               (${UPLOAD_USER.id}, 'Harbour News', ${`${SITE}/old-feed`}, ${`${SITE}/news`}, 'Status code 404'),
+               (${UPLOAD_USER.id}, 'Busy Site', ${`${SITE}/busy`}, null, 'Status code 429')`;
     });
   } finally {
     await sql.end();

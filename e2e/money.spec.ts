@@ -25,15 +25,18 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page.close());
 
 const now = new Date();
-// The day it is for this person, which in Singapore changes at 4 pm UTC.
-const when = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "Asia/Singapore" });
+/**
+ * The day it is for this person, which in Singapore changes at 4 pm UTC. Asked
+ * for each email: one dated before the account was opened wouldn't count.
+ */
+const today = () => new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "Asia/Singapore" });
 const mail = (id: string, text: string) => ({
   envelope: { to: `hook+${FORWARD_TOKEN}@example.com`, from: "someone@gmail.com" },
   headers: {
     from: "DBS <ibanking.alert@dbs.com>",
     subject: "Transaction Alerts",
     message_id: `<${id}@dbs>`,
-    date: now.toUTCString(),
+    date: new Date().toUTCString(),
   },
   plain: text,
 });
@@ -43,7 +46,7 @@ const post = (data: unknown, secret = INBOUND_EMAIL_SECRET) =>
     headers: { Authorization: `Basic ${Buffer.from(`money:${secret}`).toString("base64")}` },
   });
 const paid = (amount: string, card: string) =>
-  `Date & Time: ${when} 00:01 (SGT)\nAmount: SGD${amount}\nFrom: DBS/POSB card ending ${card}\nTo: CORNER STALL SINGAPORE SGP`;
+  `Date & Time: ${today()} 00:01 (SGT)\nAmount: SGD${amount}\nFrom: DBS/POSB card ending ${card}\nTo: CORNER STALL SINGAPORE SGP`;
 const account = () => page.getByRole("link", { name: /DBS card/ });
 
 test("setup asks for accounts first, then offers alerts", async () => {

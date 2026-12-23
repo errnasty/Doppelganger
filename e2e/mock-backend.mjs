@@ -64,6 +64,10 @@ createServer(async (req, res) => {
     return json(200, found ?? { prompt: "", model: null });
   }
   if (url.pathname === "/health") return json(200, { ok: true });
+  if (url.pathname === "/news") {
+    res.writeHead(200, { "Content-Type": "text/html" });
+    return res.end(`<html><head><link rel="alternate" type="application/rss+xml" href="/rss/index.xml"></head></html>`);
+  }
   // The one news site that can be followed here.
   if (url.pathname === "/rss/index.xml") {
     const items = [1, 2, 3].map(

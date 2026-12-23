@@ -50,6 +50,9 @@ const FeedDiscoveryDialog = dynamic(
   () => import("./feed-discovery-dialog").then((m) => m.FeedDiscoveryDialog),
   { ssr: false },
 );
+const BrokenFeedsDialog = dynamic(() => import("./broken-feeds-dialog").then((m) => m.BrokenFeedsDialog), {
+  ssr: false,
+});
 import {
   createFolderAction,
   deleteFeedAction,
@@ -110,6 +113,10 @@ export function FeedsNav({
   const [discoverOpen, setDiscoverOpen] = useState(false);
   // The getting-started guide links straight to it.
   const finding = discoverOpen || params.has("find");
+  const [fixOpen, setFixOpen] = useState(false);
+  // Settings > Connections links straight to it.
+  const fixing = fixOpen || params.has("fix");
+  const broken = feeds.filter((f) => f.lastError);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [draggingFeed, setDraggingFeed] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | "uncategorized" | null>(null);
@@ -212,7 +219,7 @@ export function FeedsNav({
       }
       toast.success(
         `Synced ${totalSynced} feed${totalSynced === 1 ? "" : "s"}` +
-          (totalFailed > 0 ? ` · ${totalFailed} failed (see ⚠ in list)` : ""),
+          (totalFailed > 0 ? `, ${totalFailed} not updating` : ""),
         { id: toastId },
       );
     } catch (err) {
@@ -304,6 +311,16 @@ export function FeedsNav({
             onClick={() => setQuery({ feed: null, folder: null, view: "starred" })}
             onHover={() => prefetchQuery({ feed: null, folder: null, view: "starred" })}
           />
+
+          {broken.length > 0 && (
+            <NavRow
+              label={`${broken.length} not updating`}
+              icon={<AlertTriangle className="h-4 w-4 text-warning" />}
+              count={0}
+              active={false}
+              onClick={() => setFixOpen(true)}
+            />
+          )}
 
           {/* Folders section header */}
           <div className="flex items-center justify-between px-3 pb-1 pt-4">
@@ -430,6 +447,16 @@ export function FeedsNav({
             if (!open && params.has("find")) router.replace("/feeds");
           }}
           followedUrls={feeds.map((f) => f.url)}
+        />
+      )}
+      {fixing && (
+        <BrokenFeedsDialog
+          open={fixing}
+          onOpenChange={(open) => {
+            setFixOpen(open);
+            if (!open && params.has("fix")) router.replace("/feeds");
+          }}
+          feeds={broken}
         />
       )}
     </aside>
@@ -834,7 +861,7 @@ function FeedRow({
         <ContextMenuItem
           className="text-destructive focus:text-destructive"
           onClick={() => {
-            if (!confirm(`Remove "${feed.title}"? Articles will also be deleted.`)) return;
+            if (!confirm(`Remove "${feed.title}"? Its articles are deleted too. What you saved to your Directory stays.`)) return;
             startTransition(async () => {
               try {
                 await deleteFeedAction(feed.id);

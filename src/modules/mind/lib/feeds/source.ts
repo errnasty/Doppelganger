@@ -25,7 +25,7 @@ export async function mindSources(userId: string): Promise<Source[]> {
         : row.broken
           ? `${row.broken} of ${plural(row.all, "feed")} couldn't be read last time.`
           : null,
-      href: "/feeds",
+      href: row.broken ? "/feeds?fix" : "/feeds",
     },
   ];
 }

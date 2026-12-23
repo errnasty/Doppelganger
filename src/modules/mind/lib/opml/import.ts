@@ -1,4 +1,4 @@
-import { XMLParser } from "fast-xml-parser";
+import { xmlParser } from "@/lib/xml";
 
 export type OpmlFeed = { title: string; url: string; siteUrl?: string };
 export type OpmlFolder = { name: string; feeds: OpmlFeed[] };
@@ -7,7 +7,7 @@ export type OpmlImport = {
   folders: OpmlFolder[];
 };
 
-const xml = new XMLParser({
+const xml = xmlParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
   parseAttributeValue: false,

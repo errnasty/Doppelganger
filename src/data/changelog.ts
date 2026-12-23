@@ -27,6 +27,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-24-a",
+    date: "December 24, 2026",
+    tag: "improvement",
+    title: "Fix feeds that stopped updating",
+    summary: "Feeds now lists the ones that aren't updating, with the reason in plain words and a way to fix each one.",
+    items: [
+      "Look for a new address finds where a feed has moved on its site, and keeps the articles you have.",
+      "If you unfollow a feed, articles you saved to your Directory keep their text.",
+      "Trending can read Google News and Hacker News again.",
+    ],
+  },
+  {
     id: "2026-12-23-t",
     date: "December 23, 2026",
     tag: "improvement",

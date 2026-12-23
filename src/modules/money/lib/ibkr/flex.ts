@@ -1,4 +1,4 @@
-import { XMLParser } from "fast-xml-parser";
+import { xmlParser } from "@/lib/xml";
 import type { FlowKind } from "@/modules/money/db/schema";
 import type { Statement } from "@/modules/money/lib/statement";
 
@@ -12,7 +12,7 @@ export class FlexError extends Error {}
 type Attrs = Record<string, string | undefined>;
 type Node = Record<string, unknown>;
 
-const parser = new XMLParser({
+const parser = xmlParser({
   ignoreAttributes: false,
   attributeNamePrefix: "",
   parseAttributeValue: false,
