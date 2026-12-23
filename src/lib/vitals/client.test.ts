@@ -11,6 +11,12 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
+// Null is a real account; anything else is somebody looking at sample data.
+let sampleOf: string | null = null;
+vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ user: { id: "user" }, sampleOf }) }));
+const askSample = vi.fn(async (_id: string, ask: { path: string }): Promise<unknown> => (ask.path === "/stats" ? { data: { ok: true } } : undefined));
+vi.mock("@/lib/sample/vitals", () => ({ askSample: (id: string, ask: { path: string }) => askSample(id, ask) }));
+
 import { vitals, vitalsAsService } from "./client";
 
 const schema = z.object({ ok: z.boolean() });
@@ -18,6 +24,7 @@ const reply = (status: number, body: unknown) =>
   vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
 beforeEach(() => {
+  sampleOf = null;
   token = "user-token";
   vi.stubEnv("VITALS_API_URL", "https://vitals.test");
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -29,6 +36,15 @@ afterEach(() => {
 });
 
 describe("vitals client", () => {
+  it("never asks the server for someone looking at sample data", async () => {
+    sampleOf = "their-own-id";
+    const fetch = reply(200, { ok: false });
+    vi.stubGlobal("fetch", fetch);
+    expect(await vitals("/stats", { schema })).toEqual({ ok: true });
+    await expect(vitals("/garmin/connect", { schema })).rejects.toThrow("Use my own data");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("sends the signed-in user's own token", async () => {
     const fetch = reply(200, { ok: true });
     vi.stubGlobal("fetch", fetch);

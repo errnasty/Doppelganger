@@ -4,9 +4,9 @@ import { Text } from "@astryxdesign/core/Text";
 import { LineChart } from "@/components/charts/line-chart";
 import { Meter } from "@/components/meter";
 import { Screen } from "@/components/screen";
-import type { BodySettings, StatDetail } from "@/lib/vitals/types";
+import { waitingFor, type BodySettings, type StatDetail } from "@/lib/vitals/types";
 import { BodyweightForm, RaceGoalForm } from "@/modules/body/components/goal-forms";
-import { needs, STAT_COLOUR } from "@/modules/body/components/stat-card";
+import { STAT_COLOUR } from "@/modules/body/components/stat-card";
 
 const ABOUT = {
   strength:
@@ -43,7 +43,7 @@ export function StatScreen({
               )}
             </div>
           ) : (
-            <Text type="large">{stat.progress ? `Calibrating · ${needs(stat.progress)}` : "Calibrating"}</Text>
+            <Text type="large">{waitingFor(stat.progress)}</Text>
           )}
           <Text color="secondary">{ABOUT[name]}</Text>
           {detail.history.length > 1 && (

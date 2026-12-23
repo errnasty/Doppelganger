@@ -26,7 +26,7 @@ import { usePreferences } from "@/lib/preferences/react";
 import { cn } from "@/lib/utils";
 import { FolderDrawer } from "@/modules/mind/components/shell/folder-drawer";
 
-const TITLES: Record<string, string> = { "/search": "Search" };
+const TITLES: Record<string, string> = { "/search": "Search", "/welcome": "Welcome" };
 
 /** Phone top bar: Back or the tab's sections (or its name), search and the account menu. */
 export function TopBar({ accountName }: { accountName: string }) {

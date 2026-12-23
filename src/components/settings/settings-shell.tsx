@@ -6,6 +6,7 @@ import { RotateCcw, Search } from "lucide-react";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import type { TabId } from "@/components/shell/nav";
 import { useKeepInView } from "@/components/shell/use-keep-in-view";
+import { Hint } from "@/components/start/hint";
 import { Button } from "@/components/ui/button";
 import { useAllPreferences } from "@/lib/preferences/react";
 import { DEFAULTS, SECTION_IDS, type SectionId } from "@/lib/preferences/schema";
@@ -219,6 +220,7 @@ function Section({ id, ids, part }: { id: SettingsSection; ids: SettingId[]; par
             <ReadingPreview />
           </div>
         )}
+        {id === "appearance" && <Hint id="looks" className="mt-2" />}
         <Parts ids={ids} part={part} />
       </div>
       {Preview && (

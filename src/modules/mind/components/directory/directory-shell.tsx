@@ -7,6 +7,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ArrowDownUp, Brain, Loader2, ChevronLeft, Check, FileText, FolderClosed, FolderPlus, GraduationCap, GripVertical, LayoutGrid, Lightbulb, Link2, List, MoreVertical, Newspaper, NotebookPen, Pencil, Plus, SlidersHorizontal, Upload, X } from "lucide-react";
+import { Blank } from "@/components/blank";
+import { Hint } from "@/components/start/hint";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -137,6 +139,8 @@ export function DirectoryShell({
   // instead of requiring a rename + mode-switch first.
   const [freshItemId, setFreshItemId] = useState<string | null>(null);
   const createdIds = useRef(new Set<string>());
+  /** New notes the viewer hasn't shown yet, perhaps because it's still loading. It can't say when they're left. */
+  const unshownIds = useRef(new Set<string>());
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [view, setView] = useState<"list" | "board">("list");
   const [listCollapsed, toggleListCollapsed] = useListCollapse("directory.listCollapsed.v1");
@@ -484,8 +488,11 @@ export function DirectoryShell({
   }, [selectedId]);
   useEffect(() => {
     leaving.current = false;
+    const unshown = unshownIds.current;
     return () => {
       leaving.current = true;
+      for (const id of unshown) void discardEmptyNoteAction(id).catch(() => {});
+      unshown.clear();
     };
   }, []);
   /** A note made just now and left with nothing in it is thrown away. */
@@ -494,6 +501,8 @@ export function DirectoryShell({
     createdIds.current.delete(id);
     void discardEmptyNoteAction(id).catch(() => {});
   }, []);
+
+  const onShown = useCallback((id: string) => void unshownIds.current.delete(id), []);
 
   function newNote() {
     startTransition(async () => {
@@ -504,6 +513,7 @@ export function DirectoryShell({
       });
       if (r.ok) {
         createdIds.current.add(r.itemId);
+        unshownIds.current.add(r.itemId);
         setFreshItemId(r.itemId);
         setSelectedId(r.itemId);
         // Not replaceUrl: the refresh this action brings back would undo it.
@@ -791,25 +801,21 @@ export function DirectoryShell({
         )}
         {allItems.length === 0 ? (
           childFolders.length > 0 ? null : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-              <FileText className="h-8 w-8 text-muted-foreground/40" />
-              <p className="editorial-display text-base">
-                {activeTagIds.length > 0 ? "Nothing matches" : "Nothing here yet"}
-              </p>
-              <p className="max-w-xs text-xs italic text-muted-foreground">
-                {activeTagIds.length > 0
-                  ? "No items match the selected tags."
-                  : "Notes, files and pages you save are kept here."}
-              </p>
-              {activeTagIds.length === 0 && (
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button size="sm" variant="brand" onClick={newNote}>
-                    <Plus className="h-3.5 w-3.5" /> New note
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => setSaveUrlOpen(true)}>
-                    <Link2 className="h-3.5 w-3.5" /> Save a web page
-                  </Button>
-                </div>
+            <div className="flex flex-1 flex-col items-center justify-center p-6">
+              {activeTagIds.length > 0 ? (
+                <p className="text-sm text-muted-foreground">No items have these tags.</p>
+              ) : (
+                <Blank
+                  icon={FileText}
+                  title="Your notes go here"
+                  text="Write one, or save a web page or a file. You can search, ask about and learn from everything you keep."
+                  action={<Button onClick={newNote}>New note</Button>}
+                  more={
+                    <Button variant="ghost" onClick={() => setSaveUrlOpen(true)}>
+                      Save a web page
+                    </Button>
+                  }
+                />
               )}
             </div>
           )
@@ -830,6 +836,7 @@ export function DirectoryShell({
               shown={filteredItems.length}
               total={allItems.length}
             />
+            <Hint id="directory" className="mx-3 mt-3" />
             {filteredItems.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
                 <p className="text-sm italic text-muted-foreground">No items match these filters.</p>
@@ -875,6 +882,7 @@ export function DirectoryShell({
           onRequestDelete={(id) => deleteItemsWithUndo([id])}
           startInEdit={selectedItem.id === freshItemId}
           onStartInEditConsumed={() => setFreshItemId(null)}
+          onShown={onShown}
           onLeftEmpty={onLeftEmpty}
           listCollapsed={listCollapsed}
           onToggleList={toggleListCollapsed}

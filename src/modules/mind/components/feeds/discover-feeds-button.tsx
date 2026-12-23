@@ -13,8 +13,8 @@ export function DiscoverFeedsButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" variant="brand" onClick={() => setOpen(true)}>
-        Find feeds to follow
+      <Button onClick={() => setOpen(true)}>
+        Find sites to follow
       </Button>
       {open && <FeedDiscoveryDialog open={open} onOpenChange={setOpen} followedUrls={NONE} />}
     </>

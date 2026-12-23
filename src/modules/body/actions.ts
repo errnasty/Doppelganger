@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { refuseInSample } from "@/lib/auth";
 import { runAction, type Result } from "@/lib/problems/action";
 import { vitals } from "@/lib/vitals/client";
 import {
@@ -114,6 +115,7 @@ export async function finishUploads(): Promise<Result<null>> {
 /** The key for someone's iPhone. This is the one time it can be shown. */
 export async function connectPhone(): Promise<Result<string>> {
   return runAction({ place: "Body", doing: "set up your iPhone" }, async (userId) => {
+    await refuseInSample();
     const key = await makeHealthKey(userId);
     revalidatePath("/body/apple-health");
     return key;

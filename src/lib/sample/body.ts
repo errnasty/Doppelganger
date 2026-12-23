@@ -1,0 +1,437 @@
+import { addDays, daysBetween } from "@/lib/days";
+import type { Activity, ActivityDetail, BodySettings, BodyStats, Exercise, Stat, StatDetail, Workout, WorkoutDetail } from "@/lib/vitals/types";
+
+/**
+ * The body data of a sample account. Real body data lives in Vitals, which must
+ * never hold anything made up, so this answers the same questions instead.
+ *
+ * Every reading is worked out from the date, so the last half year always ends
+ * yesterday. Only what the person changes is kept (`SampleBody`), in the sample
+ * account itself, and it goes with it.
+ */
+type Set = { category: string | null; exercise: string | null; reps: number | null; weight_kg: number | null; duration_s: number | null };
+type Logged = { id: string; date: string; name: string | null; minutes: number | null; sets: Set[] };
+export type SampleBody = {
+  /** Added or changed gym sessions, by id. */
+  workouts: Logged[];
+  removed: string[];
+  settings: Partial<BodySettings>;
+};
+export const NO_CHANGES: SampleBody = { workouts: [], removed: [], settings: {} };
+
+type Ask = { method: string; path: string; body?: unknown };
+type Now = { today: string; timezone: string; changes: SampleBody };
+/** `changes` only when something is to be kept. Undefined for what a sample can't do. */
+type Answer = { data: unknown; changes?: SampleBody };
+
+const HISTORY_DAYS = 182;
+const EPOCH = "1970-01-01";
+const BODYWEIGHT = 68;
+const EXERCISES = [
+  { category: "BENCH_PRESS", exercise: "BARBELL_BENCH_PRESS", label: "Bench press", start: 45, gain: 0.7, reps: 6 },
+  { category: "SQUAT", exercise: "BARBELL_BACK_SQUAT", label: "Back squat", start: 60, gain: 1.1, reps: 5 },
+  { category: "DEADLIFT", exercise: "BARBELL_DEADLIFT", label: "Deadlift", start: 75, gain: 1.25, reps: 5 },
+  { category: "ROW", exercise: "BARBELL_ROW", label: "Barbell row", start: 40, gain: 0.55, reps: 8 },
+  { category: "SHOULDER_PRESS", exercise: "OVERHEAD_BARBELL_PRESS", label: "Overhead press", start: 27.5, gain: 0.4, reps: 6 },
+];
+const byKey = (exercise: string | null) => EXERCISES.find((e) => e.exercise === exercise);
+const labelOf = (s: Set) => byKey(s.exercise)?.label ?? (s.exercise ?? s.category ?? "Exercise").replaceAll("_", " ").toLowerCase();
+
+const numberOf = (day: string) => daysBetween(EPOCH, day);
+/** Always the same "chance" for a day, from 0 up to 1. */
+const chance = (day: string, salt = 0) => {
+  const x = Math.sin(numberOf(day) * 12.9898 + salt * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
+const clock = (s: number) => {
+  const [h, m] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60)];
+  const sec = String(Math.round(s % 60)).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+};
+const long = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m` : `${Math.round(s / 60)}m`);
+
+type Session = { type: string; name: string; km: number | null; pace: number; hr: number; seconds: number };
+/** What was done on a day: three runs and two gym sessions most weeks, and a ride now and then. */
+function sessionOn(day: string): Session | null {
+  if (chance(day) < 0.12) return null;
+  const run = (name: string, km: number, pace: number, hr: number): Session => {
+    const far = Math.round((km + chance(day, 1) * 1.5) * 100) / 100;
+    const per = Math.round(pace + chance(day, 2) * 14);
+    return { type: "running", name, km: far, pace: per, hr: Math.round(hr + chance(day, 3) * 6), seconds: Math.round(far * per) };
+  };
+  switch (weekdayOf(day)) {
+    case 1:
+      return run("Easy run", 6, 372, 138);
+    case 3:
+      return run("Tempo run", 8, 318, 158);
+    case 6:
+      return run("Long run", 13, 356, 147);
+    case 2:
+    case 5: {
+      const minutes = 48 + Math.round(chance(day, 4) * 16);
+      return { type: "strength_training", name: weekdayOf(day) === 2 ? "Push day" : "Pull day", km: null, pace: 0, hr: 112, seconds: minutes * 60 };
+    }
+    case 0:
+      return chance(day, 5) < 0.45 ? { type: "cycling", name: "Park connector ride", km: 24.6, pace: 158, hr: 126, seconds: 3890 } : null;
+    default:
+      return null;
+  }
+}
+
+const LABELS: Record<string, string> = { running: "Running", strength_training: "Strength training", cycling: "Cycling" };
+const activityOn = (day: string): Activity | null => {
+  const s = sessionOn(day);
+  return (
+    s && {
+      id: String(numberOf(day)),
+      date: day,
+      name: s.name,
+      type: s.type,
+      started_at: `${day}T07:10:00Z`,
+      seconds: s.seconds,
+      duration: long(s.seconds),
+      distance: s.km === null ? null : `${s.km.toFixed(1)} km`,
+      avg_hr: `${s.hr} bpm`,
+    }
+  );
+};
+const days = (today: string, back = HISTORY_DAYS) => Array.from({ length: back }, (_, i) => addDays(today, -1 - i));
+const activities = (today: string, back?: number) => days(today, back).flatMap((d) => activityOn(d) ?? []);
+
+const workoutId = (day: string) => `5a3b1e00-0000-4000-8000-${String(numberOf(day)).padStart(12, "0")}`;
+const toPlate = (kg: number) => Math.round(kg / 2.5) * 2.5;
+
+/** What was lifted on a gym day. The weights creep up over the half year. */
+function lifted(day: string, today: string): Logged | null {
+  const s = sessionOn(day);
+  if (s?.type !== "strength_training") return null;
+  const weeks = (HISTORY_DAYS - daysBetween(day, today)) / 7;
+  const sets = (weekdayOf(day) === 2 ? [EXERCISES[0], EXERCISES[1], EXERCISES[4]] : [EXERCISES[2], EXERCISES[3]]).flatMap((e) =>
+    [0.9, 1, 1].map((part, i) => ({
+      category: e.category,
+      exercise: e.exercise,
+      reps: e.reps + (i === 0 ? 2 : 0),
+      weight_kg: toPlate((e.start + e.gain * weeks) * part),
+      duration_s: null,
+    })),
+  );
+  return { id: workoutId(day), date: day, name: s.name, minutes: Math.round(s.seconds / 60), sets };
+}
+
+const volume = (sets: Set[]) => sets.reduce((sum, s) => sum + (s.weight_kg ?? 0) * (s.reps ?? 0), 0);
+
+/** Every gym session, newest first, with what was changed by hand laid over it. */
+function workouts({ today, changes }: Now): Workout[] {
+  const own = new Map(changes.workouts.map((w) => [w.id, w]));
+  const watch = days(today).flatMap((d) => lifted(d, today) ?? []);
+  const fromWatch = new Set(watch.map((w) => w.id));
+  return [...watch.map((w) => own.get(w.id) ?? w), ...changes.workouts.filter((w) => !fromWatch.has(w.id))]
+    .filter((w) => !changes.removed.includes(w.id))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((w) => ({
+      ...w,
+      name: w.name ?? "Workout",
+      started_at: fromWatch.has(w.id) ? `${w.date}T07:10:00Z` : null,
+      from_garmin: fromWatch.has(w.id),
+      reviewed: true,
+      volume_kg: volume(w.sets),
+      sets: w.sets.map((s) => ({ ...s, label: labelOf(s) })),
+    }));
+}
+
+const heaviest = (sets: Workout["sets"]) => sets.reduce((a, b) => ((b.weight_kg ?? 0) > (a.weight_kg ?? 0) ? b : a));
+const oneRep = (s: { weight_kg: number | null; reps: number | null }) =>
+  s.weight_kg && s.reps ? Math.round(s.weight_kg * (1 + s.reps / 30) * 10) / 10 : null;
+
+function workoutInFull(w: Workout, all: Workout[]): WorkoutDetail {
+  const earlier = all.filter((o) => o.date < w.date);
+  return {
+    ...w,
+    activity_id: w.from_garmin ? String(numberOf(w.date)) : null,
+    exercises: [...Map.groupBy(w.sets, (s) => s.label)].map(([label, sets]) => {
+      const top = heaviest(sets);
+      const best = (s: typeof top) => (s.weight_kg ? `${s.weight_kg} kg × ${s.reps}` : s.reps ? `${s.reps} reps` : null);
+      const before = earlier.find((o) => o.sets.some((s) => s.label === label));
+      const beforeTop = before && heaviest(before.sets.filter((s) => s.label === label));
+      const more = beforeTop ? (top.weight_kg ?? 0) - (beforeTop.weight_kg ?? 0) : 0;
+      const ever = Math.max(0, ...earlier.flatMap((o) => o.sets.filter((s) => s.label === label).map((s) => s.weight_kg ?? 0)));
+      return {
+        label,
+        sets,
+        volume_kg: volume(sets),
+        best: best(top),
+        one_rep_max_kg: oneRep(top),
+        last: before && beforeTop ? { workout_id: before.id, date: before.date, best: best(beforeTop) ?? "" } : null,
+        change: more ? `${more > 0 ? "+" : "−"}${Math.abs(more)} kg` : null,
+        improved: more > 0,
+        record: ever > 0 && (top.weight_kg ?? 0) > ever,
+      };
+    }),
+  };
+}
+
+function activityInFull(a: Activity, now: Now): ActivityDetail {
+  const s = sessionOn(a.date)!;
+  const km = s.km ?? 0;
+  const running = s.type === "running";
+  const ride = s.type === "cycling";
+  const usual = activities(now.today).filter((o) => o.type === a.type && o.date < a.date).slice(0, 10);
+  const middle = (pick: (day: string) => number) => usual.map((o) => pick(o.date)).sort((x, y) => x - y)[Math.floor(usual.length / 2)];
+  const usualOr = (say: (n: number) => string, pick: (s: Session) => number) => (usual.length > 2 ? say(middle((d) => pick(sessionOn(d)!))) : null);
+  const speed = (pace: number) => (ride ? `${(3600 / pace).toFixed(1)} km/h` : `${clock(pace)} /km`);
+  const steps = Array.from({ length: 160 }, (_, i) => i);
+  const trace = (metric: string, label: string, value: (i: number) => number, text: (v: number) => string) => ({
+    metric,
+    label,
+    points: steps.map((i) => {
+      const at = Number(((km * i) / 159).toFixed(3));
+      return { at, where: `${at.toFixed(2)} km`, value: value(i), text: text(value(i)) };
+    }),
+  });
+  // Each lap drifts around the day's pace; the last one is the quickest.
+  const laps = running ? Array.from({ length: Math.floor(km) }, (_, i) => Math.round(s.pace + 6 - (12 * i) / Math.max(1, km - 1) + (chance(a.date, 20 + i) - 0.5) * 8)) : [];
+  const quickest = Math.min(...laps);
+  const shares = s.hr > 150 ? [4, 14, 34, 43, 5] : s.hr > 130 ? [6, 38, 46, 10, 0] : [31, 47, 19, 3, 0];
+  const zoneNames = ["Warm-up", "Easy", "Aerobic", "Threshold", "Maximum"];
+  const zoneRanges = ["95–113 bpm", "114–132 bpm", "133–151 bpm", "152–170 bpm", "171 bpm and up"];
+  return {
+    ...a,
+    type_label: LABELS[a.type],
+    time: "07:10",
+    workout_id: a.type === "strength_training" ? (workouts(now).find((w) => w.id === workoutId(a.date))?.id ?? null) : null,
+    figures: [
+      ...(km ? [{ label: "Distance", value: `${km.toFixed(2)} km`, usual: usualOr((n) => `${n.toFixed(2)} km`, (o) => o.km ?? 0) }] : []),
+      { label: "Time", value: clock(s.seconds), usual: usualOr(clock, (o) => o.seconds) },
+      ...(km ? [{ label: ride ? "Speed" : "Pace", value: speed(s.pace), usual: usualOr(speed, (o) => o.pace) }] : []),
+      { label: "Average heart rate", value: `${s.hr} bpm`, usual: usualOr((n) => `${n} bpm`, (o) => o.hr) },
+      { label: "Highest heart rate", value: `${s.hr + 17} bpm`, usual: null },
+    ],
+    usual_of: usual.length,
+    records: [],
+    laps: laps.map((lap, i) => ({
+      number: i + 1,
+      distance: "1.00 km",
+      time: clock(lap),
+      speed: `${clock(lap)} /km`,
+      avg_hr: `${s.hr - 6 + Math.round((12 * i) / laps.length)} bpm`,
+      fastest: lap === quickest && laps.indexOf(lap) === i,
+    })),
+    zones: shares.map((percent, i) => ({
+      zone: i + 1,
+      name: zoneNames[i],
+      range: zoneRanges[i],
+      time: clock((s.seconds * percent) / 100),
+      percent,
+    })),
+    traces: km
+      ? [
+          trace("heart_rate", "Heart rate", (i) => Math.round(s.hr - 34 * Math.exp(-i / 14) + 5 * Math.sin(i / 9) + i / 30), (v) => `${v} bpm`),
+          trace(ride ? "speed" : "pace", ride ? "Speed" : "Pace", (i) => (ride ? 3600 / s.pace + 3 * Math.sin(i / 11) : s.pace + 15 * Math.sin(i / 14)), (v) => (ride ? `${v.toFixed(1)} km/h` : `${clock(v)} /km`)),
+          trace("elevation", "Elevation", (i) => 14 + 9 * Math.sin(i / 20 + numberOf(a.date)), (v) => `${Math.round(v)} m`),
+        ]
+      : [],
+    route: km
+      ? Array.from({ length: 90 }, (_, i) => {
+          const t = (i / 89) * 5.6;
+          const turn = numberOf(a.date) % 5;
+          return `${i ? "L" : "M"}${(190 + (118 + 22 * Math.sin(3 * t + turn)) * Math.cos(t)).toFixed(1)} ${(150 + (88 + 16 * Math.cos(2 * t + turn)) * Math.sin(t)).toFixed(1)}`;
+        }).join(" ")
+      : null,
+    note: running ? "A steady effort: you went as far per heartbeat in the second half as in the first." : null,
+    pending: false,
+    uploaded: false,
+  };
+}
+
+const stat = (value: number): Stat => ({ value: Math.round(value), coverage: 1, trusted: true, progress: null });
+const strengthOn = (day: string, today: string) => 57 - daysBetween(day, today) * 0.09;
+const staminaOn = (day: string, today: string) => 64 - daysBetween(day, today) * 0.12;
+const statsOn = (day: string, today: string): BodyStats => ({
+  as_of: day,
+  strength: stat(strengthOn(day, today)),
+  stamina: stat(staminaOn(day, today)),
+});
+const readinessOn = (day: string, today: string) => (day === today ? 78 : Math.round(66 + 14 * Math.sin(numberOf(day) / 5) + 6 * chance(day, 8)));
+
+/** `count` readings, evenly spread over `span` days and ending today. */
+const line = (today: string, span: number, count: number, value: (day: string) => number) =>
+  Array.from({ length: count }, (_, i) => {
+    const date = addDays(today, -Math.round((span * (count - 1 - i)) / (count - 1)));
+    return { date, value: Math.round(value(date) * 10) / 10 };
+  });
+
+function statDetail(which: string, today: string): StatDetail {
+  const strong = which === "strength";
+  const value = strong ? strengthOn : staminaOn;
+  const part = (e: (typeof EXERCISES)[number]) => {
+    const best = oneRep({ weight_kg: toPlate(e.start + (e.gain * HISTORY_DAYS) / 7), reps: e.reps })!;
+    const times = best / BODYWEIGHT;
+    return { label: e.label, display: `${Math.round(best)} kg`, detail: `${times.toFixed(2)}× bodyweight`, points: Math.round(Math.min(95, 32 + times * 22)) };
+  };
+  return {
+    as_of: today,
+    stat: stat(value(today, today)),
+    previous: Math.round(value(addDays(today, -30), today)),
+    parts: strong
+      ? EXERCISES.map(part)
+      : [
+          { label: "VO2 max", display: "51", detail: "From your runs", points: 68 },
+          { label: "Weekly distance", display: "29 km", detail: "Middle of the last 6 weeks", points: 61 },
+          { label: "Resting heart rate", display: "51 bpm", detail: "Middle of the last 30 days", points: 66 },
+        ],
+    history: line(today, 168, 24, (d) => value(d, today)),
+  };
+}
+
+function about(today: string) {
+  const months = Map.groupBy(activities(today), (a) => a.date.slice(0, 7));
+  const monthly = [...months].slice(0, 4).map(([month, list]) => {
+    const name = new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+    const runs = list.filter((a) => a.type === "running");
+    const km = runs.reduce((sum, a) => sum + parseFloat(a.distance!), 0);
+    return `- ${name}: ${runs.length} runs, ${Math.round(km)} km; ${list.filter((a) => a.type === "strength_training").length} gym sessions`;
+  });
+  const now = statsOn(today, today);
+  const then = statsOn(addDays(today, -90), today);
+  return {
+    as_of: today,
+    sections: [
+      { title: "Activities, by month", lines: monthly },
+      { title: "Fitness", lines: [`- Strength ${now.strength.value} of 100 (${then.strength.value} 90 days ago)`, `- Stamina ${now.stamina.value} of 100 (${then.stamina.value} 90 days ago)`] },
+      { title: "Sleep and recovery", lines: ["- Last night: 7h 24m", "- Usual resting heart rate: 51 bpm", `- Readiness today: ${readinessOn(today, today)} of 100`] },
+    ],
+  };
+}
+
+const settingsOf = ({ today, timezone, changes }: Now): BodySettings => ({
+  race_distance: "half",
+  race_target_s: 6600,
+  race_date: addDays(today, 47),
+  bodyweight_kg: BODYWEIGHT,
+  bodyweight_source: "manual",
+  ...changes.settings,
+  timezone,
+});
+
+/** Answers as Vitals would. Undefined means the sample has nothing to do that with. */
+export function answerAsSample({ method, path: asked, body }: Ask, now: Now): Answer | undefined {
+  const { today, changes } = now;
+  const [path, search] = asked.split("?");
+  const query = new URLSearchParams(search);
+  const oneWorkout = path.match(/^\/gym\/workouts\/([^/]+)$/)?.[1];
+  const oneActivity = path.match(/^\/activities\/(\d+)$/)?.[1];
+
+  if (oneWorkout) {
+    const all = workouts(now);
+    const found = all.find((w) => w.id === oneWorkout);
+    if (!found) return undefined;
+    const others = changes.workouts.filter((w) => w.id !== oneWorkout);
+    if (method === "DELETE") return { data: null, changes: { ...changes, workouts: others, removed: [...changes.removed, oneWorkout] } };
+    if (method === "PUT") {
+      const saved = { ...changes, workouts: [...others, { ...(body as Omit<Logged, "id">), name: (body as Logged).name ?? found.name, id: oneWorkout }] };
+      return { data: workouts({ ...now, changes: saved }).find((w) => w.id === oneWorkout), changes: saved };
+    }
+    return { data: workoutInFull(found, all) };
+  }
+  if (oneActivity && method === "GET") {
+    const found = activities(today).find((a) => a.id === oneActivity);
+    return found && { data: activityInFull(found, now) };
+  }
+
+  switch (`${method} ${path}`) {
+    case "GET /garmin/status":
+      return { data: { connected: true, needs_login: false, trouble: null, awaiting_mfa: false, history: null, last_success_at: `${today}T00:00:00Z`, uploads: 0, apple_at: null } };
+    case "GET /today":
+      return {
+        data: {
+          date: today,
+          score: { value: readinessOn(today, today), trusted: true, caption: "Good to train" },
+          headlines: [
+            { key: "sleep", label: "Sleep", value: "7h 24m", meta: "92% efficiency" },
+            { key: "rhr", label: "Resting heart rate", value: "51 bpm", meta: "Your usual" },
+          ],
+          brief: { body: "You slept well and your resting heart rate is where it usually is. A harder session would be fine today." },
+          sync_warning: null,
+          empty_reason: null,
+        },
+      };
+    case "GET /stats": {
+      return { data: statsOn(query.get("date") ?? today, today) };
+    }
+    case "GET /stats/strength":
+    case "GET /stats/stamina":
+      return { data: statDetail(path.split("/")[2], today) };
+    case "GET /activities":
+      return { data: { activities: activities(today, 7) } };
+    case "GET /activities/log": {
+      const [type, before] = [query.get("type"), query.get("before")];
+      const all = activities(today);
+      const some = all.filter((a) => (!type || a.type === type) && (!before || a.started_at < before));
+      const types = [...Map.groupBy(all, (a) => a.type)].map(([t, list]) => ({ type: t, label: LABELS[t], count: list.length }));
+      return { data: { activities: some.slice(0, 50), more: some.length > 50, types } };
+    }
+    case "GET /trends": {
+      const span = Math.min(Number(query.get("days")) || 90, HISTORY_DAYS);
+      const count = Math.min(span, 90);
+      const fitness = line(today, span, count, (d) => 46 - daysBetween(d, today) * 0.11 + 2 * Math.sin(numberOf(d) / 6));
+      const resting = line(today, span, count, (d) => 51 + daysBetween(d, today) * 0.025 + 1.5 * Math.sin(numberOf(d) / 4));
+      const asleep = line(today, span, count, (d) => 6.6 + 1.5 * chance(d, 9));
+      return {
+        data: {
+          days: span,
+          score: line(today, span, count, (d) => readinessOn(d, today)),
+          series: [
+            { metric: "ctl", label: "Fitness", latest: String(Math.round(fitness.at(-1)!.value)), points: fitness },
+            { metric: "resting_hr", label: "Resting heart rate", latest: `${Math.round(resting.at(-1)!.value)} bpm`, points: resting },
+            { metric: "sleep_hours", label: "Sleep", latest: `${asleep.at(-1)!.value} h`, points: asleep },
+          ],
+        },
+      };
+    }
+    case "GET /about":
+      return { data: about(today) };
+    case "GET /body/settings":
+      return { data: settingsOf(now) };
+    case "PUT /body/settings": {
+      const saved = { ...changes, settings: { ...changes.settings, ...(body as Partial<BodySettings>) } };
+      return { data: settingsOf({ ...now, changes: saved }), changes: saved };
+    }
+    case "GET /gym/workouts": {
+      const before = query.get("before");
+      const limit = Number(query.get("limit")) || 20;
+      const some = workouts(now).filter((w) => !before || w.date < before);
+      return { data: { workouts: some.slice(0, limit), more: some.length > limit } };
+    }
+    case "POST /gym/workouts": {
+      const made = { ...(body as Omit<Logged, "id">), id: crypto.randomUUID() };
+      const saved = { ...changes, workouts: [...changes.workouts, made] };
+      return { data: workouts({ ...now, changes: saved }).find((w) => w.id === made.id), changes: saved };
+    }
+    case "GET /gym/exercises": {
+      const all = workouts(now);
+      return {
+        data: EXERCISES.map(({ category, exercise, label }): Exercise => {
+          const last = all.find((w) => w.sets.some((s) => s.exercise === exercise));
+          const top = last && heaviest(last.sets.filter((s) => s.exercise === exercise));
+          return { category, exercise, label, bodyweight: false, last_reps: top?.reps ?? null, last_weight_kg: top?.weight_kg ?? null };
+        }),
+      };
+    }
+    case "GET /uploads":
+      return { data: { starts: [] } };
+    case "POST /sync/today":
+      return { data: { state: "recent", sessions: 0, next_check_at: null, detail: null } };
+  }
+  return undefined;
+}
+
+/** For the skills of a sample account: minutes of one kind of training, by day. */
+export const sampleMinutes = (today: string, type: "running" | "strength_training") =>
+  new Map(activities(today).filter((a) => a.type === type).map((a) => [a.date, Math.round(a.seconds / 60)]));
+
+/** What Strength and Stamina were on a day, for the outline of 90 days ago. */
+export const sampleStats = (day: string, today: string) => ({
+  strength: Math.round(strengthOn(day, today)),
+  stamina: Math.round(staminaOn(day, today)),
+});

@@ -1,7 +1,10 @@
 // Tables every module may use. Each module keeps its own tables in
 // src/modules/<tab>/db/schema.ts, which no other module imports.
 import type { PreferencesRecord } from "@/lib/preferences/schema";
+import type { SampleBody } from "@/lib/sample/body";
+import type { StartState } from "@/lib/start/state";
 import {
+  type AnyPgColumn,
   boolean,
   integer,
   jsonb,
@@ -28,6 +31,8 @@ export const profiles = pgTable("profiles", {
   encryptedApiKeys: text("encrypted_api_keys"),
   isSyncing: boolean("is_syncing").default(false).notNull(),
   syncStartedAt: timestamp("sync_started_at", { withTimezone: true }),
+  /** Whose sample account this is. Null for a real one. */
+  sampleOf: uuid("sample_of").references((): AnyPgColumn => profiles.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -57,6 +62,11 @@ export type UserSettingsData = {
   // with when it last changed, since the newest of a device's and this one wins.
   // Written only by /api/preferences. Additive jsonb key — no migration needed.
   preferences?: PreferencesRecord;
+  // Getting started: whether it shows, what is done and which hints were closed.
+  // Written only by src/lib/start/store.ts. Additive jsonb key — no migration needed.
+  start?: StartState;
+  // In a sample account only: what was changed in its made-up body data.
+  sampleBody?: SampleBody;
   // Preferred AI model id (a CHAT_MODELS id) applied to EVERY AI call in the
   // app — Ask + background generation (decks, quizzes, flashcards, tagging…).
   // Unset/null = the env-configured provider defaults. Additive jsonb key —

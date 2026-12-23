@@ -1,6 +1,9 @@
 import "server-only";
 import { z } from "zod";
+import { requireUser } from "@/lib/auth";
 import { describe } from "@/lib/problems/describe";
+import { NOT_IN_SAMPLE } from "@/lib/sample/account";
+import { askSample } from "@/lib/sample/vitals";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -76,6 +79,14 @@ export async function vitals<S extends z.ZodTypeAny>(
   path: string,
   options: Options<S>,
 ): Promise<z.infer<S>> {
+  const { user, sampleOf } = await requireUser();
+  if (sampleOf) {
+    // Made-up readings never reach Vitals, and its real ones never reach a sample.
+    const { schema, method = "GET", body } = options;
+    const answer = await askSample(user.id, { method, path, body });
+    if (!answer) throw new VitalsError("rejected", NOT_IN_SAMPLE, method === "GET" ? 404 : 403);
+    return schema.parse(answer.data);
+  }
   const supabase = await createSupabaseServerClient();
   // The caller has already verified the user (requireUser). This only reads the
   // token out of the cookie to forward it; Vitals verifies it again.

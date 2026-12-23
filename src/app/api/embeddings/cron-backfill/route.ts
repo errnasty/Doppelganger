@@ -1,3 +1,4 @@
+import { isNull } from "drizzle-orm";
 import { NextResponse, type NextRequest } from "next/server";
 import { checkCronAuth } from "@/lib/cron-auth";
 import { db } from "@/lib/db";
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const perUserLimit = Math.min(Number(url.searchParams.get("limit") ?? 500), 2000);
 
-  const users = await db.select({ id: profiles.id }).from(profiles);
+  const users = await db.select({ id: profiles.id }).from(profiles).where(isNull(profiles.sampleOf));
 
   let articles = 0;
   let chunks = 0;

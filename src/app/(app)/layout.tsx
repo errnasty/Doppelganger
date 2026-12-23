@@ -25,18 +25,21 @@ import { bootAccount } from "@/lib/preferences/boot";
 import { AccountPreferences } from "@/lib/preferences/react";
 import { parseRecord, type PreferencesRecord } from "@/lib/preferences/schema";
 import { AppDialogProvider } from "@/components/ui/app-dialogs";
+import { StartProvider } from "@/components/start/provider";
+import { NOT_STARTED, parseStart } from "@/lib/start/state";
+import { Milestones, SampleBar } from "@/modules/start";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // requireUser() is cached, so this shares the single auth round-trip with the pages below.
-  const { user } = await requireUser();
+  const { user, sampleOf } = await requireUser();
 
-  // The "What's New" watermark + onboarding state + interests (one settings
-  // read) and the masthead display name — independent, so fetched in parallel.
+  // The "What's New" watermark + onboarding state (one settings read) and the
+  // masthead display name — independent, so fetched in parallel.
   // Both fail soft: a read hiccup must never block the app shell. Defaulting
   // onboardingDone true on error keeps a hiccup from re-showing the tour.
   let lastSeenChangelog: string | null = null;
   let onboardingDone = true;
-  let interests: string[] = [];
+  let start = NOT_STARTED;
   let displayName: string | null = null;
   let preferences: PreferencesRecord | null = null;
   const [settingsResult, nameResult, timezoneResult] = await Promise.allSettled([
@@ -48,7 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (settingsResult.status === "fulfilled") {
     lastSeenChangelog = settingsResult.value.lastSeenChangelog ?? null;
     onboardingDone = settingsResult.value.onboardingDone ?? false;
-    interests = settingsResult.value.interests ?? [];
+    start = parseStart(settingsResult.value.start);
     preferences = parseRecord(settingsResult.value.preferences);
   }
   if (nameResult.status === "fulfilled") displayName = nameResult.value;
@@ -62,37 +65,41 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <AppDialogProvider>
         <AstryxProvider>
           <ServedAddress>
-            <a
-              href="#content"
-              className="fixed left-3 top-3 z-[60] -translate-y-20 rounded-md bg-background px-3 py-2 text-sm font-medium focus:translate-y-0"
-            >
-              Skip to content
-            </a>
-            <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
-              <Suspense>
-                <Sidebar accountName={accountName} hidden={hidden} />
-              </Suspense>
-              {/* Phones stack the top bar, the page and the tab bar; wide screens
-                  show only the page beside the sidebar. */}
-              <div className="flex min-w-0 flex-1 flex-col">
-                <TopBar accountName={accountName} />
+            <StartProvider on={start.on} hints={start.hints}>
+              <a
+                href="#content"
+                className="fixed left-3 top-3 z-[60] -translate-y-20 rounded-md bg-background px-3 py-2 text-sm font-medium focus:translate-y-0"
+              >
+                Skip to content
+              </a>
+              <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
                 <Suspense>
-                  <ScreenRow />
+                  <Sidebar accountName={accountName} hidden={hidden} />
                 </Suspense>
-                <main id="content" tabIndex={-1} className="app-content min-h-0 min-w-0 flex-1 overflow-hidden outline-none">
-                  <TimezoneProvider value={timezoneResult.status === "fulfilled" ? timezoneResult.value : "Asia/Singapore"}>
-                    <PageTransition>{children}</PageTransition>
-                  </TimezoneProvider>
-                </main>
-                <Suspense>
-                  <TabBar hidden={hidden} />
-                </Suspense>
+                {/* Phones stack the top bar, the page and the tab bar; wide screens
+                    show only the page beside the sidebar. */}
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <TopBar accountName={accountName} />
+                  {sampleOf && <SampleBar />}
+                  <Suspense>
+                    <ScreenRow />
+                  </Suspense>
+                  <main id="content" tabIndex={-1} className="app-content min-h-0 min-w-0 flex-1 overflow-hidden outline-none">
+                    <TimezoneProvider value={timezoneResult.status === "fulfilled" ? timezoneResult.value : "Asia/Singapore"}>
+                      <PageTransition>{children}</PageTransition>
+                    </TimezoneProvider>
+                  </main>
+                  <Suspense>
+                    <TabBar hidden={hidden} />
+                  </Suspense>
+                </div>
               </div>
-            </div>
+            </StartProvider>
           </ServedAddress>
         </AstryxProvider>
         {timezoneResult.status === "fulfilled" && <TimezoneSync saved={timezoneResult.value} />}
         <ProblemListener />
+        {start.on && <Milestones sample={sampleOf !== null} done={start.done} />}
         <RouteProgress />
         <GenerationStatus />
         <BackgroundSort />
@@ -102,8 +109,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           hasUnseenChangelog={unseenChangelog(lastSeenChangelog).length > 0}
           lastSeenChangelog={lastSeenChangelog}
           onboardingDone={onboardingDone}
-          displayName={displayName}
-          interests={interests}
         />
         <GlobalShortcuts hidden={hidden} />
       </AppDialogProvider>

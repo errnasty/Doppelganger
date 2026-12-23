@@ -2,6 +2,7 @@ import {
   BookOpen,
   Brain,
   Check,
+  Compass,
   Dumbbell,
   FileText,
   GraduationCap,
@@ -193,6 +194,16 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     why: "Tune the reading experience and how AI generates flashcards and quizzes.",
     how: "Pick a look, then change any part of it: colours, text, spacing, menus, Home and shortcuts. Search finds every setting, and Reset puts it back.",
     href: "/settings",
+  },
+  {
+    id: "start",
+    icon: Compass,
+    eyebrow: "Any time",
+    title: "Getting started, again",
+    what: "The short list of first steps, and an account full of made-up data to try things in.",
+    why: "See what a screen looks like when it is full, or show someone the app without showing them your data.",
+    how: "Open Settings, then Help. The sample is kept apart from your own data, and a bar at the top takes you back.",
+    href: "/settings?section=help",
   },
 ];
 

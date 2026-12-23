@@ -2,16 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { LATEST_CHANGELOG_ID } from "@/data/changelog";
+import { refuseInSample } from "@/lib/auth";
 import { isDay } from "@/lib/days";
-import { updateDisplayNameAction } from "@/lib/profile/actions";
 import { runAction, type Result } from "@/lib/problems/action";
 import { todayFor } from "@/lib/profile/timezone";
-import { updateUserSettingsAction } from "@/lib/settings/actions";
 import { listTags } from "@/modules/mind";
-import { isActivity } from "@/modules/home/lib/activities";
 import { DAILY_CAP } from "@/modules/home/lib/detect";
 import { isPushEndpoint } from "@/modules/home/lib/reminder";
+import { skillInput, type SkillInput } from "@/modules/home/lib/skill-input";
 import { countHours } from "@/modules/home/lib/sync";
 import * as store from "@/modules/home/store";
 
@@ -23,14 +21,6 @@ const run = <T,>(doing: string, work: (userId: string) => Promise<T>): Promise<R
     return data;
   });
 
-const skillInput = z.object({
-  name: z.string().trim().min(1, "Give the skill a name.").max(40, "Keep the name under 40 characters."),
-  sources: z.object({
-    activities: z.array(z.string().refine(isActivity, "That activity isn't known.")).max(20),
-    tagIds: z.array(z.string().uuid()).max(50),
-  }),
-});
-export type SkillInput = z.input<typeof skillInput>;
 const id = z.string().uuid("That skill no longer exists.");
 
 const tagIdsOf = async (userId: string) => (await listTags(userId)).map((t) => t.id);
@@ -46,25 +36,6 @@ export async function saveSkill(skillId: string | null, input: SkillInput): Prom
 export async function stopSkill(skillId: string): Promise<Result> {
   return run("stop the skill", async (userId) => {
     await store.archiveSkill(userId, id.parse(skillId));
-    return null;
-  });
-}
-
-/** Ends the first run. Skipping sends no name and no skills. */
-export async function finishSetup(input: { name: string; skills: SkillInput[] }): Promise<Result> {
-  return run("finish setting up", async (userId) => {
-    const { name, skills } = z
-      .object({ name: z.string().max(60), skills: z.array(skillInput).max(store.MAX_SKILLS) })
-      .parse(input);
-    if (name.trim()) await updateDisplayNameAction(name);
-    const have = new Set((await store.listSkills(userId)).map((s) => s.name.toLowerCase()));
-    const tags = await tagIdsOf(userId);
-    // Already there after a half-finished try: leave it as it is.
-    for (const s of skills) if (!have.has(s.name.toLowerCase())) await store.saveSkill(userId, null, s, tags);
-    await store.saveSettings(userId, { setUpAt: new Date() });
-    // Nothing in "What's new" is news to someone who has only just arrived.
-    await updateUserSettingsAction({ onboardingDone: true, lastSeenChangelog: LATEST_CHANGELOG_ID ?? undefined });
-    await countHours(userId);
     return null;
   });
 }
@@ -113,6 +84,8 @@ const device = z.object({
 export async function saveReminder(minutes: number | null, on: z.input<typeof device> | null): Promise<Result> {
   return run("save the reminder", async (userId) => {
     const reminderMinutes = z.number().int().min(0).max(1439).nullable().parse(minutes);
+    // Otherwise the phone would go with the sample when it is deleted.
+    if (on) await refuseInSample();
     if (on) await store.addDevice(userId, device.parse(on));
     await store.saveSettings(userId, { reminderMinutes });
     return null;

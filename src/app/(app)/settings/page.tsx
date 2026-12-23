@@ -4,11 +4,11 @@ import { SettingsShell } from "@/components/settings/settings-shell";
 import { ProfileSettings } from "@/components/settings/profile-settings";
 import { getDisplayName } from "@/lib/profile/store";
 import { StudyGenerationSettings } from "@/modules/mind/components/settings/study-generation-settings";
-import { ReplayTutorial } from "@/components/settings/replay-tutorial";
 import { DangerZone } from "@/components/settings/danger-zone";
 import { ProblemsCard } from "@/components/settings/problems-card";
 import { SignOut } from "@/components/settings/sign-out";
 import { ReminderSettings, getSettings as getHomeSettings, pushPublicKey } from "@/modules/home";
+import { StartAgain } from "@/modules/start";
 import { AiUsageCard } from "@/components/settings/ai-usage-card";
 import { ChangePassword } from "@/components/settings/change-password";
 import { dailyTokenBudget } from "@/lib/ai/budget";
@@ -20,7 +20,7 @@ import type { UserSettingsData } from "@/lib/db/schema";
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const { user } = await requireUser();
+  const { user, sampleOf } = await requireUser();
   // Parallel + fail soft: a read failure (transient DB issue, pending
   // migration) must not take down Settings — render defaults instead. Usually
   // both are free cache hits from the app layout's reads this request.
@@ -61,8 +61,8 @@ export default async function SettingsPage() {
         password: <ChangePassword />,
         "sign-out": <SignOut />,
         delete: <DangerZone />,
-        guide: <ReplayTutorial />,
-        problems: <ProblemsCard />,
+        guide: <div className="py-4"><StartAgain sample={sampleOf !== null} /></div>,
+        problems: <div className="py-4"><ProblemsCard /></div>,
       }}
     />
   );

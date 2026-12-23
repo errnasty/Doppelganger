@@ -1,7 +1,7 @@
 "use client";
 
 import { count } from "@/lib/ui/count";
-import Link from "next/link";
+import { NoCards } from "./no-cards";
 import { useRouter } from "next/navigation";
 import { Brain, CheckSquare, FileText, Layers, NotebookPen, Play, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -88,6 +88,16 @@ export function StatsOverview({
         : stats.totalCards > 0
           ? "Caught up on review."
           : "No flashcards yet.";
+
+  // Before the first card, a week of zeros says nothing. The way to begin does.
+  if (stats.totalCards === 0 && stats.cardsReviewedWeek === 0 && !hasSession) {
+    return (
+      <div className="flex min-h-full flex-col items-center justify-center px-6 py-16">
+        <h1 className="sr-only">Study</h1>
+        <NoCards />
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
       {/* ── Editorial masthead ──────────────────────────────────── */}
@@ -98,15 +108,6 @@ export function StatsOverview({
         >
           {headline}
         </h1>
-        {stats.totalCards === 0 && (
-          <p className="mt-3 max-w-[60ch] text-body leading-snug text-muted-foreground">
-            Open a note or document in the{" "}
-            <Link href="/directory" className="text-foreground underline underline-offset-4">
-              Directory
-            </Link>{" "}
-            and choose Make flashcards from its menu. They come back here for review just before you&apos;d forget them.
-          </p>
-        )}
         {stats.dueToday > 0 && stats.cardsReviewedWeek > 0 && (
           <p className="mt-3 max-w-[60ch] text-body leading-snug text-muted-foreground">
             {stats.dueToday} {stats.dueToday === 1 ? "card is" : "cards are"} due now, and{" "}

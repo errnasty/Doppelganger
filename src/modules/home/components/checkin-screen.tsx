@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ListChecks } from "lucide-react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -13,6 +13,8 @@ import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { Collapse } from "@/components/collapse";
+import { Blank } from "@/components/blank";
+import { Hint } from "@/components/start/hint";
 import { Screen } from "@/components/screen";
 import { useSave } from "@/components/use-save";
 import { cn } from "@/lib/utils";
@@ -41,8 +43,12 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
     return (
       <Screen>
         <Heading level={1}>Check in</Heading>
-        <Text>Add a skill first, and its hours show up here.</Text>
-        <Button label="Add a skill" variant="primary" href="/home/skills/new" />
+        <Blank
+          icon={ListChecks}
+          title="Your day’s practice goes here"
+          text="Add something you put time into. Each evening you confirm the hours with one tap, and they add up to levels."
+          action={<Button label="Add a skill" variant="primary" href="/home/skills/new" />}
+        />
       </Screen>
     );
   }
@@ -68,6 +74,7 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
         </div>
       </div>
       {error && <Banner status="error" title={error} />}
+      <Hint id="check-in" />
 
       <Card padding={0}>
         <ul className="divide-y divide-border">

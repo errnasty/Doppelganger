@@ -1,5 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { profiles } from "@/lib/db/schema";
 import { articles, feeds } from "@/modules/mind/db/schema";
 import { RETENTION_DAYS } from "@/modules/mind/lib/feeds/retention";
 import { expireStaleArticleEmbeddings } from "@/modules/mind/lib/embeddings/backfill";
@@ -24,6 +25,8 @@ export async function syncFeed(feedId: string, userId: string): Promise<SyncResu
   if (!feed) {
     return { feedId, inserted: 0, skipped: 0, errored: true, error: "Feed not found" };
   }
+  // The sites in the sample data (src/modules/mind/sample.ts) are made up.
+  if (new URL(feed.url).hostname.endsWith(".example")) return { feedId, inserted: 0, skipped: 0, errored: false };
 
   try {
     const parsed = await fetchAndParseFeed(feed.url, {
@@ -152,6 +155,8 @@ export async function syncAllFeeds(): Promise<{ total: number; processed: number
   const all = await db
     .select({ id: feeds.id, userId: feeds.userId })
     .from(feeds)
+    .innerJoin(profiles, eq(profiles.id, feeds.userId))
+    .where(isNull(profiles.sampleOf))
     .orderBy(STALEST_FIRST);
   const results = await runSyncBatched(all);
   await purgeOldReadArticles(); // global cleanup on the cron path

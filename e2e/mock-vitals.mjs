@@ -148,12 +148,17 @@ const activityLog = Array.from({ length: 60 }, (_, i) => {
   };
 });
 let synced = false;
-/** What the one person without a watch added from files. */
-let uploads = [];
-/** What Apple Health brought them, and when it last did. */
-let apple = { days: new Map(), nights: new Map(), at: null };
+/** What each person without a watch added: files, Apple Health, and sessions typed in by hand. */
+const others = new Map();
+const nothing = () => ({ uploads: [], typed: [], apple: { days: new Map(), nights: new Map(), at: null } });
 
-export function mockVitals(method, path, body, query, garmin = true) {
+/** `noWatch` is the id of someone without a Garmin watch. Everyone else shares the canned one. */
+export function mockVitals(method, path, body, query, noWatch = null) {
+  const garmin = noWatch === null;
+  if (!others.has(noWatch)) others.set(noWatch, nothing());
+  const own = others.get(noWatch);
+  const { uploads, typed, apple } = own;
+  const none = { value: null, coverage: 0, trusted: false, progress: "a first workout" };
   const one = path.match(/^\/gym\/workouts\/([^/]+)$/)?.[1];
   // Lifting 666 kg is what a broken server looks like.
   if (body?.sets?.some((set) => set.weight_kg === 666)) return [500, null];
@@ -175,7 +180,7 @@ export function mockVitals(method, path, body, query, garmin = true) {
     const found = uploads.find((a) => a.id === uploaded);
     if (!found) return [404, { detail: "no such activity" }];
     if (method === "DELETE") {
-      uploads = uploads.filter((a) => a !== found);
+      own.uploads = uploads.filter((a) => a !== found);
       return [204, null];
     }
     return [200, { ...activityInFull(found), pending: false, uploaded: true }];
@@ -235,12 +240,12 @@ export function mockVitals(method, path, body, query, garmin = true) {
       ];
     case "GET /stats":
       if (query.get("date")) {
+        if (!garmin) return [200, { as_of: query.get("date"), strength: none, stamina: none }];
         const then = { coverage: 1, trusted: true, progress: null };
         return [200, { as_of: query.get("date"), strength: { ...then, value: 47 }, stamina: { ...then, value: 66 } }];
       }
       if (!garmin) {
-        const none = { value: null, coverage: 0, trusted: false, progress: "14 days of activities" };
-        return [200, { as_of: day(), strength: none, stamina: uploads.length ? stamina : none }];
+        return [200, { as_of: day(), strength: typed.length ? { ...none, coverage: 0.2, progress: "1 of 6 weeks" } : none, stamina: uploads.length ? stamina : none }];
       }
       return [200, { as_of: day(), strength: strength(), stamina }];
     case "GET /stats/strength":
@@ -257,6 +262,7 @@ export function mockVitals(method, path, body, query, garmin = true) {
     case "GET /stats/stamina":
       return [200, { as_of: day(), stat: stamina, previous: 61, parts: [], history: [] }];
     case "GET /activities":
+      if (!garmin) return [200, { start: day(6), end: day(), activities: uploads.filter((a) => a.date >= day(6)) }];
       return [
         200,
         {
@@ -292,6 +298,7 @@ export function mockVitals(method, path, body, query, garmin = true) {
       ];
     }
     case "GET /trends":
+      if (!garmin) return [200, { days: 90, score: [], series: [] }];
       return [
         200,
         {
@@ -303,14 +310,16 @@ export function mockVitals(method, path, body, query, garmin = true) {
     case "GET /body/settings":
       return [200, settings];
     case "PUT /body/settings":
-      Object.assign(settings, body, body.bodyweight_kg ? { bodyweight_source: "manual" } : {});
+      // The zone stays put: tests side by side share these settings, and one of them lives a day behind.
+      Object.assign(settings, body, { timezone: settings.timezone }, body.bodyweight_kg ? { bodyweight_source: "manual" } : {});
       return [200, settings];
     case "GET /gym/workouts":
-      if (!garmin) return [200, { workouts: [], more: false }];
-      return [200, { workouts: [...workouts].sort((a, b) => b.date.localeCompare(a.date)), more: false }];
+      if (!garmin) return [200, { workouts: typed, more: false }];
+      return [200, { workouts: workouts.filter((w) => ![...others.values()].some((o) => o.typed.includes(w))).sort((a, b) => b.date.localeCompare(a.date)), more: false }];
     case "POST /gym/workouts": {
       const made = view(randomUUID(), { ...body, name: body.name ?? "Workout" });
       workouts.push(made);
+      if (!garmin) typed.push(made);
       return [201, made];
     }
     case "GET /gym/exercises":

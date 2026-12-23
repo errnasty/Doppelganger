@@ -29,6 +29,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { Hint } from "@/components/start/hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -1527,6 +1528,7 @@ export function DailyBrief({
       </header>
 
       {glance}
+      {generatedAt && !loading && <Hint id="brief" className="not-prose mb-5" />}
 
       {/* ── Action bar ───────────────────────────────────────────── */}
       {/* flex-wrap: on narrow phones the buttons overflow the viewport

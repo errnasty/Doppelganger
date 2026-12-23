@@ -1,12 +1,15 @@
 export { aboutSkills } from "./about";
 export { CheckinScreen } from "./components/checkin-screen";
-export { FirstRun } from "./components/first-run";
 export { HomeScreen } from "./components/home-screen";
+export { Radar } from "./components/radar";
 export { ReminderSettings } from "./components/reminder-settings";
 export { SkillForm } from "./components/skill-form";
 export { SkillScreen } from "./components/skill-screen";
 export { WeekScreen } from "./components/week-screen";
 export { pushPublicKey, sendReminders } from "./lib/push";
+export { setUp } from "./lib/set-up";
+export type { SkillInput } from "./lib/skill-input";
 export { snapshotEveryone } from "./lib/sync";
 export { loadCheckin, loadHome, loadSkill, loadSkillForm, loadWeek } from "./queries";
 export { getSettings, listSkills } from "./store";
+export { seedSample } from "./sample";

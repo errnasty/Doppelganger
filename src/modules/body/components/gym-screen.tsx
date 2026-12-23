@@ -2,10 +2,10 @@ import { Dumbbell } from "lucide-react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
+import { Blank } from "@/components/blank";
 import { Screen } from "@/components/screen";
 import type { Workout } from "@/lib/vitals/types";
 import { dayLabel } from "@/lib/days";
@@ -19,16 +19,18 @@ export function GymScreen({ workouts, more }: { workouts: Workout[]; more: boole
       <div className="flex items-center justify-between gap-3">
         <Heading level={1}>Gym log</Heading>
         {/* Phones have the action button instead. */}
-        <div className="hidden lg:block">
-          <Button label="Log a workout" variant="primary" href="/body/gym/new" />
-        </div>
+        {workouts.length > 0 && (
+          <div className="hidden lg:block">
+            <Button label="Log a workout" variant="primary" href="/body/gym/new" />
+          </div>
+        )}
       </div>
       {workouts.length === 0 && (
-        <EmptyState
-          title="No workouts here"
-          description="Strength sessions from your watch appear by themselves. You can also log one by hand."
-          icon={<Dumbbell className="h-8 w-8" />}
-          actions={<Button label="Log a workout" variant="secondary" href="/body/gym/new" />}
+        <Blank
+          icon={Dumbbell}
+          title="Your gym sessions go here"
+          text="Log the sets you did, and the app keeps track of your best lifts. Sessions from a watch appear by themselves."
+          action={<Button label="Log a workout" variant="primary" href="/body/gym/new" />}
         />
       )}
       {workouts.map((w) => (

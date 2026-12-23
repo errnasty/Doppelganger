@@ -40,3 +40,4 @@ export {
   type DailyMoney,
   type MoneyTodo,
 } from "./store";
+export { seedSample } from "./sample";

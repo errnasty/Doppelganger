@@ -74,7 +74,7 @@ export function Uploader({ held, label, description }: { held: number[]; label: 
     for (const part of parts) {
       if (stop.current || stopped) break;
       let result = await sendHealth(part);
-      if (!result.ok && !result.aboutTheFile && !result.signedOut) result = await sendHealth(part);
+      if (!result.ok && !result.aboutTheFile && !result.final) result = await sendHealth(part);
       if (result.ok) {
         tally.days += part.days.length || part.nights.length;
         tally.done++;
@@ -90,7 +90,7 @@ export function Uploader({ held, label, description }: { held: number[]; label: 
           if (result.data.state === "added") tally.added++;
           else tally.here++;
         } else if (result.aboutTheFile) tally.unread.push({ label: next.label, why: result.error });
-        else if (++faults >= GIVE_UP || result.signedOut) stopped = result.error;
+        else if (++faults >= GIVE_UP || result.final) stopped = result.error;
         else {
           queue.push(next);
           await new Promise((resolve) => setTimeout(resolve, 1500 * faults));
@@ -264,7 +264,7 @@ const count = (n: number, one: string, many: string) => `${n.toLocaleString("en-
 
 type Sent<T> =
   | { ok: true; data: T }
-  | { ok: false; error: string; aboutTheFile: boolean; signedOut: boolean };
+  | { ok: false; error: string; aboutTheFile: boolean; /** Trying again won't help. */ final: boolean };
 
 async function post<T>(url: string, body: BodyInit, headers?: HeadersInit): Promise<Sent<T>> {
   try {
@@ -275,12 +275,12 @@ async function post<T>(url: string, body: BodyInit, headers?: HeadersInit): Prom
     if (answer.ok && said) return { ok: true, data: said };
     return {
       ok: false,
-      signedOut,
+      final: signedOut || answer.status === 403,
       aboutTheFile: answer.status === 422,
       error: signedOut ? "You’re signed out. Sign in, then choose the same file again." : (said?.error ?? "The server didn’t answer properly."),
     };
   } catch (err) {
-    return { ok: false, signedOut: false, aboutTheFile: false, error: explainFailure("Adding to Body", err) };
+    return { ok: false, final: false, aboutTheFile: false, error: explainFailure("Adding to Body", err) };
   }
 }
 
@@ -294,7 +294,7 @@ async function sendOne(outing: Outing, guess: string): Promise<Sent<{ state: "ad
   try {
     if (outing.open) form.set("file", await outing.open(), "activity");
   } catch (err) {
-    return { ok: false, signedOut: false, aboutTheFile: true, error: explainFailure("Opening it", err) };
+    return { ok: false, final: false, aboutTheFile: true, error: explainFailure("Opening it", err) };
   }
   return post("/api/body/uploads", form);
 }

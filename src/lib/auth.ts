@@ -6,6 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { VERIFIED_USER_HEADER } from "@/lib/supabase/middleware";
 import { isEmailAllowed } from "@/lib/allowed-emails";
 import { ensureProfile } from "@/lib/profile/ensure";
+import { NOT_IN_SAMPLE, openSampleOf, SampleError } from "@/lib/sample/account";
 
 /**
  * React.cache() memoizes by argument identity for the lifetime of a single
@@ -15,13 +16,19 @@ import { ensureProfile } from "@/lib/profile/ensure";
  * Every path ends in withProfile(): a user outside ALLOWED_EMAILS is treated
  * as signed out, and an allowed user's `profiles` row is created on first
  * sight (there is no auth.users trigger in the app's database).
+ *
+ * This is also where someone looking around with sample data becomes that
+ * sample account, so no query further on has to know: `user.id` is the
+ * sample's, and `sampleOf` is their own. A sample can only be reached by the
+ * person it was made for (src/lib/sample/account.ts).
  */
-async function withProfile<T extends { user: User | null }>(auth: T): Promise<T> {
+async function withProfile<T extends { user: User | null }>(auth: T): Promise<T & { sampleOf: string | null }> {
   const { user } = auth;
-  if (!user) return auth;
-  if (!isEmailAllowed(user.email)) return { ...auth, user: null };
+  if (!user) return { ...auth, sampleOf: null };
+  if (!isEmailAllowed(user.email)) return { ...auth, user: null, sampleOf: null };
   await ensureProfile(user.id, user.email ?? null);
-  return auth;
+  const sample = await openSampleOf(user.id);
+  return sample ? { ...auth, user: { ...user, id: sample }, sampleOf: user.id } : { ...auth, sampleOf: null };
 }
 
 const getAuthOnce = cache(async () => withProfile(await resolveAuth()));
@@ -50,9 +57,17 @@ async function resolveAuth() {
 
 /** Returns the current Supabase user or redirects to /login. Use in server components & server actions. */
 export async function requireUser() {
-  const { user, supabase } = await getAuthOnce();
+  const { user, supabase, sampleOf } = await getAuthOnce();
   if (!user) redirect("/login");
-  return { user, supabase };
+  return { user, supabase, sampleOf };
+}
+
+/** Whether this request is someone looking around with sample data. */
+export const inSample = async () => (await getAuthOnce()).sampleOf !== null;
+
+/** For what reaches beyond the app, such as a watch, a bank or a phone: the sample has none. */
+export async function refuseInSample() {
+  if (await inSample()) throw new SampleError(NOT_IN_SAMPLE);
 }
 
 /** Same as requireUser but returns a JSON-shaped error for API routes (no redirect). */

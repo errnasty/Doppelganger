@@ -2,6 +2,7 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { SampleError } from "@/lib/sample/account";
 import { VitalsError } from "@/lib/vitals/client";
 import { describe } from "./describe";
 import { reportShown } from "./report";
@@ -27,6 +28,7 @@ export async function runAction<T>(
     if (err instanceof z.ZodError) {
       return { ok: false, error: err.issues[0]?.message ?? "Check the values and try again." };
     }
+    if (err instanceof SampleError) return { ok: false, error: err.message };
     // Vitals explained why it said no, such as a wrong Garmin password.
     if (err instanceof VitalsError && !err.isFault) return { ok: false, error: err.message };
     const reason = err instanceof VitalsError ? err.message : describe(err).reason;

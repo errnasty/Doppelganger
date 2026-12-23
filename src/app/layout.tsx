@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next, Crimson_Pro, DM_Sans, Lora, Source_Serif_4 } from "next/font/google";
+import { Toasts } from "@/components/shell/toasts";
 import { ThemeProvider } from "@/components/theme-provider";
 import { BOOT } from "@/lib/preferences/boot";
 import { EARLY_TAPS } from "@/lib/early-taps";
 import { SwRegister } from "@/components/shell/sw-register";
-import { Toaster } from "sonner";
 import "@astryxdesign/core/astryx.css";
 import "@astryxdesign/theme-neutral/theme.css";
 import "./globals.css";
@@ -62,7 +62,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SwRegister />
           {children}
           {/* On a phone, clear of the tab bar. */}
-          <Toaster richColors closeButton position="bottom-right" mobileOffset={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom))" }} />
+          <Toasts />
         </ThemeProvider>
       </body>
     </html>

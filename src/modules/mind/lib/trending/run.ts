@@ -61,6 +61,7 @@ async function usersToProcess(limit: number): Promise<string[]> {
   const res = (await db.execute(sql`
     select f.user_id as user_id
     from feeds f
+    join profiles p on p.id = f.user_id and p.sample_of is null
     left join trending_runs r on r.user_id = f.user_id
     group by f.user_id, r.last_run_at
     order by r.last_run_at asc nulls first

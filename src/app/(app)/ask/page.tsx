@@ -1,4 +1,8 @@
 import { requireUser } from "@/lib/auth";
+import { getStart } from "@/lib/start/store";
+import { listSkills } from "@/modules/home";
+import { hasBegun } from "@/modules/mind";
+import { listAccounts } from "@/modules/money";
 import { AskShell } from "@/modules/mind/components/ask/ask-shell";
 import { listThreads, loadThread, type ThreadMessage } from "@/modules/mind/actions/ask-threads";
 
@@ -6,17 +10,38 @@ export const metadata = { title: "Ask" };
 
 export const dynamic = "force-dynamic";
 
+/** Only questions there is something to answer from; the rest help someone begin. */
+async function suggest(userId: string, sample: boolean): Promise<{ suggestions: string[]; fresh: boolean }> {
+  const about = {
+    training: "How has my training gone this month?",
+    skill: "Which skill should I put time into this week?",
+    money: "What did I spend the most on this month?",
+    notes: "What do my notes and articles keep coming back to?",
+  };
+  if (sample || !(await getStart(userId)).on) return { suggestions: Object.values(about), fresh: false };
+  const [skills, accounts, { kept }] = await Promise.all([listSkills(userId), listAccounts(userId), hasBegun(userId, new Date())]);
+  const answerable = [skills.length > 0 && about.skill, accounts.length > 0 && about.money, kept && about.notes].filter((s) => s !== false);
+  const begin = [
+    "Help me choose one skill to practise this month",
+    "Make me a gentle four-week plan to start running",
+    "How do flashcards help you remember things?",
+    "What makes a good note?",
+  ];
+  return { suggestions: [...answerable, ...begin].slice(0, 4), fresh: answerable.length === 0 };
+}
+
 type Search = Promise<{ thread?: string; prefill?: string; attach?: string }>;
 
 export default async function AskPage({ searchParams }: { searchParams: Search }) {
-  await requireUser();
+  const { user, sampleOf } = await requireUser();
   const sp = await searchParams;
 
   // Thread list for the sidebar + the active thread's messages for instant
   // paint (deep-linkable via ?thread=<id>). Both fail-soft inside the actions.
-  const [threads, active] = await Promise.all([
+  const [threads, active, start] = await Promise.all([
     listThreads(),
     sp.thread ? loadThread(sp.thread) : Promise.resolve(null),
+    suggest(user.id, sampleOf !== null),
   ]);
   const initialMessages: ThreadMessage[] = active?.messages ?? [];
 
@@ -29,6 +54,7 @@ export default async function AskPage({ searchParams }: { searchParams: Search }
         initialMessages={initialMessages}
         initialPrefill={sp.prefill}
         initialAttachId={sp.attach}
+        {...start}
       />
     </div>
   );

@@ -328,7 +328,7 @@ test("a failure shows a reference that Settings can explain", async ({ page }) =
 
 test("bodyweight turns Strength from calibrating into a score", async ({ page }) => {
   await page.goto("/body/stats/strength");
-  await expect(page.getByText("Calibrating · needs bodyweight")).toBeVisible();
+  await expect(page.getByText("Needs bodyweight")).toBeVisible();
   await page.getByLabel("Your bodyweight").fill("75");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("+2 since last week")).toBeVisible();

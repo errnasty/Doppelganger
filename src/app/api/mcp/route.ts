@@ -1,4 +1,4 @@
-import { and, eq, ilike, or, sql } from "drizzle-orm";
+import { and, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
@@ -64,7 +64,7 @@ async function resolveUserId(): Promise<string | null> {
     if (row) return row.id;
   }
   // Fall back to the sole profile (personal single-user deployment).
-  const all = await db.select({ id: profiles.id }).from(profiles).limit(2);
+  const all = await db.select({ id: profiles.id }).from(profiles).where(isNull(profiles.sampleOf)).limit(2);
   if (all.length === 1) return all[0].id;
   return null;
 }

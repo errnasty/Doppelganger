@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CheckSquare, Square } from "lucide-react";
+import { CheckSquare, ListTodo } from "lucide-react";
+import { Blank } from "@/components/blank";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/lib/toast";
@@ -117,13 +119,14 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
 
       <div className="flex-1 overflow-y-auto px-6 py-4">
         {visible.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
-            <Square className="h-8 w-8 opacity-30" />
-            <p>
-              No tasks here. A checkbox in any note becomes one:
-              <br />
-              <code className="mt-2 inline-block rounded bg-muted px-1.5 py-0.5">- [ ] Read chapter 3 (due: {inAWeek})</code>
-            </p>
+          <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
+            <Blank
+              icon={ListTodo}
+              title="Things to do go here"
+              text="Write a line like this in any note, and it becomes a task with a date."
+              action={<Button onClick={() => window.dispatchEvent(new CustomEvent("open-quick-capture"))}>Write a note</Button>}
+            />
+            <code className="rounded bg-muted px-2 py-1 text-sm">- [ ] Read chapter 3 (due: {inAWeek})</code>
           </div>
         ) : (
           BUCKET_ORDER.concat("Done" as never).map((bucket) => {

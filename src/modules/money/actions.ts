@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { refuseInSample } from "@/lib/auth";
 import { addDays, isDay } from "@/lib/days";
 import { runAction, type Result } from "@/lib/problems/action";
 import { todayFor } from "@/lib/profile/timezone";
@@ -250,11 +251,15 @@ export async function skipStep(step: "alerts" | "broker") {
 
 /** Turns on alert forwarding: makes this person's address if they have none. */
 export async function startAlertTest() {
-  return run("start the test", startTest);
+  return run("start the test", async (userId) => {
+    await refuseInSample();
+    return startTest(userId);
+  });
 }
 
 export async function startAlerts() {
   return run("turn on bank alerts", async (userId) => {
+    await refuseInSample();
     const row = await ensureAddress(userId);
     const address = forwardingAddress(row.token);
     if (!address) throw new store.MoneyError("Email forwarding isn't set up on the server yet.");
@@ -264,6 +269,7 @@ export async function startAlerts() {
 
 export async function connectBroker(input: { token: string; queryId: string; expiresOn: string }) {
   return run("connect IBKR", async (userId) => {
+    await refuseInSample();
     if (!canSeal()) throw new store.MoneyError("The server isn't ready to keep broker tokens yet.");
     const values = z
       .object({
@@ -281,6 +287,7 @@ export async function connectBroker(input: { token: string; queryId: string; exp
 
 export async function syncBrokerNow() {
   return run("update from IBKR", async (userId) => {
+    await refuseInSample();
     const result = await syncBroker(userId);
     if (!result.ok) throw new store.MoneyError(result.error!);
     return null;
@@ -290,6 +297,7 @@ export async function syncBrokerNow() {
 /** Asks Tiger for a sign-in to approve. What to do next shows on the page. */
 export async function startTiger() {
   return run("start the Tiger sign-in", async (userId) => {
+    await refuseInSample();
     if (!canSeal()) throw new store.MoneyError("The server isn't ready to keep broker sign-ins yet.");
     await tiger.startTiger(userId);
     return null;

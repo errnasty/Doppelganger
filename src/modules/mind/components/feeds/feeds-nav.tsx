@@ -108,6 +108,8 @@ export function FeedsNav({
   const [addOpen, setAddOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [discoverOpen, setDiscoverOpen] = useState(false);
+  // The getting-started guide links straight to it.
+  const finding = discoverOpen || params.has("find");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [draggingFeed, setDraggingFeed] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | "uncategorized" | null>(null);
@@ -258,7 +260,7 @@ export function FeedsNav({
             variant="ghost"
             className="h-7 w-7"
             onClick={() => setDiscoverOpen(true)}
-            title="Discover feeds"
+            title="Find sites to follow"
           >
             <Compass className="h-3.5 w-3.5" />
           </Button>
@@ -383,15 +385,16 @@ export function FeedsNav({
             )}
 
             {uncategorizedFeeds.length === 0 && feeds.length === 0 && (
-              <div className="px-3 py-2 text-xs text-muted-foreground">
-                No feeds yet.{" "}
-                <button
-                  className="underline hover:text-foreground"
-                  onClick={() => setDiscoverOpen(true)}
-                >
-                  Discover feeds
-                </button>{" "}
-                or click + to add one.
+              <div className="flex flex-col items-start gap-3 px-3 py-2 text-sm text-muted-foreground">
+                <p className="text-balance">Follow the sites you like, and their new articles arrive here.</p>
+                <div className="flex flex-wrap gap-2 lg:hidden">
+                  <Button size="sm" onClick={() => setDiscoverOpen(true)}>
+                    Find sites to follow
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setAddOpen(true)}>
+                    Paste an address
+                  </Button>
+                </div>
               </div>
             )}
             {uncategorizedFeeds.length === 0 && feeds.length > 0 && folders.length > 0 && (
@@ -419,10 +422,13 @@ export function FeedsNav({
 
       {addOpen && <AddFeedDialog open={addOpen} onOpenChange={setAddOpen} folders={folders} />}
       {importOpen && <ImportOpmlDialog open={importOpen} onOpenChange={setImportOpen} />}
-      {discoverOpen && (
+      {finding && (
         <FeedDiscoveryDialog
-          open={discoverOpen}
-          onOpenChange={setDiscoverOpen}
+          open={finding}
+          onOpenChange={(open) => {
+            setDiscoverOpen(open);
+            if (!open && params.has("find")) router.replace("/feeds");
+          }}
           followedUrls={feeds.map((f) => f.url)}
         />
       )}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Brain, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Blank } from "@/components/blank";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/components/ui/app-dialogs";
@@ -96,22 +97,20 @@ export function QuizTab({
             <Brain className="h-5 w-5 shrink-0" style={{ color: "hsl(var(--brand))" }} /> Quiz
           </h1>
         </div>
-        <Button onClick={() => setPickerOpen(true)} className="gap-1.5">
-          <Plus className="h-3.5 w-3.5" /> New quiz
-        </Button>
+        {quizzes.length > 0 && (
+          <Button onClick={() => setPickerOpen(true)}>
+            <Plus className="h-3.5 w-3.5" /> New quiz
+          </Button>
+        )}
       </div>
 
       {quizzes.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
-          <Brain className="h-8 w-8 text-muted-foreground/40" />
-          <p className="max-w-sm text-sm italic text-muted-foreground">
-            Pick your notes or documents, and get a quiz on them with multiple-choice and written
-            answers.
-          </p>
-          <Button variant="outline" onClick={() => setPickerOpen(true)} className="gap-1.5">
-            <Plus className="h-3.5 w-3.5" /> New quiz
-          </Button>
-        </div>
+        <Blank
+          icon={Brain}
+          title="Test yourself on what you read"
+          text="Pick some of your notes or documents, and the app writes a quiz about them."
+          action={<Button onClick={() => setPickerOpen(true)}>Make a quiz</Button>}
+        />
       ) : (
         <ul className="space-y-2">
           {quizzes.map((q) => {

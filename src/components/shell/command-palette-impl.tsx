@@ -43,7 +43,7 @@ import { isComposing, isEnter } from "@/lib/ui/keys";
 import { globalSearchAction, type GlobalSearchHit } from "@/modules/mind/actions/search";
 
 type NavCommand = { label: string; href: string; icon: React.ReactNode; keywords?: string };
-type ActionCommand = { label: string; icon: React.ReactNode; keywords?: string; run: () => void };
+type ActionCommand = { label: string; icon: React.ReactNode; keywords?: string; run: (router: { push: (href: string) => void }) => void };
 
 // Non-navigation commands (run an action instead of routing). Quick capture is
 // the first so a fresh ⌘K → Enter drops you straight into a new note.
@@ -55,10 +55,10 @@ const ACTIONS: ActionCommand[] = [
     run: () => window.dispatchEvent(new CustomEvent("open-quick-capture")),
   },
   {
-    label: "Show tutorial",
+    label: "Getting started",
     icon: <Sparkles className="h-4 w-4" />,
     keywords: "tutorial onboarding tour help guide getting started",
-    run: () => window.dispatchEvent(new CustomEvent("open-onboarding")),
+    run: (router) => router.push("/settings?section=help"),
   },
   {
     label: "What's New",
@@ -225,7 +225,7 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
     (opt: (typeof options)[number]) => {
       if (opt.kind === "action") {
         setOpen(false);
-        opt.node.run();
+        opt.node.run(router);
       } else if (opt.kind === "setting") {
         // Stays open, so the next one can be tried and this one undone.
         setPreferences(opt.node.section, opt.node.patch);
@@ -233,7 +233,7 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
         go(opt.href);
       }
     },
-    [go],
+    [go, router],
   );
 
   function onKeyDown(e: React.KeyboardEvent) {
@@ -296,7 +296,7 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
                         onHover={() => setActive(i)}
                         onClick={() => {
                           setOpen(false);
-                          a.run();
+                          a.run(router);
                         }}
                       />
                     ))}

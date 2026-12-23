@@ -24,8 +24,8 @@ export function InvestmentsScreen({
   timezone: string;
 }) {
   const { currency, history, brokers } = data;
-  // Out of the way once everything runs by itself.
-  const first = !brokers.connected || needsAttention(brokers, today);
+  // Out of the way once there is something to look at.
+  const first = (!brokers.connected && !data.holdings.length) || needsAttention(brokers, today);
   const tiles = [
     { label: "Gain", value: signed(data.gain, currency, true) },
     { label: "Added", value: signed(data.added, currency, true) },

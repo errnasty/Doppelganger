@@ -7,14 +7,14 @@ const __dirname = dirname(__filename);
 
 const compat = new FlatCompat({ baseDirectory: __dirname });
 
-// The app is four modules on a shared base (src/lib, src/components/ui). These
-// rules are what keep them separate:
+// The app is a module for each tab, and one for getting started, on a shared
+// base (src/lib, src/components/ui). These rules are what keep them separate:
 //  - a module reaches another only through its index (`@/modules/mind`), so it
 //    can call exported functions but never import the other's tables;
 //    Home shows a few figures from Money this way, worked out by Money;
 //  - the shared base knows nothing about modules, and nothing imports routes.
 // Routes (src/app) and the shell compose modules, so they are not restricted.
-const MODULES = ["home", "body", "mind", "money"];
+const MODULES = ["home", "body", "mind", "money", "start"];
 
 const noRoutes = {
   regex: "^@/app/",

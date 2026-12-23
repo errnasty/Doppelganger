@@ -1,10 +1,13 @@
 import NextLink from "next/link";
+import { ReceiptText } from "lucide-react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
+import { Blank } from "@/components/blank";
+import { Hint } from "@/components/start/hint";
 import { Screen } from "@/components/screen";
 import { dayLabel } from "@/lib/days";
 import { FileWaiting } from "@/modules/money/components/file-waiting";
@@ -56,6 +59,9 @@ export function TransactionsScreen({
     return `/money/transactions?${q}`;
   };
 
+  // Nothing at all, as opposed to nothing that matches.
+  const begin = !transactions.length && !page && !(filter.search || filter.accountId || filter.categoryId || filter.month);
+
   if (review) {
     return (
       <Screen>
@@ -95,8 +101,8 @@ export function TransactionsScreen({
       <div className="flex items-center justify-between gap-3">
         <Heading level={1}>Transactions</Heading>
         <div className="flex items-center gap-2">
-          <Button label="Import" href="/money/transactions/import" />
-          <div className="hidden lg:block">
+          {!begin && <Button label="Import" href="/money/transactions/import" />}
+          <div className={begin ? "hidden" : "hidden lg:block"}>
             <Button label="Add a transaction" variant="primary" href="/money/transactions/new" />
           </div>
         </div>
@@ -108,14 +114,29 @@ export function TransactionsScreen({
           endContent={<Button label="Review" href="/money/transactions?review=1" />}
         />
       )}
-      <TransactionFilters filter={filter} accounts={accounts} categories={categories} months={months} />
-      {transactions.length === 0 && (
-        <Text color="secondary">
-          {filter.search || filter.accountId || filter.categoryId || filter.month
-            ? "Nothing matches."
-            : "No transactions yet. Import your bank's files, forward its alerts, or add one."}
-        </Text>
+      {begin ? (
+        <Blank
+          icon={ReceiptText}
+          title="Your payments go here"
+          text={
+            accounts.length
+              ? "Download a CSV file from your bank and choose it here. The app reads it and sorts what it knows."
+              : "First, add the account they belong to. After that you can bring in a file from your bank."
+          }
+          action={
+            accounts.length ? (
+              <Button label="Import from my bank" variant="primary" href="/money/transactions/import" />
+            ) : (
+              <Button label="Add an account" variant="primary" href="/money/accounts/new" />
+            )
+          }
+          more={accounts.length ? <Button label="Type one in" variant="ghost" href="/money/transactions/new" /> : undefined}
+        />
+      ) : (
+        <TransactionFilters filter={filter} accounts={accounts} categories={categories} months={months} />
       )}
+      {!begin && transactions.length === 0 && <Text color="secondary">Nothing matches.</Text>}
+      {transactions.length > 0 && <Hint id="payments" />}
       {days.map((day) => (
         <section key={day} className="flex flex-col gap-2">
           <Heading level={3} accessibilityLevel={2}>

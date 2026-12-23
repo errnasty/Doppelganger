@@ -25,6 +25,8 @@ import { CONTEXT_MENU_PRIMITIVES, DROPDOWN_MENU_PRIMITIVES, type MenuPrimitives 
 import { ArticleRowMenuItems } from "./article-row-menu";
 import { saveArticleToDirectoryAction } from "@/modules/mind/actions/directory";
 import { cn, formatRelativeTime } from "@/lib/utils";
+import { Blank } from "@/components/blank";
+import { Hint } from "@/components/start/hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -584,6 +586,7 @@ export function ArticleList({
       </div>
       <div className="h-px bg-border" />
 
+      {displayed.length > 0 && <Hint id="feeds" className="mx-3 mt-3" />}
       {displayed.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
           {showingSearch ? (
@@ -596,13 +599,18 @@ export function ArticleList({
                 Clear search
               </Button>
             </>
+          ) : !hasFeeds ? (
+            <Blank
+              icon={Inbox}
+              title="Follow the sites you like"
+              text="Their new articles arrive here, and your daily brief is written from them."
+              action={<DiscoverFeedsButton />}
+            />
           ) : (
             <>
               <Inbox className="h-8 w-8 text-muted-foreground/40" />
               <p className="editorial-display text-base">
-                {!hasFeeds
-                  ? "You don't follow any feeds yet"
-                  : view === "unread"
+                {view === "unread"
                   ? "You're all caught up"
                   : view === "readlater"
                     ? "Nothing to read later"
@@ -610,10 +618,8 @@ export function ArticleList({
                       ? "Nothing starred yet"
                       : "No articles here"}
               </p>
-              <p className="max-w-xs text-xs italic text-muted-foreground">
-                {!hasFeeds
-                  ? "Follow the sites you read, and their new articles arrive here."
-                  : view === "unread"
+              <p className="max-w-xs text-sm text-muted-foreground">
+                {view === "unread"
                   ? "No unread articles in this view. Switch to All, or sync your feeds for more."
                   : view === "readlater"
                     ? "Save articles from your Daily Brief (bookmark icon) to queue them here."
@@ -621,7 +627,6 @@ export function ArticleList({
                       ? "Star articles you want to keep handy."
                       : "Try syncing your feeds to pull in new articles."}
               </p>
-              {!hasFeeds && <DiscoverFeedsButton />}
             </>
           )}
         </div>

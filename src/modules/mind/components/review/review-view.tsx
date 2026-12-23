@@ -2,10 +2,11 @@
 
 import { count } from "@/lib/ui/count";
 import { useEffect, useRef, useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Brain, Check, Loader2, RotateCcw, Wand2 } from "lucide-react";
+import { Hint } from "@/components/start/hint";
 import { Button } from "@/components/ui/button";
+import { NoCards } from "@/modules/mind/components/study/no-cards";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { GRADES } from "@/modules/mind/lib/srs/sm2";
@@ -178,15 +179,9 @@ export function ReviewView({
 
   if (total === 0) {
     return (
-      <Empty
-        title="No flashcards yet"
-        body="Open a note or document, then choose Make flashcards from its menu."
-        action={
-          <Button asChild variant="outline">
-            <Link href="/directory">Open the Directory</Link>
-          </Button>
-        }
-      />
+      <div className="flex h-full flex-col items-center justify-center px-6">
+        <NoCards />
+      </div>
     );
   }
 
@@ -241,6 +236,7 @@ export function ReviewView({
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-8">
+        <Hint id="study" className="w-full" />
         <div className="w-full rounded-xl border border-border bg-card p-6 shadow-sm">
           {current.itemTitle && (
             <div className="editorial-eyebrow mb-3">{current.itemTitle}</div>

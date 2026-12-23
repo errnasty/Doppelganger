@@ -74,7 +74,7 @@ export async function addFeedAction(input: { url: string; folderId?: string | nu
   } catch (err) {
     // The site's fault nearly always: no feed there, or it turned us away.
     console.warn("addFeedAction:", err instanceof Error ? err.message : err);
-    return { ok: false, error: "There's no feed at that address. Check it, or search for the site in Discover feeds." };
+    return { ok: false, error: "There's no feed at that address. Check it, or search for the site under Find sites to follow." };
   }
 }
 

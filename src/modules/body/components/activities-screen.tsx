@@ -1,9 +1,9 @@
-import { Upload, Watch } from "lucide-react";
+import { Footprints, Upload } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
+import { Blank } from "@/components/blank";
 import { Screen } from "@/components/screen";
 import type { ActivityLog } from "@/lib/vitals/types";
 import { ActivityList } from "@/modules/body/components/activity-list";
@@ -24,14 +24,26 @@ export function ActivitiesScreen({ activities, more, types, type }: ActivityLog 
         <Heading level={1}>Activities</Heading>
         <div className="flex items-center gap-2">
           {types.length > 1 && <ActivityTypePicker types={types} value={type ?? ""} path={PATH} />}
-          <Button label="Upload" icon={<Upload className="h-4 w-4" />} href={`${PATH}/upload`} />
+          {(activities.length > 0 || type) && <Button label="Upload" icon={<Upload className="h-4 w-4" />} href={`${PATH}/upload`} />}
         </div>
       </div>
       {activities.length === 0 && (
-        <EmptyState
-          title="No activities here"
-          description="What you record on a Garmin watch appears here after it syncs. You can also upload files from Strava or another app."
-          icon={<Watch className="h-8 w-8" />}
+        <Blank
+          icon={Footprints}
+          title={type ? "None of this kind yet" : "Your runs, rides and walks go here"}
+          text={
+            type
+              ? "Choose another kind above, or see everything."
+              : "Bring in years of them at once from Strava or another app, or connect a watch and they arrive by themselves."
+          }
+          action={
+            type ? (
+              <Button label="See everything" variant="primary" href={PATH} />
+            ) : (
+              <Button label="Upload activities" variant="primary" href={`${PATH}/upload`} />
+            )
+          }
+          more={type ? undefined : <Button label="Connect a watch" variant="ghost" href="/body" />}
         />
       )}
       {[...months].map(([month, some]) => (

@@ -29,14 +29,14 @@ This plan turns the [Doppelgänger build plan](https://claude.ai/artifact/YGk9Jd
 
 A user opens Home in the morning, logs a workout right after training, and spends 10 seconds confirming the day's skill hours in the evening. The app does the counting: Garmin activities, flashcard reviews and reading time become skill hours by themselves, and the check-in only confirms them and adds what the app can't see. Bank transactions and IBKR holdings arrive on their own and are reviewed once a week.
 
-**First run (once per user, about 2 minutes):**
+**First run (once per user, under a minute):**
 
-1. **Accept the invite.** Only the 3 allowed emails can register.
-2. **Install to the home screen.** Needed for the check-in reminder on iPhone; skippable on desktop.
-3. **Create your double.** Name it, pick 3 to 5 skills, and say where each skill's hours come from: a Garmin activity type (running, cycling, strength, swimming…), Mind (flashcards, reading or quizzes with a given tag), or "I'll log it". A skill can have more than one source.
-4. **Land on Home.** Knowledge is scored straight away from existing flashcards. Strength and Stamina show "Connect Garmin" until Body is set up.
+1. **Accept the invite.** Only allowed emails can register.
+2. **One welcome screen.** What the app is, an example of Home, and two ways on: look around with sample data, or start with your own. It can be skipped, and the menus work around it.
+3. **Their own first step.** Pick one or a few skills. Nothing has to be filled in.
+4. **Land on Home**, with a short getting-started list that ticks itself off. See `docs/onboarding.md`.
 
-Nothing else is asked up front. Each connection is set up where it's first needed, and a short setup list on Home shows what's left until it's all done:
+Nothing else is asked up front. Each connection is set up where it's first needed, and the getting-started list on Home points to the first ones:
 
 | Setup | Asked | Takes | Available from |
 | --- | --- | --- | --- |

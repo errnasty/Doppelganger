@@ -31,7 +31,8 @@ export async function deleteAccountAction(confirmation: string): Promise<DeleteA
     return { ok: false, error: "Confirmation phrase mismatch." };
   }
 
-  const { user } = await requireUser();
+  const { user, sampleOf } = await requireUser();
+  if (sampleOf) return { ok: false, error: "You're looking at sample data. Choose \"Use my own data\" at the top first." };
 
   const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
   const admin = createSupabaseAdminClient();

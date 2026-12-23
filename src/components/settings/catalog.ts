@@ -16,7 +16,7 @@ export const SECTIONS: { id: SettingsSection; label: string; about: string }[] =
   { id: "assistant", label: "Assistant", about: "The AI that writes answers, briefs, flashcards and quizzes." },
   { id: "notifications", label: "Notifications", about: "When the app may tap you on the shoulder." },
   { id: "account", label: "Account", about: "Your name, password and this device." },
-  { id: "help", label: "Help", about: "The guide, the tour and what went wrong." },
+  { id: "help", label: "Help", about: "Getting started, the guide and what went wrong." },
   { id: "backup", label: "Backup and reset", about: "Your settings as a file, or back to how they started." },
 ];
 
@@ -66,7 +66,7 @@ export const SETTINGS = define({
   "sign-out": { section: "account", title: "Sign out", words: "log out session" },
   delete: { section: "account", title: "Delete account", words: "danger erase data remove" },
 
-  guide: { section: "help", title: "Guide and tour", words: "tutorial onboarding what's new" },
+  guide: { section: "help", title: "Getting started", desc: "The first steps, the tips and the sample data, whenever you want them again.", words: "tutorial onboarding tour replay reset guide sample demo tips what's new" },
   problems: { section: "help", title: "Problems", words: "errors reference debug" },
 
   file: { section: "backup", title: "Settings as a file", desc: "Move them to another account, or keep a copy.", words: "export import json download upload" },

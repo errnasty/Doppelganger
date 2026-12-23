@@ -27,6 +27,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-d",
+    date: "December 23, 2026",
+    tag: "feature",
+    title: "An easier start, and sample data to look around in",
+    summary:
+      "New people now begin with one short screen and can open an account full of made-up data. You can too: it is under Help in Settings, and your own data stays apart.",
+    items: [
+      "Getting started is a short list on Home that ticks itself off as you do things. Hide it any time, or replay it from Settings.",
+      "Screens with nothing in them say what goes there and have one button to begin.",
+      "Body asks what you record workouts with first, so nobody without a Garmin meets a Garmin sign-in.",
+      "Leaving a new note straight away no longer leaves an empty one behind.",
+    ],
+  },
+  {
     id: "2026-12-23-c",
     date: "December 23, 2026",
     tag: "feature",

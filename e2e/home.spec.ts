@@ -23,41 +23,35 @@ test.afterAll(() => page.close());
 const row = (name: string) => page.getByRole("main").getByRole("button", { name: new RegExp(`^${name}`) });
 
 test("the first run creates a double with three skills", async () => {
-  await page.waitForURL("**/home/setup");
-  const heading = page.getByRole("heading", { name: "Create your double" });
+  await page.waitForURL("**/welcome");
+  await page.getByRole("button", { name: "Start with my own" }).click();
+  const heading = page.getByRole("heading", { name: "What do you want to get better at?" });
   await expect(heading).toBeVisible();
   // Tailwind's reset must rank below Astryx's styles, whichever file loads first.
   await expect(heading).not.toHaveCSS("font-size", "16px");
-  await expect(page.getByRole("button", { name: "Next" })).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await page.getByLabel("Name").fill("Ada II");
-  await page.getByRole("button", { name: "Next" }).click();
-
+  const go = page.getByRole("button", { name: /^Go to/ });
+  await expect(go).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await page.getByRole("button", { name: "Running" }).click();
   await page.getByRole("button", { name: "Guitar" }).click();
   await page.getByLabel("Something else").fill(TAG.name);
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("button", { name: "Next with 3 skills" }).click();
-
-  // Running and the skill named like a tag are linked already.
-  await expect(page.getByText("Counted for you.")).toBeVisible();
-  await expect(page.getByText("Counts reading, flashcards and quizzes")).toBeVisible();
-  await expect(page.getByText("You'll log it in the check-in.")).toBeVisible();
-  await page.getByRole("button", { name: "Meet your double" }).click();
+  await page.getByLabel("What should we call you?").fill("Ada II");
+  await go.click();
   await page.waitForURL(/\/home$/);
   await expect(page.getByRole("heading", { name: "Ada II" })).toBeVisible();
 });
 
-test("Home shows the stats, the skills and what's left to set up", async () => {
+test("Home shows the stats and the skills, and the guide can be put away", async () => {
   const main = page.getByRole("main");
+  await expect(main.getByRole("region", { name: "Getting started" })).toBeVisible();
+  await main.getByRole("button", { name: "Hide the getting-started guide" }).click();
+  await expect(main.getByRole("region", { name: "Getting started" })).toHaveCount(0);
   // The chart says its numbers, and leaves out what isn't known yet.
   await expect(main.getByRole("img", { name: /^Your double.* Now: Stamina 61\. On .*: Strength 47, Stamina 66\.$/ })).toBeVisible();
   await expect(main.getByText("−5 in 90 days")).toBeVisible();
   await expect(main.getByText("0 of 10 cards reviewed")).toBeVisible();
   await expect(main.getByText("Good to train")).toBeVisible();
   await expect(main.getByText("15m to level 1, about 3 days at this pace")).toBeVisible();
-  await expect(main.getByRole("link", { name: "Set a race goal" })).toBeVisible();
-  await main.getByRole("button", { name: "Hide" }).click();
-  await expect(main.getByText("Still to set up")).toHaveCount(0);
 });
 
 test("one suggestion at a time, from any tab", async () => {

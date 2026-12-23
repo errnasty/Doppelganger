@@ -102,6 +102,7 @@ export function ItemViewer({
   onRequestDelete,
   startInEdit = false,
   onStartInEditConsumed,
+  onShown,
   onLeftEmpty,
   listCollapsed = false,
   onToggleList,
@@ -116,6 +117,8 @@ export function ItemViewer({
    *  onStartInEditConsumed once handled so it doesn't refire. */
   startInEdit?: boolean;
   onStartInEditConsumed?: () => void;
+  /** Called once an item is on screen. From then on, `onLeftEmpty` covers it. */
+  onShown?: (id: string) => void;
   /** Called when a note is left with no title of its own and no text. */
   onLeftEmpty?: (id: string) => void;
   /** Whether the Directory list (third bar) is collapsed. */
@@ -272,6 +275,7 @@ export function ItemViewer({
       })
       .finally(() => !aborted && setFullLoading(false));
 
+    onShown?.(item.id);
     return () => {
       aborted = true;
       // Switching items inside the 800ms autosave debounce would otherwise drop
@@ -290,7 +294,7 @@ export function ItemViewer({
       else maybeAutoTag(buf.id, buf.kind, buf.content);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed on the item ID only; the `item` object identity churns on every parent render
-  }, [item?.id, flushSave, maybeAutoTag, onLeftEmpty]);
+  }, [item?.id, flushSave, maybeAutoTag, onShown, onLeftEmpty]);
 
   // Flush a pending edit if the tab/window is closing.
   useEffect(() => {

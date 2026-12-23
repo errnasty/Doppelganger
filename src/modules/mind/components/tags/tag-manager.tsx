@@ -387,7 +387,7 @@ export function TagManager({
             {visibleTags.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center text-sm italic text-muted-foreground">
-                  No tags match.
+                  {tags.length ? "No tags match." : "No tags yet. Add one from a note, a document or an article, and it can be found and tidied here."}
                 </td>
               </tr>
             )}

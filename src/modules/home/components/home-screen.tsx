@@ -7,7 +7,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Meter } from "@/components/meter";
 import { Screen } from "@/components/screen";
-import { hasBodyData } from "@/lib/vitals/types";
+import { hasBodyData, waitingFor } from "@/lib/vitals/types";
 import { duration } from "@/modules/home/format";
 import { gainBars, longDay, spendingBars } from "@/modules/home/lib/daily";
 import { rankOf } from "@/modules/home/lib/levels";
@@ -27,10 +27,13 @@ import { TodayTiles } from "./today-tiles";
 type Data = Awaited<ReturnType<typeof loadHome>>;
 
 /** Your double first, then what today asks, then how far each skill has come, unless arranged otherwise. */
-export function HomeScreen({ data, setup }: { data: Data; setup: SetupItem[] }) {
+export function HomeScreen({ data, setup, guide }: { data: Data; setup: SetupItem[]; guide?: React.ReactNode }) {
   const { name, skills, levelUps, confirmed, today, settings, suggestions } = data;
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
   const rows = statRows(data);
+  // Nothing to report yet: the guide says it all, and rows of dashes would only be in its way.
+  const empty =
+    Boolean(guide) && !skills.length && !data.cards.total && !data.money?.hasAccounts && rows.every((r) => r.value === null);
   return (
     <Screen wide>
       <LevelUpMoment levels={levelUps} />
@@ -49,10 +52,12 @@ export function HomeScreen({ data, setup }: { data: Data; setup: SetupItem[] }) 
             )}
           </div>
 
+          {guide}
+
           <Arranged
             before={
               <>
-                {!settings.setupListHidden && <SetupList items={[...bodySetup(data), ...setup]} />}
+                {!guide && !settings.setupListHidden && <SetupList items={[...bodySetup(data), ...setup]} />}
                 {/* Sunday evening and the morning after. */}
                 {weekday <= 1 && skills.length > 0 && (
                   <ClickableCard label="Your week" href="/home/week" padding={4}>
@@ -68,13 +73,22 @@ export function HomeScreen({ data, setup }: { data: Data; setup: SetupItem[] }) 
               double: (
                 <div className="flex flex-col gap-6">
                   <Radar rows={rows} then={longDay(data.then)} />
-                  <StatNumbers rows={rows} days={OUTLINE_DAYS} />
+                  {empty ? (
+                    <Text color="secondary" className="text-center text-balance">
+                      This is your double: three stats, each from 0 to 100. Workouts fill in Strength and Stamina, and flashcards fill in
+                      Knowledge.
+                    </Text>
+                  ) : (
+                    <StatNumbers rows={rows} days={OUTLINE_DAYS} />
+                  )}
                 </div>
               ),
-              suggestion: <Suggestion items={suggestions} />,
-              today: <TodayTiles data={data} />,
-              daily: <DailyResult data={data} />,
-              skills: <Skills skills={skills} />,
+              // One thing to do next is enough, and the guide has it.
+              suggestion: guide ? null : <Suggestion items={suggestions} />,
+              // Beside the double on a wide screen, where there is nothing else yet.
+              today: empty ? <Skills skills={skills} guided={Boolean(guide)} /> : <TodayTiles data={data} />,
+              daily: empty ? null : <DailyResult data={data} />,
+              skills: empty ? null : <Skills skills={skills} guided={Boolean(guide)} />,
             }}
           />
         </AmountsProvider>
@@ -142,18 +156,22 @@ function Missing({ title, href, note }: { title: string; href: string; note: str
   );
 }
 
-function Skills({ skills }: { skills: Data["skills"] }) {
+/** `guided`: the guide above already has this as its next step, so the button here stays quiet. */
+function Skills({ skills, guided }: { skills: Data["skills"]; guided: boolean }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <Heading level={2}>Next levels</Heading>
-        <Button label="Add skill" variant="ghost" size="sm" className="-mr-3" href="/home/skills/new" />
+        {skills.length > 0 && <Button label="Add skill" variant="ghost" size="sm" className="-mr-3" href="/home/skills/new" />}
       </div>
       {skills.length === 0 ? (
         <Card padding={4}>
-          <Text color="secondary">
-            Pick something you want to master. Every hour you put in moves it up a level, all the way to 10,000.
-          </Text>
+          <div className="flex flex-col items-start gap-3">
+            <Text color="secondary">
+              Pick something you want to get better at. The hours you put in add up to levels, from the first hour on.
+            </Text>
+            <Button label="Add a skill" variant={guided ? "secondary" : "primary"} href="/home/skills/new" />
+          </div>
         </Card>
       ) : (
         <ul className="flex flex-col gap-5">
@@ -189,9 +207,6 @@ function Skills({ skills }: { skills: Data["skills"] }) {
 }
 
 function statRows({ body, bodyOff, knowledge, before }: Data): StatRow[] {
-  // "4 of 6 weeks" says enough on its own; "bodyweight" doesn't.
-  const waiting = (progress: string | null) =>
-    !progress ? "Calibrating" : /^\d/.test(progress) ? progress : `Needs ${progress}`;
   const fromBody = (id: "strength" | "stamina"): StatRow => {
     const stat = body?.stats[id];
     const connected = body && hasBodyData(body.garmin);
@@ -206,13 +221,13 @@ function statRows({ body, bodyOff, knowledge, before }: Data): StatRow[] {
           ? "Can’t be reached right now"
           : !connected && !stat?.coverage
             ? "Needs activities"
-            : waiting(stat?.progress ?? null),
+            : waitingFor(stat?.progress ?? null),
     };
   };
   return [
     fromBody("strength"),
     fromBody("stamina"),
-    { id: "knowledge", value: knowledge.value, before: before.knowledge, note: waiting(knowledge.progress) },
+    { id: "knowledge", value: knowledge.value, before: before.knowledge, note: waitingFor(knowledge.progress) },
   ];
 }
 

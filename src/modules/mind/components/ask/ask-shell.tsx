@@ -187,12 +187,6 @@ function stripInlineFrames(raw: string): Frames {
   return { rest: r4, statusLabel, sources, areas, thinking };
 }
 
-const SUGGESTIONS = [
-  "How has my training gone this month?",
-  "Which skill should I put time into this week?",
-  "What did I spend the most on this month?",
-  "What do my notes and articles keep coming back to?",
-];
 
 /** Hydrate a persisted message into the client shape. */
 function hydrate(m: ThreadMessage): Message {
@@ -245,6 +239,8 @@ export function AskShell({
   initialMessages,
   initialPrefill,
   initialAttachId,
+  suggestions,
+  fresh,
 }: {
   initialThreads: ThreadSummary[];
   activeThreadId: string | null;
@@ -252,6 +248,9 @@ export function AskShell({
   /** Cross-surface hand-off: /ask?prefill=…&attach=<directoryItemId>. */
   initialPrefill?: string;
   initialAttachId?: string;
+  suggestions: string[];
+  /** There is nothing of theirs to ask about yet. */
+  fresh: boolean;
 }) {
   const router = useRouter();
   const [threads, setThreads] = useState<ThreadSummary[]>(initialThreads);
@@ -1061,7 +1060,7 @@ export function AskShell({
                 <Loader2 className="h-5 w-5 animate-spin" />
               </div>
             ) : messages.length === 0 ? (
-              <Empty onPick={run} />
+              <Empty suggestions={suggestions} fresh={fresh} onPick={run} />
             ) : (
               <div className="space-y-7">
                 {messages.map((m, i) => (
@@ -1350,16 +1349,17 @@ export function AskShell({
   );
 }
 
-function Empty({ onPick }: { onPick: (s: string) => void }) {
+function Empty({ suggestions, fresh, onPick }: { suggestions: string[]; fresh: boolean; onPick: (s: string) => void }) {
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-5 px-4 text-center">
       <h2 className="editorial-display text-2xl">Ask about yourself</h2>
       <p className="max-w-md text-sm text-muted-foreground">
-        Your training, sleep, skills, study, notes and articles. For money, it sees monthly totals and budgets, never
-        single payments, account names or what you hold.
+        {fresh
+          ? "It answers from your training, skills, notes and money, so it knows more with everything you add. Until then, it can help you begin."
+          : "Your training, sleep, skills, study, notes and articles. For money, it sees monthly totals and budgets, never single payments, account names or what you hold."}
       </p>
       <div className="grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
-        {SUGGESTIONS.map((s) => (
+        {suggestions.map((s) => (
           <button
             key={s}
             onClick={() => onPick(s)}

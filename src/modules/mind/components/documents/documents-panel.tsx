@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { BookOpen, FileText, FileType2, Trash2 } from "lucide-react";
 import type { Document, Folder } from "@/modules/mind/db/schema";
 import { cn, formatRelativeTime } from "@/lib/utils";
+import { Blank } from "@/components/blank";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -57,8 +58,12 @@ export function DocumentsPanel({
         <Separator />
         <ScrollArea className="flex-1">
           {documents.length === 0 ? (
-            <div className="p-6 text-center text-sm text-muted-foreground">
-              No documents yet. Drop a PDF, Markdown, text, or ePub file above.
+            <div className="p-6">
+              <Blank
+                icon={FileText}
+                title="Books and papers go here"
+                text="Choose a PDF, ePub or text file above. You can then read it, ask about it and make flashcards from it."
+              />
             </div>
           ) : (
             <ul className="divide-y divide-border">

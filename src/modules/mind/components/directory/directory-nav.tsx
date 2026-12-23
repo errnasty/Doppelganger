@@ -394,7 +394,7 @@ export function DirectoryNav({
           {empty && (
             <div className="space-y-3 px-3 pt-4 lg:hidden">
               <p className="text-muted-foreground">
-                Nothing here yet. Notes you write and articles you save are kept here.
+                Your notes, files and saved pages go here. You can search, ask about and learn from all of them.
               </p>
               <Button size="sm" onClick={() => window.dispatchEvent(new CustomEvent("open-quick-capture"))}>
                 Write a note

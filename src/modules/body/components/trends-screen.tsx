@@ -1,8 +1,11 @@
+import { ChartLine } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { LineChart } from "@/components/charts/line-chart";
 import { RangeControl } from "@/components/charts/range-control";
+import { Blank } from "@/components/blank";
 import { Screen } from "@/components/screen";
 import type { Trends } from "@/lib/vitals/types";
 
@@ -27,18 +30,25 @@ export function TrendsScreen({ trends }: { trends: Trends }) {
     <Screen wide>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Heading level={1}>Trends</Heading>
-        <RangeControl
-          path="/body/trends"
-          value={String(trends.days)}
-          options={[
-            { value: "30", label: "Month" },
-            { value: "90", label: "3 months" },
-            { value: "365", label: "Year" },
-          ]}
-        />
+        {charts.length > 0 && (
+          <RangeControl
+            path="/body/trends"
+            value={String(trends.days)}
+            options={[
+              { value: "30", label: "Month" },
+              { value: "90", label: "3 months" },
+              { value: "365", label: "Year" },
+            ]}
+          />
+        )}
       </div>
       {charts.length === 0 && (
-        <Text color="secondary">Trends appear once there are a few days of activities.</Text>
+        <Blank
+          icon={ChartLine}
+          title="How you’re changing goes here"
+          text="Pace, heart rate, sleep and more, drawn over time. The first lines appear after a few days of activities."
+          action={<Button label="Bring in workouts" variant="primary" href="/body" />}
+        />
       )}
       <div className="grid gap-4 md:grid-cols-2">
         {charts.map((c) => {

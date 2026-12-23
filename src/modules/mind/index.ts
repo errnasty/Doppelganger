@@ -6,3 +6,5 @@ export { getKnowledge } from "./lib/activity/knowledge";
 export { getStudyTime, listTags, type StudyTime } from "./lib/activity/study-time";
 export { followsFeeds } from "./lib/feeds/follows";
 export { getMindWeek, type MindWeek } from "./lib/activity/week";
+export { hasBegun } from "./lib/activity/begun";
+export { seedSample } from "./sample";

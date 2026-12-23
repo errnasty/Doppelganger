@@ -44,7 +44,7 @@ test("Home and Body say what to do without a watch", async () => {
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: "Connect Garmin, Apple Health or Strava" })).toBeVisible();
   await page.goto("/body");
-  await main.getByRole("link", { name: "Upload activities from Strava or another app" }).click();
+  await main.getByRole("link", { name: /Strava or another app/ }).click();
   await page.waitForURL("**/body/activities/upload");
   await expect(page.getByRole("heading", { level: 1, name: "Upload activities" })).toBeVisible();
 });

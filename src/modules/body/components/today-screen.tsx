@@ -5,6 +5,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Screen } from "@/components/screen";
 import { ActivityList } from "@/modules/body/components/activity-list";
+import { WaysIn } from "@/modules/body/components/ways-in";
 import { GarminConnect } from "@/modules/body/components/garmin-connect";
 import { StatCard } from "@/modules/body/components/stat-card";
 import { TimezoneSync } from "@/modules/body/components/timezone-sync";
@@ -16,6 +17,8 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
   const { garmin, today, stats, activities, settings } = data;
   // Garmin ended the session, as opposed to never having been signed in to.
   const again = Boolean(garmin.last_success_at ?? (today.date && !garmin.uploads && !garmin.apple_at));
+  // Nothing has ever come in, so there is one thing to do here.
+  const begin = garmin.needs_login && !again && !garmin.awaiting_mfa && !hasBodyData(garmin);
   const loading = garmin.connected && garmin.history && !garmin.history.done;
   return (
     <Screen wide>
@@ -23,9 +26,8 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
       <Heading level={1}>Body</Heading>
 
       {/* Someone who uses files or Apple Health instead has their answer already. */}
-      {garmin.needs_login && (again || garmin.awaiting_mfa || !hasBodyData(garmin)) && (
-        <GarminConnect awaitingCode={garmin.awaiting_mfa} again={again} offerFiles={!again} />
-      )}
+      {begin && <WaysIn />}
+      {garmin.needs_login && (again || garmin.awaiting_mfa) && <GarminConnect awaitingCode={garmin.awaiting_mfa} again={again} />}
       {!garmin.needs_login && (garmin.trouble ?? today.sync_warning) && (
         <Banner status="warning" title={garmin.trouble ?? today.sync_warning} />
       )}
@@ -83,24 +85,26 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
           </section>
         )}
 
-        <section className="flex flex-col gap-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <Heading level={2}>Last 7 days</Heading>
-            <Text className="flex gap-4">
-              {garmin.apple_at ? (
-                <Link href="/body/apple-health">Apple Health</Link>
-              ) : (
-                garmin.needs_login && garmin.uploads > 0 && <Link href="/body/activities/upload">Upload</Link>
-              )}
-              <Link href="/body/activities">All activities</Link>
-            </Text>
-          </div>
-          {activities.length === 0 ? (
-            <Text color="secondary">No activities yet this week.</Text>
-          ) : (
-            <ActivityList activities={activities} />
-          )}
-        </section>
+        {!begin && (
+          <section className="flex flex-col gap-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <Heading level={2}>Last 7 days</Heading>
+              <Text className="flex gap-4">
+                {garmin.apple_at ? (
+                  <Link href="/body/apple-health">Apple Health</Link>
+                ) : (
+                  garmin.needs_login && garmin.uploads > 0 && <Link href="/body/activities/upload">Upload</Link>
+                )}
+                <Link href="/body/activities">All activities</Link>
+              </Text>
+            </div>
+            {activities.length === 0 ? (
+              <Text color="secondary">Nothing yet this week.</Text>
+            ) : (
+              <ActivityList activities={activities} />
+            )}
+          </section>
+        )}
       </div>
     </Screen>
   );

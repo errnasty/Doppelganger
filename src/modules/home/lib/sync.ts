@@ -1,7 +1,8 @@
 import "server-only";
 import { cache } from "react";
-import { isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { profiles } from "@/lib/db/schema";
 import { addDays } from "@/lib/days";
 import { report } from "@/lib/problems/report";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
@@ -80,7 +81,8 @@ export async function snapshotEveryone(): Promise<{ people: number; failed: numb
   const people = await db
     .select({ userId: homeSettings.userId })
     .from(homeSettings)
-    .where(isNotNull(homeSettings.setUpAt));
+    .innerJoin(profiles, eq(profiles.id, homeSettings.userId))
+    .where(and(isNotNull(homeSettings.setUpAt), isNull(profiles.sampleOf)));
   let [failed, withoutBody] = [0, 0];
   for (const { userId } of people) {
     try {

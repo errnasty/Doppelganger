@@ -4,11 +4,11 @@
 import { createServer } from "node:http";
 import { createTiger } from "./mock-tiger.mjs";
 import { mockVitals } from "./mock-vitals.mjs";
-import { ANSWER, LOOK_USER, MOCK_PORT, MONEY_USER, PASSWORD, UPLOAD_USER, USER, SERVICE_KEY } from "./fixtures.mjs";
+import { ANSWER, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, UPLOAD_USER, USER, SERVICE_KEY } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
-const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER].map(({ id, email }) => ({
+const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, ...NEWCOMERS].map(({ id, email }) => ({
   token: `${b64({ alg: "none", typ: "JWT" })}.${b64({ sub: id, email, exp: expiresAt() })}.x`,
   user: {
     id,
@@ -22,6 +22,9 @@ const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER].map(({ id, email }) 
 }));
 const tiger = createTiger();
 let lastPrompt = "";
+/** Everyone else has a watch. */
+const noWatch = new Set([UPLOAD_USER, ...NEWCOMERS].map((u) => u.id));
+const watchless = (id) => (noWatch.has(id) ? id : null);
 const signedIn = (req) => accounts.find((a) => req.headers.authorization === `Bearer ${a.token}`);
 
 async function body(req) {
@@ -121,15 +124,14 @@ createServer(async (req, res) => {
   if (internal) {
     if (req.headers["x-service-key"] !== SERVICE_KEY) return json(401, { detail: "no key" });
     const [, id, path] = internal;
-    const [status, data] = mockVitals(req.method, path, await body(req), url.searchParams, id !== UPLOAD_USER.id) ?? [404, null];
+    const [status, data] = mockVitals(req.method, path, await body(req), url.searchParams, watchless(id)) ?? [404, null];
     return json(status, data);
   }
   if (url.pathname.startsWith("/vitals/")) {
     const account = signedIn(req);
     if (!account) return json(401, { detail: "no token" });
-    const garmin = account.user.id !== UPLOAD_USER.id;
-    const [status, data] =
-      mockVitals(req.method, url.pathname.slice("/vitals".length), await body(req), url.searchParams, garmin) ?? [404, null];
+    const path = url.pathname.slice("/vitals".length);
+    const [status, data] = mockVitals(req.method, path, await body(req), url.searchParams, watchless(account.user.id)) ?? [404, null];
     return status === 204 ? res.writeHead(204).end() : json(status, data);
   }
 
