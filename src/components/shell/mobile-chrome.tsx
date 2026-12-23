@@ -155,6 +155,8 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
           href={tab.href}
           // Always on screen, so every tab is warm before the first tap.
           prefetch={true}
+          // The open tab again: back to its top.
+          onClick={() => pathname === tab.href && document.querySelector("[data-scroller]")?.scrollTo(0, 0)}
           aria-current={tab.id === active?.id ? "page" : undefined}
           className={cn(
             "group flex min-h-[3.25rem] flex-1 flex-col items-center justify-center py-1 transition-colors",

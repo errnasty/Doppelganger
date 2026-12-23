@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { INBOUND_EMAIL_SECRET, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, UPLOAD_USER, USER, SERVICE_KEY } from "./e2e/fixtures.mjs";
+import { INBOUND_EMAIL_SECRET, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY } from "./e2e/fixtures.mjs";
 
 /**
  * E2E smoke suite (e2e/). Runs against a production build:
@@ -52,7 +52,7 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_URL: `http://localhost:${MOCK_PORT}`,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "e2e",
         DATABASE_URL: process.env.E2E_DATABASE_URL ?? "postgresql://x:x@localhost:5432/x",
-        ALLOWED_EMAILS: [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, ...NEWCOMERS].map((u) => u.email).join(","),
+        ALLOWED_EMAILS: [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, TABS_USER, ...NEWCOMERS].map((u) => u.email).join(","),
         AI_PROVIDER: "anthropic",
         ANTHROPIC_API_KEY: "e2e",
         OPENROUTER_API_KEY: "e2e",

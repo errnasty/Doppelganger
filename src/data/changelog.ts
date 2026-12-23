@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-t",
+    date: "December 23, 2026",
+    tag: "improvement",
+    title: "Faster tabs that stay up to date",
+    summary:
+      "Home opens at once instead of waiting for Body's server to wake up, and the tabs switch faster and refresh themselves.",
+    items: [
+      "Home and Body show your last figures straight away, then fill in the latest by themselves.",
+      "A tab you come back to shows new figures without a reload, also after the app was in the background.",
+      "Ask keeps your conversation when you visit another tab, and goes on writing its answer meanwhile.",
+      "Tabs open where you left off. Tap the open tab's button to go back to its top.",
+      "Without a connection, a screen that isn't on your phone says so and lists the ones that are.",
+    ],
+  },
+  {
     id: "2026-12-23-s",
     date: "December 23, 2026",
     tag: "improvement",

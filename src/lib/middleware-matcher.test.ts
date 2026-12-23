@@ -41,6 +41,11 @@ describe("middleware matcher", () => {
     expect(runsMiddleware(path)).toBe(false);
   });
 
+  it("skips what a phone keeps for offline, whoever is signed in", () => {
+    expect(runsMiddleware("/sw.js")).toBe(false);
+    expect(runsMiddleware("/offline.html")).toBe(false);
+  });
+
   it("skips the health probe", () => {
     expect(runsMiddleware("/api/health")).toBe(false);
   });

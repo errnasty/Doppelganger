@@ -4,6 +4,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Screen } from "@/components/screen";
+import { WhenBodyWakes } from "@/components/when-body-wakes";
 import { ActivityList } from "@/modules/body/components/activity-list";
 import { WaysIn } from "@/modules/body/components/ways-in";
 import { GarminConnect } from "@/modules/body/components/garmin-connect";
@@ -28,6 +29,7 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
   return (
     <Screen wide>
       <TimezoneSync saved={settings.timezone} />
+      {data.late && <WhenBodyWakes asked={Date.now()} />}
       <Heading level={1}>Body</Heading>
 
       {/* Someone who uses files or Apple Health instead has their answer already. */}

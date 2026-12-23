@@ -1,4 +1,5 @@
 import { BackLink } from "@/components/back-link";
+import { Scroller } from "@/components/scroller";
 import { cn } from "@/lib/utils";
 
 /** The scrolling, centred column every Home, Body and Money screen sits in. */
@@ -13,10 +14,7 @@ export function Screen({
   loading?: boolean;
 }) {
   return (
-    <div
-      data-skeleton={loading || undefined}
-      className="h-full overflow-y-auto [font-family:var(--font-family-body)]"
-    >
+    <Scroller loading={loading} className="[font-family:var(--font-family-body)]">
       <div
         className={cn(
           "mx-auto flex flex-col gap-6 px-4 pb-24 pt-6 lg:pb-10",
@@ -26,6 +24,6 @@ export function Screen({
         <BackLink />
         {children}
       </div>
-    </div>
+    </Scroller>
   );
 }

@@ -1,0 +1,129 @@
+import { expect, test, type Page } from "@playwright/test";
+import postgres from "postgres";
+import { MOCK_PORT, PASSWORD, TABS_USER } from "./fixtures.mjs";
+
+// Someone on a phone going back and forth between the tabs.
+const DB = process.env.E2E_DATABASE_URL;
+test.describe.configure({ mode: "serial" });
+test.skip(!DB, "needs E2E_DATABASE_URL");
+const sql = DB ? postgres(DB, { max: 1, idle_timeout: 5, connection: { search_path: "app,public" } }) : null!;
+
+let page: Page;
+const errors: string[] = [];
+const main = () => page.getByRole("main");
+const tab = (name: string) => page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name, exact: true }).tap();
+const sleep = (ms: number) => fetch(`http://localhost:${MOCK_PORT}/sleep`, { method: "POST", body: JSON.stringify({ id: TABS_USER.id, ms }) });
+
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage({ viewport: { width: 384, height: 600 }, hasTouch: true, isMobile: true, timezoneId: "UTC" });
+  page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.stack}`));
+  await sleep(6_000);
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(TABS_USER.email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).tap();
+  await page.waitForURL(/\/home/);
+});
+test.afterAll(() => page?.close());
+
+test("Home opens while Body's server sleeps, and so does Body; both fill in by themselves", async () => {
+  await expect(main().getByText("Waking up").first()).toBeVisible({ timeout: 4_000 });
+  await tab("Body");
+  await expect(main().getByText(/Waking up its server/)).toBeVisible();
+  await expect(main().getByText("Readiness").first()).toBeVisible({ timeout: 12_000 });
+  await tab("Home");
+  await page.waitForURL(/\/home$/);
+  await expect(main().getByText("Waking up")).toHaveCount(0);
+  await expect(main().getByText("Can’t be reached right now")).toHaveCount(0);
+});
+
+test("a tab opens where it was left, and the open tab's button goes to its top", async () => {
+  const down = () => page.locator("[data-scroller]").last().evaluate((el) => el.scrollTop);
+  await page.goto("/body");
+  await expect(main().getByText("Readiness").first()).toBeVisible();
+  await page.locator("[data-scroller]").evaluate((el) => el.scrollTo(0, 250));
+  await tab("Money");
+  await page.waitForURL(/\/money$/);
+  expect(await down()).toBe(0);
+  await tab("Body");
+  await page.waitForURL(/\/body$/);
+  await expect.poll(down).toBe(250);
+  await tab("Body");
+  await expect.poll(down).toBe(0);
+});
+
+test("a conversation in Ask is still there after a visit to another tab", async () => {
+  await tab("Ask");
+  await page.waitForURL(/\/ask/);
+  const box = page.getByRole("textbox").first();
+  await box.fill("What do spring tides need?");
+  await box.press("Enter");
+  // Off to another tab while the answer is still being written.
+  await expect(page).toHaveURL(/thread=/);
+  const asked = page.url();
+  await tab("Money");
+  await page.waitForURL(/\/money$/);
+  await page.waitForTimeout(800);
+  await tab("Ask");
+  await expect(main().getByText("What do spring tides need?").filter({ visible: true }).first()).toBeVisible();
+  await expect(main().getByText(/line up/).filter({ visible: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(asked);
+});
+
+test("a tab opened from an older copy is brought up to date by itself", async () => {
+  await page.clock.install();
+  await page.goto("/home");
+  await page.waitForTimeout(1_500);
+  await tab("Money");
+  await page.waitForURL(/\/money$/);
+  await sql`update profiles set display_name = 'Eve' where id = ${TABS_USER.id}`;
+  await page.clock.fastForward("02:00");
+  await tab("Home");
+  await page.waitForURL(/\/home$/);
+  await expect(main().getByRole("heading", { level: 1, name: "Eve" })).toBeVisible();
+});
+
+test("leaving Mind while it is still loading doesn't make the other tabs load again", async () => {
+  await page.goto("/home");
+  await expect(main().getByRole("heading", { level: 1 })).toBeVisible();
+  await tab("Money");
+  await page.waitForURL(/\/money$/);
+  await page.waitForTimeout(1500);
+  const again: string[] = [];
+  page.on("request", (r) => {
+    if (/_rsc=/.test(r.url()) || r.method() === "POST") again.push(`${r.method()} ${new URL(r.url()).pathname}`);
+  });
+  // What Mind reads by itself is still on its way when the next tab is opened.
+  await page.route("**/api/study/**", async (route) => {
+    await new Promise((r) => setTimeout(r, 600));
+    await route.continue().catch(() => {});
+  });
+  await tab("Mind");
+  await page.waitForURL(/\/today$/);
+  await tab("Money");
+  await page.waitForURL(/\/money$/);
+  await page.waitForTimeout(1500);
+  await page.unroute("**/api/study/**");
+  expect(again.filter((r) => /^POST|\/(home|body|money|ask)$/.test(r))).toEqual([]);
+});
+
+test("without a connection, open tabs still open and a new screen says what's wrong", async () => {
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.goto("/home");
+  await page.waitForTimeout(2_000);
+  await page.context().setOffline(true);
+  await tab("Money");
+  await page.waitForURL(/\/money$/);
+  await expect(main().getByRole("heading", { level: 1 })).toBeVisible();
+  await page.goto("/money/insights");
+  await expect(page.getByRole("heading", { level: 1, name: "You're offline" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
+  await page.context().setOffline(false);
+  // By itself, now that there is one.
+  await expect(page.getByRole("heading", { name: "You're offline" })).toHaveCount(0, { timeout: 10_000 });
+  await page.waitForURL(/insights$/);
+});
+
+test("nothing broke on the way", () => {
+  expect(errors).toEqual([]);
+});

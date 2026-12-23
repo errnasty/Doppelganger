@@ -8,6 +8,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { Meter } from "@/components/meter";
 import { Screen } from "@/components/screen";
 import type { TabId } from "@/components/shell/nav";
+import { WhenBodyWakes } from "@/components/when-body-wakes";
 import { cn } from "@/lib/utils";
 import { hasBodyData, waitingFor } from "@/lib/vitals/types";
 import { duration } from "@/modules/home/format";
@@ -51,6 +52,7 @@ export function HomeScreen({
   return (
     <Screen wide>
       <LevelUpMoment levels={levelUps} />
+      {data.bodyLate && <WhenBodyWakes asked={Date.now()} />}
       <Opening>
         <AmountsProvider shown={settings.showAmounts}>
           <div className="flex items-center justify-between gap-3">
@@ -240,7 +242,7 @@ function Skills({ skills, guided }: { skills: Data["skills"]; guided: boolean })
   );
 }
 
-function statRows({ body, bodyOff, knowledge, before }: Data): StatRow[] {
+function statRows({ body, bodyOff, bodyLate, knowledge, before }: Data): StatRow[] {
   const fromBody = (id: "strength" | "stamina"): StatRow => {
     const stat = body?.stats[id];
     const connected = body && hasBodyData(body.garmin);
@@ -252,7 +254,9 @@ function statRows({ body, bodyOff, knowledge, before }: Data): StatRow[] {
       note: bodyOff
         ? "Not set up yet"
         : !body
-          ? "Can’t be reached right now"
+          ? bodyLate
+            ? "Waking up"
+            : "Can’t be reached right now"
           : !connected && !stat?.coverage
             ? "Needs activities"
             : waitingFor(stat?.progress ?? null),

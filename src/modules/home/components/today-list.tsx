@@ -71,7 +71,7 @@ const none = (
   </span>
 );
 
-function readiness({ body, bodyOff, today }: Data): Row {
+function readiness({ body, bodyOff, bodyLate, today }: Data): Row {
   const base = { tab: "body" as const, label: "Readiness", href: "/body" };
   const now = body?.readiness;
   if (now) {
@@ -81,7 +81,9 @@ function readiness({ body, bodyOff, today }: Data): Row {
   const note = bodyOff
     ? "Not set up yet"
     : !body
-      ? "Can’t be reached right now"
+      ? bodyLate
+        ? "Waking up"
+        : "Can’t be reached right now"
       : !body.garmin.needs_login
         ? "Waiting for your watch"
         : body.garmin.apple_at

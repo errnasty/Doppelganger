@@ -35,7 +35,7 @@ const getAuthOnce = cache(async () => withProfile(await resolveAuth()));
 
 async function resolveAuth() {
   const supabase = await createSupabaseServerClient();
-  // The middleware verified this request's JWT via getUser() moments ago and
+  // The middleware verified this request's token moments ago and
   // forwarded the result (spoof-proof: it strips any incoming copy of the
   // header). Reusing it skips a second Auth-server round-trip per render —
   // previously every navigation paid the auth latency twice.

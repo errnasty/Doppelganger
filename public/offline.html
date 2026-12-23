@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Offline · Doppelgänger</title>
+    <!-- Kept on the device by sw.js. It can count on nothing else being there, so it uses the device's own font and colours. -->
+    <style>
+      :root { color-scheme: light dark; }
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; font: 1rem/1.5 system-ui, sans-serif; background: Canvas; color: CanvasText; }
+      main { max-width: 22rem; padding: 1.5rem; text-align: center; }
+      h1 { font-size: 1.25rem; margin: 0 0 0.5rem; }
+      p { margin: 0 0 1.25rem; }
+      ul { list-style: none; margin: 0 0 1.25rem; padding: 0; }
+      a { display: block; padding: 0.75rem; color: LinkText; }
+      button { font: inherit; min-height: 2.75rem; padding: 0 1.25rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>You're offline</h1>
+      <p id="text">This screen needs a connection. It opens by itself once you're back online.</p>
+      <ul id="kept"></ul>
+      <button type="button" id="again">Try again</button>
+    </main>
+    <script>
+      const again = () => location.reload();
+      document.getElementById("again").addEventListener("click", again);
+      addEventListener("online", again);
+      const names = { "/home": "Home", "/body": "Body", "/today": "Mind", "/study": "Study", "/feeds": "Feeds", "/directory": "Directory", "/money": "Money", "/ask": "Ask" };
+      (async () => {
+        const list = document.getElementById("kept");
+        for (const [path, name] of Object.entries(names)) {
+          if (!(await caches.match(path))) continue;
+          const link = Object.assign(document.createElement("a"), { href: path, textContent: name });
+          list.append(Object.assign(document.createElement("li"), {}));
+          list.lastChild.append(link);
+        }
+        if (list.children.length) document.getElementById("text").textContent = "This screen needs a connection. These were kept on this device, as you last saw them:";
+      })();
+    </script>
+  </body>
+</html>

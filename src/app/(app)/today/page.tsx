@@ -1,3 +1,4 @@
+import { Scroller } from "@/components/scroller";
 import { reportMissing } from "@/lib/problems/report";
 import { LoadNotice } from "@/components/load-notice";
 import { DailyBrief, type InitialBrief } from "@/modules/mind/components/today/daily-brief";
@@ -101,7 +102,7 @@ export default async function TodayPage() {
     : null;
 
   return (
-    <div className="h-full overflow-y-auto">
+    <Scroller>
       <LoadNotice code={missing} />
       <div className="mx-auto max-w-3xl px-6 py-8">
         <DailyBrief
@@ -115,6 +116,6 @@ export default async function TodayPage() {
           follows={followsResult.status === "rejected" || followsResult.value}
         />
       </div>
-    </div>
+    </Scroller>
   );
 }

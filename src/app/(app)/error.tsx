@@ -12,6 +12,10 @@ const WORDS = {
     title: "A new version is available",
     text: "This tab was open while the app updated, so part of it could no longer load. Reloading picks up the new version — your data is untouched.",
   },
+  offline: {
+    title: "You're offline",
+    text: "This screen hasn't been opened on this device since the last update, so it needs a connection. It opens by itself once you're back online.",
+  },
   cut: {
     title: "The connection dropped",
     text: "This page only arrived in part. Anything you just saved is safe. It opens again by itself once you're back online.",

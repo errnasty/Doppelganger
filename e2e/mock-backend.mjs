@@ -2,16 +2,24 @@
 // accounts, keys or network: Supabase sign-in, Voyage embeddings, Anthropic and
 // OpenRouter, which only has credit for the default model. The app reaches the last three through redirect-apis.mjs.
 import { yahoo } from "./mock-yahoo.mjs";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { createServer } from "node:http";
 import { createMoomoo } from "./mock-moomoo.mjs";
 import { createTiger } from "./mock-tiger.mjs";
 import { mockVitals } from "./mock-vitals.mjs";
-import { ANSWER, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, UPLOAD_USER, USER, SERVICE_KEY } from "./fixtures.mjs";
+import { ANSWER, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
-const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, ...NEWCOMERS].map(({ id, email }) => ({
-  token: `${b64({ alg: "none", typ: "JWT" })}.${b64({ sub: id, email, exp: expiresAt() })}.x`,
+// Signed the way Supabase signs, so the app can check a token by itself.
+const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const KID = "e2e-key";
+const token = (claims) => {
+  const said = `${b64({ alg: "ES256", kid: KID, typ: "JWT" })}.${b64(claims)}`;
+  return `${said}.${sign("sha256", Buffer.from(said), { key: privateKey, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
+};
+const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, TABS_USER, ...NEWCOMERS].map(({ id, email }) => ({
+  token: token({ sub: id, email, role: "authenticated", aud: "authenticated", exp: expiresAt() }),
   user: {
     id,
     aud: "authenticated",
@@ -28,6 +36,8 @@ const prompts = [];
 /** Everyone else has a watch. */
 const noWatch = new Set([UPLOAD_USER, ...NEWCOMERS].map((u) => u.id));
 const watchless = (id) => (noWatch.has(id) ? id : null);
+/** Until when Body's server is asleep for someone, as it is when nobody has used the app for a while. */
+const asleep = new Map();
 const signedIn = (req) => accounts.find((a) => req.headers.authorization === `Bearer ${a.token}`);
 
 async function body(req) {
@@ -78,6 +88,9 @@ createServer(async (req, res) => {
       expires_at: expiresAt(),
       user: account.user,
     });
+  }
+  if (url.pathname === "/auth/v1/.well-known/jwks.json") {
+    return json(200, { keys: [{ ...publicKey.export({ format: "jwk" }), kid: KID, alg: "ES256", use: "sig", key_ops: ["verify"] }] });
   }
   if (url.pathname === "/auth/v1/user") {
     const account = signedIn(req);
@@ -156,10 +169,16 @@ createServer(async (req, res) => {
     const [status, data] = mockVitals(req.method, path, await body(req), url.searchParams, watchless(id)) ?? [404, null];
     return json(status, data);
   }
+  if (url.pathname === "/sleep") {
+    const { id, ms } = await body(req);
+    asleep.set(id, Date.now() + ms);
+    return json(200, {});
+  }
   if (url.pathname.startsWith("/vitals/")) {
     const account = signedIn(req);
     if (!account) return json(401, { detail: "no token" });
     const path = url.pathname.slice("/vitals".length);
+    await new Promise((resolve) => setTimeout(resolve, (asleep.get(account.user.id) ?? 0) - Date.now()));
     const [status, data] = mockVitals(req.method, path, await body(req), url.searchParams, watchless(account.user.id)) ?? [404, null];
     return status === 204 ? res.writeHead(204).end() : json(status, data);
   }

@@ -19,9 +19,11 @@
 const STATIC_CACHE = "sb-static-Ptmm4q9YPH5svoUS-pJjD";
 const PAGE_CACHE = "sb-pages-Ptmm4q9YPH5svoUS-pJjD";
 
+const OFFLINE_PAGE = "/offline.html";
+
 self.addEventListener("install", (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(STATIC_CACHE));
+  event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.add(OFFLINE_PAGE)));
 });
 
 self.addEventListener("activate", (event) => {
@@ -68,8 +70,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Page navigations: network-first (always fresh online), cached copy of the
-  // same page — else the app root — when offline.
+  // Page navigations: network-first (always fresh online). Offline, the copy of
+  // that page; the installed app starts at "/", which only leads on to Home. A
+  // page that was never kept gets one that says so and lists those that were.
   if (req.mode === "navigate") {
     event.respondWith(
       (async () => {
@@ -82,7 +85,8 @@ self.addEventListener("fetch", (event) => {
           return res;
         } catch {
           const cached = await caches.match(req);
-          return cached ?? (await caches.match("/")) ?? Response.error();
+          const home = url.pathname === "/" ? await caches.match("/home") : undefined;
+          return cached ?? home ?? (await caches.match(OFFLINE_PAGE)) ?? Response.error();
         }
       })(),
     );

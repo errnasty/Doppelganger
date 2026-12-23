@@ -152,6 +152,8 @@ index file, and lint rules enforce this.
 | `db/migrations` | Database changes in plain SQL |
 | `e2e` | Browser tests, with stand-ins for the outside services |
 
+How the tabs stay fast: every tab is fetched ahead (`src/components/shell/keep-warm.tsx`) and drawn again when its copy is over a minute old. Answers from Vitals are remembered per person (`src/lib/vitals/memory.ts`), because its server sleeps when nobody uses it; a screen shows the last ones and fills in the rest when it wakes. What a screen reads by itself goes through a `GET` route (`src/lib/read.ts`), not a server action, because leaving during an action makes Next load every tab again.
+
 ### Inside Vitals
 
 Data moves one way, so a change at Garmin can't damage what is already stored:

@@ -173,6 +173,15 @@ const PARENTS: [RegExp, Screen["href"], string][] = [
   [/^\/settings\/.+/, "/settings", "Settings"],
 ];
 
+const SCREENS = new Set(TABS.flatMap((t) => [t.href, ...(t.sections ?? []).flatMap((s) => [s.href, ...(s.screens ?? []).map((x) => x.href)])]));
+
+/** Whether a path is one the navigation itself leads to, rather than something opened from there. */
+export const isScreen = (pathname: string): boolean => SCREENS.has(pathname);
+
+/** Those of them that are looked at, not worked in: drawing them again disturbs nobody. */
+export const isTabScreen = (pathname: string): boolean =>
+  isScreen(pathname) && (pathname === "/today" || /^\/(home|body|money)(\/|$)/.test(pathname));
+
 /** Where "Back" leads from a screen, or undefined on a tab's own screens. */
 export function parentOf(pathname: string): { href: string; label: string } | undefined {
   for (const [pattern, href, label] of PARENTS) {

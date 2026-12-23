@@ -5,6 +5,8 @@ export const USER = { id: "e2e00000-0000-4000-8000-000000000001", email: "e2e@ex
 export const MONEY_USER = { id: "e2e00000-0000-4000-8000-000000000002", email: "e2e-money@example.com" };
 /** Changes how the app looks and works, so has an account no other test is in. */
 export const LOOK_USER = { id: "e2e00000-0000-4000-8000-000000000004", email: "e2e-look@example.com" };
+/** Goes back and forth between the tabs, with a Body server that sleeps when told to. */
+export const TABS_USER = { id: "e2e00000-0000-4000-8000-000000000005", email: "e2e-tabs@example.com" };
 /** Has no Garmin watch: activities come from files. */
 export const UPLOAD_USER = { id: "e2e00000-0000-4000-8000-000000000003", email: "e2e-uploads@example.com" };
 /** People who have only just signed up: no profile, no settings, nothing connected. */

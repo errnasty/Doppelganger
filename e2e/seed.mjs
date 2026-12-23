@@ -1,7 +1,7 @@
 // Resets the e2e users in the test database: one feed, article, note and due
 // flashcard. Only ever runs against a database on this machine.
 import postgres from "postgres";
-import { ARTICLE, CARD, FORWARD_TOKEN, LOOK_USER, MONEY_USER, NEWCOMERS, NOTE, SPARE_CARD, TAG, UPLOAD_USER, USER } from "./fixtures.mjs";
+import { ARTICLE, CARD, FORWARD_TOKEN, LOOK_USER, MONEY_USER, NEWCOMERS, NOTE, SPARE_CARD, TABS_USER, TAG, UPLOAD_USER, USER } from "./fixtures.mjs";
 
 export async function seed(url) {
   const host = new URL(url).hostname;
@@ -51,7 +51,7 @@ export async function seed(url) {
 
       await tx`delete from profiles where id in ${tx(NEWCOMERS.map((n) => n.id))}`;
 
-      for (const [who, name] of [[UPLOAD_USER, "Cy"], [LOOK_USER, "Di"]]) {
+      for (const [who, name] of [[UPLOAD_USER, "Cy"], [LOOK_USER, "Di"], [TABS_USER, "Ed"]]) {
         await tx`delete from profiles where id = ${who.id}`;
         await tx`insert into profiles (id, email, display_name, timezone) values (${who.id}, ${who.email}, ${name}, 'UTC')`;
         await tx`insert into user_settings (user_id, settings)

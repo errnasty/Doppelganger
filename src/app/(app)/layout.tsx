@@ -17,6 +17,7 @@ import { CommandPalette } from "@/components/shell/command-palette";
 import { QuickCapture } from "@/modules/mind/components/shell/quick-capture";
 import { LazyShellExtras } from "@/components/shell/lazy-extras";
 import { unseenChangelog } from "@/data/changelog";
+import { KeepWarm } from "@/components/shell/keep-warm";
 import { GlobalShortcuts } from "@/components/shell/keyboard-shortcuts";
 import { PageTransition } from "@/components/shell/page-transition";
 import { ProblemListener } from "@/components/shell/problem-listener";
@@ -104,6 +105,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <ProblemListener />
         {start.on && <Milestones sample={sampleOf !== null} done={start.done} />}
         <RouteProgress />
+        <KeepWarm hidden={hidden} drawnAt={Date.now()} />
         <GenerationStatus />
         <BackgroundSort />
         <CommandPalette hidden={hidden} owner={isOwner(user.email)} />

@@ -3,6 +3,7 @@ export { ActivitiesScreen } from "./components/activities-screen";
 export { ActivityList } from "./components/activity-list";
 export { AppleHealthScreen } from "./components/apple-health-screen";
 export { BodyProblem } from "./components/problem";
+export { BodyWaking } from "./components/waking";
 export { GymScreen } from "./components/gym-screen";
 export { SessionScreen } from "./components/session-screen";
 export { StatScreen } from "./components/stat-screen";

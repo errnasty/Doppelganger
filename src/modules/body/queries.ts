@@ -2,7 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { report } from "@/lib/problems/report";
-import { vitals, VitalsError } from "@/lib/vitals/client";
+import { vitals, VitalsError, vitalsWasLate } from "@/lib/vitals/client";
+import { WakingError } from "@/lib/vitals/memory";
 import {
   activitiesSchema,
   activityDetailSchema,
@@ -30,22 +31,24 @@ import { phoneLink } from "@/modules/body/lib/apple/phone";
 /** For what a screen can do without: null instead of an error, which goes to Settings > Problems. */
 const orWithout = <T>(what: string, asked: Promise<T>): Promise<T | null> =>
   asked.catch(async (err) => {
+    if (err instanceof WakingError) return null;
     const { user } = await requireUser();
     report(`Body: ${what}`, err, { userId: user.id });
     return null;
   });
 
+/** Opens with the last answers while the server wakes, or says that it's waking. */
 export async function loadToday() {
   const [garmin, today, stats, activities, settings, plan, trained] = await Promise.all([
-    vitals("/garmin/status", { schema: garminStatusSchema }),
-    vitals("/today", { schema: todaySchema }),
-    vitals("/stats", { schema: statsSchema }),
-    vitals("/activities", { schema: activitiesSchema }),
-    vitals("/body/settings", { schema: bodySettingsSchema }),
-    orWithout("reading the training plan", vitals("/training-plan", { schema: trainingPlanSchema })),
-    orWithout("counting your sets", vitals("/gym/trained", { schema: trainedSchema })),
+    vitals("/garmin/status", { schema: garminStatusSchema, patient: false }),
+    vitals("/today", { schema: todaySchema, patient: false }),
+    vitals("/stats", { schema: statsSchema, patient: false }),
+    vitals("/activities", { schema: activitiesSchema, patient: false }),
+    vitals("/body/settings", { schema: bodySettingsSchema, patient: false }),
+    orWithout("reading the training plan", vitals("/training-plan", { schema: trainingPlanSchema, patient: false })),
+    orWithout("counting your sets", vitals("/gym/trained", { schema: trainedSchema, patient: false })),
   ]);
-  return { garmin, today, stats, activities: activities.activities, settings, plan, trained };
+  return { garmin, today, stats, activities: activities.activities, settings, plan, trained, late: vitalsWasLate() };
 }
 
 export async function loadUploads() {

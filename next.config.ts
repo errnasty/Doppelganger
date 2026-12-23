@@ -77,6 +77,9 @@ const nextConfig: NextConfig = {
       dynamic: 300,
       static: 3600,
     },
+    // Each tab's index.ts names all its screens. Without this, a page that uses
+    // one of them makes the browser load the lot, and every tab names the others.
+    optimizePackageImports: ["@/modules/body", "@/modules/home", "@/modules/mind", "@/modules/money", "@/modules/start"],
     // Auto-memoize client components (needs babel-plugin-react-compiler).
     // Replaces the hand-rolled useMemo churn in the nav components; adds some
     // build time in exchange for cheaper re-renders on folder/tag switching.

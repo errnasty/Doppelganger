@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isEmailAllowed } from "@/lib/allowed-emails";
+import { isLooking, whoIsSignedIn } from "@/lib/supabase/verify";
 
 /**
  * Request header carrying the middleware-verified Supabase user to server
@@ -35,9 +36,7 @@ export async function updateSession(request: NextRequest) {
   );
 
   // IMPORTANT: do not run code between createServerClient() and the auth call.
-  const {
-    data: { user: verified },
-  } = await supabase.auth.getUser();
+  const verified = await whoIsSignedIn(supabase, { looking: isLooking(request) });
   // An authentic account that is not on ALLOWED_EMAILS is treated as signed
   // out everywhere: Supabase's sign-up toggle is one dashboard click from
   // letting anyone in, so the app does not rely on it.
@@ -78,7 +77,7 @@ export async function updateSession(request: NextRequest) {
   forwardedHeaders.delete(VERIFIED_USER_HEADER);
   if (user) {
     // encodeURIComponent keeps the value ASCII-safe (user_metadata may hold
-    // unicode names). Verified via getUser() above, so downstream can trust it.
+    // unicode names). Verified above, so downstream can trust it.
     forwardedHeaders.set(VERIFIED_USER_HEADER, encodeURIComponent(JSON.stringify(user)));
   }
   const finalResponse = NextResponse.next({ request: { headers: forwardedHeaders } });

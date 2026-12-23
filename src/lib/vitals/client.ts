@@ -1,10 +1,12 @@
 import "server-only";
+import { cache } from "react";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { describe } from "@/lib/problems/describe";
 import { NOT_IN_SAMPLE } from "@/lib/sample/account";
 import { askSample } from "@/lib/sample/vitals";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { forgetVitals, recall, WakingError } from "./memory";
 
 /**
  * The one way this app talks to Vitals, the service that owns body data.
@@ -13,6 +15,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * it is and nothing here passes a user ID. `vitalsAsService()` is for when nobody
  * is signed in: scheduled jobs, which read stats and activities, and a phone
  * delivering Apple Health, whose own key has already said whose it is.
+ *
+ * What it answers is remembered for a minute (memory.ts), and longer for the
+ * screens that would rather open with the last answer than wait for it to wake.
  */
 
 const invalidFields = z.array(z.object({ loc: z.array(z.union([z.string(), z.number()])), msg: z.string() }));
@@ -20,6 +25,11 @@ const invalidFields = z.array(z.object({ loc: z.array(z.union([z.string(), z.num
 export type VitalsProblem = "unconfigured" | "unreachable" | "refused" | "rejected";
 
 export class VitalsError extends Error {
+  // By name: an answer shared through memory.ts may have been asked for by another copy of this file.
+  static [Symbol.hasInstance](err: unknown) {
+    return (err as Error | null)?.name === "VitalsError";
+  }
+
   constructor(
     readonly problem: VitalsProblem,
     message: string,
@@ -75,9 +85,19 @@ type Options<S extends z.ZodTypeAny> = {
   timeoutMs?: number;
 };
 
+/** Which of this request's answers were old ones, so that the page can ask again. */
+const lateness = cache(() => ({ late: false }));
+
+/** Whether this page was drawn without all of Body's latest, because its server was asleep. */
+export const vitalsWasLate = () => lateness().late;
+
+/**
+ * With `patient: false`, for a screen that shouldn't wait, it makes do after a
+ * moment with the last answer, or throws a WakingError when there is none.
+ */
 export async function vitals<S extends z.ZodTypeAny>(
   path: string,
-  options: Options<S>,
+  { patient = true, ...options }: Options<S> & { patient?: boolean },
 ): Promise<z.infer<S>> {
   const { user, sampleOf } = await requireUser();
   if (sampleOf) {
@@ -93,7 +113,21 @@ export async function vitals<S extends z.ZodTypeAny>(
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new VitalsError("refused", "Sign in again to see your body data.", 401);
-  return request(path, { Authorization: `Bearer ${token}` }, options);
+  const ask = () => request(path, { Authorization: `Bearer ${token}` }, options);
+  if ((options.method ?? "GET") !== "GET") {
+    // Before and after: something read while this was being saved may be from before it.
+    forgetVitals(user.id);
+    return ask().finally(() => forgetVitals(user.id));
+  }
+  try {
+    const { data, old } = await recall(user.id, path, ask, { patient });
+    if (old) lateness().late = true;
+    // Its own copy: the remembered one is handed out again.
+    return structuredClone(data);
+  } catch (err) {
+    if (err instanceof WakingError) lateness().late = true;
+    throw err;
+  }
 }
 
 export async function vitalsAsService<S extends z.ZodTypeAny>(
@@ -109,7 +143,7 @@ export async function vitalsAsService<S extends z.ZodTypeAny>(
     `/internal/users/${encodeURIComponent(userId)}${path}`,
     { "X-Service-Key": key },
     body === undefined ? { schema } : { schema, method: "POST", body, timeoutMs: 60_000 },
-  );
+  ).finally(() => body !== undefined && forgetVitals(userId));
 }
 
 async function request<S extends z.ZodTypeAny>(

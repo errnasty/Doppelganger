@@ -4,34 +4,39 @@ import { report } from "@/lib/problems/report";
 import { getDisplayName } from "@/lib/profile/store";
 import type { HomeSectionId } from "@/lib/preferences/schema";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
-import { vitals, vitalsConfigured } from "@/lib/vitals/client";
+import { vitals, vitalsConfigured, vitalsWasLate } from "@/lib/vitals/client";
 import { activityLogSchema, bodyDaysSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema } from "@/lib/vitals/types";
 import { followsFeeds, getBriefForHome, getDueCards, getKnowledge, getLastRead, getMindWeek, getOpenTasks, getReadingDays, listTags } from "@/modules/mind";
 import { loadDailyMoney, spentByDay } from "@/modules/money";
 import { progress } from "@/modules/home/lib/levels";
 import { daysToGo, PACE_DAYS } from "@/modules/home/lib/pace";
 import { suggest } from "@/modules/home/lib/suggest";
-import { bodySettings, countHours, statValues, without } from "@/modules/home/lib/sync";
+import { countHours, statValues, withBodySettings, without } from "@/modules/home/lib/sync";
 import { fillReading, fillSpending, findTogether } from "@/modules/home/lib/together";
 import * as store from "@/modules/home/store";
 
 /** How far back the outline of the double looks. */
 export const OUTLINE_DAYS = 90;
 
+/** Home opens with what's known: Body's server may be asleep. The page asks again when it's awake. */
+const patient = false;
+
 /** Body's side of Home. Null when Vitals can't be reached; Home still opens. */
 async function loadBody(userId: string, then: string) {
   if (!vitalsConfigured()) return null;
   try {
-    const settings = await bodySettings(userId);
-    const [garmin, stats, before, day, gym, plan] = await Promise.all([
-      vitals("/garmin/status", { schema: garminStatusSchema }),
-      vitals("/stats", { schema: statsSchema }),
-      // Home does without any of these four.
-      vitals(`/stats?date=${then}`, { schema: statsSchema }).catch(without(userId, "reading the stats of 90 days ago")),
-      vitals("/today", { schema: todaySchema }).catch(without(userId, "reading readiness")),
-      vitals("/gym/workouts?limit=1", { schema: workoutsSchema }).catch(without(userId, "reading the last gym session")),
-      vitals("/training-plan", { schema: trainingPlanSchema }).catch(without(userId, "reading the training plan")),
-    ]);
+    const { settings, answers } = await withBodySettings(userId, patient, () =>
+      Promise.all([
+        vitals("/garmin/status", { schema: garminStatusSchema, patient }),
+        vitals("/stats", { schema: statsSchema, patient }),
+        // Home does without any of these four.
+        vitals(`/stats?date=${then}`, { schema: statsSchema, patient }).catch(without(userId, "reading the stats of 90 days ago")),
+        vitals("/today", { schema: todaySchema, patient }).catch(without(userId, "reading readiness")),
+        vitals("/gym/workouts?limit=1", { schema: workoutsSchema, patient }).catch(without(userId, "reading the last gym session")),
+        vitals("/training-plan", { schema: trainingPlanSchema, patient }).catch(without(userId, "reading the training plan")),
+      ]),
+    );
+    const [garmin, stats, before, day, gym, plan] = answers;
     return {
       garmin,
       stats,
@@ -43,14 +48,13 @@ async function loadBody(userId: string, then: string) {
       planned: plan?.workouts.find((w) => w.date === plan.today && !w.rest && !w.activity_id) ?? null,
     };
   } catch (err) {
-    report("Home: reading Strength and Stamina", err, { userId });
-    return null;
+    return without(userId, "reading Strength and Stamina")(err);
   }
 }
 
 /** Counting may fail without taking the screen down; the last numbers are shown. */
-const count = (userId: string) => 
-  countHours(userId).catch((err) => void report("Home: counting hours", err, { userId }));
+const count = (userId: string, patient = true) =>
+  countHours(userId, { patient }).catch((err) => void report("Home: counting hours", err, { userId }));
 
 /**
  * What the added cards show, and only for those that are on Home. Undefined
@@ -65,7 +69,7 @@ async function loadExtras(userId: string, shown: readonly HomeSectionId[]) {
     wanted("reading", "what was read last", () => getLastRead(userId)),
     wanted("tasks", "tasks", () => getOpenTasks(userId)),
     vitalsConfigured()
-      ? wanted("activities", "the latest activities", async () => (await vitals("/activities/log?limit=3", { schema: activityLogSchema })).activities.slice(0, 3))
+      ? wanted("activities", "the latest activities", async () => (await vitals("/activities/log?limit=3", { schema: activityLogSchema, patient })).activities.slice(0, 3))
       : null,
   ]);
   return { brief, reading, tasks, activities };
@@ -84,7 +88,7 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
     loadDailyMoney(userId, today).catch(without(userId, "reading Money")),
     followsFeeds(userId),
     loadExtras(userId, shown),
-    count(userId),
+    count(userId, patient),
   ]);
   const [skills, practice, levelUps, confirmed] = await Promise.all([
     store.listSkills(userId),
@@ -130,6 +134,8 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
     name,
     body,
     bodyOff: !vitalsConfigured(),
+    /** Something of Body's is missing or from earlier, because its server was asleep. */
+    bodyLate: vitalsWasLate(),
     knowledge,
     before,
     settings,

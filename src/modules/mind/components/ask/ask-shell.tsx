@@ -47,6 +47,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { read } from "@/lib/read";
 import { cn } from "@/lib/utils";
 import { CHAT_MODELS, DEFAULT_CHAT_MODEL, getChatModel, isThinkingCapable } from "@/lib/ai/models";
 import { ASK_MODEL_KEY, getScopedItem, setScopedItem } from "@/lib/settings";
@@ -71,7 +72,6 @@ import {
   appendMessage,
   createThread,
   deleteThread,
-  listThreads,
   loadThread,
   renameThread,
   type ThreadMessage,
@@ -82,6 +82,7 @@ import { parseEvents, type AgentProposal } from "@/modules/mind/lib/ai/agent/str
 import { SourceRow, SourceBadge } from "@/components/ui/source-list";
 import { useDraft } from "@/components/use-draft";
 import { toast } from "@/lib/toast";
+import { hasKept, keep, keptValue, useKept } from "@/lib/ui/kept";
 import { replaceUrl } from "@/lib/ui/replace-url";
 import { isEnter } from "@/lib/ui/keys";
 
@@ -246,7 +247,11 @@ function answerToMarkdown(message: Message): string {
   return md;
 }
 
+/** The answer being written, which goes on while another tab is open. */
+const asking: { current: AbortController | null } = { current: null };
+
 export function AskShell({
+  owner,
   initialThreads,
   activeThreadId,
   initialMessages,
@@ -257,6 +262,8 @@ export function AskShell({
   canChooseModel,
   fresh,
 }: {
+  /** Whose conversations these are. */
+  owner: string;
   initialThreads: ThreadSummary[];
   activeThreadId: string | null;
   initialMessages: ThreadMessage[];
@@ -272,15 +279,27 @@ export function AskShell({
   fresh: boolean;
 }) {
   const router = useRouter();
-  const [threads, setThreads] = useState<ThreadSummary[]>(initialThreads);
-  const [threadId, setThreadId] = useState<string | null>(activeThreadId);
-  const [messages, setMessages] = useState<Message[]>(() => initialMessages.map(hydrate));
+  // The conversation outlives this screen: going to another tab and back finds
+  // it as it was, with an answer that was still being written carried on.
+  const [begun] = useState(() => {
+    const first = { threads: initialThreads, threadId: activeThreadId, messages: initialMessages.map(hydrate) };
+    const asked = Boolean(activeThreadId || initialPrefill || initialAttachId);
+    const same = keptValue(owner, "threadId") === activeThreadId;
+    if (typeof window !== "undefined" && (!hasKept(owner, "messages") || (asked && !(activeThreadId && same)))) {
+      asking.current?.abort();
+      keep(owner, { ...first, streaming: false, error: null });
+    }
+    return first;
+  });
+  const [threads, setThreads] = useKept<ThreadSummary[]>(owner, "threads", begun.threads);
+  const [threadId, setThreadId] = useKept<string | null>(owner, "threadId", begun.threadId);
+  const [messages, setMessages] = useKept<Message[]>(owner, "messages", begun.messages);
   const [switching, setSwitching] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [input, setInput] = useState("");
-  const [streaming, setStreaming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [streaming, setStreaming] = useKept(owner, "streaming", false);
+  const [error, setError] = useKept<string | null>(owner, "error", null);
   const [modelId, setModelId] = useState<string>(accountModel ?? DEFAULT_CHAT_MODEL);
   const [web, setWeb] = useState(false);
   const [agentMode, setAgentMode] = useState(false);
@@ -295,22 +314,24 @@ export function AskShell({
   const [attachOpen, setAttachOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const voiceBaseRef = useRef("");
   const voiceSupported = useMemo(() => getSpeechRecognition() !== null, []);
 
+  useEffect(() => () => recognitionRef.current?.stop(), []);
+
+  // The tab's own link leads to an empty Ask. This is the conversation that was found there.
   useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
-      recognitionRef.current?.stop();
-    };
-  }, []);
+    const found = keptValue(owner, "threadId") as string | null;
+    if (found && !location.search) replaceUrl(`/ask?thread=${found}`);
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [owner]);
 
   // Refresh the sidebar list from the server (after create/rename/delete).
   const refreshThreads = useCallback(() => {
-    void listThreads().then(setThreads).catch(() => {});
-  }, []);
+    void read<ThreadSummary[]>("/api/ask/threads").then(setThreads).catch(() => {});
+  }, [setThreads]);
 
   // ── Thread navigation (client-side for instant switching; URL kept in sync
   // via history.replaceState so a conversation is resumable/shareable). ──
@@ -334,7 +355,7 @@ export function AskShell({
         setSwitching(false);
       }
     },
-    [threadId, streaming],
+    [threadId, streaming, setError, setMessages, setThreadId],
   );
 
   const newChat = useCallback(() => {
@@ -345,7 +366,7 @@ export function AskShell({
     setError(null);
     replaceUrl("/ask");
     inputRef.current?.focus();
-  }, [streaming]);
+  }, [streaming, setError, setMessages, setThreadId]);
 
   const removeThread = useCallback(
     async (id: string) => {
@@ -353,13 +374,13 @@ export function AskShell({
       await deleteThread(id).catch(() => {});
       if (id === threadId) newChat();
     },
-    [threadId, newChat],
+    [threadId, newChat, setThreads],
   );
 
   const renameThreadTitle = useCallback((id: string, title: string) => {
     setThreads((prev) => prev.map((t) => (t.id === id ? { ...t, title } : t)));
     void renameThread(id, title).catch(() => {});
-  }, []);
+  }, [setThreads]);
 
   // Voice dictation.
   const toggleVoice = useCallback(() => {
@@ -390,7 +411,7 @@ export function AskShell({
   }, [listening, input]);
 
   const stop = useCallback(() => {
-    abortRef.current?.abort();
+    asking.current?.abort();
   }, []);
 
   const openSource = useCallback((id: string) => router.push(`/directory?item=${id}`), [router]);
@@ -517,7 +538,7 @@ export function AskShell({
       setThreads((prev) => [{ id: r.id, title, updatedAt: new Date().toISOString() }, ...prev]);
       return r.id;
     },
-    [threadId],
+    [threadId, setThreadId, setThreads],
   );
 
   const send = useCallback(
@@ -539,9 +560,9 @@ export function AskShell({
       const tid = await ensureThread(trimmed);
       if (tid) void appendMessage({ threadId: tid, role: "user", content: trimmed }).catch(() => {});
 
-      abortRef.current?.abort();
+      asking.current?.abort();
       const controller = new AbortController();
-      abortRef.current = controller;
+      asking.current = controller;
 
       // Hoisted above the try so a severed connection (thrown before or
       // during the read loop) still has whatever streamed so far to show.
@@ -727,7 +748,7 @@ export function AskShell({
         inputRef.current?.focus();
       }
     },
-    [messages, streaming, modelId, web, verifyMode, showThinking, contextItems, ensureThread, refreshThreads],
+    [messages, streaming, modelId, web, verifyMode, showThinking, contextItems, ensureThread, refreshThreads, setError, setMessages, setStreaming],
   );
 
   const sendStudyPlan = useCallback(
@@ -740,9 +761,9 @@ export function AskShell({
       setMessages((prev) => [...prev, userMessage]);
       setStreaming(true);
 
-      abortRef.current?.abort();
+      asking.current?.abort();
       const controller = new AbortController();
-      abortRef.current = controller;
+      asking.current = controller;
 
       try {
         const res = await fetch("/api/study-plan", {
@@ -781,7 +802,7 @@ export function AskShell({
         inputRef.current?.focus();
       }
     },
-    [streaming, deadline, hoursPerWeek],
+    [streaming, deadline, hoursPerWeek, setError, setMessages, setStreaming],
   );
 
   // Agent turn: a multi-step tool loop (/api/agent) streaming NDJSON events —
@@ -801,9 +822,9 @@ export function AskShell({
       const tid = await ensureThread(trimmed);
       if (tid) void appendMessage({ threadId: tid, role: "user", content: trimmed }).catch(() => {});
 
-      abortRef.current?.abort();
+      asking.current?.abort();
       const controller = new AbortController();
-      abortRef.current = controller;
+      asking.current = controller;
 
       // Hoisted above the try so a severed connection still has whatever
       // streamed so far to show.
@@ -918,7 +939,7 @@ export function AskShell({
         inputRef.current?.focus();
       }
     },
-    [messages, streaming, modelId, showThinking, ensureThread, refreshThreads],
+    [messages, streaming, modelId, showThinking, ensureThread, refreshThreads, setError, setMessages, setStreaming],
   );
 
   // Single dispatcher so suggestions, follow-ups, and the composer all honor
@@ -954,7 +975,7 @@ export function AskShell({
         ),
       );
     },
-    [],
+    [setMessages],
   );
 
   const approveProposal = useCallback(

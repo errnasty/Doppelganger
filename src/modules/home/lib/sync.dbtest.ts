@@ -34,7 +34,8 @@ afterAll(async () => {
 it("tells Vitals the timezone before counting, so an early run lands on its own day", async () => {
   await store.saveSkill(ADA, null, { name: "Running", sources: { activities: ["running"], tagIds: [] } }, []);
   await countHours(ADA);
-  expect(calls).toEqual(["GET /body/settings", "PUT /body/settings", "GET /activities"]);
+  // Asked at once, and again after the timezone was put right.
+  expect(calls).toEqual(["GET /body/settings", "GET /activities", "PUT /body/settings", "GET /activities"]);
   const { rows } = await store.getDay(ADA, dayIn("Asia/Singapore"));
   expect(rows[0].minutes).toBe(30);
 

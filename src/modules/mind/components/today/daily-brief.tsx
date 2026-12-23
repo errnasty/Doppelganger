@@ -62,8 +62,9 @@ import {
   recordBriefFeedbackAction,
   reportMisfileAction,
 } from "@/modules/mind/actions/today";
-import { fetchCalendar } from "@/modules/mind/actions/study";
-import { fetchRecallCardsAction, gradeCardAction, type RecallCard } from "@/modules/mind/actions/review";
+import { read } from "@/lib/read";
+import type { CalendarEntry } from "@/modules/mind/actions/study";
+import { gradeCardAction, type RecallCard } from "@/modules/mind/actions/review";
 import { updateUserSettingsAction } from "@/lib/settings/actions";
 import {
   BRIEF_LEVELS,
@@ -992,7 +993,7 @@ export function DailyBrief({
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
     let cancelled = false;
-    fetchCalendar(start.toISOString(), end.toISOString())
+    read<CalendarEntry[]>(`/api/study/calendar?from=${start.toISOString()}&to=${end.toISOString()}`)
       .then((entries) => {
         if (cancelled) return;
         setStudyTasks(entries.filter((e) => e.kind === "task").map((e) => ({ id: e.id, text: e.text })));
@@ -2564,7 +2565,7 @@ function RecallCheck() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchRecallCardsAction(2)
+    read<RecallCard[]>("/api/study/recall")
       .then((due) => {
         if (!cancelled) setCards(due);
       })

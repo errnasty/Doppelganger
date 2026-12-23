@@ -72,6 +72,7 @@ export function ProfileSettings({
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => isEnter(e) && name.trim() !== savedName && saveName()}
+            aria-label="Your name"
             placeholder="Your name"
             maxLength={60}
             className="h-9 w-44 text-sm"
@@ -116,6 +117,7 @@ export function ProfileSettings({
                 addInterest();
               }
             }}
+            aria-label="Add a topic"
             placeholder="Add a topic…"
             className="h-9 max-w-xs text-sm"
           />

@@ -45,8 +45,8 @@ function reloadOnce() {
  * can't help either (React keeps the broken reply), so both reload by
  * themselves, once. Without a connection that waits until there is one.
  */
-export function useRecovery(error: Error): "updated" | "cut" | null {
-  const why = isMissingChunk(error) ? "updated" : isConnectionLost(error) ? "cut" : null;
+export function useRecovery(error: Error): "updated" | "offline" | "cut" | null {
+  const why = isMissingChunk(error) ? (navigator.onLine ? "updated" : "offline") : isConnectionLost(error) ? "cut" : null;
   useEffect(() => {
     if (!why) return;
     if (navigator.onLine) return reloadOnce();

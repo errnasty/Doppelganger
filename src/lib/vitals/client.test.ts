@@ -18,12 +18,14 @@ const askSample = vi.fn(async (_id: string, ask: { path: string }): Promise<unkn
 vi.mock("@/lib/sample/vitals", () => ({ askSample: (id: string, ask: { path: string }) => askSample(id, ask) }));
 
 import { vitals, vitalsAsService } from "./client";
+import { forgetVitals } from "./memory";
 
 const schema = z.object({ ok: z.boolean() });
 const reply = (status: number, body: unknown) =>
   vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
 beforeEach(() => {
+  forgetVitals("user");
   sampleOf = null;
   token = "user-token";
   vi.stubEnv("VITALS_API_URL", "https://vitals.test");

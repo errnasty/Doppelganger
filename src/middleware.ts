@@ -7,7 +7,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // Excluded beyond static assets:
-  // - the two manifests + sw.js: public PWA files. Browsers fetch the
+  // - the two manifests, sw.js and offline.html: public PWA files. Browsers fetch the
   //   manifest WITHOUT credentials, so the session check sees no user and
   //   redirects it to /login (broken install prompt) while paying a Supabase
   //   round-trip. Same failure mode for sw.js once the session cookie expires.
@@ -31,6 +31,6 @@ export const config = {
   //   the session check would answer a 307 to /login and the host would read
   //   a healthy deploy as failed.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest-(?:light|dark).webmanifest|sw.js|api/cron|api/embeddings/cron-backfill|api/mcp|api/inbound|api/health|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest-(?:light|dark).webmanifest|sw.js|offline.html|api/cron|api/embeddings/cron-backfill|api/mcp|api/inbound|api/health|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
