@@ -1,3 +1,4 @@
+import { isOwner } from "@/lib/allowed-emails";
 import { requireUser } from "@/lib/auth";
 import { ModelSetting } from "@/components/settings/model-setting";
 import { SettingsShell } from "@/components/settings/settings-shell";
@@ -46,7 +47,7 @@ export default async function SettingsPage() {
       unavailable={hiddenTabs()}
       parts={{
         profile: <ProfileSettings initialName={displayName} initialInterests={settings.interests ?? []} />,
-        model: <ModelSetting saved={settings.aiModel ?? null} />,
+        model: isOwner(user.email) ? <ModelSetting saved={settings.aiModel ?? null} /> : null,
         study: (
           <StudyGenerationSettings
             initial={{

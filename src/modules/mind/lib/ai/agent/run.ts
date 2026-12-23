@@ -1,4 +1,5 @@
 import { streamText, type LanguageModelV1 } from "ai";
+import type { ProviderOptions } from "@/lib/ai/models";
 import { buildAgentTools, createSourceSink, type AboutYou } from "./tools";
 import type { AgentEvent, AgentSource } from "./stream";
 
@@ -62,7 +63,6 @@ export async function runAgent({
   onEvent,
   signal,
   thinking,
-  provider,
 }: {
   userId: string;
   aboutYou: AboutYou;
@@ -72,25 +72,14 @@ export async function runAgent({
   history: { role: "user" | "assistant"; content: string }[];
   onEvent: (e: AgentEvent) => void;
   signal?: AbortSignal;
-  /** Stream reasoning/thinking deltas as `{ type: "thinking" }` events. */
-  thinking?: boolean;
-  /** Which provider `model` came from — picks the right providerOptions shape. */
-  provider?: "anthropic" | "openai" | "openrouter";
+  /** Has the model think, and streams that as `{ type: "thinking" }` events. */
+  thinking?: ProviderOptions;
 }): Promise<{ text: string; sources: AgentSource[]; usage: AgentUsage }> {
   const sink = createSourceSink();
   const tools = buildAgentTools(userId, sink, (proposal) => onEvent({ type: "proposal", proposal }), aboutYou);
 
   // Extended thinking / reasoning requires default sampling — omit
-  // temperature entirely when it's on. Cast: see the matching comment in
-  // src/app/api/ask/route.ts.
-  const providerOptions = (
-    thinking
-      ? provider === "anthropic"
-        ? { anthropic: { thinking: { type: "enabled", budgetTokens: 2048 } } }
-        : { openrouter: { reasoning: { effort: "medium" } } }
-      : undefined
-  ) as Parameters<typeof streamText>[0]["providerOptions"];
-
+  // temperature entirely when it's on.
   const result = streamText({
     model,
     system,
@@ -99,7 +88,7 @@ export async function runAgent({
     maxSteps: MAX_STEPS,
     ...(thinking ? {} : { temperature: 0.3 }),
     abortSignal: signal,
-    providerOptions,
+    providerOptions: thinking,
   });
 
   const labels = new Map<string, string>();

@@ -14,6 +14,16 @@ export function parseAllowedEmails(raw: string | undefined): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Who runs this deployment: the first address in ALLOWED_EMAILS. Only they may
+ * change what everyone's use is paid for with, such as the AI model. With no
+ * list there are no other people to keep it from.
+ */
+export function isOwner(email: string | null | undefined, raw: string | undefined = process.env.ALLOWED_EMAILS): boolean {
+  const [first] = parseAllowedEmails(raw);
+  return !first || email?.trim().toLowerCase() === first;
+}
+
 export function isEmailAllowed(
   email: string | null | undefined,
   raw: string | undefined = process.env.ALLOWED_EMAILS,

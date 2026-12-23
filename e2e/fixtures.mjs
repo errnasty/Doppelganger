@@ -32,3 +32,6 @@ export const ANSWER = "Spring tides happen when the sun and moon **line up** [1]
 export const INBOUND_EMAIL_SECRET = "e2e-inbound-secret";
 export const FORWARD_TOKEN = "e2etoken";
 export const SERVICE_KEY = "a-service-key-of-at-least-32-characters";
+
+/** What the app answers with unless its owner picks another. */
+export const DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1214";

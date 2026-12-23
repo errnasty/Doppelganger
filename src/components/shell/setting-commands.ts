@@ -118,7 +118,7 @@ export function settingCommands(now: Preferences, unavailable: readonly TabId[])
 const MOST = 6;
 
 /** What matches a search: things to change now, then where to find the rest in Settings. */
-export function searchSettings(query: string, now: Preferences, unavailable: readonly TabId[]) {
+export function searchSettings(query: string, now: Preferences, unavailable: readonly TabId[], owner = true) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (query.trim().length < 2) return { commands: [], places: [] };
   const commands = settingCommands(now, unavailable).filter((c) => {
@@ -130,6 +130,7 @@ export function searchSettings(query: string, now: Preferences, unavailable: rea
   return {
     commands: commands.sort((a, b) => named(a) - named(b)).slice(0, MOST),
     places: findSettings(query)
+      .filter((id) => owner || id !== "model")
       .slice(0, 4)
       .map((id) => ({ id, label: SETTINGS[id].title, section: SECTIONS.find((s) => s.id === SETTINGS[id].section)!.label, href: hrefOf(id) })),
   };

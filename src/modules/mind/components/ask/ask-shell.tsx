@@ -254,6 +254,7 @@ export function AskShell({
   initialAttachId,
   suggestions,
   accountModel,
+  canChooseModel,
   fresh,
 }: {
   initialThreads: ThreadSummary[];
@@ -265,6 +266,8 @@ export function AskShell({
   suggestions: string[];
   /** The model chosen in Settings, for a device where none was picked in Ask. */
   accountModel: string | null;
+  /** Only the owner may. Everyone else gets the default. */
+  canChooseModel: boolean;
   /** There is nothing of theirs to ask about yet. */
   fresh: boolean;
 }) {
@@ -394,9 +397,9 @@ export function AskShell({
   const openPath = useCallback((path: string) => router.push(path), [router]);
 
   useEffect(() => {
-    const saved = getScopedItem(ASK_MODEL_KEY);
+    const saved = canChooseModel ? getScopedItem(ASK_MODEL_KEY) : null;
     if (saved && CHAT_MODELS.some((m) => m.id === saved)) setModelId(saved);
-  }, []);
+  }, [canChooseModel]);
 
   // Switching to a model that can't stream reasoning turns the toggle off,
   // rather than leaving it silently ignored.
@@ -1204,29 +1207,30 @@ export function AskShell({
               />
               {/* Composer toolbar (inside the input frame) */}
               <div className="absolute inset-x-2 bottom-2 flex items-center gap-1.5">
-                {/* Model picker */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground" disabled={streaming} aria-label={`Model: ${getChatModel(modelId).label}`}>
-                      <Cpu className="h-3.5 w-3.5" />
-                      <span className="hidden max-w-[120px] truncate sm:inline">{getChatModel(modelId).label}</span>
-                      <ChevronDown className="h-3 w-3 opacity-60" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" side="top" className="w-56">
-                    <DropdownMenuLabel>Model</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    {CHAT_MODELS.map((m) => (
-                      <DropdownMenuItem key={m.id} onClick={() => chooseModel(m.id)} className="flex items-center justify-between gap-2">
-                        <span className="flex flex-col">
-                          <span>{m.label}</span>
-                          {m.hint && <span className="text-2xs text-muted-foreground">{m.hint}</span>}
-                        </span>
-                        {modelId === m.id && <Check className="h-3.5 w-3.5" />}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                {canChooseModel && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground" disabled={streaming} aria-label={`Model: ${getChatModel(modelId).label}`}>
+                        <Cpu className="h-3.5 w-3.5" />
+                        <span className="hidden max-w-[120px] truncate sm:inline">{getChatModel(modelId).label}</span>
+                        <ChevronDown className="h-3 w-3 opacity-60" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" side="top" className="w-56">
+                      <DropdownMenuLabel>Model</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {CHAT_MODELS.map((m) => (
+                        <DropdownMenuItem key={m.id} onClick={() => chooseModel(m.id)} className="flex items-center justify-between gap-2">
+                          <span className="flex flex-col">
+                            <span>{m.label}</span>
+                            {m.hint && <span className="text-2xs text-muted-foreground">{m.hint}</span>}
+                          </span>
+                          {modelId === m.id && <Check className="h-3.5 w-3.5" />}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
 
                 {/* Tools (Web / Study plan / Voice / Context) consolidated so the
                     composer stays uncluttered on mobile. */}

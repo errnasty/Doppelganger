@@ -4,8 +4,10 @@ import type { LanguageModelV1 } from "ai";
 import { failed } from "@/lib/problems/report";
 import type { Area } from "@/lib/about/areas";
 import { requireUser } from "@/lib/auth";
-import { getChatModel, isToolCapable, isThinkingCapable, DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
-import { openrouterClient, openrouterReasoningClient, openrouterKey, aiAvailable } from "@/lib/ai/provider";
+import { getChatModel, isToolCapable, isThinkingCapable, thinkingOptions, CLAUDE_CHAT_MODEL } from "@/lib/ai/models";
+import { claudeStandIn, openrouterClient, openrouterReasoningClient, openrouterKey, aiAvailable } from "@/lib/ai/provider";
+import { withRescue } from "@/lib/ai/rescue";
+import { answeringModel, reportRescue } from "@/lib/ai/user-model";
 import { buildDirectoryMap } from "@/modules/mind/lib/ai/rag";
 import { memoryBlock } from "@/modules/mind/lib/ai/memory";
 import { runAgent } from "@/modules/mind/lib/ai/agent/run";
@@ -92,10 +94,10 @@ export async function POST(req: Request) {
   // Tool-capable model, else fall back to a tool-capable one on an available
   // provider (works for OpenRouter-only or OpenAI-only setups too) and tell the UI.
   let note: string | null = null;
-  let modelId = body.model ?? DEFAULT_CHAT_MODEL;
+  let modelId = answeringModel(auth.user.email, body.model).id;
   if (!isToolCapable(modelId)) {
     const fallback = process.env.ANTHROPIC_API_KEY
-      ? DEFAULT_CHAT_MODEL // claude-sonnet-4-6 (direct)
+      ? CLAUDE_CHAT_MODEL
       : openrouterKey()
         ? "anthropic/claude-sonnet-4.6"
         : process.env.OPENAI_API_KEY
@@ -146,6 +148,8 @@ export async function POST(req: Request) {
       try {
         if (note) send(encodeEvent({ type: "note", message: note }));
         const looked = new Set<Area>();
+        const standIn = provider === "anthropic" ? null : claudeStandIn();
+        let told = false;
         const { usage } = await runAgent({
           userId,
           aboutYou: async (areas) => {
@@ -154,13 +158,18 @@ export async function POST(req: Request) {
             send(encodeEvent({ type: "areas", areas: [...looked] }));
             return about.text;
           },
-          model,
+          // Claude takes over a step its model refuses, as in Ask.
+          model: standIn
+            ? withRescue(model, standIn, (err) => {
+                if (!told) void reportRescue(modelId, err).then((message) => send(encodeEvent({ type: "note", message })), () => {});
+                told = true;
+              })
+            : model,
           system,
           question,
           history,
           signal: req.signal,
-          thinking: wantsThinking,
-          provider: provider as "anthropic" | "openai" | "openrouter",
+          thinking: wantsThinking ? thinkingOptions(getChatModel(modelId).provider, modelId) : undefined,
           onEvent: (e) => send(encodeEvent(e)),
         });
         void recordAiUsage(userId, usage.totalTokens);

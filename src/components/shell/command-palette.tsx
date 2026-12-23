@@ -17,7 +17,7 @@ const CommandPaletteImpl = dynamic(() =>
  * only then mounts the real palette. The chunk is also warmed on idle, so opening it
  * still feels instant on a cold session.
  */
-export function CommandPalette({ hidden }: { hidden: TabId[] }) {
+export function CommandPalette({ hidden, owner }: { hidden: TabId[]; owner: boolean }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -45,5 +45,5 @@ export function CommandPalette({ hidden }: { hidden: TabId[] }) {
     return () => window.clearTimeout(handle);
   }, []);
 
-  return mounted ? <CommandPaletteImpl initialOpen hidden={hidden} /> : null;
+  return mounted ? <CommandPaletteImpl initialOpen hidden={hidden} owner={owner} /> : null;
 }

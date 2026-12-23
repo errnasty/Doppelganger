@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CHAT_MODELS,
+  CLAUDE_CHAT_MODEL,
   DEFAULT_CHAT_MODEL,
   REASONING_TOKEN_HEADROOM,
   getChatModel,
@@ -20,10 +21,9 @@ describe("getChatModel", () => {
     expect(getChatModel(undefined).id).toBe(DEFAULT_CHAT_MODEL);
   });
 
-  it("default model is in the list and is anthropic", () => {
-    const def = CHAT_MODELS.find((m) => m.id === DEFAULT_CHAT_MODEL);
-    expect(def).toBeDefined();
-    expect(def?.provider).toBe("anthropic");
+  it("offers the default first, and has a Claude model for what only Claude can do", () => {
+    expect(CHAT_MODELS[0].id).toBe(DEFAULT_CHAT_MODEL);
+    expect(getChatModel(CLAUDE_CHAT_MODEL)).toMatchObject({ id: CLAUDE_CHAT_MODEL, provider: "anthropic" });
   });
 });
 
@@ -44,7 +44,7 @@ describe("reasoning headroom", () => {
 
 describe("quietReasoningOptions", () => {
   it("asks OpenRouter to skip its reasoning pass", () => {
-    expect(quietReasoningOptions("openrouter", "deepseek/deepseek-v4-flash-0731")).toEqual({
+    expect(quietReasoningOptions("openrouter", DEFAULT_CHAT_MODEL)).toEqual({
       openrouter: { reasoning: { enabled: false } },
     });
   });

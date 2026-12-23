@@ -97,18 +97,20 @@ test("when the chosen model refuses, Claude writes the brief and answers in Ask,
   const choose = (model: string | null) =>
     sql`update app.user_settings set settings = settings || ${sql.json({ aiModel: model })} where user_id = ${USER.id}`;
   try {
-    await choose("deepseek/deepseek-v4-flash-0731");
+    await choose("anthropic/claude-sonnet-4.6");
     await page.goto("/today");
     await page.getByRole("button", { name: "Regenerate" }).click();
     await expect(
-      page.getByText(/DeepSeek V4 Flash didn't answer, so Claude did\. The AI service is out of credit\. Reference \w+\./),
+      page.getByText(/Sonnet 4\.6 \(OpenRouter\) didn't answer, so Claude did\. The AI service is out of credit\. Reference \w+\./),
     ).toBeVisible({ timeout: 20_000 });
     await expect(page.locator("main strong", { hasText: "line up" }).first()).toBeVisible();
 
     await page.goto("/ask");
+    // This account runs the app, so it may choose.
+    await expect(page.getByRole("button", { name: "Model: Sonnet 4.6 (OpenRouter)" })).toBeVisible();
     await page.getByRole("textbox").first().fill("Why do tides come twice a day?");
     await page.keyboard.press("Enter");
-    const note = page.getByText(/DeepSeek V4 Flash didn't answer, so Claude did\. The AI service is out of credit\. Reference \w+\./);
+    const note = page.getByText(/Sonnet 4\.6 \(OpenRouter\) didn't answer, so Claude did\. The AI service is out of credit\. Reference \w+\./);
     await expect(note).toBeVisible({ timeout: 20_000 });
     await expect(page.locator("main strong", { hasText: "line up" }).first()).toBeVisible();
     // Kept with the chat.

@@ -69,7 +69,7 @@ export const SETTINGS = define({
   delete: { section: "account", title: "Delete account", words: "danger erase data remove" },
 
   guide: { section: "help", title: "Getting started", desc: "The first steps, the tips and the sample data, whenever you want them again.", words: "tutorial onboarding tour replay reset guide sample demo tips what's new" },
-  connections: { section: "help", title: "Connections", desc: "What brings your data in, and when each last worked.", words: "sync status garmin bank alerts ibkr tiger apple health feeds import health" },
+  connections: { section: "help", title: "Connections", desc: "What brings your data in, and when each last worked.", words: "sync status garmin bank alerts ibkr tiger moomoo apple health feeds import health" },
   problems: { section: "help", title: "Problems", words: "errors reference debug" },
 
   data: { section: "backup", title: "Your data as a file", desc: "What the app keeps about you, as JSON. Passwords and sign-ins to other services are left out.", words: "export download copy backup privacy csv transactions spreadsheet" },

@@ -48,7 +48,7 @@ A free project is paused after a while without use, and sign-in stops with it.
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | from Supabase |
 | `NEXT_PUBLIC_APP_URL` | the app's https address |
-| `ALLOWED_EMAILS` | who may sign in, separated by commas |
+| `ALLOWED_EMAILS` | who may sign in, separated by commas. The first is the owner, the only one who can change their AI model |
 | `SIGNUP_INVITE_CODE` | the code new people type to create an account |
 | `CRON_SECRET` | a random value; the timed jobs need it |
 | `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` | the AI services. OpenRouter is optional |

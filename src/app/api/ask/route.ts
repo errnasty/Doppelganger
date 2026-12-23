@@ -11,7 +11,7 @@ import {
   type RagSource,
 } from "@/modules/mind/lib/ai/rag";
 import { backfillEmbeddings } from "@/modules/mind/lib/embeddings/backfill";
-import { getChatModel, DEFAULT_CHAT_MODEL, isThinkingCapable } from "@/lib/ai/models";
+import { CLAUDE_CHAT_MODEL, isThinkingCapable, thinkingOptions, type ChatModel } from "@/lib/ai/models";
 import { claudeStandIn, openrouterClient, openrouterReasoningClient, openrouterKey } from "@/lib/ai/provider";
 import { rewriteQuery } from "@/modules/mind/lib/ai/retrieval/rewrite";
 import { rerankSources, unionByItem } from "@/modules/mind/lib/ai/retrieval/rerank";
@@ -23,7 +23,7 @@ import { checkAiBudget, recordAiUsage, budgetExceededMessage } from "@/lib/ai/bu
 import { validateAskBody, withTimeout, TimeoutError } from "./validate";
 import { AREAS, areasFor } from "@/lib/about/areas";
 import { withRescue } from "@/lib/ai/rescue";
-import { labelOf, reportRescue } from "@/lib/ai/user-model";
+import { answeringModel, labelOf, reportRescue } from "@/lib/ai/user-model";
 import { aboutYou } from "./about-you";
 import { AREAS_SENTINEL, NOTE_SENTINEL, RAGSOURCES_SENTINEL, STATUS_SENTINEL, THINKING_SENTINEL, FRAME_END } from "@/modules/mind/lib/ai/stream-markers";
 
@@ -149,8 +149,7 @@ type Message = { role: "user" | "assistant"; content: string };
 /** Resolve the AI SDK model instance for a requested model id. `thinking`
  *  routes OpenRouter models through the dedicated client that can carry
  *  OpenRouter's `reasoning` field (see provider.ts). */
-function resolveModel(modelId: string | undefined, thinking: boolean): { model: LanguageModelV1; provider: string } {
-  const chosen = getChatModel(modelId);
+function resolveModel(chosen: ChatModel, thinking: boolean): { model: LanguageModelV1; provider: string } {
   if (chosen.provider === "openai") {
     return { model: openai(chosen.id), provider: "openai" };
   }
@@ -204,14 +203,16 @@ export async function POST(req: Request) {
   if (!validated.ok) return new Response(validated.error, { status: validated.status });
   const question = validated.question;
 
+  const chosen = answeringModel(auth.user.email, body.model);
+
   // "Show thinking" only applies to the non-web path (raw web-search stream
   // below doesn't go through streamText) and only on models that support it.
-  const wantsThinking = !!body.thinking && !body.web && isThinkingCapable(body.model);
+  const wantsThinking = !!body.thinking && !body.web && isThinkingCapable(chosen.id);
 
   // Resolve the requested model + verify the matching provider key is present.
   // Web search is Anthropic-native, so the web path always needs the Claude key
   // regardless of which chat model was selected.
-  const { model, provider } = resolveModel(body.model, wantsThinking);
+  const { model, provider } = resolveModel(chosen, wantsThinking);
   if (body.web) {
     if (!process.env.ANTHROPIC_API_KEY) {
       return new Response("ANTHROPIC_API_KEY not configured — web search needs a Claude model.", {
@@ -506,8 +507,7 @@ export async function POST(req: Request) {
         // priority source; web fills gaps. streamWebAnswer already frames its
         // own WEBSOURCES + USAGE sentinels and self-closes — just pipe its bytes.
         if (body.web) {
-          const chosen = getChatModel(body.model);
-          const webModelId = chosen.provider === "anthropic" ? chosen.id : DEFAULT_CHAT_MODEL;
+          const webModelId = chosen.provider === "anthropic" ? chosen.id : CLAUDE_CHAT_MODEL;
           if (webModelId !== chosen.id) note(`Web search only works with Claude, so ${labelOf(webModelId)} answered instead of ${chosen.label}.`);
           const webStream = streamWebAnswer({
             model: webModelId,
@@ -537,17 +537,8 @@ export async function POST(req: Request) {
         ];
 
         // Extended thinking / reasoning requires default sampling — omit
-        // temperature entirely when it's on. Cast: the AI SDK types this as
-        // provider-specific metadata, but both anthropic.thinking and
-        // openrouter.reasoning are valid provider option shapes it accepts at
-        // runtime — see provider.ts / models.ts for where these come from.
-        const providerOptions = (
-          wantsThinking
-            ? provider === "anthropic"
-              ? { anthropic: { thinking: { type: "enabled", budgetTokens: 2048 } } }
-              : { openrouter: { reasoning: { effort: "medium" } } }
-            : undefined
-        ) as Parameters<typeof streamText>[0]["providerOptions"];
+        // temperature entirely when it's on.
+        const providerOptions = wantsThinking ? thinkingOptions(chosen.provider, chosen.id) : undefined;
 
         // Claude answers when the chosen model refuses, and the reader is told.
         const standIn = provider === "anthropic" ? null : claudeStandIn();
@@ -555,7 +546,7 @@ export async function POST(req: Request) {
         const result = streamText({
           model: standIn
             ? withRescue(model, standIn, (err) => {
-                told = reportRescue(getChatModel(body.model).id, err).then(note, () => {});
+                told = reportRescue(chosen.id, err).then(note, () => {});
               })
             : model,
           system: SYSTEM + memory,

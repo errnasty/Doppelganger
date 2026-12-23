@@ -1,7 +1,8 @@
 import { anthropic } from "@ai-sdk/anthropic";
 import { openai } from "@ai-sdk/openai";
 import type { LanguageModelV1 } from "ai";
-import { CHAT_MODELS, DEFAULT_CHAT_MODEL, type ChatModel, type ChatProvider } from "./models";
+import { isOwner } from "@/lib/allowed-emails";
+import { CHAT_MODELS, CLAUDE_CHAT_MODEL, DEFAULT_CHAT_MODEL, getChatModel, type ChatModel, type ChatProvider } from "./models";
 import { withRescue } from "./rescue";
 import { withUsageMetering } from "./usage-middleware";
 import {
@@ -17,9 +18,19 @@ import {
 } from "./provider";
 
 /**
- * Resolves the signed-in user's chosen AI model (Settings → Default AI model)
- * so it applies to EVERY generation call in the app, not just the Ask
- * surfaces. Fail-soft by design: outside a request (cron), with no valid
+ * What answers a question someone asks. Only the owner gets the model they
+ * asked for. For anyone else `asked` counts for nothing, whatever their browser
+ * sent. The default needs a key for OpenRouter; without one, Claude answers.
+ */
+export function answeringModel(email: string | null | undefined, asked: string | undefined): ChatModel {
+  const model = getChatModel(isOwner(email) ? asked : undefined);
+  return model.id === DEFAULT_CHAT_MODEL && !openrouterKey() ? getChatModel(CLAUDE_CHAT_MODEL) : model;
+}
+
+/**
+ * Resolves the model the owner chose (Settings → AI model) so it applies to
+ * EVERY generation call in the app, not just the Ask surfaces. Null for
+ * everyone else, who get the default. Fail-soft by design: outside a request (cron), with no valid
  * choice, or when the chosen provider's key isn't configured, callers get the
  * env-driven fast/smart defaults — a settings read must never break an AI
  * feature. Both auth and settings reads are React-cache()d, so the extra
@@ -36,7 +47,7 @@ export async function userModelChoice(): Promise<ChatModel | null> {
       import("@/lib/settings/store"),
     ]);
     const { user } = await getApiUser();
-    if (!user) return null;
+    if (!user || !isOwner(user.email)) return null;
     const s = await getUserSettings(user.id);
     if (!s.aiModel) return null;
     const m = CHAT_MODELS.find((x) => x.id === s.aiModel);
@@ -157,5 +168,5 @@ export async function userFastModel(): Promise<LanguageModelV1> {
  */
 export async function anthropicWebModel(): Promise<string> {
   const m = await userModelChoice();
-  return m?.provider === "anthropic" ? m.id : DEFAULT_CHAT_MODEL;
+  return m?.provider === "anthropic" ? m.id : CLAUDE_CHAT_MODEL;
 }

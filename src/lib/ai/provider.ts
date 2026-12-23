@@ -2,6 +2,7 @@ import { anthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import type { LanguageModelV1 } from "ai";
+import { DEFAULT_CHAT_MODEL } from "./models";
 
 /**
  * Single switch for which provider backs the app's internal AI calls
@@ -20,12 +21,10 @@ import type { LanguageModelV1 } from "ai";
 
 const ANTHROPIC_FAST = "claude-haiku-4-5-20251001";
 const ANTHROPIC_SMART = "claude-sonnet-4-6";
-// Most recent / best-value OpenRouter defaults. DeepSeek V4 Flash is cheap and
-// fast and — unlike some reasoning-tagged routes — emits clean JSON, which is
-// why background features (quizzes, flashcards, tagging) rely on it by default.
-// Override any time with OPENROUTER_FAST_MODEL / OPENROUTER_SMART_MODEL.
-const OPENROUTER_FAST_DEFAULT = "deepseek/deepseek-v4-flash-0731";
-const OPENROUTER_SMART_DEFAULT = "deepseek/deepseek-v4-flash-0731";
+// Work done in the background uses the same model as everything else, unless
+// OPENROUTER_FAST_MODEL / OPENROUTER_SMART_MODEL say otherwise.
+const OPENROUTER_FAST_DEFAULT = DEFAULT_CHAT_MODEL;
+const OPENROUTER_SMART_DEFAULT = DEFAULT_CHAT_MODEL;
 
 export function openrouterKey(): string | undefined {
   return process.env.OPENROUTER_API_KEY;
@@ -69,6 +68,23 @@ export function aiAvailable(): boolean {
     : !!process.env.ANTHROPIC_API_KEY;
 }
 
+/**
+ * Room for a long answer. OpenRouter sends a request that names a limit only to
+ * hosts that allow one that long. Without a limit, some stop at 4,096 tokens in
+ * the middle of a sentence.
+ */
+const ROOM = 16_000;
+
+/** Adds to each request what the clients below have no setting for. */
+const sendWith =
+  (quiet: boolean): typeof fetch =>
+  (input, init) => {
+    const body = JSON.parse(String(init?.body));
+    // "Auto" may land on a model that refuses to answer without thinking.
+    const more = quiet && body.model !== "openrouter/auto" ? { reasoning: { enabled: false } } : {};
+    return fetch(input, { ...init, body: JSON.stringify({ max_tokens: ROOM, ...more, ...body }) });
+  };
+
 // The OpenAI-compatible client is stateless given its config — building a
 // fresh one on every fastModel()/smartModel() call (i.e. every AI generation)
 // is needless allocation + connection-setup churn. Build it once per process
@@ -76,13 +92,18 @@ export function aiAvailable(): boolean {
 // rotates it at runtime, a process restart picks it up (same as the SDK's
 // own behavior — the client reads the key lazily per request anyway).
 let openrouterClientSingleton: ReturnType<typeof createOpenAI> | null = null;
-/** OpenRouter speaks the OpenAI wire protocol; one client, every model. */
+/**
+ * OpenRouter speaks the OpenAI wire protocol; one client, every model. It asks
+ * for no thinking: this client drops what a model thought, so thinking would
+ * only cost time and use up the room for the answer.
+ */
 export function openrouterClient() {
   if (!openrouterClientSingleton) {
     openrouterClientSingleton = createOpenAI({
       baseURL: "https://openrouter.ai/api/v1",
       apiKey: openrouterKey() ?? "",
       headers: { "X-Title": "Doppelganger" },
+      fetch: sendWith(true),
     });
   }
   return openrouterClientSingleton;
@@ -107,6 +128,7 @@ export function openrouterReasoningClient() {
     openrouterReasoningClientSingleton = createOpenRouter({
       apiKey: openrouterKey() ?? "",
       headers: { "X-Title": "Doppelganger" },
+      fetch: sendWith(false),
     });
   }
   return openrouterReasoningClientSingleton;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEmailAllowed, parseAllowedEmails } from "./allowed-emails";
+import { isEmailAllowed, isOwner, parseAllowedEmails } from "./allowed-emails";
 
 describe("allowed emails", () => {
   it("parses a comma-separated list, trimmed and lower-cased", () => {
@@ -15,6 +15,13 @@ describe("allowed emails", () => {
     const list = "a@x.com,b@y.com";
     expect(isEmailAllowed("A@X.com", list)).toBe(true);
     expect(isEmailAllowed("c@z.com", list)).toBe(false);
+  });
+
+  it("takes the first address as the owner's, and nobody else's", () => {
+    const list = " A@x.com, b@y.com";
+    expect(isOwner("a@X.com", list)).toBe(true);
+    for (const other of ["b@y.com", "c@z.com", "", null, undefined]) expect(isOwner(other, list)).toBe(false);
+    expect(isOwner("anyone@x.com", "")).toBe(true);
   });
 
   it("rejects a user without an email when a list is set", () => {

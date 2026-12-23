@@ -3,7 +3,7 @@
 //   node scripts/check-ai.mjs [openrouter model …]
 const env = process.env;
 const models = process.argv.slice(2);
-const openrouter = models.length ? models : [env.OPENROUTER_SMART_MODEL ?? "deepseek/deepseek-v4-flash-0731"];
+const openrouter = models.length ? models : [env.OPENROUTER_SMART_MODEL ?? "deepseek/deepseek-v4.1-flash-1214"];
 const chat = (model) => ({ model, max_tokens: 64, messages: [{ role: "user", content: "Say ok." }] });
 
 const checks = [

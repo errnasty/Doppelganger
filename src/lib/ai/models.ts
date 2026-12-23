@@ -10,21 +10,23 @@ export type ChatModel = {
   hint?: string;
 };
 
+/** What everyone gets until the owner picks something else for themselves. */
+export const DEFAULT_CHAT_MODEL = "deepseek/deepseek-v4.1-flash-1214";
+/** For what only works with Claude, such as its web search, whichever model was picked. */
+export const CLAUDE_CHAT_MODEL = "claude-sonnet-4-6";
+
 export const CHAT_MODELS: ChatModel[] = [
-  { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6", provider: "anthropic", hint: "Balanced default" },
+  { id: DEFAULT_CHAT_MODEL, label: "DeepSeek V4.1 Flash", provider: "openrouter", hint: "Default · fast, best value" },
+  { id: CLAUDE_CHAT_MODEL, label: "Claude Sonnet 4.6", provider: "anthropic", hint: "Balanced" },
   { id: "claude-haiku-4-5-20251001", label: "Claude Haiku 4.5", provider: "anthropic", hint: "Fastest" },
   { id: "claude-opus-4-7", label: "Claude Opus 4.7", provider: "anthropic", hint: "Most capable" },
   { id: "gpt-5-mini", label: "GPT-5 mini", provider: "openai", hint: "OpenAI · value" },
   // OpenRouter: one key, many models, usually cheaper. Ids are OpenRouter
   // slugs — see openrouter.ai/models. Server rejects these with a clear
   // message when OPENROUTER_API_KEY isn't set.
-  { id: "deepseek/deepseek-v4-flash-0731", label: "DeepSeek V4 Flash", provider: "openrouter", hint: "Fast · best value · OpenRouter" },
   { id: "anthropic/claude-sonnet-4.6", label: "Sonnet 4.6 (OpenRouter)", provider: "openrouter", hint: "Via OpenRouter" },
-  { id: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash", provider: "openrouter", hint: "Fast · OpenRouter" },
   { id: "openrouter/auto", label: "Auto (best value)", provider: "openrouter", hint: "OpenRouter routes it" },
 ];
-
-export const DEFAULT_CHAT_MODEL = "claude-sonnet-4-6";
 
 export function getChatModel(id: string | undefined): ChatModel {
   return (
@@ -33,14 +35,9 @@ export function getChatModel(id: string | undefined): ChatModel {
   );
 }
 
-// OpenRouter slugs that reliably support tool/function calling (needed for the
-// Agent's multi-step tool loop). Others via OpenRouter (e.g. DeepSeek) call
-// tools inconsistently, so the agent falls back to the default model for them.
-const TOOL_CAPABLE_OPENROUTER = new Set([
-  "anthropic/claude-sonnet-4.6",
-  "google/gemini-2.5-flash",
-  "openrouter/auto",
-]);
+// OpenRouter slugs that support tool/function calling (needed for the Agent's
+// multi-step tool loop), by the `supported_parameters` in OpenRouter's list.
+const TOOL_CAPABLE_OPENROUTER = new Set([DEFAULT_CHAT_MODEL, "anthropic/claude-sonnet-4.6", "openrouter/auto"]);
 
 /** Whether a model can drive the Agent tool loop. Anthropic + OpenAI always;
  *  OpenRouter only for the allowlisted slugs above. */
@@ -51,10 +48,9 @@ export function isToolCapable(id: string | undefined): boolean {
 }
 
 // OpenRouter slugs known to support reasoning/thinking via OpenRouter's
-// unified `reasoning` request field. Left off deliberately: DeepSeek V3.1 (not
-// a reasoning variant) and "Auto" (backend not fixed, so support isn't
-// guaranteed).
-const THINKING_CAPABLE_OPENROUTER = new Set(["anthropic/claude-sonnet-4.6", "google/gemini-2.5-flash"]);
+// unified `reasoning` request field. Left off deliberately: "Auto" (backend not
+// fixed, so support isn't guaranteed).
+const THINKING_CAPABLE_OPENROUTER = new Set([DEFAULT_CHAT_MODEL, "anthropic/claude-sonnet-4.6"]);
 
 /** Whether a model can stream extended-thinking/reasoning output. Anthropic
  *  models always; OpenRouter only for the allowlisted slugs above; OpenAI never. */
@@ -63,6 +59,13 @@ export function isThinkingCapable(id: string | undefined): boolean {
   if (m.provider === "anthropic") return true;
   if (m.provider === "openrouter") return THINKING_CAPABLE_OPENROUTER.has(m.id);
   return false;
+}
+
+/** Provider options that have a thinking-capable model think, and stream what it thought. */
+export function thinkingOptions(provider: ChatProvider, id: string): ProviderOptions {
+  if (provider === "anthropic") return { anthropic: { thinking: { type: "enabled", budgetTokens: 2048 } } };
+  // DeepSeek has no "medium".
+  return { openrouter: { reasoning: { effort: id === DEFAULT_CHAT_MODEL ? "high" : "medium" } } };
 }
 
 // ── Reasoning vs. a tight output budget ────────────────────────────────

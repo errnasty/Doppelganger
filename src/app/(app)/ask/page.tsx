@@ -1,4 +1,5 @@
 import { userModelChoice } from "@/lib/ai/user-model";
+import { isOwner } from "@/lib/allowed-emails";
 import { requireUser } from "@/lib/auth";
 import { getStart } from "@/lib/start/store";
 import { listSkills } from "@/modules/home";
@@ -57,6 +58,7 @@ export default async function AskPage({ searchParams }: { searchParams: Search }
         initialPrefill={sp.prefill}
         initialAttachId={sp.attach}
         accountModel={model?.id ?? null}
+        canChooseModel={isOwner(user.email)}
         {...start}
       />
     </div>

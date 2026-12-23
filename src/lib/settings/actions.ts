@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { userSettings, type UserSettingsData } from "@/lib/db/schema";
+import { isOwner } from "@/lib/allowed-emails";
 import { requireUser } from "@/lib/auth";
 
 /**
@@ -13,6 +14,7 @@ import { requireUser } from "@/lib/auth";
  */
 export async function updateUserSettingsAction(patch: Omit<Partial<UserSettingsData>, "preferences">) {
   const { user } = await requireUser();
+  if ("aiModel" in patch && !isOwner(user.email)) throw new Error("Only the owner of this app can change its AI model.");
   await db
     .insert(userSettings)
     .values({ userId: user.id, settings: patch, updatedAt: new Date() })

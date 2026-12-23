@@ -3,7 +3,8 @@ import { openai } from "@ai-sdk/openai";
 import { streamText, type LanguageModelV1 } from "ai";
 import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
-import { getChatModel, DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
+import { CLAUDE_CHAT_MODEL, type ChatModel } from "@/lib/ai/models";
+import { answeringModel } from "@/lib/ai/user-model";
 import { openrouterClient, openrouterKey } from "@/lib/ai/provider";
 import { textOrThrow } from "@/lib/ai/text-stream";
 import { streamWebAnswer } from "@/modules/mind/lib/ai/web-answer";
@@ -52,8 +53,7 @@ Behaviour:
 - Keep each turn short. If the user says "start"/"begin" or sends nothing, open
   with your first question.`;
 
-function resolveModel(modelId: string | undefined): { model: LanguageModelV1; provider: string } {
-  const chosen = getChatModel(modelId);
+function resolveModel(chosen: ChatModel): { model: LanguageModelV1; provider: string } {
   if (chosen.provider === "openai") {
     return { model: openai(chosen.id), provider: "openai" };
   }
@@ -110,7 +110,8 @@ export async function POST(req: Request) {
     return new Response("Question is required.", { status: 400 });
   if (!content) return new Response("This document has no readable text to query.", { status: 400 });
 
-  const { model, provider } = resolveModel(body.model);
+  const chosen = answeringModel(auth.user.email, body.model);
+  const { model, provider } = resolveModel(chosen);
   if (body.web) {
     if (!process.env.ANTHROPIC_API_KEY) {
       return new Response("ANTHROPIC_API_KEY not configured — web search needs a Claude model.", {
@@ -136,8 +137,7 @@ export async function POST(req: Request) {
 
   // Web-enabled path: Anthropic native web_search, document stays priority.
   if (body.web) {
-    const chosen = getChatModel(body.model);
-    const webModelId = chosen.provider === "anthropic" ? chosen.id : DEFAULT_CHAT_MODEL;
+    const webModelId = chosen.provider === "anthropic" ? chosen.id : CLAUDE_CHAT_MODEL;
     return new Response(
       streamWebAnswer({
         model: webModelId,

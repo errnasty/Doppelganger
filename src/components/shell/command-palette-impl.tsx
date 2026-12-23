@@ -118,7 +118,7 @@ function hitIcon(kind: GlobalSearchHit["kind"]) {
  * Mounted lazily by `command-palette.tsx`; `initialOpen` is set when the mount
  * itself was the open signal (the trigger fired before this chunk existed).
  */
-export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { initialOpen?: boolean; hidden?: TabId[] }) {
+export function CommandPaletteImpl({ initialOpen = false, hidden = NONE, owner }: { initialOpen?: boolean; hidden?: TabId[]; owner: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(initialOpen);
   const [query, setQuery] = useState("");
@@ -192,7 +192,7 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
   }, [query, nav]);
 
   const preferences = useAllPreferences();
-  const { commands, places } = useMemo(() => searchSettings(query, preferences, hidden), [query, preferences, hidden]);
+  const { commands, places } = useMemo(() => searchSettings(query, preferences, hidden, owner), [query, preferences, hidden, owner]);
   // An exact name still comes first, whatever settings also match.
   const before = actionMatches.length + navMatches.length;
 

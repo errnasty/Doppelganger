@@ -2,6 +2,7 @@ import { reportMissing } from "@/lib/problems/report";
 import { Suspense } from "react";
 import { ServedAddress } from "@/components/shell/address";
 import { requireUser } from "@/lib/auth";
+import { isOwner } from "@/lib/allowed-emails";
 import { hiddenTabs } from "@/lib/flags";
 import { getUserSettings } from "@/lib/settings/store";
 import { getDisplayName } from "@/lib/profile/store";
@@ -105,7 +106,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <RouteProgress />
         <GenerationStatus />
         <BackgroundSort />
-        <CommandPalette hidden={hidden} />
+        <CommandPalette hidden={hidden} owner={isOwner(user.email)} />
         <QuickCapture />
         <LazyShellExtras
           hasUnseenChangelog={unseenChangelog(lastSeenChangelog).length > 0}
