@@ -1,415 +1,98 @@
-# Deploy & Setup Guide
+# Setting up and deploying
 
-> **Doppelgänger (December 2026):** the app's data no longer lives in Supabase. It is
-> in the shared Railway pgvector Postgres, in the `app` schema, created by
-> `node scripts/db/migrate.mjs` from `db/migrations/`. Supabase is used for sign-in
-> only, so the database, `supabase/migrations/` and `supabase/policies.sql` steps below
-> are history. See [docs/PHASE0.md](docs/PHASE0.md) for the move and the variables.
+Doppelgänger is two services and one database on Railway, with Supabase for sign-in only.
 
-End-to-end walkthrough to take this repo from zero to a working `https://your-app.up.railway.app` running on Supabase. Assumes you've never deployed it before. Time budget: ~30–45 min.
-
-This guide uses **Railway** for hosting. The app starts its own scheduled jobs (step 8).
-
-Railway runs the app as a long-lived Node server rather than as serverless functions, and the code now assumes that: request budgets, upload caps, model choices and batch sizes are all sized for a host that allows minutes per request rather than ~10 seconds. Deploying to a serverless host would still build, but several features would time out. If you move to another long-lived host (Render, Fly, a VPS), the scheduled jobs keep working.
-
----
-
-## 0. Upgrade Node first (one-time)
-
-Next.js 15 needs **Node 18.18+**. The repo pins **Node 22** in `.nvmrc`, which is what Railway builds with — match that locally.
-
-**Option A — Node installer (simplest, Windows):**
-1. Go to https://nodejs.org/en/download — download the **22.x LTS** Windows installer.
-2. Run it. Accept defaults. It replaces the existing Node.
-3. Open a fresh PowerShell window and check: `node -v` → should print `v22.x.x`.
-
-**Option B — nvm-windows (lets you switch versions):**
-1. Download from https://github.com/coreybutler/nvm-windows/releases (`nvm-setup.exe`).
-2. Install. Open a new shell as admin: `nvm install 22` then `nvm use 22`.
-
----
-
-## 1. Local install + smoke test
-
-```powershell
-# In the repo directory
-npm install
-copy .env.example .env.local
+```
+Railway project
+├── doppelganger   this repository            public address
+├── api            the Vitals repository      private address, port 8000
+├── sync           the Vitals repository      runs every 6 hours
+└── Postgres       version 18 with pgvector
+    ├── app        this app's tables          db/migrations, scripts/db/migrate.mjs
+    └── vitals     the Vitals tables          Alembic
 ```
 
-> If you'd previously installed without `pdf-parse` / `jszip` / `fast-xml-parser` / `dotenv`, re-run `npm install` — these are deps Phase 3 + OPML added.
+## On your own computer
 
----
-
-## 2. Create a Supabase project (free tier is fine)
-
-1. Sign in at https://supabase.com → **New project**.
-2. Pick a name (`second-brain`), set a strong DB password, choose the region closest to you.
-3. Wait ~2 min for provisioning.
-
-### Enable the `pgvector` extension
-
-Dashboard → **Database** → **Extensions** → search `vector` → toggle **on**.
-(Or run the SQL in `drizzle/0000_enable_pgvector.sql` from the SQL Editor.)
-
-### Grab your connection strings
-
-The Supabase UI moved this — easiest path now:
-
-1. Open your project.
-2. Top of the page → click **Connect** (top center).
-3. In the panel, switch the format tab to **URI**.
-4. You'll see three connection types:
-   - **Direct connection** (port 5432) — use during `supabase db push`.
-   - **Transaction pooler** (port 6543, PgBouncer) — use at runtime in production.
-   - **Session pooler** — IPv4 fallback if your network doesn't speak IPv6.
-5. The password is shown as `[YOUR-PASSWORD]` — replace it with the DB password you set. If you forgot it, **Project Settings → Database → Reset database password**. URL-encode special characters (`@` → `%40`, etc.).
-
-Dashboard → **Project Settings → API**:
-- **Project URL** → `NEXT_PUBLIC_SUPABASE_URL` (just the base URL, no `/rest/v1/` path)
-- **anon public key** → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- **service_role key** → `SUPABASE_SERVICE_ROLE_KEY` (keep this server-only)
-
----
-
-## 3. Apply the database schema + RLS
-
-The schema is plain SQL in `db/migrations/`, applied in order and recorded in
-`app.schema_migrations`. Point `DATABASE_URL` at the Railway Postgres and run:
+You need Node 22 (`.nvmrc`), a Postgres with `pgvector` 0.7 or newer, and a Supabase project.
 
 ```bash
+npm ci
+cp .env.example .env.local   # each setting is explained there
 npm run db:migrate
-```
-
-Moving an existing Supabase database across? Follow [docs/PHASE0.md](docs/PHASE0.md)
-instead: the data copy has to happen between migration 0001 and the rest.
-
-### Storage: migration 0037 is not optional
-
-`supabase/migrations/0037_halfvec_embeddings.sql` converts the embedding
-columns from `vector(1024)` (fp32) to `halfvec(1024)` (fp16) and drops a
-write-only column. It is where most of this app's database size lives —
-embeddings and their HNSW index were ~70% of one real 0.92 GB library, and
-0037 takes `article_embeddings` down to roughly a third of that.
-
-**Do not paste it into the dashboard SQL Editor.** The dashboard proxies every
-statement through `api.supabase.com`, which gives up long before a table rewrite
-and an HNSW rebuild finish, and you get `Error: Failed to fetch
-(api.supabase.com)`. That is the browser's request dying, not the migration —
-but the statement keeps running server-side afterwards, so check
-`supabase/check_0037.sql` (read-only, instant, dashboard-safe) before you retry.
-Run the migration over a direct connection instead, where nothing times out:
-`supabase db push`, or `psql "$DATABASE_URL" -f
-supabase/migrations/0037_halfvec_embeddings.sql` against the **session** pooler
-on port 5432 — not the transaction pooler on 6543, which will not hold one
-connection for the whole run. The migration is split into five idempotent steps
-and is safe to re-run; it resumes from wherever it stopped.
-
-Run it **before or with** the deploy, not after. The app casts every query
-vector to `halfvec`, and pgvector has no `halfvec <=> vector` operator, so
-against an unconverted database semantic search fails (Ask degrades to its
-keyword sources, global search drops its semantic hits). If the migration is
-missed, the app converts the columns itself on the next cold start —
-`ensureVectorSchema` in `src/lib/embeddings/backfill.ts` — but that runs under
-the same exclusive lock at an arbitrary moment and does not reclaim the dropped
-column's space. Prefer the migration, in a window.
-
-It needs pgvector >= 0.7 for `halfvec`. Supabase ships 0.8; check with
-`select extversion from pg_extension where extname = 'vector';` and upgrade
-under Dashboard → Database → Extensions if yours is older. On an older pgvector
-the migration prints a notice and changes nothing.
-
-To see where your own space is going, before and after, run
-`supabase/report_sizes.sql` (read-only).
-
-For production, you'll later switch `DATABASE_URL` (in Railway's service variables) to the **pooled** connection string — see step 7.
-
----
-
-## 4. Configure auth (magic link)
-
-Dashboard → **Authentication** → **URL Configuration**:
-- **Site URL**: `http://localhost:3000` (for dev) — change to your Railway URL after deploy.
-- **Redirect URLs** (add both):
-  - `http://localhost:3000/auth/callback`
-  - `https://your-app.up.railway.app/auth/callback` *(after deploy)*
-
-Dashboard → **Authentication → Providers → Email**:
-- Make sure **Enable Email provider** is on.
-- For free-tier convenience, **disable** "Confirm email" (lets you sign in with magic link on first try).
-
-> Free Supabase tier: ~3 emails/hour via shared SMTP. For real use, plug in your own SMTP (Resend, Postmark) under **Auth → SMTP Settings**.
-
----
-
-## 5. Smoke test locally
-
-```powershell
 npm run dev
 ```
 
-Open http://localhost:3000 → redirected to `/login` → enter your email → click magic link → land on `/feeds`.
+`npm run db:migrate -- check` says whether the database has the extensions it needs.
 
-**Three quick things to verify:**
+## Supabase (sign-in)
 
-1. **Add a feed** — click `+` in the feeds sidebar. Try `https://hnrss.org/frontpage`.
-2. **Import from Inoreader** — click the download icon (↓). In Inoreader: **Preferences → Import / Export → Export OPML**, drop the `.opml` file.
-3. **Upload a document** — click **Documents** in the global sidebar, drop a PDF / `.md` / `.txt` / `.epub`.
-4. **Drag a feed into a folder** — drag any feed row onto a folder header. Drag back to "Uncategorized" to remove. Folders collapse with the chevron.
+1. Create a project. Settings → API has the three values the app needs: the URL (with nothing after `.co`), the `anon` key
+   and the `service_role` key.
+2. Authentication → URL Configuration: set the Site URL to the app's address, and add `<address>/**` to the redirect URLs.
+   Password-reset emails need this.
+3. Authentication → Sign In / Up: turn off "Allow new users to sign up". The app creates accounts itself, for people with
+   the invite code.
 
-**Keyboard shortcuts** in the reader: `j` next · `k` previous · `m` mark read · `s` star · `v` open original · `esc` close.
+A free project is paused after a while without use, and sign-in stops with it.
 
----
+## Railway
 
-## 6. Push to GitHub
-
-```powershell
-git add .
-git commit -m "Phase 1 + 2 + 3: scaffold, RSS, OPML, documents"
-git remote add origin https://github.com/<you>/second-brain.git
-git push -u origin main
-```
-
----
-
-## 7. Deploy to Railway
-
-Railway runs the app as a **long-lived Node server** (`next start`) instead of
-slicing it into serverless functions. That difference is the whole reason to
-pick it: no 10-second function ceiling on the Readability extractor or the
-Daily Brief stream, and no ~6 MB request-body cap on document uploads (Server
-Actions are already configured for 20 MB in `next.config.ts`). The trade is
-that it is not free — Hobby is $5/month of usage credit, and an always-on
-service eats into that continuously.
-
-Railway's default build (`npm run build`) and start (`npm start`) commands are right.
-Under **Settings → Deploy**, set the healthcheck path to `/api/health` with a 300-second
-timeout, and restart on failure with 3 retries.
-
-### 1. Create the service
-
-1. https://railway.com → **New Project → Deploy from GitHub repo** → authorize
-   Railway on your GitHub account → pick this repo.
-2. Railway detects Node and honours
-   `.nvmrc` (Node 22). The first build fails until env vars exist — expected,
-   fix it in the next step and redeploy.
-
-### 2. Environment variables
-
-**Service → Variables → Raw Editor** and paste. Note this is the *service*
-variable scope, not a shared project variable, unless you add more services.
+1. Add a Postgres from the pgvector template, then a service from this repository.
+2. Settings → Deploy on that service: pre-deploy command `node scripts/db/migrate.mjs`, health check `/api/health` with 300
+   seconds, restart on failure with 3 retries. The build and start commands are found by themselves.
+3. Set the variables below, then Networking → Generate Domain. Set `PORT=8080` and give the domain the same port.
 
 | Variable | Value |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase base URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key |
-| `DATABASE_URL` | The **pooled** Supabase URL (port 6543, Transaction mode) |
-| `CRON_SECRET` | `[guid]::NewGuid().ToString("N")` in PowerShell — **generate one; never paste the `.env.example` placeholder** (see below) |
-| `NEXT_PUBLIC_APP_URL` | Your Railway domain (set after step 3) |
-| `ANTHROPIC_API_KEY` | For the Daily Brief, Ask, and the rest of the AI surface |
-| `EMBEDDINGS_PROVIDER` + its key | `voyage` + `VOYAGE_API_KEY`, or `openai` + `OPENAI_API_KEY` |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | from Supabase |
+| `NEXT_PUBLIC_APP_URL` | the app's https address |
+| `ALLOWED_EMAILS` | who may sign in, separated by commas |
+| `SIGNUP_INVITE_CODE` | the code new people type to create an account |
+| `CRON_SECRET` | a random value; the timed jobs need it |
+| `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` | the AI services. OpenRouter is optional |
+| `EMBEDDINGS_PROVIDER`, `VOYAGE_API_KEY` | `voyage` and its key |
+| `VITALS_API_URL` | `http://api.railway.internal:8000`. Body is hidden without it |
+| `VITALS_SERVICE_KEY` | a random value of 32 or more characters, the same on `api` |
+| `APP_ENCRYPTION_KEY` | a random value of 32 or more characters. It seals broker tokens: change it and everyone connects again |
+| `INBOUND_EMAIL_ADDRESS`, `INBOUND_EMAIL_SECRET` | for bank alerts, see [docs/money.md](docs/money.md) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | for the evening reminder: `npx web-push generate-vapid-keys` |
 
-> ⚠️ **`CRON_SECRET` must be a value you generated.** `.env.example` ships the
-> literal string `generate-a-random-string` as a placeholder. It is committed to
-> this repository, so anyone who can read the repo can read it: if that value
-> reaches your deployment, the cron endpoints are effectively unauthenticated
-> and can be triggered by anyone, including the ones that spend AI credits
-> (trending and the embeddings backfill). Generate a real value and set the
-> identical string in Railway and in the GitHub Actions secret.
+Make a random value with `openssl rand -hex 32`. Never use the placeholder from `.env.example`, which anyone can read.
 
-> ⚠️ **`NEXT_PUBLIC_*` vars are baked in at build time, not read at runtime.**
-> Next.js inlines them into the client bundle, and `next.config.ts` also reads
-> `NEXT_PUBLIC_SUPABASE_URL` to build the `connect-src` CSP directive. If you
-> add or change one, you must **redeploy**, not just restart — otherwise the
-> browser gets the old value and Supabase auth calls are blocked by CSP.
+The `NEXT_PUBLIC_` values are built into the app, so changing one needs a new deploy and not only a restart.
 
-> `PORT` is injected by Railway and read by `next start`, which listens on every
-> interface, as Railway requires.
-> You can leave it alone and let Railway auto-detect the port, **or** set
-> `PORT=8080` explicitly and use the same number as the domain's target port —
-> see step 3. A mismatch between the two is the usual cause of "Application
-> failed to respond".
+**Vitals** (`api` and `sync`) needs the same `DATABASE_URL`, `VITALS_AUTH_ISSUER`
+(`https://<project-ref>.supabase.co/auth/v1`), `VITALS_AUTH_JWKS_URL` (the issuer followed by `/.well-known/jwks.json`) and
+`VITALS_ALLOWED_EMAILS`. `api` also needs `PORT=8000` and `VITALS_SERVICE_KEY`. Its own repository explains the rest.
 
-> Leave `EMBEDDINGS_PROVIDER=local` alone in the cloud. It pulls a
-> ~1.3 GB `@xenova/transformers` model into the container at runtime and will
-> blow the memory budget; it exists for local development.
+### Going live
 
-Skip Railway's **Postgres** add-on. The schema depends on Supabase migrations,
-RLS, `pgvector`, and Supabase Auth — the database stays where it is.
+The services can be pinned to one commit. A pinned service ignores pushes: connect its source again with the newer commit.
+The migrations run before the new version starts, and a failed one leaves the old version running.
 
-### 3. Get a domain
+To go back, redeploy the version before in Railway. Migrations aren't undone, so write them so that the version before
+still works. `0002` is the only one that deletes tables.
 
-**Service → Settings → Networking → Generate Domain**. You get
-`https://<service>.up.railway.app`.
+## Timed jobs
 
-If it asks which **port** your app listens on: the app listens on whatever
-Railway's injected `PORT` says, falling back to 3000. The reliable way to stop
-guessing is to set `PORT=8080` as a service variable and enter `8080` as the
-target port, so both ends are pinned to the same number. To read the port of a
-running deploy instead, check the logs — `next start` prints
-`- Local: http://localhost:<port>` on boot — or run `railway variables`.
+The app starts its own once `CRON_SECRET` is set. The list and the times are in `src/lib/jobs/turns.ts`. One run of a job
+happens at a time, and one that doesn't finish is tried again. `SCHEDULED_JOBS=off` stops them.
 
-Then:
+The workflows in `.github/workflows` are buttons for running one by hand. They need two repository secrets: `CRON_SECRET`,
+the same as on the server, and `APP_URL`, the full `https://` address.
 
-1. Set `NEXT_PUBLIC_APP_URL` to that URL and redeploy (see the build-time note
-   above — a restart is not enough).
-2. **Supabase → Authentication → URL Configuration**: set **Site URL** to the
-   Railway URL and add `https://<service>.up.railway.app/auth/callback` to
-   **Redirect URLs**.
-3. Custom domain: same Networking panel → **Custom Domain** → add the CNAME it
-   prints at your registrar. TLS is automatic.
+## When something goes wrong
 
-### 4. Verify
+Settings → Problems explains most errors, and [docs/problems.md](docs/problems.md) how to read them.
 
-```powershell
-curl https://<service>.up.railway.app/api/health   # -> {"status":"ok","runtime":"cloud"}
-```
-
-That endpoint is also the healthcheck Railway itself polls, so a deploy that
-goes green has already proven the server boots and routes. Then sign in with a
-magic link and confirm you land on `/today`.
-
-### 5. Scheduled jobs
-
-The app starts them itself once `CRON_SECRET` is set (step 8).
-
-### CLI (optional)
-
-```powershell
-npm i -g @railway/cli
-railway login
-railway link          # attach this folder to the project/service
-railway logs          # tail the running server
-railway variables     # list env vars
-railway redeploy      # re-run the last build, no code change
-railway up            # deploy the working directory, bypassing GitHub
-```
-
-`railway up` deploys **local files, including uncommitted ones**. For normal
-work let the GitHub integration deploy on push; reach for `up` only when you
-need to test something you haven't committed.
-
-### Railway gotchas
-
-- **`Error: DATABASE_URL is not set` → `Failed to collect page data for /api/…`**
-  — the build no longer needs database credentials (the Drizzle client is
-  constructed on first query, not on import), so if you see this you are on an
-  older commit. Pull, or set `DATABASE_URL` as a service variable. Either way
-  the app still needs it at **runtime**. The route named in the error is
-  arbitrary — whichever one Next collected first.
-- **Build OOM / very slow builds** — the React Compiler plus `next build` is
-  memory-hungry. If the build gets killed, raise the plan's memory or set
-  `NODE_OPTIONS=--max-old-space-size=4096` as a service variable.
-- **Healthcheck fails but logs look fine** — something is answering a redirect
-  instead of 200. Check that `/api/health` is still in the middleware matcher
-  exclusion list in `src/middleware.ts`.
-- **App sleeps / cold starts** — Hobby services can scale to zero when idle.
-  The app's own jobs keep it warm anyway.
-- **Costs creep up** — an always-on service bills for wall-clock time, not
-  requests. Watch **Project → Usage** for the first week.
-
----
-
-## 8. Scheduled jobs
-
-The app starts its own jobs, once `CRON_SECRET` is set: the evening reminder, feeds, trending, embeddings, brokers and
-the nightly stats. The list and the times are in `src/lib/jobs/turns.ts`. Each turn is taken in the database first
-(`app.job_runs`), so a restart or a second copy of the app never runs one twice, and a turn missed while the app was
-down runs once it is back. `SCHEDULED_JOBS=off` stops them.
-
-GitHub's schedules did this before. They skipped most turns (an hourly one ran about three times a day), and they use
-up Actions minutes in a private repository. The five workflows are still there as buttons: **Actions → the job → Run
-workflow** runs it now. They need `CRON_SECRET` as a repository secret, with the same value as on the server.
-
-### Trending (`.github/workflows/trending.yml`)
-
-A second workflow scores how widely each story is being covered. This is what
-makes the Feeds "Trending" sort and the Daily Brief's ranking mean anything —
-without it `trend_score` stays 0 everywhere and both quietly fall back to
-newest-first, which is the old behaviour and not an error.
-
-It uses the **same secret** as the feed sync (`CRON_SECRET`), so
-if that one is already set up there is nothing further to configure — just run
-it once manually from the Actions tab (**Score trending stories → Run
-workflow**) to confirm it returns HTTP 200.
-
-It runs hourly, more often than the 2-hourly sync, because trending decays:
-scores have to be recomputed as stories age even when no new articles arrived.
-Each run is wall-clock budgeted and resumes from where the last one stopped, so
-extra runs are cheap and never duplicate work. A `budgetExhausted: true` in the
-response is normal on a large account — the next run continues from the oldest
-unscored user.
-
-It calls four public endpoints (GDELT, Google News RSS, Google Trends RSS and
-the Hacker News search API). All are keyless and free; **no API keys or paid
-accounts are required**. Each is fetched independently and fails soft, so an
-endpoint being down or rate-limiting degrades the ranking rather than breaking
-the run — with all four unreachable, trending still works off cross-feed
-corroboration alone.
-
----
-
-## 9. PWA installability (mobile home screen)
-
-The manifest is wired at `public/manifest.webmanifest`. To get the install prompt with proper icons:
-
-1. Generate two PNG icons (192×192, 512×512). Drop them in `public/` as `icon-192.png` and `icon-512.png`.
-2. Visit your deployed URL on a phone → Safari/Chrome → "Add to Home Screen". App launches standalone.
-
-Phase 5 adds a service worker for offline reading.
-
----
-
-## What works right now (Phase 2 + 3 surface)
-
-**RSS reader**
-- Magic-link sign-in → `/feeds` reader.
-- Add / remove / sync individual feeds, sync all.
-- **OPML import** from Inoreader, Feedly, NetNewsWire, Reeder (↓ icon in the feeds sidebar header).
-- **Drag-and-drop feeds into folders**; drag to "Uncategorized" to remove from folder.
-- **Collapsible folders** (state persisted to localStorage).
-- Three-column UI: feed nav + article list + reader pane.
-- Optimistic mark-as-read with client-side article fetching (no full RSC refetch on article click).
-- Star / unstar; filter views: Unread / All / Starred.
-- On-demand Readability extraction caches `full_text` in DB.
-- 2-hourly background sync, started by the app itself.
-
-**Reading**
-- **Times New Roman** site-wide for that premium feel.
-- Reader-specific font / size / sepia theme picker (persists in localStorage).
-- Reading time estimate, prev / next nav.
-- **Keyboard shortcuts** (Inoreader-style): `j` / `↓` / `n` next · `k` / `↑` / `p` previous · `m` mark read/unread · `s` star · `v` / `o` open original · `esc` close reader.
-
-**Documents**
-- Drag-and-drop upload at `/documents` for PDF, Markdown, TXT, ePub.
-- Recursive chunker (~1000 tokens, ~200 overlap) writes to `document_chunks` for Phase 4 embeddings.
-- 20MB cap everywhere. Railway imposes no request-body size limit of its own (only a 5-minute ceiling on how long the upload may take).
-
-## What's still stubbed
-
-- **Daily Brief** (Phase 4) — Anthropic streaming summary with prompt caching.
-- **Semantic linking** (Phase 4) — embeddings provider + cosine-similarity sidebar.
-- **Auto-tagging + smart folder routing** (Phase 4) — LLM tool calling.
-- **PWA service worker + swipe gestures** (Phase 5).
-- **Large file uploads via Storage signed URLs** (Phase 4/5).
-
-## Troubleshooting
-
-- **`DATABASE_URL is required`** during `supabase db push` → the db:push path is gone (see step 3); use `supabase db push` from the generated migrations instead. If you still see this, check `.env.local` exists in the repo root and the var is filled in. Restart your shell so `dotenv` re-reads it.
-- **`Cannot find module 'dotenv/config'`** → run `npm install dotenv`.
-- **`vector type does not exist`** when pushing → enable the `pgvector` extension in Supabase first.
-- **`database "postgre" does not exist`** → typo: should be `/postgres` (with an `s`) at the end of the DATABASE_URL.
-- **`Invalid path specified in request URL`** during magic-link sign-in → `NEXT_PUBLIC_SUPABASE_URL` has `/rest/v1/` appended. Remove it.
-- **Magic-link 401** after click → your `Site URL` / `Redirect URLs` in Supabase don't include the URL you clicked from. Add it.
-- **GitHub Actions cron returns 401** → `CRON_SECRET` mismatch between Railway's service variables and the GitHub Actions secret. The 401 body carries a `diagnostic` field that says which mismatch it is, without printing either value:
-  - `receivedToken: "missing"` → **the request never carried the header, so this is not a secret mismatch at all — stop re-pasting the values.** `APP_URL` points at a URL that redirects, and curl drops `Authorization` across *any* origin change: a different host, **or the same host over `http` vs `https`**. The workflows don't pass `-L`, so this now surfaces as `HTTP 301` with the redirect target printed rather than as a silent 401.
-  - the two `chars` counts differ → the values really are different. Re-paste both.
-  - the counts are equal but it still 401s → the values differ invisibly, or **the running container predates the variable change**. Railway injects env vars at container start and stages variable edits until you press **Deploy**, so a secret you "already fixed" is not live until the service redeploys. Trigger a redeploy and re-run the workflow.
-
-  Stray leading/trailing whitespace on either side is tolerated (`src/lib/cron-auth.ts` trims both), so a value pasted with a trailing newline is no longer a mismatch.
-- **GitHub Actions cron reports `HTTP 301` + `APP_URL redirects to: …`** → `APP_URL` is missing its scheme, or uses `http://`. A bare host like `your-app.up.railway.app` makes curl default to `http://`, the host 301s to `https://`, and that scheme change costs the `Authorization` header. Write the full `https://your-app.up.railway.app` in the workflow.
-- **A scheduled job didn't run** → search the server's log for `[jobs]`, and Settings → Problems for "Scheduled:". `app.job_runs` says when each last had its turn.
-- **Feed adds but no articles appear** → check `feeds.last_error` in Supabase (Table Editor) — common causes: blocked user agents, non-XML responses.
-- **Readability returns nothing for some sites** → some pages need JS to render; Readability needs static HTML. We fall back to the RSS excerpt.
-- **PDF upload fails over 20MB** → that is our own cap (`src/lib/upload-limits.ts`), enforced client-side so it fails with a clear message rather than a 413.
+- **"Application failed to respond":** the domain's port and `PORT` differ.
+- **The browser can't reach Supabase:** `NEXT_PUBLIC_SUPABASE_URL` changed without a new deploy, or has a path after `.co`.
+- **A workflow answers 401:** `CRON_SECRET` differs between Railway and GitHub. The answer's `diagnostic` says how.
+  `receivedToken: "missing"` means that `APP_URL` redirects, which drops the secret: write the full `https://` address.
+- **A workflow answers 301:** `APP_URL` is missing its `https://`.
+- **A job didn't run:** Settings → Help → Connections shows the last time, and the server's log has `[jobs]` lines.
+- **The build runs out of memory:** set `NODE_OPTIONS=--max-old-space-size=4096`.
+- **Someone can't get in and the reset email doesn't arrive:** `node scripts/set-password.mjs <email> "<password>"`, with the
+  Supabase values set.

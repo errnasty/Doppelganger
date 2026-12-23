@@ -32,7 +32,3 @@ export const ANN_INDEXED_TABLES: readonly EmbeddingTable[] = [
   "document_chunks",
   "directory_items",
 ];
-
-export function hasAnnIndex(table: EmbeddingTable): boolean {
-  return ANN_INDEXED_TABLES.includes(table);
-}

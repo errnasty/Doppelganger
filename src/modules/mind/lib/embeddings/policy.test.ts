@@ -61,27 +61,6 @@ describe("backfill and expiry are exact complements", () => {
     expect(expiry).not.toContain("a.starred");
     expect(expiry).not.toContain("read_status");
   });
-
-  it("the SQL operator files keep a faithful copy of the predicate", () => {
-    // These cannot import TypeScript, so they carry a copy. Drift here means an
-    // operator run deletes something the app would have kept.
-    for (const file of [
-      "supabase/expire_embeddings.sql",
-      "supabase/migrations/0038_expire_article_embeddings.sql",
-    ]) {
-      const src = readFileSync(resolve(process.cwd(), file), "utf8");
-      const body = src.replace(/--[^\n]*/g, ""); // ignore the prose
-      for (const clause of [
-        "a.starred",
-        "a.read_later",
-        "a.read_status <> 'unread'",
-        `interval '${RETENTION_DAYS} days'`,
-        "di.user_id = a.user_id",
-      ]) {
-        expect(body, `${file} is missing ${clause}`).toContain(clause);
-      }
-    }
-  });
 });
 
 describe("EMBEDDING_POLICY_SUMMARY", () => {

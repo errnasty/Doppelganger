@@ -16,7 +16,7 @@
  * can be starved by a large neighbour.
  */
 
-import { asc, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { trendingRuns } from "@/modules/mind/db/schema";
 import { getUserSettings } from "@/lib/settings/store";
@@ -176,46 +176,4 @@ export async function runTrending(now: Date = new Date()): Promise<TrendingRunSu
   }
 
   return summary;
-}
-
-/** Score a single user on demand, ignoring the cron cursor. */
-export async function runTrendingForUser(userId: string): Promise<TrendingRunSummary> {
-  const errors: string[] = [];
-  const summary: TrendingRunSummary = {
-    usersProcessed: 0,
-    clusters: 0,
-    scored: 0,
-    decayed: 0,
-    signals: { refreshed: false },
-    budgetExhausted: false,
-    errors,
-  };
-  try {
-    const prefs = await deskPrefs(userId);
-    const result = await computeTrendingForUser(userId, prefs);
-    summary.clusters = result.clusters;
-    summary.scored = result.scored;
-    summary.decayed = await decayStaleScores(userId);
-    summary.usersProcessed = 1;
-    await markRun(userId, result.clusters, result.scored);
-  } catch (err) {
-    errors.push(err instanceof Error ? err.message : String(err));
-  }
-  return summary;
-}
-
-/** Whether a user has ever been scored — the Today tab uses this to explain
- *  why a brand-new account's ranking still looks like plain reverse-chron. */
-export async function hasTrendingRun(userId: string): Promise<boolean> {
-  try {
-    const [row] = await db
-      .select({ userId: trendingRuns.userId })
-      .from(trendingRuns)
-      .where(eq(trendingRuns.userId, userId))
-      .orderBy(asc(trendingRuns.lastRunAt))
-      .limit(1);
-    return Boolean(row);
-  } catch {
-    return false;
-  }
 }

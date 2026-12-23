@@ -2,14 +2,14 @@
 // Applies db/migrations/*.sql to DATABASE_URL, in name order, once each.
 //
 //   node scripts/db/migrate.mjs          apply anything not yet applied
-//   node scripts/db/migrate.mjs --to 0001   stop after that file (used before the data copy)
+//   node scripts/db/migrate.mjs --to 0001   stop after that file
 //   node scripts/db/migrate.mjs status   list applied / pending, change nothing
-//   node scripts/db/migrate.mjs check    report the Postgres extensions Phase 0
+//   node scripts/db/migrate.mjs check    report the Postgres extensions the app
 //                                        needs (vector >= 0.7, pg_trgm), change nothing
 //
 // Each file runs in its own transaction and is recorded in app.schema_migrations,
 // so a failure leaves the database at the last good file and a re-run resumes.
-// Take a dump before running this against production (see docs/PHASE0.md).
+// Take a dump before running this against production.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";

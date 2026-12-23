@@ -417,8 +417,6 @@ export async function fetchReadContext(
   }
 }
 
-export type SectionRow = PlanRow & { fullText: string | null };
-
 /**
  * Article bodies for a specific set of ids.
  *

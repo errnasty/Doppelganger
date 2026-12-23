@@ -3,9 +3,8 @@
 > Formerly Second Brain. Doppelgänger is one installable app for three people:
 > a character sheet (Strength, Stamina, Knowledge, and skills) with Body, Mind and
 > Money behind it. This codebase is its web app; the Mind tab is everything
-> described below. Phase 0 moved the data off Supabase into a shared Railway
-> Postgres (`app` schema here, `vitals` schema for the Vitals engine); Supabase
-> now handles sign-in only. See [docs/PHASE0.md](docs/PHASE0.md).
+> described below. Its data is in a Railway Postgres (`app` schema here, `vitals`
+> schema for the Vitals engine); Supabase handles sign-in only.
 >
 > For the whole app as it is now, read [docs/project-summary.md](docs/project-summary.md).
 
@@ -14,14 +13,12 @@ uploaded documents into one library, embeds everything for semantic search,
 writes you a daily brief, and turns what you read into tasks, flashcards, and
 spaced-repetition reviews.
 
-Built on **Next.js 15** (App Router, React 19 + React Compiler), **Supabase**
-(Postgres + `pgvector` + Auth), **Drizzle ORM**, **Tailwind + shadcn/ui**, and
+Built on **Next.js 15** (App Router, React 19 + React Compiler), **Postgres**
+with `pgvector`, **Supabase Auth**, **Drizzle ORM**, **Astryx + Tailwind**, and
 the **Vercel AI SDK** with Anthropic / OpenRouter providers. Ships as a web app
 (installable PWA).
 
-**👉 Deploying? [DEPLOY.md](DEPLOY.md) is the step-by-step walkthrough** —
-Supabase setup, then [Railway](DEPLOY.md#7-deploy-to-railway), plus GitHub
-Actions cron.
+**Setting it up or deploying? Follow [DEPLOY.md](DEPLOY.md).**
 
 ---
 
@@ -44,7 +41,7 @@ Actions cron.
 - Recursive ~1000-token chunker with overlap, written to `document_chunks`.
 - **Directory** — one unified library view over articles and documents, with
   grouping, filtering, and tags.
-- Auto-tagging and smart folder routing via structured LLM output.
+- Auto-tagging and folder organising via structured LLM output.
 
 **Think**
 - **Today** — a daily brief that ranks what matters, remembers which stories it
@@ -136,8 +133,8 @@ src/
 e2e/                  # Playwright; signed-in tests need E2E_DATABASE_URL (a local
                       # Postgres with pgvector) and `npm run build:e2e`
 db/migrations/        # The schema (`app`), applied by scripts/db/migrate.mjs
-supabase/             # The old Supabase schema, kept for the data copy
-.github/workflows/    # ci, sync-feeds, trending, backfill-embeddings
+docs/                 # The summary, the plan, the to-do list and a guide per area
+.github/workflows/    # ci, and a button for running each timed job by hand
 ```
 
 ## Hosting
@@ -162,9 +159,8 @@ results stream in as they land, and one failed step doesn't cost the rest.
 A serverless host would still build this repo, but the timings above would not
 hold and several features would time out.
 
-Cron is **GitHub Actions** (`sync-feeds` every 2h, `trending` hourly),
-authorised with a `CRON_SECRET` bearer token — free, inspectable, and portable
-if the host ever changes.
+The app starts its own timed jobs, authorised with a `CRON_SECRET` bearer token.
+The list is in `src/lib/jobs/turns.ts`.
 
 `/api/health` is an unauthenticated liveness probe — it touches no database, and
 is excluded from the middleware matcher so it answers `200` rather than

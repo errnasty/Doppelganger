@@ -49,11 +49,14 @@ If one fails, copy it from Settings → Problems (`docs/problems.md`) and send i
 - [ ] Ask Claude for the move to Next.js 16, as a piece of work of its own. Until then GitHub's package check stays red and
       the build carries three of its React fixes (`scripts/react-wakeup.cjs`).
 - [ ] After a month: see whether Knowledge and the skill levels feel right, and retire Aureus.
-- [ ] Delete the old ePub files in Supabase Storage if you don't want them.
+- [ ] Clear out what the move left behind, once the nightly copy works:
+  - Supabase: the old book files and tables. Remove the old sign-up trigger together with the tables, or new people can't
+    create an account. Ask Claude to do both. Keep the project itself, for sign-in.
+  - Railway: the empty project `grateful-wonder` (Settings → Danger).
 
 ## Good to know
 
-- Keep the Supabase project active. Sign-in and uploaded files still use it.
+- Keep the Supabase project active. Sign-in still uses it. Uploads are kept as text in the main database, not as files.
 - The app runs its own scheduled jobs. GitHub's workflows are only buttons for running one by hand.
 - A merge into `main` doesn't go live by itself: the live app stays on one version until the next is deployed.
 

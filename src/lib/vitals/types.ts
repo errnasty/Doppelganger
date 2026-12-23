@@ -105,7 +105,6 @@ export const todaySchema = z.object({
   sync_warning: z.string().nullable(),
   empty_reason: z.string().nullable(),
 });
-export type BodyToday = z.infer<typeof todaySchema>;
 
 export const trendsSchema = z.object({
   days: z.number(),

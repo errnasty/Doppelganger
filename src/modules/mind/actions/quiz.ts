@@ -437,18 +437,6 @@ export async function addMissedToFlashcardsAction(quizId: string, attemptId: str
   }
 }
 
-export type QuizAttemptSummary = { id: string; score: number; total: number; completedAt: Date };
-
-/** Past attempts for one quiz, most recent first — the retake history view. */
-export async function fetchQuizAttemptsAction(quizId: string): Promise<QuizAttemptSummary[]> {
-  const { user } = await requireUser();
-  return db
-    .select({ id: quizAttempts.id, score: quizAttempts.score, total: quizAttempts.total, completedAt: quizAttempts.completedAt })
-    .from(quizAttempts)
-    .where(and(eq(quizAttempts.quizId, quizId), eq(quizAttempts.userId, user.id)))
-    .orderBy(desc(quizAttempts.completedAt));
-}
-
 export async function deleteQuizAction(quizId: string) {
   const { user } = await requireUser();
   try {

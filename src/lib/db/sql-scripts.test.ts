@@ -2,24 +2,20 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Operator scripts under supabase/ get pasted into whatever is to hand — psql,
-// the Supabase SQL editor, `supabase db push`. Those differ in one way that
-// breaks scripts silently until someone hits it:
+// migrate.mjs runs each file in db/migrations inside its own transaction, and a
+// file may also be pasted into psql, which doesn't. One thing works only there:
 //
 //   COMMIT (or ROLLBACK) inside a DO block is legal ONLY when nothing has
 //   already opened a transaction. psql in autocommit runs the DO block as its
-//   own top-level statement, so it works. The SQL editor wraps statements in a
-//   transaction, so the same script dies with:
+//   own top-level statement, so it works. Inside a transaction the same script
+//   dies with:
 //
 //     ERROR: 2D000: invalid transaction termination
 //     CONTEXT: PL/pgSQL function inline_code_block line N at COMMIT
 //
-// purge_backlog.sql shipped with exactly that and only failed for the person
-// running it in the dashboard. A batching script must therefore be one
-// self-contained statement per batch, re-run until it reports nothing left —
-// never a loop that commits between iterations.
+// So a migration never commits between iterations of a loop.
 
-const DIR = join(process.cwd(), "supabase");
+const DIR = join(process.cwd(), "db/migrations");
 
 function sqlFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -42,7 +38,7 @@ function doBlocks(src: string): Array<{ body: string; line: number }> {
 /** Strip `--` line comments so prose about COMMIT does not trip the check. */
 const stripComments = (s: string) => s.replace(/--[^\n]*/g, "");
 
-describe("supabase/*.sql runs in any client", () => {
+describe("db/migrations/*.sql runs in any client", () => {
   const files = sqlFiles(DIR);
 
   it("finds the scripts", () => {

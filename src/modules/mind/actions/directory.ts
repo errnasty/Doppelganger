@@ -1224,45 +1224,6 @@ export async function undoSortAction(jobId: string): Promise<UndoSortResult> {
   return { ok: true, ...result };
 }
 
-// ── Tag filtering ────────────────────────────────────────────────────
-
-export async function getDirectoryItemsByTagsAction(tagIds: string[]) {
-  const { user } = await requireUser();
-  if (tagIds.length === 0) return [];
-
-  // Items that match ALL of the selected tag ids (AND semantics): group by
-  // itemId and require the matched-tag count to equal the requested count.
-  const matchedRows = await db
-    .select({ itemId: itemTags.itemId })
-    .from(itemTags)
-    .where(
-      and(
-        eq(itemTags.userId, user.id),
-        eq(itemTags.itemKind, "directory_item"),
-        inArray(itemTags.tagId, tagIds),
-      ),
-    )
-    .groupBy(itemTags.itemId)
-    .having(sql`count(distinct ${itemTags.tagId}) = ${tagIds.length}`);
-
-  if (matchedRows.length === 0) return [];
-  const ids = matchedRows.map((r) => r.itemId);
-
-  return db
-    .select({
-      id: directoryItems.id,
-      title: directoryItems.title,
-      kind: directoryItems.kind,
-      folderId: directoryItems.folderId,
-      createdAt: directoryItems.createdAt,
-      updatedAt: directoryItems.updatedAt,
-    })
-    .from(directoryItems)
-    .where(and(eq(directoryItems.userId, user.id), inArray(directoryItems.id, ids)))
-    .orderBy(desc(directoryItems.updatedAt))
-    .limit(200);
-}
-
 /**
  * Title lookup behind the note editor's `[[` autocomplete.
  *

@@ -222,7 +222,7 @@ Six phases, done strictly in order, each ending in a check you can see working. 
 - [x] Restructure into `src/modules/<tab>`.
 - [x] Add Astryx, pick and adjust a theme, and build the four-tab shell with it. Mind's pages keep their current components and fonts inside it.
 - [x] Track active reading time in the reader (`reading_sessions`), and keep review and quiz durations, so history exists by the time skills arrive.
-- [x] Finish the open optimisation items (one is left: measuring slow queries on the live database, see `docs/history/OPTIMIZATION_HANDOVER.md`); extend the smoke tests to sign-in, Today, Ask and a flashcard review.
+- [x] Finish the open optimisation items (one is left: measuring slow queries on the live database); extend the smoke tests to sign-in, Today, Ask and a flashcard review.
 
 **Done when:** tests pass with no trace of the cut features, and the tabs exist (Body and Money as placeholders).
 

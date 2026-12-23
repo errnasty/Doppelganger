@@ -80,21 +80,3 @@ export async function deleteDocumentAction(id: string) {
 
   revalidatePath("/documents");
 }
-
-export async function renameDocumentAction(id: string, title: string) {
-  const { user } = await requireUser();
-  await db
-    .update(documents)
-    .set({ title: title.trim() })
-    .where(and(eq(documents.id, id), eq(documents.userId, user.id)));
-  revalidatePath("/documents");
-}
-
-export async function moveDocumentAction(id: string, folderId: string | null) {
-  const { user } = await requireUser();
-  await db
-    .update(documents)
-    .set({ folderId })
-    .where(and(eq(documents.id, id), eq(documents.userId, user.id)));
-  revalidatePath("/documents");
-}
