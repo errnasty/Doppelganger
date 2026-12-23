@@ -20,7 +20,7 @@ const NAMED: Record<Area, RegExp> = {
   skills: has("skills?|levels?|level(?:led|ing)? up|practi[sc]\\w+|hours?|check-?ins?|ranks?|master\\w*"),
   study: has("flash-?cards?|cards? (?:due|to review)|quiz\\w*|stud(?:y|ied|ies|ying)|learn\\w*|revis(?:e|ed|ing|ion)|review(?:ed|ing)?|knowledge|tasks?|to-?dos?|reading (?:time|habit)|read(?:ing)? (?:more|less|enough|much)"),
   money: has(
-    "money|spen[dt]\\w*|budgets?|savings?|save (?:up|money|more|enough)|saved (?:up|money|more|enough|this|last)|earn\\w*|income|salary|pay(?:ing|ments?)?|paid|afford\\w*|expens\\w+|invest\\w*|portfolio|stocks?|shares|etfs?|dividends?|net worth|wealth|debts?|loans?|bank\\w*|financ\\w+|bills?|cash\\w*|brokers?|ibkr|tiger",
+    "money|spen[dt]\\w*|budgets?|savings?|save (?:up|money|more|enough)|saved (?:up|money|more|enough|this|last)|earn\\w*|income|salary|pay(?:ing|ments?)?|paid|afford\\w*|expens\\w+|invest\\w*|portfolio|stocks?|shares|etfs?|dividends?|net worth|wealth|debts?|loans?|bank\\w*|financ\\w+|bills?|cash\\w*|brokers?|ibkr|tiger|moomoo",
   ),
 };
 

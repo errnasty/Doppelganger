@@ -61,8 +61,11 @@ export async function updateSession(request: NextRequest) {
 
   if (!user && !isAuthRoute) {
     const url = request.nextUrl.clone();
+    // With what followed it: a broker's page sends people back with a code there.
+    const wanted = pathname + url.search;
     url.pathname = "/login";
-    url.searchParams.set("redirect", pathname);
+    url.search = "";
+    url.searchParams.set("redirect", wanted);
     return NextResponse.redirect(url);
   }
 

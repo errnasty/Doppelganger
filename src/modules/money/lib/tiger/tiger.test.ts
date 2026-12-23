@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTiger, tigerFetch } from "../../../../../e2e/mock-tiger.mjs";
 import type { Rates } from "../fx";
-import { ask, parse, TokenRefused } from "./api";
-import { listAccounts, marketDay, readAccount, type Ask } from "./read";
-import { checkSignin, renew, startSignin, TigerDeclined, TigerSignedOut } from "./signin";
+import { BrokerDeclined, BrokerSignedOut, marketDay, TokenRefused } from "../answers";
+import { ask, parse } from "./api";
+import { listAccounts, readAccount, type Ask } from "./read";
+import { checkSignin, renew, startSignin } from "./signin";
 
 const RATES: Rates = new Map([["EUR", 1], ["USD", 1.1], ["HKD", 8.8], ["SGD", 1.5]]);
 
@@ -35,7 +36,7 @@ describe("signing in to Tiger", () => {
 
   it("refuses a sign-in that could trade, and hands it back", async () => {
     const tiger = createTiger({ scope: "api.account:read api.trade:read api.trade:write" });
-    await expect(signIn(tiger)).rejects.toThrow(TigerDeclined);
+    await expect(signIn(tiger)).rejects.toThrow(BrokerDeclined);
     expect(tiger.calls.at(-1)).toEqual(["/revoke", { token: "refresh-1", token_type_hint: "refresh_token", client_id: "client-1" }]);
   });
 
@@ -57,7 +58,7 @@ describe("signing in to Tiger", () => {
     const tokens = (result as { tokens: Parameters<typeof renew>[1] }).tokens;
     const next = await renew(clientId, tokens);
     expect(next).toMatchObject({ access: "access-2", refresh: "refresh-2" });
-    await expect(renew(clientId, tokens)).rejects.toThrow(TigerSignedOut);
+    await expect(renew(clientId, tokens)).rejects.toThrow(BrokerSignedOut);
   });
 });
 
@@ -66,7 +67,7 @@ describe("reading a Tiger account", () => {
   async function asker(tiger = createTiger()): Promise<Ask> {
     const { result } = await signIn(tiger);
     const { access } = (result as { tokens: { access: string } }).tokens;
-    return (method, about) => ask(method, about, access);
+    return (method, about) => ask(access, method, about);
   }
 
   it("leaves practice accounts out", async () => {

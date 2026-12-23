@@ -7,6 +7,7 @@ export { FiledScreen } from "./components/filed-screen";
 export { GoalForm } from "./components/goal-form";
 export { InsightsScreen } from "./components/insights-screen";
 export { InvestmentsScreen } from "./components/investments-screen";
+export { MoomooReturn } from "./components/moomoo-return";
 export { OverviewScreen } from "./components/overview-screen";
 export { ImportScreen } from "./components/import-screen";
 export { RulesScreen } from "./components/rules-screen";

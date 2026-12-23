@@ -81,7 +81,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     icon: Wallet,
     eyebrow: "Spend and save",
     title: "Money",
-    what: "Net worth, spending against your budgets, transactions and investments from IBKR or Tiger.",
+    what: "Net worth, spending against your budgets, transactions and investments from IBKR, Tiger or moomoo.",
     why: "Know where it went without keeping a spreadsheet. An AI only ever gets monthly totals and percentages, and only when you ask about money.",
     how: "Add your accounts, then forward your bank's alert emails. Give what lands in Review a category once a week.",
     href: "/money",

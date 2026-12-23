@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { refuseInSample } from "@/lib/auth";
 import { addDays, isDay } from "@/lib/days";
@@ -10,14 +11,15 @@ import { canSeal } from "@/lib/secrets";
 import { ensureAddress, forwardingAddress, startTest } from "@/modules/money/lib/email/ingest";
 import { saveConnection, syncBroker } from "@/modules/money/lib/ibkr/sync";
 import { importStatement as addStatement, undoImport as removeImport } from "@/modules/money/lib/bank-file/import";
+import { BrokerError } from "@/modules/money/lib/answers";
 import { readStatement, StatementError } from "@/modules/money/lib/bank-file/read";
 import * as filing from "@/modules/money/lib/filing";
-import { TigerError } from "@/modules/money/lib/tiger/signin";
+import * as moomoo from "@/modules/money/lib/moomoo/sync";
 import * as tiger from "@/modules/money/lib/tiger/sync";
 import * as store from "@/modules/money/store";
 
 /** Failures already worded for the person. */
-const OURS = [store.MoneyError, StatementError, TigerError];
+const OURS = [store.MoneyError, StatementError, BrokerError];
 const known = (err: unknown) => (err instanceof Error && OURS.some((kind) => err instanceof kind) ? err.message : null);
 /** Characters: years of transactions, and well under what a request may carry. */
 const MOST_CSV = 5_000_000;
@@ -364,6 +366,65 @@ export async function disconnectTiger() {
   return run("disconnect Tiger", async (userId) => {
     await refuseInSample();
     await tiger.disconnectTiger(userId);
+    return null;
+  });
+}
+
+/**
+ * Asks moomoo for a sign-in to approve. Where the person comes back to is taken
+ * from this request's own origin, which Next.js has checked against the host.
+ */
+export async function startMoomoo() {
+  return run("start the moomoo sign-in", async (userId) => {
+    await refuseInSample();
+    if (!canSeal()) throw new store.MoneyError("The server isn't ready to keep broker sign-ins yet.");
+    const origin = (await headers()).get("origin");
+    if (!origin || !URL.canParse(origin)) throw new Error("the request has no origin to come back to");
+    await moomoo.startMoomoo(userId, new URL("/money/investments/moomoo", origin).href);
+    return null;
+  });
+}
+
+/** Asked every few seconds while someone is on moomoo's page. */
+export async function checkMoomoo() {
+  return runAction({ place: "Money", doing: "finish the moomoo sign-in", known }, async (userId) => {
+    await refuseInSample();
+    return moomoo.checkMoomoo(userId);
+  });
+}
+
+const fromMoomoo = z.object({ state: z.string().min(1).max(500), code: z.string().min(1).max(4000).nullable() });
+
+/** The person is back from moomoo's page, with what it put in the address. */
+export async function finishMoomoo(back: z.input<typeof fromMoomoo>) {
+  return run("finish the moomoo sign-in", async (userId) => {
+    await refuseInSample();
+    await moomoo.finishMoomoo(userId, fromMoomoo.parse(back));
+    return null;
+  });
+}
+
+export async function cancelMoomoo() {
+  return run("stop the moomoo sign-in", async (userId) => {
+    await refuseInSample();
+    await moomoo.cancelMoomoo(userId);
+    return null;
+  });
+}
+
+export async function syncMoomooNow() {
+  return run("update from moomoo", async (userId) => {
+    await refuseInSample();
+    const result = await moomoo.syncMoomoo(userId);
+    if (!result.ok) throw new store.MoneyError(result.error!);
+    return null;
+  });
+}
+
+export async function disconnectMoomoo() {
+  return run("disconnect moomoo", async (userId) => {
+    await refuseInSample();
+    await moomoo.disconnectMoomoo(userId);
     return null;
   });
 }

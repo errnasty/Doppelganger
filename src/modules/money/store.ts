@@ -7,6 +7,7 @@ import {
   accountBalances,
   accounts,
   brokerConnections,
+  moomooConnections,
   tigerConnections,
   categories,
   emailIngestLog,
@@ -25,6 +26,7 @@ import {
 } from "@/modules/money/db/schema";
 import { dailyBalances, type Anchor } from "@/modules/money/lib/balances";
 import { DAILY_DAYS, dailyGains, dailySpending, netSpent } from "@/modules/money/lib/daily";
+import { waitingMoomoo } from "@/modules/money/lib/moomoo/sync";
 import { waitingSignin } from "@/modules/money/lib/tiger/sync";
 import { convert, loadRates } from "@/modules/money/lib/fx";
 import { costFromTrades, heldSince, isAbout, priceHistory } from "@/modules/money/lib/holding";
@@ -857,27 +859,30 @@ export async function getBroker(userId: string) {
 }
 export type Broker = NonNullable<Awaited<ReturnType<typeof getBroker>>>;
 
-export async function getTiger(userId: string) {
-  const [row] = await db.select().from(tigerConnections).where(eq(tigerConnections.userId, userId));
-  const waiting = row ? waitingSignin(row.pendingEncrypted, userId) : null;
+async function getSignin<W>(table: typeof tigerConnections, userId: string, waitingIn: (sealed: string | null, userId: string) => W | null) {
+  const [row] = await db.select().from(table).where(eq(table.userId, userId));
+  const waiting = row ? waitingIn(row.pendingEncrypted, userId) : null;
   // A sign-in that was started and dropped leaves nothing worth showing.
   if (!row || (!row.tokensEncrypted && !waiting && !row.lastSyncAt && !row.lastError)) return null;
   const { lastSyncAt, lastError, lastNote } = row;
   return { signedIn: row.tokensEncrypted !== null, waiting, lastSyncAt, lastError, lastNote };
 }
+export const getTiger = (userId: string) => getSignin(tigerConnections, userId, waitingSignin);
 export type Tiger = NonNullable<Awaited<ReturnType<typeof getTiger>>>;
+export const getMoomoo = (userId: string) => getSignin(moomooConnections, userId, waitingMoomoo);
+export type Moomoo = NonNullable<Awaited<ReturnType<typeof getMoomoo>>>;
 
 export async function getBrokers(userId: string) {
-  const [ibkr, tiger] = await Promise.all([getBroker(userId), getTiger(userId)]);
-  return { ibkr, tiger, connected: ibkr !== null || Boolean(tiger?.signedIn || tiger?.lastSyncAt) };
+  const [ibkr, tiger, moomoo] = await Promise.all([getBroker(userId), getTiger(userId), getMoomoo(userId)]);
+  return { ibkr, tiger, moomoo, connected: ibkr !== null || [tiger, moomoo].some((b) => b?.signedIn || b?.lastSyncAt) };
 }
 export type Brokers = Awaited<ReturnType<typeof getBrokers>>;
 
 /** Something here waits for the person: a sign-in, a token running out, an update that failed. */
-export const needsAttention = ({ ibkr, tiger }: Brokers, today: string) =>
+export const needsAttention = ({ ibkr, tiger, moomoo }: Brokers, today: string) =>
   Boolean(
     (ibkr && (ibkr.lastError || daysBetween(today, ibkr.expiresOn) <= TOKEN_NOTICE_DAYS)) ||
-      (tiger && (!tiger.signedIn || tiger.waiting || tiger.lastError)),
+      [tiger, moomoo].some((b) => b && (!b.signedIn || b.waiting || b.lastError)),
   );
 
 /** Stops the daily sync and forgets the token. What was synced stays. */
@@ -1252,7 +1257,7 @@ export async function loadDailyMoney(userId: string, today: string) {
 }
 export type DailyMoney = Awaited<ReturnType<typeof loadDailyMoney>>;
 
-function moneyTodos(tight: { name: string; over: boolean }[], { ibkr: broker, tiger }: Brokers, today: string): MoneyTodo[] {
+function moneyTodos(tight: { name: string; over: boolean }[], { ibkr: broker, tiger, moomoo }: Brokers, today: string): MoneyTodo[] {
   const todos: MoneyTodo[] = [];
   const days = broker ? daysBetween(today, broker.expiresOn) : null;
   if (days !== null && days <= TOKEN_NOTICE_DAYS) {
@@ -1264,10 +1269,12 @@ function moneyTodos(tight: { name: string; over: boolean }[], { ibkr: broker, ti
   } else if (broker?.lastError) {
     todos.push({ id: "broker", text: "IBKR's last update didn't work", href: "/money/investments" });
   }
-  if (tiger && !tiger.signedIn && tiger.lastSyncAt) {
-    todos.push({ id: "tiger", text: "Sign in to Tiger again", href: "/money/investments" });
-  } else if (tiger?.signedIn && tiger.lastError) {
-    todos.push({ id: "tiger", text: "Tiger's last update didn't work", href: "/money/investments" });
+  for (const [id, name, b] of [["tiger", "Tiger", tiger], ["moomoo", "moomoo", moomoo]] as const) {
+    if (b && !b.signedIn && b.lastSyncAt) {
+      todos.push({ id, text: `Sign in to ${name} again`, href: "/money/investments" });
+    } else if (b?.signedIn && b.lastError) {
+      todos.push({ id, text: `${name}'s last update didn't work`, href: "/money/investments" });
+    }
   }
   for (const b of tight) {
     todos.push({ id: `budget:${b.name}`, text: `${b.name} is ${b.over ? "over its budget" : "close to its budget"}`, href: "/money/budgets" });

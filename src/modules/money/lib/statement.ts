@@ -12,10 +12,12 @@ import {
 
 // What a broker says about one account, in one shape whoever the broker is.
 
-export type BrokerName = "IBKR" | "Tiger";
+export type BrokerName = "IBKR" | "Tiger" | "moomoo";
 
 export type Statement = {
   accountId: string;
+  /** What the person knows the account by, when that isn't the end of its ID. */
+  ending?: string;
   currency: string;
   /** What the account was worth at the end of each day, in its own currency. */
   values: { day: string; value: number }[];
@@ -57,7 +59,7 @@ export async function storeStatement(userId: string, broker: BrokerName, s: Stat
       .insert(accounts)
       .values({
         userId,
-        name: `${broker} ${s.accountId.slice(-4)}`,
+        name: `${broker} ${s.ending ?? s.accountId.slice(-4)}`,
         kind: "investment",
         currency: s.currency,
         brokerAccountId: s.accountId,

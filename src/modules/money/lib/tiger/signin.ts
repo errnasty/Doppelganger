@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { BrokerDeclined, BrokerSignedOut } from "@/modules/money/lib/answers";
+import { reason, signinServer, token, toTokens, type Tokens } from "@/modules/money/lib/oauth";
 
 // Signing in to Tiger Brokers the way its own tools do: Tiger shows the person
 // a page to approve this app on, and hands over a token that can only read.
@@ -8,18 +10,9 @@ const ISSUER = () => (process.env.TIGER_SIGNIN_URL ?? "https://openapi-oauth2.ti
 const DEVICE = "urn:ietf:params:oauth:grant-type:device_code";
 const NAME = "Doppelganger";
 
-/** Something the person can act on, in words for them. */
-export class TigerError extends Error {}
-/** The person's answer on Tiger's page was no, or more than this app may have. */
-export class TigerDeclined extends TigerError {}
-/** Tiger no longer accepts the sign-in. Only signing in again helps. */
-export class TigerSignedOut extends TigerError {
-  constructor() {
-    super("Tiger has signed you out. Sign in again to keep your holdings up to date.");
-  }
-}
+const server = signinServer("Tiger");
+const { form, read } = server;
 
-export type Tokens = { access: string; refresh?: string; expiresAt: number };
 export type Pending = {
   deviceCode: string;
   userCode: string;
@@ -54,43 +47,7 @@ const device = z.object({
   expires_in: z.coerce.number().positive().nullish(),
   interval: z.coerce.number().positive().nullish(),
 });
-const token = z.object({
-  access_token: z.string().min(1),
-  refresh_token: z.string().min(1).nullish(),
-  expires_in: z.coerce.number().positive().nullish(),
-  scope: z.string().nullish(),
-});
-
-type Answer = { ok: boolean; status: number; body: unknown };
-
-async function send(url: string, init?: RequestInit): Promise<Answer> {
-  let res: Response;
-  try {
-    res = await fetch(url, { ...init, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15_000) });
-  } catch {
-    // What was sent can hold a token, so the original error isn't passed on.
-    throw new TigerError("Tiger's sign-in page couldn't be reached. Try again in a minute.");
-  }
-  return { ok: res.ok, status: res.status, body: await res.json().catch(() => null) };
-}
-
-const form = (url: string, fields: Record<string, string>) =>
-  send(url, { method: "POST", body: new URLSearchParams(fields) });
-
-/** The answer in the shape it should have, or an error that names the step but no contents. */
-function read<S extends z.ZodTypeAny>(schema: S, step: string, answer: Answer): z.infer<S> {
-  const parsed = answer.ok ? schema.safeParse(answer.body) : null;
-  if (parsed?.success) return parsed.data;
-  const why = parsed ? parsed.error.issues.map((i) => i.path.join(".")).join(", ") : `${answer.status} ${reason(answer)}`;
-  throw new Error(`Tiger sign-in, ${step}: ${why}`);
-}
-
-const reason = ({ body }: Answer) => {
-  const said = body && typeof body === "object" ? (body as { error?: unknown }).error : null;
-  return typeof said === "string" ? said.slice(0, 60) : "";
-};
-
-const discover = async () => read(metadata, "addresses", await send(`${ISSUER()}/.well-known/oauth-authorization-server`));
+const discover = async () => read(metadata, "addresses", await server.send(`${ISSUER()}/.well-known/oauth-authorization-server`));
 
 /** Reading the account and its orders. Never prices, which cost extra, and never trading. */
 const wanted = (offered: string[] = []) => {
@@ -99,17 +56,13 @@ const wanted = (offered: string[] = []) => {
 };
 
 async function register(endpoint: string): Promise<string> {
-  const answer = await send(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      client_name: NAME,
-      // Tiger insists on one. It's never used: this app asks for a code instead.
-      redirect_uris: ["http://127.0.0.1/callback"],
-      grant_types: ["authorization_code", "refresh_token", DEVICE],
-      response_types: ["code"],
-      token_endpoint_auth_method: "none",
-    }),
+  const answer = await server.json(endpoint, {
+    client_name: NAME,
+    // Tiger insists on one. It's never used: this app asks for a code instead.
+    redirect_uris: ["http://127.0.0.1/callback"],
+    grant_types: ["authorization_code", "refresh_token", DEVICE],
+    response_types: ["code"],
+    token_endpoint_auth_method: "none",
   });
   return read(registration, "registering", answer).client_id;
 }
@@ -154,7 +107,7 @@ export async function checkSignin(clientId: string, pending: Pending): Promise<C
     case "expired_token":
       return { state: "expired" };
     case "access_denied":
-      throw new TigerDeclined("The sign-in was turned down on Tiger's page. Start again if you didn't mean to.");
+      throw new BrokerDeclined("The sign-in was turned down on Tiger's page. Start again if you didn't mean to.");
   }
   const said = read(token, "collecting the token", answer);
   const tokens = toTokens(said);
@@ -162,26 +115,20 @@ export async function checkSignin(clientId: string, pending: Pending): Promise<C
   if (granted.some((s) => s.endsWith(":write"))) {
     // More than was asked for. A token that can trade is never kept.
     await revoke(clientId, tokens);
-    throw new TigerDeclined("Tiger's page had trading switched on. Start again and leave Trade execution off: this app only reads.");
+    throw new BrokerDeclined("Tiger's page had trading switched on. Start again and leave Trade execution off: this app only reads.");
   }
   return { state: "in", tokens };
 }
 
-const toTokens = (said: z.infer<typeof token>, before?: Tokens): Tokens => ({
-  access: said.access_token,
-  refresh: said.refresh_token ?? before?.refresh,
-  expiresAt: Date.now() + (said.expires_in ?? 3600) * 1000,
-});
-
 export async function renew(clientId: string, tokens: Tokens): Promise<Tokens> {
-  if (!tokens.refresh) throw new TigerSignedOut();
+  if (!tokens.refresh) throw new BrokerSignedOut("Tiger");
   const at = await discover();
   const answer = await form(at.token_endpoint, {
     grant_type: "refresh_token",
     refresh_token: tokens.refresh,
     client_id: clientId,
   });
-  if (!answer.ok && /^invalid_(grant|client)$/.test(reason(answer))) throw new TigerSignedOut();
+  if (!answer.ok && /^invalid_(grant|client)$/.test(reason(answer))) throw new BrokerSignedOut("Tiger");
   return toTokens(read(token, "renewing the token", answer), tokens);
 }
 

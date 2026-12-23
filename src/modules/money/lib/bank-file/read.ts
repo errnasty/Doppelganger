@@ -1,6 +1,6 @@
 import { parseCsv } from "@/lib/csv";
 import { isDay } from "@/lib/days";
-import { cardIn, describe, hideCards, placeIn, purchaseDay } from "./places";
+import { cardIn, describe, hideCards, placeIn, purchaseDay, underneath } from "./places";
 
 /** One line of a bank's file. Negative is money out. */
 export type StatementRow = {
@@ -57,6 +57,9 @@ export function readAmount(text: string): number | null {
   return /^\s*\(.*\)\s*$|[-−]/.test(text) ? -n : n;
 }
 
+/** DBS's short code for a kind of entry that another bank writes out. */
+const kindOf = (words: string) => (/\bsalary\b/i.test(words) ? "SAL" : /\binterest\b/i.test(words) ? "INT" : "");
+
 const find = (header: string[], ...names: RegExp[]) => {
   for (const name of names) {
     const i = header.findIndex((h) => name.test(h));
@@ -76,9 +79,53 @@ function readHeader(cells: string[]) {
     code: find(h, /^transaction code$/),
     status: find(h, /status/),
     refs: [1, 2, 3].map((n) => h.indexOf(`transaction ref${n}`)),
+    /** "Withdrawals (SGD)" says it for the whole file. */
+    currency: h.map((c) => /\(([a-z]{3})\)$/.exec(c)?.[1].toUpperCase()).find(Boolean) ?? null,
   };
   const amounts = (at.debit >= 0 && at.credit >= 0) || at.amount >= 0;
   return at.date >= 0 && at.description >= 0 && amounts ? at : null;
+}
+
+type Columns = NonNullable<ReturnType<typeof readHeader>>;
+type Entry = {
+  cells: string[];
+  /** The line under it: who was paid. */
+  who?: string;
+  /** The line under it: what was charged, in another currency. */
+  abroad?: string;
+};
+
+/**
+ * Joins the two lines OCBC gives one payment. An account's second line is only
+ * a description, with the shop or person in it. A card's is for payments abroad:
+ * the foreign amount comes first, and the money sits one column to the left.
+ */
+function joinLines(rows: string[][], { date, description, debit, credit }: Columns): Entry[] {
+  const out: Entry[] = [];
+  let above: Entry | null = null;
+  for (const cells of rows) {
+    const filled = cells.flatMap((c, i) => (c.trim() ? [i] : []));
+    if (!filled.length) continue;
+    if (above && filled.length === 1 && filled[0] === description) {
+      above.who = [above.who, cells[description].trim()].filter(Boolean).join(" ");
+      continue;
+    }
+    const dated = readDay(cells[date] ?? "") !== null;
+    const split = debit > 0 && credit > 0;
+    if (above && !dated && split && filled[0] === date && !above.cells[debit]?.trim() && !above.cells[credit]?.trim()) {
+      const [paid, received] = [cells[debit - 1] ?? "", cells[credit - 1] ?? ""];
+      if (readAmount(paid) !== null || readAmount(received) !== null) {
+        above.cells = above.cells.with(debit, paid).with(credit, received);
+        above.abroad = cells[date].trim();
+        above = null;
+        continue;
+      }
+    }
+    const entry: Entry = { cells: Array.from({ length: Math.max(cells.length, debit + 1, credit + 1) }, (_, i) => cells[i] ?? "") };
+    out.push(entry);
+    above = dated ? entry : null;
+  }
+  return out;
 }
 
 /** The lines above the table: which account it is, and what it held. */
@@ -108,8 +155,9 @@ function readTop(rows: string[][]) {
 
 /**
  * A bank's CSV of past transactions. Written for DBS and POSB, whose files name
- * the account, the cards and the real purchase date. Other banks' files work
- * when they have a date, a description, and money in and out told apart.
+ * the account, the cards and the real purchase date, and for OCBC, which gives
+ * one payment two lines. Other banks' files work when they have a date, a
+ * description, and money in and out told apart.
  */
 export function readStatement(text: string): Statement {
   const table = parseCsv(text);
@@ -118,12 +166,13 @@ export function readStatement(text: string): Statement {
   if (head < 0 || !at) {
     throw new StatementError("This doesn't look like a bank's transaction history: no columns for date, description and amount.");
   }
-  const { date, description, debit, credit, amount, code, status, refs }: NonNullable<ReturnType<typeof readHeader>> = at;
+  const columns: Columns = at;
+  const { date, description, debit, credit, amount, code, status, refs } = columns;
   const top = readTop(table.slice(0, head));
   const out: Statement = {
     name: top.name,
     endings: [],
-    currency: top.currency,
+    currency: top.currency ?? columns.currency,
     balance: top.balance,
     rows: [],
     pending: 0,
@@ -131,8 +180,7 @@ export function readStatement(text: string): Statement {
   };
   const endings = new Set(top.ending ? [top.ending] : []);
   const split = debit >= 0 && credit >= 0;
-  for (const cells of table.slice(head + 1)) {
-    if (!cells.some((c) => c.trim())) continue;
+  for (const { cells, who, abroad } of joinLines(table.slice(head + 1), columns)) {
     const cell = (i: number) => (i >= 0 ? (cells[i] ?? "").trim() : "");
     const posted = readDay(cell(date));
     const paid = readAmount(cell(debit));
@@ -147,12 +195,18 @@ export function readStatement(text: string): Statement {
       continue;
     }
     const raw = { code: cell(code), description: cell(description), refs: refs.map(cell) as [string, string, string] };
-    const card = cardIn(raw);
+    const under = who ? underneath(who) : null;
+    if (under) {
+      raw.code ||= kindOf(raw.description);
+      raw.description = `${raw.description} ${under.text}`;
+      raw.refs[0] = under.name;
+    } else if (abroad) raw.refs[0] = raw.description;
+    const card = cardIn(raw) ?? under?.card;
     if (card) endings.add(card);
-    const [, currency, foreign] = /\b([A-Z]{3})\s?(\d[\d,]*\.\d{2})$/.exec(raw.refs[1]) ?? [];
+    const [, currency, foreign] = /\b([A-Z]{3})\s?(\d[\d,]*\.\d{2})\b/.exec(abroad ?? "") ?? /\b([A-Z]{3})\s?(\d[\d,]*\.\d{2})$/.exec(raw.refs[1]) ?? [];
     const value = Math.round(moved * 100) / 100;
     out.rows.push({
-      day: purchaseDay(raw, posted) ?? posted,
+      day: purchaseDay(raw, posted) ?? under?.day ?? posted,
       posted,
       amount: value,
       original: foreign ? { amount: Math.sign(value) * (readAmount(foreign) ?? 0), currency } : null,

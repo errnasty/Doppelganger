@@ -13,9 +13,11 @@ import { parseFlex } from "./lib/ibkr/flex";
 import { saveConnection, syncBroker } from "./lib/ibkr/sync";
 import { periodOf } from "./lib/insights";
 import { storeStatement } from "./lib/statement";
+import { cancelMoomoo, checkMoomoo, disconnectMoomoo, finishMoomoo, startMoomoo, syncMoomoo } from "./lib/moomoo/sync";
 import { checkTiger, disconnectTiger, startTiger, syncTiger } from "./lib/tiger/sync";
+import { createMoomoo, moomooFetch } from "../../../e2e/mock-moomoo.mjs";
 import { createTiger, tigerFetch } from "../../../e2e/mock-tiger.mjs";
-import { brokerConnections, categories, emailIngestLog, fxRates, holdingDays, holdings, investmentFlows, tigerConnections, trades, transactions } from "./db/schema";
+import { brokerConnections, categories, emailIngestLog, fxRates, holdingDays, holdings, investmentFlows, moomooConnections, tigerConnections, trades, transactions } from "./db/schema";
 import { aboutMoney } from "./about";
 import * as store from "./store";
 
@@ -705,6 +707,88 @@ describe("Tiger", () => {
     await checkTiger(EVE);
     await disconnectTiger(EVE);
     expect(tiger.calls.at(-1)![0]).toBe("/revoke");
+    expect(await saved()).toBeUndefined();
+  });
+});
+
+describe("moomoo", () => {
+  const moomoo = createMoomoo();
+  const FAY = randomUUID();
+  const BACK = "https://app.test/money/investments/moomoo";
+  beforeAll(async () => {
+    vi.stubEnv("MOOMOO_URL", "https://moomoo.test");
+    vi.stubEnv("APP_ENCRYPTION_KEY", "only-for-this-test-only-for-this-test");
+    vi.stubGlobal("fetch", moomooFetch(moomoo));
+    await db.insert(profiles).values({ id: FAY });
+    await db.insert(fxRates).values([["USD", 1.1], ["SGD", 1.5]].map(([currency, perEuro]) => ({ currency: String(currency), perEuro: Number(perEuro), day: TODAY }))).onConflictDoNothing();
+  });
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    await db.delete(profiles).where(eq(profiles.id, FAY));
+  });
+  const saved = async () => (await db.select().from(moomooConnections).where(eq(moomooConnections.userId, FAY)))[0];
+  /** Opens the page the app links to, and comes back with what moomoo put in the address. */
+  const approve = async (from = moomoo) => {
+    const back = new URL(from.approve(new URL((await store.getMoomoo(FAY))!.waiting!.link).searchParams)).searchParams;
+    return { state: back.get("state")!, code: back.get("code") };
+  };
+
+  it("finishes only the sign-in this person started, and keeps nothing readable", async () => {
+    await startMoomoo(FAY, BACK);
+    expect(await store.getBrokers(FAY)).toMatchObject({ connected: false, moomoo: { signedIn: false, waiting: { expired: false } } });
+    expect(await checkMoomoo(FAY)).toBe("waiting");
+    const back = await approve();
+    // Someone else following the same link gets nothing, and neither does a made-up one.
+    await expect(finishMoomoo(BOB, back)).rejects.toThrow("isn't the moomoo sign-in");
+    await expect(finishMoomoo(FAY, { ...back, state: "other" })).rejects.toThrow("isn't the moomoo sign-in");
+    expect(await checkMoomoo(FAY)).toBe("waiting");
+    await finishMoomoo(FAY, back);
+    expect(await checkMoomoo(FAY)).toBe("in");
+    // Opening the page again after it worked changes nothing.
+    await finishMoomoo(FAY, back);
+    expect(JSON.stringify(await saved())).not.toMatch(/access-1|refresh-1/);
+  });
+
+  it("reads the account once for two tabs, and leaves the unused one out", async () => {
+    moomoo.calls.length = 0;
+    expect(await Promise.all([syncMoomoo(FAY), syncMoomoo(FAY)])).toEqual([{ ok: true }, { ok: true }]);
+    expect(moomoo.calls.filter(([m]) => m === "authorized_trd_accs")).toHaveLength(1);
+    expect(await syncMoomoo(FAY)).toEqual({ ok: true });
+    const i = await store.loadInvestments(FAY, TODAY, 30);
+    expect((await store.listAccounts(FAY)).map((a) => a.name)).toEqual(["moomoo 4455"]);
+    expect(i.holdings.map((h) => h.symbol).sort()).toEqual(["D05", "VOO"]);
+    expect(i.trades).toHaveLength(2);
+    const [account, external] = i.holdings.find((h) => h.symbol === "VOO")!.id.split("_");
+    const holding = (await store.loadHolding(FAY, account, external))!;
+    expect(holding).toMatchObject({ averageCost: 500, costFrom: "broker" });
+    expect(holding.payments).toHaveLength(1);
+    expect(await store.loadHolding(ADA, account, external)).toBeNull();
+    expect(store.needsAttention(i.brokers, TODAY)).toBe(false);
+  });
+
+  it("renews a token that ran out, and keeps the holdings when the sign-in ends", async () => {
+    moomoo.expire();
+    expect(await syncMoomoo(FAY)).toEqual({ ok: true });
+    moomoo.signOut();
+    expect(await syncMoomoo(FAY)).toMatchObject({ ok: false, error: expect.stringContaining("Sign in again") });
+    expect((await store.loadDailyMoney(FAY, TODAY)).todos).toContainEqual({ id: "moomoo", text: "Sign in to moomoo again", href: "/money/investments" });
+    expect((await store.loadInvestments(FAY, TODAY, 30)).holdings).toHaveLength(2);
+  });
+
+  it("keeps no sign-in that was turned down, or that could trade", async () => {
+    await startMoomoo(FAY, BACK);
+    await expect(finishMoomoo(FAY, { ...(await approve()), code: null })).rejects.toThrow("turned down");
+    expect(await store.getMoomoo(FAY)).toMatchObject({ signedIn: false, waiting: null, lastError: expect.stringContaining("turned down") });
+    const trader = createMoomoo({ scope: "trade:read trade:write accid:1" });
+    vi.stubGlobal("fetch", moomooFetch(trader));
+    await startMoomoo(FAY, BACK);
+    await expect(finishMoomoo(FAY, await approve(trader))).rejects.toThrow("Trading was allowed");
+    expect((await saved()).tokensEncrypted).toBeNull();
+    await startMoomoo(FAY, BACK);
+    await cancelMoomoo(FAY);
+    expect(await checkMoomoo(FAY)).toBe("none");
+    await disconnectMoomoo(FAY);
     expect(await saved()).toBeUndefined();
   });
 });

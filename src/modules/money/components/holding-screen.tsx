@@ -119,7 +119,7 @@ export function HoldingScreen({ holding: h }: { holding: Holding }) {
 
 /** Broker accounts are named after the broker, unless someone renamed theirs. */
 const brokerOf = (account: string | null | undefined, starts = true) =>
-  /^(IBKR|Tiger)\b/.exec(account ?? "")?.[0] ?? (starts ? "Your broker" : "your broker");
+  /^(IBKR|Tiger|moomoo)\b/.exec(account ?? "")?.[0] ?? (starts ? "Your broker" : "your broker");
 
 const known = <T,>(value: T | null, write: (v: T) => string) => (value === null ? null : write(value));
 

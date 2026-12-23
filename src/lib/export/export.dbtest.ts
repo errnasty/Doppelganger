@@ -54,7 +54,7 @@ it("leaves no table of someone's out by accident", async () => {
   // Working copies the app makes again, and keys that open something.
   const leftOut = [
     "article_embeddings", "document_chunks", "story_clusters", "trending_runs", "ai_jobs", "daily_briefs",
-    "broker_connections", "tiger_connections", "inbound_addresses", "push_subscriptions",
+    "broker_connections", "tiger_connections", "moomoo_connections", "inbound_addresses", "push_subscriptions",
   ];
   const { json } = await everything(ADA);
   const lists = Object.values(json as Record<string, object>).flatMap((s) => Object.keys(s)).length - 1; // "about"

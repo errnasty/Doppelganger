@@ -27,6 +27,33 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-o",
+    date: "December 23, 2026",
+    tag: "improvement",
+    title: "A newer AI model for everyone",
+    summary: "DeepSeek V4.1 Flash now writes everyone's answers, brief, flashcards and quizzes. Claude still does web searches, and steps in when DeepSeek can't answer.",
+    items: ["Only the person who runs this app can pick a different model."],
+  },
+  {
+    id: "2026-12-23-n",
+    date: "December 23, 2026",
+    tag: "feature",
+    title: "Connect moomoo",
+    summary: "Your moomoo holdings, trades and dividends can now sit beside the rest of your investments. The app can only read them, never trade.",
+    items: [
+      "Go to Money, then Investments, and choose Connect moomoo. You sign in on moomoo's own page.",
+      "Allow reading and leave trading off, or the app turns the sign-in down.",
+      "moomoo ends the sign-in after about two weeks. The app tells you when to sign in again, and your holdings stay.",
+    ],
+  },
+  {
+    id: "2026-12-23-m",
+    date: "December 23, 2026",
+    tag: "improvement",
+    title: "OCBC files, and the logo on Home",
+    summary: "Files from OCBC now keep the name of the shop or person you paid. On a phone, Home shows the app's logo and name at the top.",
+  },
+  {
     id: "2026-12-23-l",
     date: "December 23, 2026",
     tag: "improvement",

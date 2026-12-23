@@ -57,6 +57,18 @@ export function placeIn(e: RawEntry): string {
   return tidyMerchant(name).slice(0, 80);
 }
 
+/**
+ * The line OCBC writes under a payment: "18/12/26 xx-1234 CORNER SHOP", or "via
+ * PayNow-Mobile to JANE". The day and card in front would make every visit a new
+ * place, so they're read and taken off. `text` keeps the bank's own words.
+ */
+export function underneath(line: string) {
+  const [, d, m, y, card, rest] = /^(?:(\d{2})\/(\d{2})\/(?:20)?(\d{2})\s+)?(?:x{2,}-?(\d{4})\s+)?(.*)$/i.exec(line) ?? [];
+  const day = d ? `20${y}-${m}-${d}` : "";
+  const other = /^(?:(?:othr\b|via\b)[^/]*?\s)?(?:to|from):?\s+(\S.*)$/i.exec(rest)?.[1];
+  return { text: line, name: other ?? cardPlace(rest), card: card ?? null, day: isDay(day) ? day : null };
+}
+
 /** The bank's words, without card numbers or the numbers that differ every time. */
 export function describe(e: RawEntry): string {
   const text = cardIn(e) ? e.refs[0].trimEnd().replace(PAID_ON, "") : hideCards(e.description);

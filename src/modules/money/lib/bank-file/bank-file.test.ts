@@ -62,7 +62,51 @@ describe("a bank's file", () => {
       ["2025-12-21", "Lunch, two", -12.5],
       ["2025-12-22", "Refund", 5],
     ]);
-    expect(other).toMatchObject({ name: null, endings: [], currency: null, balance: null });
+    expect(other).toMatchObject({ name: null, endings: [], currency: "SGD", balance: null });
+  });
+
+  it("joins the two lines OCBC gives one payment", () => {
+    const ocbc = readStatement(`Account details for:,360 Account 501-234567-001
+Available Balance,"2,100.00"
+Ledger Balance,"2,100.00"
+
+Transaction History
+Transaction date,Value date,Description,Withdrawals (SGD),Deposits (SGD)
+20/12/2025,20/12/2025,FAST PAYMENT,"1,050.00",
+,,via PayNow-Mobile to EXAMPLE LANDLORD,,
+19/12/2025,19/12/2025,DEBIT PURCHASE,12.40,
+,,17/12/25 xx-4242 CORNER NOODLES SINGAPORE SGP,,
+15/12/2025,15/12/2025,GIRO - SALARY,,"3,000.00"
+,,EXAMPLE EMPLOYER,,
+01/12/2025,01/12/2025,INTEREST CREDIT,,1.05
+,,,Total,`);
+    expect(ocbc.rows.map((r) => [r.day, r.posted, r.place, r.amount, r.code])).toEqual([
+      ["2025-12-20", "2025-12-20", "Example Landlord", -1050, ""],
+      ["2025-12-17", "2025-12-19", "Corner Noodles", -12.4, ""],
+      ["2025-12-15", "2025-12-15", "Example Employer", 3000, "SAL"],
+      ["2025-12-01", "2025-12-01", "Interest Credit", 1.05, ""],
+    ]);
+    expect(ocbc.rows[0].line).toBe("FAST PAYMENT via PayNow-Mobile to EXAMPLE LANDLORD");
+    expect(ocbc).toMatchObject({ name: "360 Account", endings: ["7001", "4242"], currency: "SGD", unread: 1 });
+  });
+
+  it("reads a payment abroad on an OCBC card, whose amount is on the next line", () => {
+    const card = readStatement(`Account details for:,Example Card 4111-1111-1111-4242
+
+Transaction date,Description,Withdrawals (SGD),Deposits (SGD)
+18/12/2025,HOSTING CO SAN FRANCISCO,,
+USD 9.00,11.90,
+17/12/2025,CORNER NOODLES SINGAPORE,12.40,
+16/12/2025,PAYMENT BY INTERNET,,200.00
+15/12/2025,NO AMOUNT,,
+14/12/2025,LUNCH,5.00,`);
+    expect(card.rows.map((r) => [r.day, r.place, r.amount, r.original])).toEqual([
+      ["2025-12-18", "Hosting Co San Francisco", -11.9, { amount: -9, currency: "USD" }],
+      ["2025-12-17", "Corner Noodles", -12.4, null],
+      ["2025-12-16", "Payment By Internet", 200, null],
+      ["2025-12-14", "Lunch", -5, null],
+    ]);
+    expect(card.unread).toBe(1);
   });
 
   it("says what is wrong with a file it can't use", () => {

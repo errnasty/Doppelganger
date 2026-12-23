@@ -8,6 +8,8 @@ import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { AccountMenu } from "@/components/shell/account-menu";
 import { useAddress } from "@/components/shell/address";
+import { BrandMark } from "@/components/shell/brand-mark";
+import { BrandName } from "@/components/shell/brand-name";
 import {
   activeScreen,
   parentOf,
@@ -28,7 +30,7 @@ import { FolderDrawer } from "@/modules/mind/components/shell/folder-drawer";
 
 const TITLES: Record<string, string> = { "/search": "Search", "/welcome": "Welcome" };
 
-/** Phone top bar: Back or the tab's sections (or its name), search and the account menu. */
+/** Phone top bar: Back or the tab's sections (or its name, or on Home the app's), search and the account menu. */
 export function TopBar({ accountName }: { accountName: string }) {
   const pathname = usePathname();
   const layout = usePreferences("layout");
@@ -54,6 +56,12 @@ export function TopBar({ accountName }: { accountName: string }) {
           </Link>
         ) : tab && section && tab.sections!.length > 1 ? (
           <SectionControl tab={tab} active={section.id} />
+        ) : tab?.id === "home" ? (
+          // The tab bar says where this is. The sidebar has the logo on wide screens.
+          <span className="flex items-center gap-2">
+            <BrandMark className="h-5 w-auto" />
+            <BrandName />
+          </span>
         ) : (
           <span className="text-base font-semibold">
             {TITLES[pathname] ?? tab?.label ?? "Doppelgänger"}

@@ -1,10 +1,11 @@
 // Stand-ins for the services the app talks to, so the signed-in tests need no
-// accounts, keys or network: Supabase sign-in, Voyage embeddings, Anthropic and an
-// OpenRouter account without credit. The app reaches the last three through redirect-apis.mjs.
+// accounts, keys or network: Supabase sign-in, Voyage embeddings, Anthropic and
+// OpenRouter, which only has credit for the default model. The app reaches the last three through redirect-apis.mjs.
 import { createServer } from "node:http";
+import { createMoomoo } from "./mock-moomoo.mjs";
 import { createTiger } from "./mock-tiger.mjs";
 import { mockVitals } from "./mock-vitals.mjs";
-import { ANSWER, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, UPLOAD_USER, USER, SERVICE_KEY } from "./fixtures.mjs";
+import { ANSWER, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, UPLOAD_USER, USER, SERVICE_KEY } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
@@ -21,6 +22,7 @@ const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, ...NEWCOMERS].map(({
   },
 }));
 const tiger = createTiger();
+const moomoo = createMoomoo();
 const prompts = [];
 /** Everyone else has a watch. */
 const noWatch = new Set([UPLOAD_USER, ...NEWCOMERS].map((u) => u.id));
@@ -47,7 +49,8 @@ createServer(async (req, res) => {
 
   // The newest one with this question in it: other tests ask things at the same time.
   if (url.pathname === "/last-prompt") {
-    return json(200, { prompt: prompts.findLast((p) => p.includes(url.searchParams.get("asked"))) ?? "" });
+    const found = prompts.findLast((p) => p.prompt.includes(url.searchParams.get("asked")));
+    return json(200, found ?? { prompt: "", model: null });
   }
   if (url.pathname === "/health") return json(200, { ok: true });
   // The one news site that can be followed here.
@@ -89,15 +92,28 @@ createServer(async (req, res) => {
     return json(200, { data: input.map(() => ({ embedding })), usage: { total_tokens: 1 } });
   }
 
-  // OpenRouter, with nothing left to spend.
   if (url.pathname === "/api/v1/chat/completions") {
-    return json(402, { error: { code: 402, message: "Insufficient credits" } });
+    const { stream, model, messages } = await body(req);
+    if (model !== DEFAULT_MODEL) return json(402, { error: { code: 402, message: "Insufficient credits" } });
+    const said = { id: "gen_e2e", created: 1, model };
+    const usage = { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 };
+    if (!stream) {
+      const choice = { index: 0, message: { role: "assistant", content: ANSWER }, finish_reason: "stop" };
+      return json(200, { ...said, object: "chat.completion", choices: [choice], usage });
+    }
+    prompts.push({ prompt: JSON.stringify(messages), model });
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    const send = (delta, finish_reason = null, more = {}) =>
+      res.write(`data: ${JSON.stringify({ ...said, object: "chat.completion.chunk", choices: [{ index: 0, delta, finish_reason }], ...more })}\n\n`);
+    for (const content of ANSWER.split(/(?<= )/)) send({ role: "assistant", content });
+    send({}, "stop", { usage });
+    return res.end("data: [DONE]\n\n");
   }
 
   if (url.pathname === "/v1/messages") {
     const { stream, model, messages } = await body(req);
     // For tests that check what leaves the app. Only streamed answers: Ask's.
-    if (stream) prompts.push(JSON.stringify(messages));
+    if (stream) prompts.push({ prompt: JSON.stringify(messages), model });
     const message = {
       id: "msg_e2e",
       type: "message",
@@ -145,6 +161,15 @@ createServer(async (req, res) => {
     const path = url.pathname.slice("/vitals".length);
     const [status, data] = mockVitals(req.method, path, await body(req), url.searchParams, watchless(account.user.id)) ?? [404, null];
     return status === 204 ? res.writeHead(204).end() : json(status, data);
+  }
+
+  if (url.pathname.startsWith("/moomoo/")) {
+    const path = url.pathname.slice("/moomoo".length);
+    if (path === "/oauth2/authorize/confirm") return res.writeHead(302, { location: moomoo.approve(url.searchParams) }).end();
+    const answer = path.startsWith("/api/")
+      ? moomoo.api(req.headers.authorization, path, url.searchParams)
+      : moomoo.signin(path, await body(req));
+    if (answer) return json(...answer);
   }
 
   if (url.pathname.startsWith("/tiger/")) {

@@ -1,9 +1,6 @@
-import { TigerError } from "@/modules/money/lib/tiger/signin";
+import { BrokerError, TokenRefused } from "@/modules/money/lib/answers";
 
 const GATEWAY = () => process.env.TIGER_API_URL ?? "https://openapi.tigerfintech.com/gateway";
-
-/** The token isn't accepted. Renewing it may help. */
-export class TokenRefused extends Error {}
 
 /** Everything this app ever asks for. Each one only reads. */
 export type Method = "accounts" | "prime_assets" | "positions" | "analytics_asset" | "filled_orders" | "fund_details";
@@ -14,7 +11,7 @@ const REFUSED: Record<string, string> = {
 };
 
 /** One question to Tiger, answered with its `data`. */
-export async function ask(method: Method, about: Record<string, unknown>, access: string): Promise<unknown> {
+export async function ask(access: string, method: Method, about: Record<string, unknown>): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch(GATEWAY(), {
@@ -32,7 +29,7 @@ export async function ask(method: Method, about: Record<string, unknown>, access
       signal: AbortSignal.timeout(20_000),
     });
   } catch {
-    throw new TigerError("Tiger couldn't be reached. Try again in a minute.");
+    throw new BrokerError("Tiger couldn't be reached. Try again in a minute.");
   }
   if (res.status === 401) throw new TokenRefused();
   const said = parse(await res.text());
@@ -41,7 +38,7 @@ export async function ask(method: Method, about: Record<string, unknown>, access
   if (String(code) !== "0") {
     const known = REFUSED[String(code)];
     // Tiger's own words can repeat the account number, so only the log gets a part of them.
-    if (known) throw new TigerError(known);
+    if (known) throw new BrokerError(known);
     throw new Error(`Tiger's ${method} answered code ${code}: ${String(message ?? "").replace(/\d{5,}/g, "…").slice(0, 160)}`);
   }
   return typeof data === "string" ? parse(data) : data;

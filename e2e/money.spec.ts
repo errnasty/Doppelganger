@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
-import { FORWARD_TOKEN, INBOUND_EMAIL_SECRET, MONEY_USER, PASSWORD } from "./fixtures.mjs";
+import { DEFAULT_MODEL, FORWARD_TOKEN, INBOUND_EMAIL_SECRET, MOCK_PORT, MONEY_USER, PASSWORD } from "./fixtures.mjs";
 
 // Money from first open to a filed bank alert, in order: each step needs the last.
 test.describe.configure({ mode: "serial" });
@@ -290,6 +290,50 @@ test("Tiger connects by a code approved on its own page, and never by password",
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Disconnect" }).click();
   await expect(page.getByRole("button", { name: "Connect Tiger" })).toBeVisible();
   await expect(page.getByRole("link", { name: /^AAPL/ })).toBeVisible();
+});
+
+test("moomoo connects on its own page, which sends people back here", async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/money/investments");
+  await page.getByRole("button", { name: "Connect moomoo" }).click();
+  await expect(page.getByText(/Leave trade:write off/)).toBeVisible();
+  // The pretend moomoo says yes and sends its tab straight back.
+  const [tab] = await Promise.all([page.context().waitForEvent("page"), page.getByRole("link", { name: "Open moomoo" }).click()]);
+  await expect(tab.getByRole("link", { name: /^VOO/ })).toBeVisible({ timeout: 20_000 });
+  expect(new URL(tab.url()).pathname + new URL(tab.url()).search).toBe("/money/investments");
+  await tab.close();
+  // The tab that was waiting has moved on by itself.
+  await expect(page.getByRole("link", { name: /^VOO/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Leave trade:write off/)).toHaveCount(0);
+
+  await page.getByRole("link", { name: /^VOO/ }).click();
+  await expect(page.getByText("US$500.00").first()).toBeVisible();
+
+  // An old link, or one that isn't this person's, changes nothing.
+  await page.goto("/money/investments/moomoo?state=made-up&code=made-up");
+  await expect(page.getByRole("link", { name: "Back to Investments" }).or(page.getByRole("link", { name: /^VOO/ }))).toBeVisible();
+  await page.goto("/money/investments");
+  const row = page.locator("div").filter({ has: page.getByRole("heading", { name: "moomoo", level: 3 }) }).last();
+  await expect(row.or(page.getByRole("heading", { name: "Brokers" })).first()).toBeVisible();
+});
+
+test("someone who doesn't run the app gets the default AI model, whatever their browser asks for", async () => {
+  await page.goto("/settings?section=assistant");
+  await expect(page.getByText("Flashcards and quizzes").first()).toBeVisible();
+  await expect(page.getByText("AI model", { exact: true })).toHaveCount(0);
+  await page.goto("/ask");
+  await expect(page.getByRole("textbox").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Model:/ })).toHaveCount(0);
+  const asked = "Is the model mine to pick?";
+  const res = await page.request.post("/api/ask", { data: { question: asked, model: "claude-opus-4-7" } });
+  expect(await res.text()).toContain("line up");
+  const sent = await (await page.request.get(`http://localhost:${MOCK_PORT}/last-prompt`, { params: { asked } })).json();
+  expect(sent.model).toBe(DEFAULT_MODEL);
+});
+
+test("signing in goes on to the address someone was sent to, all of it", async ({ request }) => {
+  const res = await request.get("/money/investments/moomoo?state=s&code=c", { maxRedirects: 0, headers: { cookie: "" } });
+  expect(new URL(res.headers().location, "http://localhost").searchParams.get("redirect")).toBe("/money/investments/moomoo?state=s&code=c");
 });
 
 test("a bank's file fills in past months once, and can be taken back", async () => {

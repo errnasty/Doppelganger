@@ -2,6 +2,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { IbkrRow } from "@/modules/money/components/ibkr-row";
+import { MoomooRow } from "@/modules/money/components/moomoo-row";
 import { TigerRow } from "@/modules/money/components/tiger-row";
 import type { Brokers as Connections } from "@/modules/money/store";
 
@@ -19,6 +20,7 @@ export function Brokers({ brokers, today, timezone }: { brokers: Connections; to
         <div className="divide-y divide-border">
           <IbkrRow broker={brokers.ibkr} today={today} timezone={timezone} />
           <TigerRow tiger={brokers.tiger} timezone={timezone} />
+          <MoomooRow moomoo={brokers.moomoo} timezone={timezone} />
         </div>
       </Card>
     </section>

@@ -71,7 +71,7 @@ one place and is built around a few ideas:
   the rest wait in Review.
 - **Insights:** where money came from and went, by week, month, quarter or year, compared with the period before.
   **Regular bills** lists what comes back every month, quarter or year, when it is next due, and price rises.
-- **Investments:** holdings, trades and dividends from Interactive Brokers and Tiger Brokers. Open a stock or ETF for its
+- **Investments:** holdings, trades and dividends from Interactive Brokers, Tiger Brokers and moomoo. Open a stock or ETF for its
   value over time, average cost and gain.
 
 ### Ask
@@ -122,7 +122,7 @@ takes 10,000. Ranks run from Novice to Master, and a skill counts at most eight 
  | Postgres:   `app` schema (web app)      |   `vitals` schema (Vitals)     |
  +-------------------------------------------------------------------------+
 
- Coming in:   bank alert emails, Interactive Brokers, Tiger Brokers, RSS feeds, Apple Health, Garmin
+ Coming in:   bank alert emails, Interactive Brokers, Tiger Brokers, moomoo, RSS feeds, Apple Health, Garmin
  AI services: Anthropic, OpenRouter (writing), Voyage (search by meaning)
 ```
 
@@ -199,8 +199,9 @@ Settings → Help → Connections shows each person when their own sources last 
 
 ## Where AI is used, and where it isn't
 
-- **Used for:** the daily brief, Ask, summaries, simpler wording, tags, flashcards and quizzes. Each person picks
-  the model in Settings. If that model refuses, Claude answers instead and the app says so.
+- **Used for:** the daily brief, Ask, summaries, simpler wording, tags, flashcards and quizzes. Everyone gets
+  DeepSeek V4.1 Flash, through OpenRouter. Only the owner, the first address in `ALLOWED_EMAILS`, can pick another for
+  themselves in Settings. If a model refuses, Claude answers instead and the app says so. Web search always uses Claude.
 - **Not used for:** scores, levels, Home's suggestion, sorting payments or any sum. Those are fixed formulas and rules.
 - **Money:** only Ask uses it, and only for a question that needs it. It sends monthly totals, budgets and percentages,
   never single payments, shops, account names or holdings.
@@ -239,7 +240,7 @@ The layout of Money was inspired by [Sure](https://github.com/we-promise/sure). 
 
 ## Still to come
 
-- **To confirm with real use:** Tiger sign-in and dividends, and automatic Apple Health deliveries.
+- **To confirm with real use:** Tiger and moomoo sign-ins and dividends, and automatic Apple Health deliveries.
 - **To review after a month:** whether Knowledge and the skill levels feel right.
 - **Before the other two people join:** a one-page privacy note, and their agreement to the Garmin connection.
 - **Maintenance:** the move to Next.js 16.

@@ -156,15 +156,19 @@ export const brokerConnections = pgTable("broker_connections", {
   lastError: text("last_error"),
 });
 
-export const tigerConnections = pgTable("tiger_connections", {
-  userId: uuid("user_id").primaryKey(),
-  clientId: text("client_id").notNull(),
-  tokensEncrypted: text("tokens_encrypted"),
-  pendingEncrypted: text("pending_encrypted"),
-  lastSyncAt: when("last_sync_at"),
-  lastError: text("last_error"),
-  lastNote: text("last_note"),
-});
+/** One person's sign-in to a broker that has its own page for it. */
+const signins = (name: string) =>
+  pgTable(name, {
+    userId: uuid("user_id").primaryKey(),
+    clientId: text("client_id").notNull(),
+    tokensEncrypted: text("tokens_encrypted"),
+    pendingEncrypted: text("pending_encrypted"),
+    lastSyncAt: when("last_sync_at"),
+    lastError: text("last_error"),
+    lastNote: text("last_note"),
+  });
+export const tigerConnections = signins("tiger_connections");
+export const moomooConnections = signins("moomoo_connections");
 
 export const holdings = pgTable(
   "holdings",

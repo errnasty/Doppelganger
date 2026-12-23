@@ -1,14 +1,14 @@
 import { addDays, dayIn } from "@/lib/days";
+import { BrokerError, currencyOf, gather, marketDay, num, row, text, zoneOf, type Row } from "@/modules/money/lib/answers";
 import { convert, type Rates } from "@/modules/money/lib/fx";
 import type { Flow, Position, Statement, Trade } from "@/modules/money/lib/statement";
-import { TokenRefused, type Method } from "@/modules/money/lib/tiger/api";
-import { TigerError, TigerSignedOut } from "@/modules/money/lib/tiger/signin";
+import type { Found } from "@/modules/money/lib/signins";
+import type { Method } from "@/modules/money/lib/tiger/api";
 
 // Turns Tiger's answers into the statement every broker is stored as.
 
 /** Asks Tiger something with a token that works. */
 export type Ask = (method: Method, about: Record<string, unknown>) => Promise<unknown>;
-type Row = Record<string, unknown>;
 
 const YEAR = 365;
 /** Tiger answers for 90 days of orders at a time. */
@@ -16,41 +16,12 @@ const WINDOW = 89;
 const PAGE = 100;
 const MOST_PAGES = 20;
 
-const row = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? v : Array.isArray(row(v).items) ? (row(v).items as unknown[]) : []).map(row);
-const num = (v: unknown) => {
-  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
-  return Number.isFinite(n) ? n : null;
-};
-const text = (v: unknown) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
 /** Tiger counts part shares in whole numbers and says where the point goes. */
 const scaled = (v: unknown, scale: unknown) => {
   const n = num(v);
   return n === null ? null : n / 10 ** (num(scale) ?? 0);
 };
-/** Offshore and onshore yuan are one currency as far as the exchange rates here go. */
-const currencyOf = (v: unknown) => {
-  const c = text(v).toUpperCase();
-  return c === "CNH" ? "CNY" : c;
-};
-
-const ZONES: Record<string, string> = {
-  USD: "America/New_York",
-  HKD: "Asia/Hong_Kong",
-  SGD: "Asia/Singapore",
-  CNY: "Asia/Shanghai",
-  AUD: "Australia/Sydney",
-};
-const zoneOf = (currency: string) => ZONES[currency] ?? ZONES.USD;
-
-/** The last day this currency's market opened. A price asked for before then is yesterday's. */
-export function marketDay(currency: string, now = new Date()): string {
-  const zone = zoneOf(currency);
-  let day = dayIn(zone, new Date(now.getTime() - 9 * 3_600_000));
-  while ([0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())) day = addDays(day, -1);
-  return day;
-}
-
 /** The day of a moment Tiger gives in milliseconds, or of a date it writes out. */
 function dayOf(v: unknown, zone: string): string | null {
   const written = /^\d{4}-\d{2}-\d{2}/.exec(text(v))?.[0];
@@ -63,7 +34,7 @@ export async function listAccounts(ask: Ask): Promise<string[]> {
   const found = rows(await ask("accounts", {})).filter(
     (a) => text(a.account) && text(a.accountType).toUpperCase() !== "PAPER" && !/^(closed|rejected|abandoned)$/i.test(text(a.status)),
   );
-  if (!found.length) throw new TigerError("Tiger didn't list any account of yours. Practice accounts are left out.");
+  if (!found.length) throw new BrokerError("Tiger didn't list any account of yours. Practice accounts are left out.");
   return found.map((a) => text(a.account));
 }
 
@@ -75,21 +46,8 @@ export async function readAccount(
   ask: Ask,
   account: string,
   { rates, first, now = new Date() }: { rates: Rates; first: boolean; now?: Date },
-): Promise<{ statement: Statement; missing: string[]; faults: unknown[] }> {
-  const missing: string[] = [];
-  const faults: unknown[] = [];
-  /** `part` is what to call it when it matters that it's gone. */
-  const orElse = async <T>(part: string | null, other: T, work: () => Promise<T>): Promise<T> => {
-    try {
-      return await work();
-    } catch (err) {
-      if (err instanceof TokenRefused || err instanceof TigerSignedOut) throw err;
-      faults.push(err);
-      if (part) missing.push(part);
-      return other;
-    }
-  };
-
+): Promise<Found> {
+  const { missing, faults, orElse } = gather();
   const { currency, value } = worth(await ask("prime_assets", { account, consolidated: true, lang: "en_US" }), rates);
   const today = marketDay("USD", now);
 

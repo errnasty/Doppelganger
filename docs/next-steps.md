@@ -24,6 +24,10 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 - [ ] **Past transactions:** Money → Transactions → Import, with the CSV files your bank lets you download.
 - [ ] **Unknown costs:** where a holding says its cost isn't known, type the average your broker's app shows.
 - [ ] **Tiger Brokers**, if you use it: Money → Investments → Connect Tiger. You approve it on Tiger's own page.
+- [ ] **moomoo**: Money → Investments → Connect moomoo. Allow `trade:read` and leave `trade:write` off. Expect to sign in
+  again about every two weeks.
+- [ ] **OCBC**: export a CSV and import it in Money → Transactions → Import. Then turn on email alerts in the OCBC app,
+  so new payments can come in the way DBS's do.
 - [ ] **Apple Health**, for anyone with an iPhone or Apple Watch: Body → Apple Health. An export brings the history; an app
       or a Shortcut keeps it up to date.
 
@@ -33,6 +37,8 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 - [ ] The nightly stats show a time under Connections the morning after.
 - [ ] Body → Activities → "check for today's session" finds a workout from the same day.
 - [ ] Tiger's sign-in works, and its first dividend shows the right amount.
+- [ ] moomoo's sign-in works, and its holdings, costs and first dividend match the moomoo app.
+- [ ] An OCBC file shows who was paid, not only the kind of payment.
 - [ ] The first automatic delivery from an iPhone is read.
 - [ ] Your Garmin training plan shows on Body, after the first Garmin sync on the new version.
 
@@ -42,9 +48,11 @@ If one fails, copy it from Settings → Problems (`docs/problems.md`) and send i
 
 - [ ] Use all four tabs yourself for two weeks.
 - [ ] In Railway, add their emails to `ALLOWED_EMAILS` on `doppelganger`, and to `VITALS_ALLOWED_EMAILS` on `api` and `sync`
-      if it is set there. Separate them with commas, then deploy.
+      if it is set there. Separate them with commas, then deploy. Keep your own address first: the first one is the owner,
+      the only one who can change the AI model.
 - [ ] Tell them what is kept, and what goes to an AI: what Ask looks up for a question, their notes and articles, and of
-      money only totals, budgets and percentages.
+      money only totals, budgets and percentages. It goes to DeepSeek V4.1 Flash through OpenRouter, or to Claude for web
+      search and when DeepSeek refuses. They can't change that.
 - [ ] Decide how long to keep the raw Garmin data. Now it is kept for good.
 
 ## Later

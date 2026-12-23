@@ -4,14 +4,14 @@ import { db } from "@/lib/db";
 import { quietFor, type Source } from "@/lib/sources";
 import { count as plural } from "@/lib/ui/count";
 import { accounts, emailIngestLog, statementImports } from "@/modules/money/db/schema";
-import { getAlerts, getBrokers } from "@/modules/money/store";
+import { getAlerts, getBrokers, type Moomoo, type Tiger } from "@/modules/money/store";
 
 /** Brokers are asked once a day. Two missed days is worth saying. */
 const BROKER_HOURS = 60;
 
 /** What brings payments and investments in, and when each last did. */
 export async function moneySources(userId: string): Promise<Source[]> {
-  const [alerts, [waiting], [file], { ibkr, tiger }] = await Promise.all([
+  const [alerts, [waiting], [file], { ibkr, tiger, moomoo }] = await Promise.all([
     getAlerts(userId),
     db
       .select({ n: count() })
@@ -37,6 +37,15 @@ export async function moneySources(userId: string): Promise<Source[]> {
       href: "/money/investments",
     };
   };
+  /** A broker with a sign-in of its own, which can end. */
+  const signedInTo = (id: string, name: string, short: string, b: Tiger | Moomoo | null) =>
+    broker(
+      id,
+      name,
+      Boolean(b?.signedIn || b?.lastSyncAt),
+      b?.lastSyncAt ?? null,
+      b && !b.signedIn && b.lastSyncAt ? `${short} signed you out. Sign in again.` : (b?.lastError ?? null),
+    );
   const at = alerts?.lastReceivedAt ?? null;
   return [
     {
@@ -60,12 +69,7 @@ export async function moneySources(userId: string): Promise<Source[]> {
       href: "/money/transactions/import",
     },
     broker("ibkr", "Interactive Brokers", ibkr !== null, ibkr?.lastSyncAt ?? null, ibkr?.lastError ?? null),
-    broker(
-      "tiger",
-      "Tiger Brokers",
-      Boolean(tiger?.signedIn || tiger?.lastSyncAt),
-      tiger?.lastSyncAt ?? null,
-      tiger && !tiger.signedIn && tiger.lastSyncAt ? "Tiger signed you out. Sign in again." : (tiger?.lastError ?? null),
-    ),
+    signedInTo("tiger", "Tiger Brokers", "Tiger", tiger),
+    signedInTo("moomoo", "moomoo", "moomoo", moomoo),
   ];
 }

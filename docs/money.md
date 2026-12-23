@@ -97,6 +97,9 @@ website. The file is read in the browser for a preview, then again on the server
 
 - **Which files.** Written for DBS and POSB, whose files name the account, its cards and the real purchase date. Another
   bank's file works when it has a date, a description, and money in and out in separate columns (or a minus sign).
+- **OCBC** splits a payment over two lines. For an account, the second line says who was paid; for a card, it says where
+  abroad and in which currency. Both are joined to the payment above them. This follows a public description of OCBC's
+  layout, not a file of our own, so check the first real one.
 - **Card numbers** are cut to their last 4 digits before anything is saved or compared.
 - **Which day.** A card payment is dated by the day it was made, which the text holds ("18DEC"), not the day it settled.
 - **Nothing twice.** Every line has a key made from its date, amount and text, so files may overlap. A payment that is
@@ -181,8 +184,35 @@ Tiger's client doesn't document, so check the first real ones.
 
 The server needs to reach `openapi-oauth2.tigerfintech.com` and `openapi.tigerfintech.com`.
 
+## moomoo
+
+Each person signs in on moomoo's own page (OAuth 2.1 with PKCE), which sends them back to
+`/money/investments/moomoo`. The app registers itself with moomoo each time someone starts, so there is nothing to set
+up beforehand beyond `APP_ENCRYPTION_KEY`, which seals the tokens and the sign-in that's waiting. The link back only
+finishes for the person who started it.
+
+- **Reading only.** moomoo lets the person choose what to allow. A sign-in that comes back able to trade
+  (`trade:write`) is dropped without being kept, because moomoo has no way for an app to hand it back.
+- **It ends by itself.** moomoo's renewal token lasts 14 days unless moomoo changes it. After that the app asks for a new
+  sign-in and keeps the holdings as they were.
+- **Disconnecting** makes this app forget the sign-in. To end it at moomoo too, use the Developer Console on
+  open.moomoo.com.
+
+`lib/moomoo/read.ts` turns the answers into the same statement as the other brokers:
+
+- **Cost** is the value less the unrealized gain. moomoo's own cost price is "diluted": profit from earlier sales lowers it.
+- **Trades** come from filled orders, a year of them at first and 89 days after that. Fees would take one more request per
+  order, so they're left out.
+- **Dividends, deposits and interest** come from the cash records, which name no currency. It is worked out from the
+  share, or from the balance each record left. Where neither settles it, the payment is left out and the screen says so.
+
+`lib/answers.ts`, `lib/oauth.ts` and `lib/signins.ts` hold what Tiger and moomoo share: reading an answer safely, talking
+to a sign-in server, and keeping one person's sign-in.
+
+The server needs to reach `webapi.moomoo.com`.
+
 ## Tests
 
-- `npm test`: balances, rules, rates, alert formats, IBKR reports, Tiger's sign-in and answers.
+- `npm test`: balances, rules, rates, alert formats, IBKR reports, Tiger's and moomoo's sign-ins and answers.
 - `TEST_DATABASE_URL=… npm run test:db`: storage, and that one person can't read or change another's money.
 - `e2e/money.spec.ts`: from first account to a filed alert.
