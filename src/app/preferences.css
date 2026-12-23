@@ -55,6 +55,47 @@
   --ring: var(--accent-dark);
 }
 
+/* A colour for each tab. <html> says which tab is open (components/shell/
+   tab-colour.tsx), and its colour then stands in for the accent on the whole
+   page, windows and menus included. Anything about another tab, such as a row
+   on Home, says so with a data-tab of its own.
+
+   Set on <body>, so that <html> still knows the palette's own accent: the logo,
+   Home and Settings use that one. */
+:root {
+  --own-brand: var(--brand);
+  --stat-strength: var(--tab-body);
+  --stat-stamina: var(--stamina);
+  --stat-knowledge: var(--tab-mind);
+}
+/* Turned off in Settings: one accent for everything. */
+:root[data-tab-colours="one"] {
+  --tab-body: var(--brand);
+  --tab-mind: var(--brand);
+  --tab-money: var(--brand);
+  --tab-ask: var(--brand);
+  --stamina: var(--brand);
+}
+[data-tab="body"] > body, body [data-tab="body"] { --brand: var(--tab-body); }
+[data-tab="mind"] > body, body [data-tab="mind"] { --brand: var(--tab-mind); }
+[data-tab="money"] > body, body [data-tab="money"] { --brand: var(--tab-money); }
+[data-tab="ask"] > body, body [data-tab="ask"] { --brand: var(--tab-ask); }
+body [data-tab="home"] { --brand: var(--own-brand); }
+
+/* In the menus every tab's icon has its colour, open or not. Home's is the accent, so only when open. */
+:root:not([data-tab-colours="one"]) body [data-tab]:not([data-tab="home"]) .tab-icon { color: hsl(var(--brand)); }
+
+/* A card in a pale shade of the colour it's about. Quiet text is a little
+   stronger there, to stay readable in every palette. */
+.tinted {
+  --color-text-secondary: hsl(var(--foreground) / 0.72);
+  background-color: hsl(var(--brand) / var(--tint));
+  border-color: transparent;
+}
+/* The same, for a large card with a lot to read, and for a small round icon. */
+.tinted-large { background-color: hsl(var(--brand) / calc(var(--tint) * 0.65)); }
+.tinted-badge { background-color: hsl(var(--brand) / calc(var(--tint) * 1.35)); }
+
 /* Stronger quiet text and lines, for tired eyes or a bright room. */
 :root[data-contrast="high"] {
   --muted-foreground: 0 0% 25%;

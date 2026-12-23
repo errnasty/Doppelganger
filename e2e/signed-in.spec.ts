@@ -123,6 +123,20 @@ test("when the chosen model refuses, Claude writes the brief and answers in Ask,
   }
 });
 
+test("Body says what was trained, in words beside the figure", async ({ page }) => {
+  await page.goto("/body");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "What you’ve trained" })).toBeVisible();
+  const part = (name: string) => main.getByRole("listitem").filter({ hasText: new RegExp(`^${name}`) });
+  await expect(part("Legs")).toHaveText("Legs9");
+  await expect(part("Arms")).toContainText("none");
+  await expect(main.getByText("2 more sets aren’t counted")).toBeVisible();
+  // The whole row opens the stat, calibrated or not.
+  await expect(main.getByRole("link", { name: "Strength", exact: true })).toBeVisible();
+  await main.getByRole("link", { name: "Stamina", exact: true }).click();
+  await page.waitForURL(/\/body\/stats\/stamina$/);
+});
+
 test("Activities lists every kind, filters by type and pages back", async ({ page }) => {
   await page.goto("/body");
   await page.getByRole("link", { name: "All activities" }).click();
@@ -219,7 +233,7 @@ test("search shows a note as it reads, and a focused row keeps its outline", asy
   await expect(page.locator("main")).toContainText(/sun and moon/);
   await expect(page.locator("main")).not.toContainText("**");
   await page.goto("/body");
-  const row = page.locator("main li a").first();
+  const row = page.locator('main li a[href^="/body/activities/"]').first();
   await row.focus();
   // The card around the rows clips whatever is drawn outside them.
   expect(await row.evaluate((e) => parseFloat(getComputedStyle(e).outlineOffset))).toBeLessThan(0);

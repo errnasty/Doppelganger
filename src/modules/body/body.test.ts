@@ -6,6 +6,7 @@ const set = (exercise: string, reps: number | null, weight: number | null) => ({
   category: "SQUAT",
   exercise,
   label: exercise,
+  part: "legs" as const,
   reps,
   weight_kg: weight,
   duration_s: null,
@@ -17,7 +18,7 @@ describe("gym sets", () => {
   it("groups neighbours and keeps the order of the session", () => {
     const blocks = toBlocks(sets);
     expect(blocks.map((b) => [b.exercise, b.sets.length])).toEqual([["A", 2], ["B", 1], ["A", 1]]);
-    expect(fromBlocks(blocks)).toEqual(sets.map(({ label: _, ...rest }) => rest));
+    expect(fromBlocks(blocks)).toEqual(sets.map(({ label: _, part: __, ...rest }) => rest));
   });
 
   it("copies the last set, starting from last time's weight", () => {

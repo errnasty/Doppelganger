@@ -27,7 +27,7 @@ export function NetWorth({ points, currency }: { points: ChartPoint[]; currency:
   const total = points.at(-1)?.value ?? 0;
   const Icon = shown ? EyeOff : Eye;
   return (
-    <Card padding={4}>
+    <Card padding={4} className="tinted tinted-large">
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-wrap items-baseline gap-x-3">
@@ -59,6 +59,7 @@ export function NetWorth({ points, currency }: { points: ChartPoint[]; currency:
         {points.length > 1 && (
           <LineChart
             title="Net worth"
+            filled
             hideValues={!shown}
             points={points.map((p) => ({ ...p, label: shown ? money(p.value, currency, true) : "Hidden" }))}
           />

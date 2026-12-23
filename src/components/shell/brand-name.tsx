@@ -13,7 +13,7 @@ export function BrandName({ className }: { className?: string }) {
       <span className="sr-only">Doppelgänger</span>
       <svg viewBox="0 -760 6770 1000" className="h-full w-auto" aria-hidden>
         <path d={LETTERS} fill="currentColor" />
-        <path d={DOT} className="fill-brand" />
+        <path d={DOT} fill="hsl(var(--own-brand))" />
       </svg>
     </span>
   );

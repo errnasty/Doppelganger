@@ -13,6 +13,7 @@ Everything a person can shape about the app is one validated object, the prefere
 | Live store: this browser, other tabs, the account | `src/lib/preferences/store.ts` |
 | React hooks (`usePreferences`, `useTheme`) | `src/lib/preferences/react.tsx` |
 | Export and import | `src/lib/preferences/file.ts` |
+| Which tab is open, for its colour | `src/components/shell/tab-colour.tsx` |
 | What each attribute and variable does | `src/app/preferences.css`, `tailwind.config.ts` |
 | Settings, its search and its deep links | `src/components/settings/catalog.ts` |
 | Menus after hiding and reordering | `src/components/shell/menu.ts` |
@@ -44,6 +45,11 @@ Use these, never a fixed value.
 | For | Use |
 |---|---|
 | Colour | `bg-background`, `bg-card`, `text-muted-foreground`, `bg-brand` with `text-brand-foreground`, `text-success`, `text-warning`… |
+| The open tab's colour | The same `brand` tokens. Nothing else to do on a tab's own screens. |
+| Another tab's colour, as on Home | `data-tab="money"` on the element, then `brand` inside it |
+| A card in a pale shade of it | `tinted`, or `tinted-large` for one with a lot to read |
+| Strength, Stamina, Knowledge | `var(--color-stat-strength)`, `-stamina`, `-knowledge` |
+| A part of the body | `BodyFigure` and `PartDot` in `src/modules/body/components/body-figure.tsx` |
 | Space | Tailwind's padding, margin and gap steps. They follow `--density`. |
 | Buttons and fields | `h-control-xs` to `h-control-xl` |
 | Room beside an icon in a field | `pl-icon-sm`, `pl-icon`, `pl-icon-lg`. Icons don't move with density, so this doesn't either. |
@@ -53,6 +59,10 @@ Use these, never a fixed value.
 | Text size | `rem`, or `text-2xs`, `text-note` and `text-body`. They follow `--app-font-scale`. |
 
 `contrast.test.ts` reads the palettes from the CSS and fails if any text falls under 4.5:1, for every palette, light and dark, every card style and higher contrast. An accent of someone's own is made lighter or darker until it passes.
+
+The four tab colours, Stamina's and the body's blues are in `globals.css`, one set for light and one for dark, shared by every palette. **Tab colours** in Settings turns the first five back into the accent. The logo, Home and Settings always use the palette's own accent.
+
+The parts of the body are never a tab's colour, and they were picked by measuring how far apart they look, for people who are colour-blind too. Always write the part's name or number of sets beside its colour.
 
 ## Adding things
 

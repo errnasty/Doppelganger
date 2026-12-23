@@ -7,6 +7,7 @@ import { getUserSettings } from "@/lib/settings/store";
 import { getDisplayName } from "@/lib/profile/store";
 import { getTimezone } from "@/lib/profile/timezone";
 import { TimezoneProvider } from "@/components/shell/timezone";
+import { TabColour } from "@/components/shell/tab-colour";
 import { TimezoneSync } from "@/components/shell/timezone-sync";
 import { Sidebar } from "@/components/shell/sidebar";
 import { AstryxProvider } from "@/components/shell/astryx-provider";
@@ -62,6 +63,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <AccountPreferences userId={user.id} record={preferences}>
       <script dangerouslySetInnerHTML={{ __html: bootAccount(user.id, preferences) }} />
+      <TabColour />
       <AppDialogProvider>
         <AstryxProvider>
           <ServedAddress>

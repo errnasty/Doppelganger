@@ -49,6 +49,8 @@ export function LineChart({
   level?: number;
   /** Leaves the numbers off the side. Each point's `label` is the caller's to hide. */
   hideValues?: boolean;
+  /** Shades what's under the line, for an amount rather than a score. */
+  filled?: boolean;
 }) {
   if (points.length === 0) return null;
   return (
@@ -112,6 +114,7 @@ function Plot({
   level,
   pace = false,
   hideValues = false,
+  filled = false,
 }: {
   title: string;
   hint: string;
@@ -125,6 +128,7 @@ function Plot({
   level?: number;
   pace?: boolean;
   hideValues?: boolean;
+  filled?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -233,6 +237,9 @@ function Plot({
             )}
             {shown && (
               <line x1={x(shown)} x2={x(shown)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke="var(--color-border-emphasized)" />
+            )}
+            {filled && (
+              <path d={`${path}L${x(spots[last]).toFixed(1)},${HEIGHT - PAD.bottom}L${PAD.left},${HEIGHT - PAD.bottom}Z`} fill={colour} fillOpacity={0.2} />
             )}
             <path d={path} fill="none" stroke={colour} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
             {spots

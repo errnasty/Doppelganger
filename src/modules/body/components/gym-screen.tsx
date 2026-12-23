@@ -10,6 +10,7 @@ import { Screen } from "@/components/screen";
 import type { NextSession as Next, Workout } from "@/lib/vitals/types";
 import { dayLabel } from "@/lib/days";
 import { summarise, toBlocks } from "@/modules/body/sets";
+import { PartDot, partName, partsOf } from "./body-figure";
 import { NextSession } from "./next-session";
 
 export function GymScreen({ workouts, more, next }: { workouts: Workout[]; more: boolean; next: Next }) {
@@ -22,7 +23,7 @@ export function GymScreen({ workouts, more, next }: { workouts: Workout[]; more:
         {/* Phones have the action button instead. */}
         {workouts.length > 0 && (
           <div className="hidden lg:block">
-            <Button label="Log a workout" variant="primary" href="/body/gym/new" />
+            <Button label="Log a workout" variant={next ? "secondary" : "primary"} href="/body/gym/new" />
           </div>
         )}
       </div>
@@ -43,10 +44,14 @@ export function GymScreen({ workouts, more, next }: { workouts: Workout[]; more:
                 <Text weight="semibold" maxLines={1}>
                   {w.name}
                 </Text>
-                {!w.reviewed && w.date >= weekAgo && (
+                {!w.reviewed && w.date >= weekAgo ? (
                   <span className="shrink-0">
                     <Badge variant="info" label="Check weights" />
                   </span>
+                ) : (
+                  <Text type="supporting" color="secondary" maxLines={1}>
+                    {partsOf(w.sets).map(partName).join(", ")}
+                  </Text>
                 )}
               </div>
               <Text type="supporting" color="secondary">
@@ -61,8 +66,11 @@ export function GymScreen({ workouts, more, next }: { workouts: Workout[]; more:
             </div>
             <ul className="flex flex-col gap-0.5">
               {byExercise(w.sets).map(([label, sets]) => (
-                <li key={label} className="flex items-baseline justify-between gap-3">
-                  <Text maxLines={1}>{label}</Text>
+                <li key={label} className="flex items-center justify-between gap-3">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <PartDot part={sets[0].part} />
+                    <Text maxLines={1}>{label}</Text>
+                  </span>
                   <span className="shrink-0">
                     <Text color="secondary" hasTabularNumbers>
                       {summarise(sets)}

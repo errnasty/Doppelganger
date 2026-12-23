@@ -27,6 +27,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-k",
+    date: "December 23, 2026",
+    tag: "feature",
+    title: "More colour, and what you’ve trained",
+    summary: "Each tab has its own colour now, and Body shows which parts of you got work lately.",
+    items: [
+      "Body is orange, Mind violet, Money green and Ask plum, whichever colours you picked in Settings. Your triangle on Home shows its three stats in colour.",
+      "Body has a figure with the parts you trained in the last 14 days, each in its own blue, and how many sets they got.",
+      "The Gym log says which part each exercise trains.",
+      "Today on Home, and Strength and Stamina in Body, are simple lists.",
+      "Prefer one colour? Turn off Tab colours in Settings, under Appearance.",
+    ],
+  },
+  {
     id: "2026-12-23-j",
     date: "December 23, 2026",
     tag: "feature",

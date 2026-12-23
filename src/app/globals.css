@@ -42,6 +42,23 @@
     --info: 214 80% 40%;
     --star: 38 95% 38%;
     --overlay: 0 0% 0%;
+    /* A colour for each tab, the same in every palette, and one for Stamina,
+       which has no tab. Which of them is in use where: preferences.css. */
+    --tab-body: 16 83% 40%;
+    --tab-mind: 244 56% 58%;
+    --tab-money: 144 58% 30%;
+    --tab-ask: 319 35% 36%;
+    --stamina: 49 100% 31%;
+    /* The parts of the body, in blues and teals no tab uses. Chosen to stay
+       apart from each other for people who are colour-blind too. */
+    --part-chest: 170 80% 64%;
+    --part-shoulders: 204 96% 69%;
+    --part-arms: 184 34% 26%;
+    --part-core: 171 31% 45%;
+    --part-back: 222 74% 23%;
+    --part-legs: 207 83% 50%;
+    /* How much of a colour goes into a card tinted with it. */
+    --tint: 0.11;
   }
 
   .dark,
@@ -75,6 +92,18 @@
     --warning: 40 85% 64%;
     --info: 210 85% 72%;
     --star: 42 90% 60%;
+    --tab-body: 18 70% 60%;
+    --tab-mind: 232 70% 73%;
+    --tab-money: 143 45% 50%;
+    --tab-ask: 320 49% 64%;
+    --stamina: 42 73% 45%;
+    --part-chest: 166 76% 84%;
+    --part-shoulders: 198 84% 67%;
+    --part-arms: 176 100% 22%;
+    --part-core: 183 30% 47%;
+    --part-back: 224 51% 45%;
+    --part-legs: 207 100% 48%;
+    --tint: 0.2;
   }
 
   /* ── Colour palettes ──────────────────────────────────────────────────

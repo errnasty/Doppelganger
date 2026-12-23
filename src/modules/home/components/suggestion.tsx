@@ -3,17 +3,22 @@
 import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
+import { tabFor } from "@/components/shell/nav";
 import type { Suggestion as Item } from "@/modules/home/lib/suggest";
 
-/** One thing worth doing now. "Something else" goes to the next, and round again. */
+/** One thing worth doing now, in the colour of the tab it's done in. "Something else" goes to the next, and round again. */
 export function Suggestion({ items }: { items: Item[] }) {
   const [at, setAt] = useState(0);
   const item = items[at % items.length];
   return (
-    <section aria-label="Suggestion" className="flex flex-col items-start gap-3">
+    <section
+      aria-label="Suggestion"
+      data-tab={tabFor(item.href.split("?")[0])?.id ?? "home"}
+      className="tinted flex flex-col items-start gap-3 rounded-xl p-4 transition-colors"
+    >
       <div aria-live="polite">
         <div key={item.id} className={at > 0 ? "motion-safe:animate-page-in" : undefined}>
-          <Heading level={2} className="text-balance !text-2xl !leading-snug">
+          <Heading level={2} className="text-balance !text-xl !leading-snug lg:!text-2xl">
             {item.text}
           </Heading>
         </div>

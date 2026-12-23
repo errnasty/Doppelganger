@@ -31,6 +31,7 @@ export function lookOf({ appearance, reading }: Preferences): Look {
     attributes: {
       "data-palette": appearance.palette,
       "data-accent": accent ? "custom" : "palette",
+      "data-tab-colours": appearance.tabColours ? "each" : "one",
       "data-contrast": appearance.highContrast ? "high" : "standard",
       "data-density": appearance.density,
       "data-corners": appearance.corners,

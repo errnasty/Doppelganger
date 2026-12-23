@@ -92,32 +92,32 @@ export const ACCENTS: { hex: string; label: string }[] = [
  * Whole looks, for one tap. Each sets only what gives it its character, so
  * light or dark, text sizes and reduced motion stay as they were.
  */
-type Look = Pick<Appearance, "palette" | "accent" | "density" | "corners" | "surface" | "uiFont" | "headingFont">;
+type Look = Pick<Appearance, "palette" | "accent" | "tabColours" | "density" | "corners" | "surface" | "uiFont" | "headingFont">;
 export const LOOKS: { id: string; label: string; look: Look }[] = [
   {
     id: "classic",
     label: "Classic",
-    look: { palette: "parchment", accent: null, density: "comfortable", corners: "rounded", surface: "outlined", uiFont: "dm-sans", headingFont: "source-serif" },
+    look: { palette: "parchment", accent: null, tabColours: true, density: "comfortable", corners: "rounded", surface: "outlined", uiFont: "dm-sans", headingFont: "source-serif" },
   },
   {
     id: "desk",
     label: "Desk",
-    look: { palette: "ocean", accent: null, density: "compact", corners: "soft", surface: "outlined", uiFont: "system", headingFont: "match" },
+    look: { palette: "ocean", accent: null, tabColours: true, density: "compact", corners: "soft", surface: "outlined", uiFont: "system", headingFont: "match" },
   },
   {
     id: "garden",
     label: "Garden",
-    look: { palette: "forest", accent: null, density: "comfortable", corners: "round", surface: "filled", uiFont: "dm-sans", headingFont: "source-serif" },
+    look: { palette: "forest", accent: null, tabColours: true, density: "comfortable", corners: "round", surface: "filled", uiFont: "dm-sans", headingFont: "source-serif" },
   },
   {
     id: "gallery",
     label: "Gallery",
-    look: { palette: "mono", accent: null, density: "spacious", corners: "square", surface: "outlined", uiFont: "dm-sans", headingFont: "match" },
+    look: { palette: "mono", accent: null, tabColours: false, density: "spacious", corners: "square", surface: "outlined", uiFont: "dm-sans", headingFont: "match" },
   },
   {
     id: "studio",
     label: "Studio",
-    look: { palette: "purple90s", accent: null, density: "comfortable", corners: "round", surface: "raised", uiFont: "atkinson", headingFont: "match" },
+    look: { palette: "purple90s", accent: null, tabColours: true, density: "comfortable", corners: "round", surface: "raised", uiFont: "atkinson", headingFont: "match" },
   },
 ];
 

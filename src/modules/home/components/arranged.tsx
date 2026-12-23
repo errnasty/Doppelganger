@@ -55,7 +55,7 @@ export function Arranged({ sections, before }: { sections: Record<HomeSectionId,
     <>
       {first < 0 && before}
       <div
-        className={cn("grid gap-x-14 gap-y-8", twoColumns ? "lg:grid-cols-2" : "lg:mx-auto lg:w-full lg:max-w-xl")}
+        className={cn("grid gap-x-14 gap-y-6 lg:gap-y-8", twoColumns ? "lg:grid-cols-2" : "lg:mx-auto lg:w-full lg:max-w-xl")}
         style={{ gridTemplateRows: twoColumns ? `repeat(${rows - 1}, auto) 1fr` : undefined }}
       >
         {boxes.map((box, i) => {
@@ -64,11 +64,7 @@ export function Arranged({ sections, before }: { sections: Record<HomeSectionId,
           return (
             <div
               key={box.ids[0]}
-              className={cn(
-                "home-box flex min-w-0 flex-col gap-8 empty:hidden",
-                // On a phone, a line under the double sets it apart from the rest.
-                shown[0] === "double" && i === 1 && "max-lg:border-t max-lg:border-border max-lg:pt-8",
-              )}
+              className="home-box flex min-w-0 flex-col gap-6 empty:hidden lg:gap-8"
               style={
                 twoColumns
                   ? ({ "--column": box.left ? 1 : 2, "--row": `${at} / ${last ? rows + 1 : at + 1}` } as React.CSSProperties)

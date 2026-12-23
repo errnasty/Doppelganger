@@ -14,6 +14,7 @@ import {
   statDetailSchema,
   statsSchema,
   todaySchema,
+  trainedSchema,
   trainingPlanSchema,
   trendsSchema,
   uploadsHeldSchema,
@@ -35,15 +36,16 @@ const orWithout = <T>(what: string, asked: Promise<T>): Promise<T | null> =>
   });
 
 export async function loadToday() {
-  const [garmin, today, stats, activities, settings, plan] = await Promise.all([
+  const [garmin, today, stats, activities, settings, plan, trained] = await Promise.all([
     vitals("/garmin/status", { schema: garminStatusSchema }),
     vitals("/today", { schema: todaySchema }),
     vitals("/stats", { schema: statsSchema }),
     vitals("/activities", { schema: activitiesSchema }),
     vitals("/body/settings", { schema: bodySettingsSchema }),
     orWithout("reading the training plan", vitals("/training-plan", { schema: trainingPlanSchema })),
+    orWithout("counting your sets", vitals("/gym/trained", { schema: trainedSchema })),
   ]);
-  return { garmin, today, stats, activities: activities.activities, settings, plan };
+  return { garmin, today, stats, activities: activities.activities, settings, plan, trained };
 }
 
 export async function loadUploads() {

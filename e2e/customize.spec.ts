@@ -87,6 +87,28 @@ test("an accent of one's own is made readable", async () => {
   await expect(html()).toHaveAttribute("data-accent", "palette");
 });
 
+test("each tab has its own colour, unless that's turned off", async () => {
+  const accent = async (path: string) => {
+    await page.goto(path);
+    return page.evaluate(() => getComputedStyle(document.body).getPropertyValue("--brand").trim());
+  };
+  const paths = ["/home", "/body", "/study", "/money", "/ask"];
+  const each: string[] = [];
+  for (const path of paths) each.push(await accent(path));
+  expect(new Set(each).size).toBe(5);
+  // It follows a tap on another tab, and Settings goes back to the app's own.
+  await menu().getByRole("link", { name: "Body", exact: true }).click();
+  await page.waitForURL(/\/body$/);
+  await expect(html()).toHaveAttribute("data-tab", "body");
+  expect(await accent("/settings?section=appearance&setting=tab-colours")).toBe(each[0]);
+
+  await saved(() => page.getByRole("switch", { name: "Tab colours" }).click());
+  for (const path of paths) expect(await accent(path)).toBe(each[0]);
+  await page.goto("/settings?section=appearance&setting=tab-colours");
+  await saved(() => page.getByRole("switch", { name: "Tab colours" }).click());
+  expect(await accent("/money")).toBe(each[3]);
+});
+
 test("tabs can be moved and left out, with the keyboard too", async () => {
   await page.goto("/settings?section=layout");
   await page.getByRole("switch", { name: "Show Money" }).click();

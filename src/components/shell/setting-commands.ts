@@ -89,6 +89,7 @@ export function settingCommands(now: Preferences, unavailable: readonly TabId[])
     ...step("appearance", "textSize", -1, "text-size"),
     ...pick("appearance", "uiFont", "ui-font", UI_FONT_CHOICES),
     ...pick("appearance", "headingFont", "heading-font", HEADING_FONT_CHOICES),
+    flip("appearance", "tabColours", "tab-colours"),
     flip("appearance", "highContrast", "contrast"),
     flip("appearance", "reduceMotion", "motion"),
     ...pick("reading", "font", "reading-font", READING_FONT_CHOICES),

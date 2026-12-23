@@ -27,6 +27,7 @@ const OWN: Record<OwnPart, React.ComponentType<{ unavailable: readonly TabId[] }
   mode: look.ModeSetting,
   palette: look.PaletteSetting,
   accent: look.AccentSetting,
+  "tab-colours": look.TabColoursSetting,
   contrast: look.ContrastSetting,
   density: look.DensitySetting,
   corners: look.CornersSetting,

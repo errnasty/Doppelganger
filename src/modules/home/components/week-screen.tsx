@@ -61,7 +61,8 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
             const moved = value === null ? null : change(value, statsBefore?.[s.id] ?? null);
             return (
               <div key={s.id} className="flex flex-col gap-0.5">
-                <dt>
+                <dt className="flex items-center gap-1.5">
+                  <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: s.colour }} />
                   <Text color="secondary">{s.label}</Text>
                 </dt>
                 <dd className="flex items-baseline gap-2">

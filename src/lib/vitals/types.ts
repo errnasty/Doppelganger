@@ -172,10 +172,16 @@ export const garminConnectSchema = z.object({
   detail: z.string(),
 });
 
+/** The parts of the body an exercise can train, from the top down. */
+export const PARTS = ["chest", "shoulders", "arms", "core", "back", "legs"] as const;
+export type Part = (typeof PARTS)[number];
+
 export const setSchema = z.object({
   category: z.string().nullable(),
   exercise: z.string().nullable(),
   label: z.string(),
+  /** What it mainly trains. Null for an exercise the watch didn't recognise. */
+  part: z.enum(PARTS).nullable().catch(null),
   reps: z.number().nullable(),
   weight_kg: z.number().nullable(),
   duration_s: z.number().nullable(),
@@ -221,6 +227,17 @@ export const nextSessionSchema = z
   })
   .nullable();
 export type NextSession = z.infer<typeof nextSessionSchema>;
+
+/** Sets done lately, by what they train. Null for someone with no gym sessions these two months. */
+export const trainedSchema = z
+  .object({
+    days: z.number(),
+    parts: z.record(z.enum(PARTS), z.number()),
+    /** Sets whose exercise isn't known, so they count towards no part. */
+    unknown: z.number(),
+  })
+  .nullable();
+export type Trained = z.infer<typeof trainedSchema>;
 
 export const exerciseSchema = z.object({
   category: z.string(),

@@ -7,20 +7,21 @@ import { Screen } from "@/components/screen";
 import { ActivityList } from "@/modules/body/components/activity-list";
 import { WaysIn } from "@/modules/body/components/ways-in";
 import { GarminConnect } from "@/modules/body/components/garmin-connect";
-import { StatCard } from "@/modules/body/components/stat-card";
+import { StatList } from "@/modules/body/components/stat-list";
 import { TimezoneSync } from "@/modules/body/components/timezone-sync";
+import { Trained } from "@/modules/body/components/trained";
 import { TrainingPlan } from "@/modules/body/components/training-plan";
 import { dayLabel } from "@/lib/days";
+import { cn } from "@/lib/utils";
 import { hasBodyData } from "@/lib/vitals/types";
 import type { loadToday } from "@/modules/body/queries";
 
 export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToday>> }) {
-  const { garmin, today, stats, activities, settings, plan } = data;
+  const { garmin, today, stats, activities, settings, plan, trained } = data;
   // Garmin ended the session, as opposed to never having been signed in to.
   const again = Boolean(garmin.last_success_at ?? (today.date && !garmin.uploads && !garmin.apple_at));
   // Nothing has ever come in, so there is one thing to do here.
   const begin = garmin.needs_login && !again && !garmin.awaiting_mfa && !hasBodyData(garmin);
-  const ready = Boolean(today.score && today.date);
   // Rest days only say so on the day itself, when it matters.
   const ahead = plan?.workouts.filter((w) => !w.rest || w.date === plan.today) ?? [];
   const loading = garmin.connected && garmin.history && !garmin.history.done;
@@ -43,13 +44,15 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
         />
       )}
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 md:gap-6">
-        <StatCard name="strength" stat={stats.strength} />
-        <StatCard name="stamina" stat={stats.stamina} />
-      </div>
-
-      <div className={ready || ahead.length ? "grid gap-6 md:grid-cols-2 md:items-start" : "contents"}>
-        <div className="flex min-w-0 flex-col gap-6 empty:hidden">
+      {/* One column on a phone, in this order. Two on a wide screen, each as tall as what's in it. */}
+      <div className={begin ? "contents" : "grid gap-6 [&>*]:min-w-0 md:grid-cols-2 md:grid-rows-[auto_auto_1fr] md:items-start"}>
+        <StatList stats={stats} />
+        {trained && (
+          <div className="md:col-start-2 md:row-span-2 md:row-start-1">
+            <Trained trained={trained} />
+          </div>
+        )}
+        <div className="flex flex-col gap-6 empty:hidden md:col-start-1 md:row-span-2 md:row-start-2">
           {today.score && today.date && (
             <section className="flex flex-col gap-3">
               <Heading level={2}>Readiness</Heading>
@@ -93,7 +96,7 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
         </div>
 
         {!begin && (
-          <section className="flex flex-col gap-3">
+          <section className={cn("flex flex-col gap-3 md:col-start-2", trained ? "md:row-start-3" : "md:row-span-3 md:row-start-1")}>
             <div className="flex items-baseline justify-between gap-3">
               <Heading level={2}>Last 7 days</Heading>
               <Text className="flex gap-4">

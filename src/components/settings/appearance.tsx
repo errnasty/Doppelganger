@@ -184,6 +184,15 @@ export function AccentSetting() {
   );
 }
 
+export function TabColoursSetting() {
+  const { tabColours } = usePreferences("appearance");
+  return (
+    <Setting id="tab-colours">
+      <Switch label={SETTINGS["tab-colours"].title} isLabelHidden value={tabColours} onChange={(tabColours) => set({ tabColours })} />
+    </Setting>
+  );
+}
+
 export function ContrastSetting() {
   const { highContrast } = usePreferences("appearance");
   return (

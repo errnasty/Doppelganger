@@ -143,16 +143,17 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
       {menuTabs(layout, hidden).map((tab) => (
         <Link
           key={tab.id}
+          data-tab={tab.id}
           href={tab.href}
           // Always on screen, so every tab is warm before the first tap.
           prefetch={true}
           aria-current={tab.id === active?.id ? "page" : undefined}
           className={cn(
-            "group flex min-h-[3.25rem] flex-1 flex-col items-center justify-center gap-0.5 py-1.5 transition-colors",
+            "group flex min-h-[3.25rem] flex-1 flex-col items-center justify-center py-1 transition-colors",
             tab.id === active?.id ? "text-brand" : "text-muted-foreground",
           )}
         >
-          <TabIcon icon={tab.icon} />
+          <TabIcon icon={tab.icon} open={tab.id === active?.id} />
           <span className={cn(layout.tabLabels ? "text-2xs" : "sr-only", tab.id === active?.id && "font-semibold")}>
             {tab.label}
           </span>
@@ -163,12 +164,19 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
   );
 }
 
-function TabIcon({ icon: Icon }: { icon: Screen["icon"] }) {
+/** The open tab's icon stands in a pill of its colour. */
+function TabIcon({ icon: Icon, open }: { icon: Screen["icon"]; open: boolean }) {
   const { pending } = useLinkStatus();
-  return pending ? (
-    <Spinner className="h-5 w-5" />
-  ) : (
-    <Icon className="h-5 w-5 transition-transform duration-150 ease-settle motion-safe:group-active:scale-90" />
+  return (
+    <span className={cn("grid h-[1.625rem] w-12 place-items-center rounded-full transition-colors", open && "bg-brand text-brand-foreground")}>
+      {pending ? (
+        <Spinner className="h-5 w-5" />
+      ) : (
+        <Icon
+          className={cn("h-5 w-5 transition-transform duration-150 ease-settle motion-safe:group-active:scale-90", !open && "tab-icon")}
+        />
+      )}
+    </span>
   );
 }
 

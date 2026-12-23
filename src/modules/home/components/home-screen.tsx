@@ -26,7 +26,7 @@ import { Shortcuts } from "./shortcuts";
 import { SetupList, type SetupItem } from "./setup-list";
 import { StatNumbers, type StatRow } from "./stats";
 import { Suggestion } from "./suggestion";
-import { TodayTiles } from "./today-tiles";
+import { TodayList } from "./today-list";
 
 type Data = Awaited<ReturnType<typeof loadHome>>;
 
@@ -105,7 +105,7 @@ export function HomeScreen({
               // One thing to do next is enough, and the guide has it.
               suggestion: guide ? null : <Suggestion items={suggestions} />,
               // Beside the double on a wide screen, where there is nothing else yet.
-              today: empty ? <Skills skills={skills} guided={Boolean(guide)} /> : <TodayTiles data={data} />,
+              today: empty ? <Skills skills={skills} guided={Boolean(guide)} /> : <TodayList data={data} />,
               daily: empty ? null : <DailyResult data={data} />,
               skills: empty ? null : <Skills skills={skills} guided={Boolean(guide)} />,
               shortcuts: <Shortcuts unavailable={unavailable} />,

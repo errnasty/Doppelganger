@@ -9,6 +9,8 @@ const VIEW = `0 0 ${WIDTH} ${HEIGHT}`;
 /** The axes run a little past 100, to an arrow. */
 const TIP = 113;
 const SCALE = [20, 40, 60, 80, 100];
+/** How strongly the shape is filled: the rings and the earlier outline show through. */
+const SHADE = 0.42;
 
 const angle = (i: number) => ((-90 + 120 * i) * Math.PI) / 180;
 const round = (n: number) => Math.round(n * 10) / 10;
@@ -26,6 +28,17 @@ function axis(i: number) {
   return { line: `M${CX} ${CY}L${x} ${y}`, head: barb(0.55) + barb(-0.55) };
 }
 
+/** A stat's own part of the shape: from the middle to its point, and half-way along the sides to the other two. */
+function share(values: (number | null)[], i: number) {
+  const own = at(i, values[i] ?? 0);
+  const halfTo = (j: number) => {
+    const other = at(j, values[j] ?? 0);
+    return [round((own[0] + other[0]) / 2), round((own[1] + other[1]) / 2)];
+  };
+  return [[CX, CY], halfTo((i + 2) % 3), own, halfTo((i + 1) % 3)].map((p) => p.join(",")).join(" ");
+}
+const colourOf = (id: StatRow["id"]) => STATS.find((s) => s.id === id)!.colour;
+
 const said = (rows: StatRow[], pick: "value" | "before") =>
   rows
     .filter((r) => r[pick] !== null)
@@ -34,7 +47,8 @@ const said = (rows: StatRow[], pick: "value" | "before") =>
 
 /**
  * The double: three stats on one scale, and a dashed outline of an earlier day.
- * A stat without a number has no dot and leaves the shape at the middle. The
+ * Each stat colours its part of the shape. One without a number has no dot and
+ * leaves the shape at the middle. The
  * outline only joins what was known then, so it never claims a zero.
  */
 export function Radar({ rows, then }: { rows: StatRow[]; then: string }) {
@@ -97,18 +111,18 @@ export function Radar({ rows, then }: { rows: StatRow[]; then: string }) {
         </svg>
         <svg viewBox={VIEW} className="opening-shape h-auto w-full" style={{ transformOrigin: `50% ${(CY / HEIGHT) * 100}%` }}>
           {now.some((v) => v !== null) && (
-            <polygon
-              points={points(now)}
-              fill="var(--color-accent)"
-              fillOpacity={0.3}
-              stroke="var(--color-accent)"
-              strokeWidth={3}
-              strokeLinejoin="round"
-            />
+            <>
+              {rows.map((r, i) => (
+                <polygon key={r.id} points={share(now, i)} fill={colourOf(r.id)} fillOpacity={SHADE} />
+              ))}
+              <polygon points={points(now)} fill="none" stroke="var(--color-accent)" strokeWidth={2.25} strokeLinejoin="round" />
+            </>
           )}
-          {now.map((v, i) => {
-            const [x, y] = at(i, v ?? 0);
-            return v === null ? null : <circle key={i} cx={x} cy={y} r={6} fill="var(--color-accent)" />;
+          {rows.map((r, i) => {
+            const [x, y] = at(i, r.value ?? 0);
+            return r.value === null ? null : (
+              <circle key={r.id} cx={x} cy={y} r={7} fill={colourOf(r.id)} stroke="var(--color-background-body)" strokeWidth={2} />
+            );
           })}
         </svg>
         <svg
@@ -141,7 +155,10 @@ export function Radar({ rows, then }: { rows: StatRow[]; then: string }) {
         <figcaption aria-hidden className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
           <span className="flex items-center gap-2">
             <svg width="20" height="12">
-              <rect x="1" y="1" width="18" height="10" rx="1.5" fill="var(--color-accent)" fillOpacity={0.3} stroke="var(--color-accent)" strokeWidth={2} />
+              {rows.map((r, i) => (
+                <rect key={r.id} x={1 + i * 6} y="1" width="6" height="10" fill={colourOf(r.id)} fillOpacity={SHADE} />
+              ))}
+              <rect x="1" y="1" width="18" height="10" rx="1.5" fill="none" stroke="var(--color-accent)" strokeWidth={2} />
             </svg>
             Now
           </span>

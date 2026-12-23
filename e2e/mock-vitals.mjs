@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 const day = (ago = 0) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
 const series = (n, f) => Array.from({ length: n }, (_, i) => ({ date: day(n - 1 - i), value: f(i) }));
+const PART = { BENCH_PRESS: "chest", SQUAT: "legs" };
 const LABELS = { BARBELL_BENCH_PRESS: "Bench press", BARBELL_BACK_SQUAT: "Back squat" };
 
 const settings = {
@@ -29,7 +30,7 @@ const view = (id, body, extra) => ({
   volume_kg: body.sets.reduce((sum, s) => sum + (s.weight_kg ?? 0) * (s.reps ?? 0), 0),
   ...body,
   ...extra,
-  sets: body.sets.map((s) => ({ ...s, label: LABELS[s.exercise] ?? s.exercise, source: "manual" })),
+  sets: body.sets.map((s) => ({ ...s, label: LABELS[s.exercise] ?? s.exercise, part: PART[s.category] ?? null, source: "manual" })),
 });
 const bench = (reps, weight_kg) => ({
   category: "BENCH_PRESS",
@@ -315,6 +316,8 @@ export function mockVitals(method, path, body, query, noWatch = null) {
         : [];
       return [200, { today: day(), name: garmin ? "10K plan" : null, workouts }];
     }
+    case "GET /gym/trained":
+      return [200, garmin ? { days: 14, parts: { chest: 6, shoulders: 0, arms: 0, core: 0, back: 3, legs: 9 }, unknown: 2 } : null];
     case "GET /gym/next":
       if (!garmin) return [200, null];
       return [

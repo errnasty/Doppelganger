@@ -48,6 +48,7 @@ one place and is built around a few ideas:
 
 - **Today:** how recovered you are, and what is behind it.
 - **Strength and Stamina:** what each score is made of, and its history.
+- **What you've trained:** a figure with the parts of the body that got work in the last 14 days, and the sets for each.
 - **Activities:** every run, ride and session. Open one for its route, laps, heart rate, pace and zones.
 - **Training plan:** the coming days of the plan you follow in Garmin, ticked off by what you did.
 - **Gym log:** sets are filled in from the watch, so you only correct the weights. Open a session to compare it with the
@@ -81,6 +82,7 @@ of your data it used and links to its sources. It can also search the web, if yo
 ### Everywhere
 
 - **Search:** `Ctrl K` or `⌘K` finds anything and runs common actions.
+- **Colour:** Body, Mind, Money and Ask each have their own, in every palette. One switch turns that off.
 - **Settings:** looks, colours, fonts, text size, spacing, corners, which tabs and Home cards show and in what order,
   and keyboard shortcuts. They follow your account to other devices.
 - **Getting started:** a short welcome, an optional account full of made-up data, and a first-steps list that ticks itself off.

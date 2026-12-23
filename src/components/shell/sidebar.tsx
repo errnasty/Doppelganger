@@ -111,12 +111,12 @@ export function Sidebar({ accountName, hidden }: { accountName: string; hidden: 
           const isActive = tab.id === activeTab?.id;
           const section = isActive ? sectionFor(tab, pathname) : undefined;
           return (
-            <div key={tab.id}>
+            <div key={tab.id} data-tab={tab.id}>
               <SideNavItem
                 label={tab.label}
                 as={WarmLink}
                 href={tab.href}
-                icon={<Icon className="h-4 w-4" />}
+                icon={<Icon className="tab-icon h-4 w-4" />}
                 isSelected={isActive && (folded || !section)}
               />
               {isActive &&

@@ -8,11 +8,6 @@
   --font-family-body: var(--app-font-ui);
   --font-family-heading: var(--app-font-display);
 
-  --color-accent: hsl(var(--brand));
-  --color-accent-muted: hsl(var(--brand) / 0.1);
-  --color-on-accent: hsl(var(--brand-foreground));
-  --color-icon-accent: hsl(var(--brand));
-
   --color-background-body: hsl(var(--background));
   --color-background-surface: hsl(var(--background));
   --color-background-card: hsl(var(--card));
@@ -26,7 +21,6 @@
 
   --color-text-primary: hsl(var(--foreground));
   --color-text-secondary: hsl(var(--muted-foreground));
-  --color-text-accent: hsl(var(--brand));
   --color-icon-primary: hsl(var(--foreground));
   --color-icon-secondary: hsl(var(--muted-foreground));
 
@@ -57,9 +51,19 @@
   --radius-page: calc(var(--radius) * 2.3333);
 
   /* The three stats, one colour each wherever they appear. */
-  --color-stat-strength: light-dark(#a8482f, #e08a70);
-  --color-stat-stamina: light-dark(#2f7355, #7cc3a2);
-  --color-stat-knowledge: light-dark(#3d5a9e, #93aee8);
+  --color-stat-strength: hsl(var(--stat-strength));
+  --color-stat-stamina: hsl(var(--stat-stamina));
+  --color-stat-knowledge: hsl(var(--stat-knowledge));
+}
+
+/* The accent, worked out again for anything with a tab's colour of its own. */
+[data-astryx-theme="neutral"],
+body [data-tab] {
+  --color-accent: hsl(var(--brand));
+  --color-accent-muted: hsl(var(--brand) / 0.1);
+  --color-on-accent: hsl(var(--brand-foreground));
+  --color-icon-accent: hsl(var(--brand));
+  --color-text-accent: hsl(var(--brand));
 }
 
 .dark[data-astryx-theme="neutral"],

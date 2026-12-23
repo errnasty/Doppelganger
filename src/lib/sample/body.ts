@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "@/lib/days";
-import type { Activity, ActivityDetail, BodyDay, BodySettings, BodyStats, Exercise, NextSession, Stat, StatDetail, TrainingPlan, Workout, WorkoutDetail } from "@/lib/vitals/types";
+import { PARTS, type Activity, type ActivityDetail, type BodyDay, type BodySettings, type BodyStats, type Exercise, type NextSession, type Part, type Stat, type StatDetail, type Trained, type TrainingPlan, type Workout, type WorkoutDetail } from "@/lib/vitals/types";
 
 /**
  * The body data of a sample account. Real body data lives in Vitals, which must
@@ -28,12 +28,12 @@ const HISTORY_DAYS = 182;
 const EPOCH = "1970-01-01";
 const BODYWEIGHT = 68;
 const EXERCISES = [
-  { category: "BENCH_PRESS", exercise: "BARBELL_BENCH_PRESS", label: "Bench press", start: 45, gain: 0.7, reps: 6 },
-  { category: "SQUAT", exercise: "BARBELL_BACK_SQUAT", label: "Back squat", start: 60, gain: 1.1, reps: 5 },
-  { category: "DEADLIFT", exercise: "BARBELL_DEADLIFT", label: "Deadlift", start: 75, gain: 1.25, reps: 5 },
-  { category: "ROW", exercise: "BARBELL_ROW", label: "Barbell row", start: 40, gain: 0.55, reps: 8 },
-  { category: "SHOULDER_PRESS", exercise: "OVERHEAD_BARBELL_PRESS", label: "Overhead press", start: 27.5, gain: 0.4, reps: 6 },
-];
+  { part: "chest", category: "BENCH_PRESS", exercise: "BARBELL_BENCH_PRESS", label: "Bench press", start: 45, gain: 0.7, reps: 6 },
+  { part: "legs", category: "SQUAT", exercise: "BARBELL_BACK_SQUAT", label: "Back squat", start: 60, gain: 1.1, reps: 5 },
+  { part: "legs", category: "DEADLIFT", exercise: "BARBELL_DEADLIFT", label: "Deadlift", start: 75, gain: 1.25, reps: 5 },
+  { part: "back", category: "ROW", exercise: "BARBELL_ROW", label: "Barbell row", start: 40, gain: 0.55, reps: 8 },
+  { part: "shoulders", category: "SHOULDER_PRESS", exercise: "OVERHEAD_BARBELL_PRESS", label: "Overhead press", start: 27.5, gain: 0.4, reps: 6 },
+] as const;
 const byKey = (exercise: string | null) => EXERCISES.find((e) => e.exercise === exercise);
 const labelOf = (s: Set) => byKey(s.exercise)?.label ?? (s.exercise ?? s.category ?? "Exercise").replaceAll("_", " ").toLowerCase();
 
@@ -139,7 +139,7 @@ function workouts({ today, changes }: Now): Workout[] {
       from_garmin: fromWatch.has(w.id),
       reviewed: true,
       volume_kg: volume(w.sets),
-      sets: w.sets.map((s) => ({ ...s, label: labelOf(s) })),
+      sets: w.sets.map((s) => ({ ...s, label: labelOf(s), part: byKey(s.exercise)?.part ?? null })),
     }));
 }
 
@@ -171,6 +171,19 @@ function workoutInFull(w: Workout, all: Workout[]): WorkoutDetail {
         record: ever > 0 && (top.weight_kg ?? 0) > ever,
       };
     }),
+  };
+}
+
+const TRAINED_DAYS = 14;
+function trained(now: Now): Trained {
+  const sets = workouts(now)
+    .filter((w) => daysBetween(w.date, now.today) < TRAINED_DAYS)
+    .flatMap((w) => w.sets);
+  const count = (part: Part | null) => sets.filter((s) => s.part === part).length;
+  return {
+    days: TRAINED_DAYS,
+    parts: Object.fromEntries(PARTS.map((p) => [p, count(p)])) as Record<Part, number>,
+    unknown: count(null),
   };
 }
 
@@ -442,6 +455,8 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
       return { data: { days: bodyDays(today, Number(query.get("days")) || HISTORY_DAYS) } };
     case "GET /training-plan":
       return { data: trainingPlan(today) };
+    case "GET /gym/trained":
+      return { data: trained(now) };
     case "GET /gym/next":
       return { data: nextSession(now) };
     case "GET /body/settings":

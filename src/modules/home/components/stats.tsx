@@ -25,14 +25,17 @@ export function StatNumbers({ rows, days }: { rows: StatRow[]; days: number }) {
   return (
     <ul className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-x-3 gap-y-2">
       {rows.map((r) => {
-        const { label, href } = STATS.find((s) => s.id === r.id)!;
+        const { label, href, colour } = STATS.find((s) => s.id === r.id)!;
         const moved = r.value !== null && change(r.value, r.before);
         return (
           <li key={r.id} className="relative flex flex-col">
             {/* The link covers the column, so all of it can be tapped. */}
-            <Link href={href} color="inherit" className="after:absolute after:inset-0">
-              {label}
-            </Link>
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: colour }} />
+              <Link href={href} color="inherit" className="after:absolute after:inset-0">
+                {label}
+              </Link>
+            </span>
             <span className="editorial-display text-2xl leading-tight lg:text-[2rem]">
               {r.value === null ? (
                 <span className="text-muted-foreground">

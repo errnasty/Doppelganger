@@ -63,7 +63,21 @@ const TEXT: [string, string[]][] = [
   ["--success", PAGES],
   ["--warning", PAGES],
   ["--info", PAGES],
+  // The tabs' colours take the accent's place, so they're held to the same.
+  ["--tab-body", PAGES],
+  ["--tab-mind", PAGES],
+  ["--tab-money", PAGES],
+  ["--tab-ask", PAGES],
+  ["--brand-foreground", ["--tab-body", "--tab-mind", "--tab-money", "--tab-ask"]],
 ];
+/** What may colour a tinted card or an icon in one, and the quietest text there (preferences.css). */
+const TINTS = ["--tab-body", "--tab-mind", "--tab-money", "--tab-ask", "--brand"];
+const QUIET_TEXT = 0.72;
+/** A drawing needs less than text does. */
+const MIN_DRAWN = 3;
+
+type Rgb = [number, number, number];
+const over = (top: Rgb, alpha: number, under: Rgb) => top.map((c, i) => c * alpha + under[i] * (1 - alpha)) as Rgb;
 
 function unreadable(all: Tokens): string[] {
   return TEXT.flatMap(([text, on]) =>
@@ -74,11 +88,34 @@ function unreadable(all: Tokens): string[] {
   );
 }
 
+/** Everything on a card or an icon's circle in a pale shade of a colour, and Stamina's own colour. */
+function faint(all: Tokens): string[] {
+  const page = colour(all, "--background");
+  const tint = Number(all["--tint"]);
+  const low = (what: string, ratio: number, least: number) => (ratio < least ? [`${what}: ${ratio.toFixed(2)}`] : []);
+  return [
+    ...TINTS.flatMap((name) => {
+      const card = over(colour(all, name), tint, page);
+      const circle = over(colour(all, name), tint * 1.35, page);
+      return [
+        ...low(`quiet text on ${name}`, contrast(over(colour(all, "--foreground"), QUIET_TEXT, card), card), MIN_CONTRAST),
+        ...low(`${name} on its circle`, contrast(colour(all, name), circle), MIN_DRAWN),
+      ];
+    }),
+    ...PAGES.flatMap((surface) => low(`--stamina on ${surface}`, contrast(colour(all, "--stamina"), colour(all, surface)), MIN_DRAWN)),
+  ];
+}
+
 describe.each(PALETTES)("%s", (palette) => {
   describe.each(["light", "dark"] as const)("%s", (mode) => {
     it.each(["outlined", "filled", "raised"])("is readable with %s cards", (surface) => {
       expect(unreadable(tokens(palette, mode, { surface }))).toEqual([]);
       expect(unreadable(tokens(palette, mode, { surface, high: true }))).toEqual([]);
+    });
+
+    it("has pale cards and icons that can be read", () => {
+      expect(faint(tokens(palette, mode))).toEqual([]);
+      expect(faint(tokens(palette, mode, { surface: "filled", high: true }))).toEqual([]);
     });
 
     it("is readable with an accent of one's own", () => {

@@ -6,7 +6,7 @@ import { Meter } from "@/components/meter";
 import { Screen } from "@/components/screen";
 import { waitingFor, type BodySettings, type StatDetail } from "@/lib/vitals/types";
 import { BodyweightForm, RaceGoalForm } from "@/modules/body/components/goal-forms";
-import { STAT_COLOUR } from "@/modules/body/components/stat-card";
+import { STAT_COLOUR } from "@/modules/body/components/stat-list";
 
 const ABOUT = {
   strength:

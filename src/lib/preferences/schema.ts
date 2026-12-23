@@ -94,6 +94,8 @@ const SCHEMA = {
     palette: oneOf(PALETTES, "parchment"),
     /** A colour of one's own, as #rrggbb, in place of the palette's accent. */
     accent: ((v) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null)) as Field<string | null>,
+    /** Body, Mind, Money and Ask each in their own colour, instead of all in the accent. */
+    tabColours: flag(true),
     highContrast: flag(false),
     density: oneOf(DENSITIES, "comfortable"),
     corners: oneOf(CORNERS, "rounded"),
