@@ -20,6 +20,7 @@ export { isStretch, periodOf } from "./lib/insights";
 export { listImports } from "./lib/bank-file/import";
 export { classify, countFileable, countFiled, listFiled } from "./lib/filing";
 export { refreshRates } from "./lib/fx";
+export { isSpan } from "./lib/market/facts";
 export { syncAllBrokers } from "./lib/brokers";
 export {
   accountBalance,

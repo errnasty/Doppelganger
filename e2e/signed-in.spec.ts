@@ -320,12 +320,46 @@ test("a gym session opens with the watch's recording, and back again after an ed
   await expect(page.getByRole("heading", { name: "Bench press" })).toBeVisible();
   await expect(page.getByText("62.5 kg × 5", { exact: true })).toBeVisible();
   await expect(page.getByText("Best so far")).toBeVisible();
+  const muscles = page.locator("section").filter({ has: page.getByRole("heading", { name: "Muscles worked" }) }).last();
+  await expect(muscles).toContainText("Main musclesChestHelpedTriceps and shoulders");
+  await expect(page.getByText("Chest, helped by triceps and shoulders")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Heart rate zones" })).toBeVisible();
   await page.getByRole("link", { name: "Edit sets" }).click();
   await expect(page.getByLabel("Set 2 weight")).toHaveValue(/62\.5/);
   await page.getByRole("button", { name: "Save workout" }).click();
   await page.waitForURL(/\/body\/gym\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Exercises" })).toBeVisible();
+});
+
+test("Trends says what changed, and reads out any week", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/body/trends");
+  const standsOut = page.locator("section").filter({ has: page.getByRole("heading", { name: "What stands out" }) }).last();
+  await expect(standsOut.getByRole("listitem").filter({ hasText: "Sleep" })).toContainText("Worth watching: Sleep30m less than 3 months ago");
+  const weeks = page.getByRole("group", { name: /^Hours trained each week/ });
+  await expect(page.getByText("This week").first()).toBeVisible();
+  await weeks.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("status").filter({ hasText: "Running" })).not.toContainText("This week");
+  await expect(page.getByText("The dashed line is 7 hours, the least most adults need.")).toBeVisible();
+  await page.getByRole("radio", { name: "Year" }).or(page.getByRole("link", { name: "Year" })).first().click();
+  await page.waitForURL(/days=365|=365/);
+  expect(errors).toEqual([]);
+});
+
+test("a screen opened from another has a way back on a computer, once", async ({ page }) => {
+  await page.goto("/body/activities");
+  // A tab's own screens have none.
+  await expect(page.getByRole("link", { name: /^Back to/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /^Morning run/ }).first().click();
+  await page.getByRole("link", { name: "Back to Activities" }).click();
+  await page.waitForURL(/\/body\/activities$/);
+  await page.goto("/settings/problems");
+  await page.getByRole("link", { name: "Back to Settings" }).click();
+  await page.waitForURL(/\/settings$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/body/activities/1");
+  await expect(page.getByRole("link", { name: "Back to Activities" }).filter({ visible: true })).toHaveCount(1);
 });
 
 test("a run opens with its route, laps, zones and pace", async ({ page }) => {

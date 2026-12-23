@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/back-link";
 import { cn } from "@/lib/utils";
 
 /** The scrolling, centred column every Home, Body and Money screen sits in. */
@@ -22,6 +23,7 @@ export function Screen({
           wide ? "max-w-4xl" : "max-w-xl",
         )}
       >
+        <BackLink />
         {children}
       </div>
     </div>

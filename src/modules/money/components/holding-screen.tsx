@@ -1,17 +1,27 @@
+import { Suspense } from "react";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
-import { LineChart } from "@/components/charts/line-chart";
 import { Figures, type FigureItem } from "@/components/figures";
 import { Screen } from "@/components/screen";
 import { fullDay } from "@/lib/days";
+import { ChartWaiting, FactsWaiting, MarketChart, MarketFacts } from "@/modules/money/components/market";
 import { OwnCost } from "@/modules/money/components/own-cost";
+import { brokerOf, PriceChart } from "@/modules/money/components/price-chart";
 import { money, percent, signed } from "@/modules/money/format";
 import { shares } from "@/modules/money/lib/holding";
+import type { Span } from "@/modules/money/lib/market/facts";
 import type { Holding } from "@/modules/money/store";
 
 /** One stock or fund: what it is worth, how its price moved, and what was done with it. */
-export function HoldingScreen({ holding: h }: { holding: Holding }) {
+export function HoldingScreen({
+  holding: h,
+  market,
+}: {
+  holding: Holding;
+  /** Left out for sample data, whose holdings aren't real. */
+  market?: { span: Span; today: string; timezone: string };
+}) {
   const { currency, priceCurrency } = h;
   const figures: [string, string | null, string?][] = [
     ["Shares", shares(h.quantity)],
@@ -49,7 +59,13 @@ export function HoldingScreen({ holding: h }: { holding: Holding }) {
               </Text>
             )}
           </div>
-          <PriceChart holding={h} />
+          {market ? (
+            <Suspense fallback={<ChartWaiting />}>
+              <MarketChart holding={h} span={market.span} today={market.today} />
+            </Suspense>
+          ) : (
+            <PriceChart holding={h} />
+          )}
         </div>
       </Card>
 
@@ -71,6 +87,12 @@ export function HoldingScreen({ holding: h }: { holding: Holding }) {
           items={figures.flatMap(([label, value, note]): FigureItem[] => (value === null ? [] : [{ label, value, note }]))}
         />
       </Card>
+
+      {market && (
+        <Suspense fallback={<FactsWaiting />}>
+          <MarketFacts holding={h} today={market.today} timezone={market.timezone} />
+        </Suspense>
+      )}
 
       <div className="grid items-start gap-6 md:grid-cols-2 [&>*]:min-w-0">
         <section className="flex flex-col gap-3">
@@ -94,9 +116,9 @@ export function HoldingScreen({ holding: h }: { holding: Holding }) {
           )}
         </section>
         <section className="flex flex-col gap-3">
-          <Heading level={2}>Dividends</Heading>
+          <Heading level={2}>Your dividends</Heading>
           {h.payments.length === 0 ? (
-            <Text color="secondary">None paid in the last year.</Text>
+            <Text color="secondary">None paid to you in the last year.</Text>
           ) : (
             <Card padding={0}>
               <ul className="divide-y divide-border">
@@ -117,36 +139,7 @@ export function HoldingScreen({ holding: h }: { holding: Holding }) {
   );
 }
 
-/** Broker accounts are named after the broker, unless someone renamed theirs. */
-const brokerOf = (account: string | null | undefined, starts = true) =>
-  /^(IBKR|Tiger|moomoo)\b/.exec(account ?? "")?.[0] ?? (starts ? "Your broker" : "your broker");
-
 const known = <T,>(value: T | null, write: (v: T) => string) => (value === null ? null : write(value));
-
-function PriceChart({ holding: h }: { holding: Holding }) {
-  if (h.prices.length < 2) {
-    return <Text color="secondary">A chart of its price starts here once {brokerOf(h.account, false)} has reported a second day.</Text>;
-  }
-  const earlier = h.prices.some((p) => p.date < h.reportedFrom);
-  const notes = [
-    h.averageCost !== null && "The dashed line is your average cost.",
-    h.prices.some((p) => p.marked) && "Circles are days you traded.",
-    earlier && `Before ${fullDay(h.reportedFrom)} the line only joins the prices you traded at.`,
-  ].filter(Boolean);
-  return (
-    <div className="flex flex-col gap-2">
-      <Heading level={3} accessibilityLevel={2}>
-        Price in {h.priceCurrency}
-      </Heading>
-      <LineChart title={`Price of ${h.symbol}`} points={h.prices} level={h.averageCost ?? undefined} />
-      {notes.length > 0 && (
-        <Text type="supporting" color="secondary">
-          {notes.join(" ")}
-        </Text>
-      )}
-    </div>
-  );
-}
 
 function Row({ title, note, value, more }: { title: string; note?: string; value: string; more?: string | null }) {
   return (

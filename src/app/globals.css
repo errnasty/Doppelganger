@@ -63,6 +63,9 @@
     --part-core: 171 31% 45%;
     --part-back: 222 74% 23%;
     --part-legs: 207 83% 50%;
+    /* The muscles a workout was for, and those that helped. */
+    --muscle-main: 210 90% 42%;
+    --muscle-also: 203 85% 72%;
     /* How much of a colour goes into a card tinted with it. */
     --tint: 0.11;
   }
@@ -113,6 +116,8 @@
     --part-core: 183 30% 47%;
     --part-back: 224 51% 45%;
     --part-legs: 207 100% 48%;
+    --muscle-main: 203 90% 62%;
+    --muscle-also: 212 62% 36%;
     --tint: 0.2;
   }
 

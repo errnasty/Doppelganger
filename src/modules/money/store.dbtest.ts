@@ -12,12 +12,14 @@ import { readStatement } from "./lib/bank-file/read";
 import { parseFlex } from "./lib/ibkr/flex";
 import { saveConnection, syncBroker } from "./lib/ibkr/sync";
 import { periodOf } from "./lib/insights";
+import { loadMarket } from "./lib/market/store";
 import { storeStatement } from "./lib/statement";
 import { cancelMoomoo, checkMoomoo, disconnectMoomoo, finishMoomoo, startMoomoo, syncMoomoo } from "./lib/moomoo/sync";
 import { checkTiger, disconnectTiger, startTiger, syncTiger } from "./lib/tiger/sync";
 import { createMoomoo, moomooFetch } from "../../../e2e/mock-moomoo.mjs";
 import { createTiger, tigerFetch } from "../../../e2e/mock-tiger.mjs";
-import { brokerConnections, categories, emailIngestLog, fxRates, holdingDays, holdings, investmentFlows, moomooConnections, tigerConnections, trades, transactions } from "./db/schema";
+import { yahoo } from "../../../e2e/mock-yahoo.mjs";
+import { brokerConnections, categories, emailIngestLog, fxRates, holdingDays, holdings, investmentFlows, marketData, moomooConnections, tigerConnections, trades, transactions } from "./db/schema";
 import { aboutMoney } from "./about";
 import * as store from "./store";
 
@@ -708,6 +710,55 @@ describe("Tiger", () => {
     await disconnectTiger(EVE);
     expect(tiger.calls.at(-1)![0]).toBe("/revoke");
     expect(await saved()).toBeUndefined();
+  });
+});
+
+describe("Yahoo Finance", () => {
+  const asked = { symbol: "VWRA", currency: "USD", day: TODAY, price: 150 };
+  const calls = vi.fn();
+  let down = false;
+  const later = (hours: number) => vi.setSystemTime(Date.now() + hours * 3_600_000);
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls(url);
+      if (down) return new Response("Too Many Requests", { status: 429 });
+      const { pathname, search } = new URL(url);
+      const [status, body] = yahoo(new URL(`http://mock/yahoo${pathname}${search}`));
+      return new Response(JSON.stringify(body), { status });
+    });
+    await db.delete(marketData);
+  });
+  afterAll(async () => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    await db.delete(marketData);
+  });
+
+  it("asks once an hour, and goes on with what it had when there's no answer", async () => {
+    expect(await loadMarket(asked)).toMatchObject({ state: "found", listing: { yahoo: "VWRA.L", price: 150 } });
+    calls.mockClear();
+    await loadMarket(asked);
+    expect(calls).not.toHaveBeenCalled();
+    later(2);
+    await loadMarket(asked);
+    expect(calls).toHaveBeenCalledTimes(2);
+    down = true;
+    later(2);
+    expect(await loadMarket(asked)).toMatchObject({ state: "found", listing: { yahoo: "VWRA.L" } });
+    expect(await loadMarket({ ...asked, symbol: "D05", currency: "SGD" })).toEqual({ state: "unreachable" });
+    down = false;
+  });
+
+  it("remembers for a day that nothing matched", async () => {
+    const other = { ...asked, symbol: "D05", currency: "SGD", price: 5 };
+    expect(await loadMarket(other)).toEqual({ state: "unknown" });
+    calls.mockClear();
+    later(3);
+    expect(await loadMarket(other)).toEqual({ state: "unknown" });
+    expect(calls).not.toHaveBeenCalled();
+    later(24);
+    expect(await loadMarket({ ...other, price: 61 })).toMatchObject({ state: "found", listing: { yahoo: "D05.SI" } });
   });
 });
 

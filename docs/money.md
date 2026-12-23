@@ -160,6 +160,17 @@ A category of the kind "giving" is in neither spending, budgets nor "left to spe
 (this month, this year, and the share of money in), and as a column in Cash flow, where "Left" is what remains after it.
 Ask gets the monthly total, like the other totals.
 
+## Yahoo Finance
+
+`lib/market` adds what brokers don't report: up to five years of prices, dividends, the 52-week range, the exchange and the
+sector. It uses the addresses Yahoo's own pages use. They are not an official service and have no agreement behind them, so
+they can stop at any time; a holding then shows only what the broker says.
+
+- A symbol is only taken for the same thing when the currency matches and the price on the broker's day is within 5%.
+- Answers are kept in `market_data` for an hour, or a day when nothing matched. The table holds symbols and public prices, no
+  owner. It is read when someone opens a holding, never on a schedule.
+- Value and gain always use the broker's price. `YAHOO_URL` points elsewhere for tests.
+
 ## IBKR
 
 The app runs `/api/cron/money` itself every day at 06:40 UTC: exchange rates, then each report. The query

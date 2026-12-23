@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "@/lib/days";
-import { PARTS, type Activity, type ActivityDetail, type BodyDay, type BodySettings, type BodyStats, type Exercise, type NextSession, type Part, type Stat, type StatDetail, type Trained, type TrainingPlan, type Workout, type WorkoutDetail } from "@/lib/vitals/types";
+import { PARTS, type Activity, type ActivityDetail, type BodyDay, type BodySettings, type BodyStats, type Exercise, type Muscle, type NextSession, type Part, type Stat, type StatDetail, type Trained, type TrainingPlan, type Trend, type Trends, type Workout, type WorkoutDetail } from "@/lib/vitals/types";
 
 /**
  * The body data of a sample account. Real body data lives in Vitals, which must
@@ -81,6 +81,20 @@ function sessionOn(day: string): Session | null {
 
 /** Hours slept in the night before a day. A day with training behind it brings a longer one. */
 const sleptBefore = (day: string) => 6.2 + 1.5 * chance(day, 9) + (sessionOn(addDays(day, -1)) ? 0.5 : 0);
+
+const WORKED: Record<(typeof EXERCISES)[number]["category"], { main: Muscle[]; also: Muscle[] }> = {
+  BENCH_PRESS: { main: ["chest"], also: ["triceps", "shoulders"] },
+  SQUAT: { main: ["quads", "glutes"], also: ["hamstrings", "adductors", "lower_back"] },
+  DEADLIFT: { main: ["glutes", "hamstrings", "lower_back"], also: ["quads", "traps", "lats", "forearms"] },
+  ROW: { main: ["lats", "traps"], also: ["biceps", "shoulders", "forearms"] },
+  SHOULDER_PRESS: { main: ["shoulders"], also: ["triceps", "traps"] },
+};
+/** The muscles some sets worked. One that is mainly worked isn't also helping. */
+function worked(sets: Set[]) {
+  const each = sets.flatMap((s) => WORKED[byKey(s.exercise)?.category ?? ("" as never)] ?? []);
+  const main = [...new Set(each.flatMap((w) => w.main))];
+  return { main, also: [...new Set(each.flatMap((w) => w.also))].filter((m) => !main.includes(m)) };
+}
 
 const LABELS: Record<string, string> = { running: "Running", strength_training: "Strength training", cycling: "Cycling" };
 const activityOn = (day: string): Activity | null => {
@@ -169,8 +183,10 @@ function workoutInFull(w: Workout, all: Workout[]): WorkoutDetail {
         change: more ? `${more > 0 ? "+" : "−"}${Math.abs(more)} kg` : null,
         improved: more > 0,
         record: ever > 0 && (top.weight_kg ?? 0) > ever,
+        ...worked(sets),
       };
     }),
+    muscles: { ...worked(w.sets), unknown: w.sets.filter((s) => !byKey(s.exercise)).length },
   };
 }
 
@@ -321,6 +337,112 @@ const line = (today: string, span: number, count: number, value: (day: string) =
     return { date, value: Math.round(value(date) * 10) / 10 };
   });
 
+const WEEKS = 13;
+const KINDS = [
+  ["run", "Running", "running"],
+  ["gym", "Gym", "strength_training"],
+  ["ride", "Cycling", "cycling"],
+] as const;
+
+/** Each week's training, as Vitals would tell it. The last week is still running. */
+function training(today: string): Trends["training"] {
+  const monday = addDays(today, -((weekdayOf(today) + 6) % 7));
+  const all = activities(today, WEEKS * 7);
+  const weeks = Array.from({ length: WEEKS }, (_, i) => addDays(monday, (i + 1 - WEEKS) * 7)).map((start) => {
+    const inWeek = all.filter((a) => a.date >= start && a.date < addDays(start, 7));
+    const kinds = KINDS.map(([kind, label, type]) => {
+      const some = inWeek.filter((a) => a.type === type);
+      const km = some.reduce((sum, a) => sum + parseFloat(a.distance ?? "0"), 0);
+      return { kind, label, km, seconds: some.reduce((sum, a) => sum + a.seconds, 0) };
+    });
+    const seconds = kinds.reduce((sum, k) => sum + k.seconds, 0);
+    return {
+      start,
+      seconds,
+      total: long(seconds),
+      detail: kinds.flatMap((k) => (k.seconds ? `${k.label} ${long(k.seconds)}${k.km ? ` (${k.km.toFixed(1)} km)` : ""}` : [])).join(", "),
+      kinds: kinds.map((k) => ({ kind: k.kind, hours: k.seconds / 3600 })),
+    };
+  });
+  const usual = (from: number) => weeks.slice(from, from + 4).reduce((sum, w) => sum + w.seconds, 0) / 4;
+  const [now, before] = [usual(WEEKS - 5), usual(WEEKS - 9)];
+  const more = now - before;
+  const far = Math.abs(more) >= 900;
+  return {
+    said: `${long(now)} a week over the last 4 full weeks, ${far ? `${long(Math.abs(more))} ${more > 0 ? "more" : "less"} than` : "about the same as"} the 4 before`,
+    tone: far && more > 0 ? "good" : null,
+    kinds: KINDS.map(([kind, label]) => ({ kind, label })),
+    weeks,
+  };
+}
+
+function trends(now: Now, span: number): Trends {
+  const { today } = now;
+  const then = { 30: "a month ago", 90: "3 months ago" }[span] ?? "6 months ago";
+  const trend = (
+    about: Pick<Trend, "key" | "group" | "label" | "about">,
+    points: { date: string; value: number }[],
+    text: (v: number) => string,
+    /** 1 when more is better, -1 when less is. */
+    better: 1 | -1,
+    more: Partial<Trend> = {},
+  ): Trend => {
+    const change = points.at(-1)!.value - points[0].value;
+    const said = text(Math.abs(change));
+    const none = Math.round(Math.abs(change) * 10) < 5;
+    return {
+      latest: text(points.at(-1)!.value),
+      said: none ? `About the same as ${then}` : `${said} ${change > 0 ? "higher" : "lower"} than ${then}`,
+      tone: none ? null : change * better > 0 ? "good" : "watch",
+      usual: null,
+      level: null,
+      level_label: null,
+      points: points.map((p) => ({ ...p, text: text(p.value) })),
+      ...about,
+      ...more,
+    };
+  };
+  const spread = Math.min(span, 90);
+  /** A week's middle around a day, so that one short night doesn't bend the line. */
+  const week = (value: (day: string) => number) => (day: string) => Array.from({ length: 7 }, (_, i) => value(addDays(day, -i))).reduce((a, b) => a + b) / 7;
+  const all = workouts(now).filter((w) => daysBetween(w.date, today) <= span).reverse();
+  const lifts = EXERCISES.slice(0, 3).flatMap((e) => {
+    const points = all.flatMap((w) => {
+      const best = Math.max(0, ...w.sets.filter((s) => s.exercise === e.exercise).map((s) => oneRep(s) ?? 0));
+      return best ? [{ date: w.date, value: best }] : [];
+    });
+    if (points.length < 3) return [];
+    const about = `What your best set each day says you could lift once. ${points.length} sessions.`;
+    return [trend({ key: `lift_${e.exercise.toLowerCase()}`, group: "strength", label: e.label, about }, points, (v) => `${Math.round(v)} kg`, 1)];
+  });
+  const heart = trend(
+    { key: "resting_hr", group: "recovery", label: "Resting heart rate", about: "It drifts down as you get fitter, and up with tiredness, illness or alcohol." },
+    line(today, span, spread, week((d) => 51 + daysBetween(d, today) * 0.03 + 1.5 * Math.sin(numberOf(d) / 4))),
+    (v) => `${Math.round(v)} bpm`,
+    -1,
+    { usual: [51, 54] },
+  );
+  const base = trend(
+    { key: "fitness", group: "fitness", label: "Training base", about: "How much training you’ve built up over the last six weeks." },
+    line(today, span, spread, (d) => 46 - daysBetween(d, today) * 0.11 + 2 * Math.sin(numberOf(d) / 6)),
+    (v) => String(Math.round(v)),
+    1,
+  );
+  const sleep = trend(
+    { key: "sleep", group: "recovery", label: "Sleep", about: "Averaged over a week, so one short night doesn’t bend the line." },
+    line(today, span, spread, week(sleptBefore)),
+    (v) => long(Math.round(v * 60) * 60),
+    1,
+    { level: 7, level_label: "7 hours, the least most adults need" },
+  );
+  return {
+    days: span,
+    highlights: [heart, ...lifts.slice(0, 1), base].filter((t) => t.tone).map((t) => ({ label: t.label, said: t.said!, tone: t.tone })),
+    training: training(today),
+    trends: [sleep, heart, base, ...lifts],
+  };
+}
+
 function statDetail(which: string, today: string): StatDetail {
   const strong = which === "strength";
   const value = strong ? strengthOn : staminaOn;
@@ -431,24 +553,8 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
       const types = [...Map.groupBy(all, (a) => a.type)].map(([t, list]) => ({ type: t, label: LABELS[t], count: list.length }));
       return { data: { activities: some.slice(0, 50), more: some.length > 50, types } };
     }
-    case "GET /trends": {
-      const span = Math.min(Number(query.get("days")) || 90, HISTORY_DAYS);
-      const count = Math.min(span, 90);
-      const fitness = line(today, span, count, (d) => 46 - daysBetween(d, today) * 0.11 + 2 * Math.sin(numberOf(d) / 6));
-      const resting = line(today, span, count, (d) => 51 + daysBetween(d, today) * 0.025 + 1.5 * Math.sin(numberOf(d) / 4));
-      const asleep = line(today, span, count, sleptBefore);
-      return {
-        data: {
-          days: span,
-          score: line(today, span, count, (d) => readinessOn(d, today)),
-          series: [
-            { metric: "ctl", label: "Fitness", latest: String(Math.round(fitness.at(-1)!.value)), points: fitness },
-            { metric: "resting_hr", label: "Resting heart rate", latest: `${Math.round(resting.at(-1)!.value)} bpm`, points: resting },
-            { metric: "sleep_hours", label: "Sleep", latest: `${asleep.at(-1)!.value} h`, points: asleep },
-          ],
-        },
-      };
-    }
+    case "GET /trends":
+      return { data: trends(now, Math.min(Number(query.get("days")) || 90, HISTORY_DAYS)) };
     case "GET /about":
       return { data: about(today) };
     case "GET /days":

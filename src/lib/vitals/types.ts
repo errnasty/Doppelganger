@@ -132,14 +132,51 @@ export const bodyDaysSchema = z.object({
 });
 export type BodyDay = z.infer<typeof bodyDaysSchema>["days"][number];
 
+/** Whether a change is welcome. Null for one that is neither, or none to speak of. */
+const tone = z.enum(["good", "watch"]).nullable().catch(null);
+export type Tone = z.infer<typeof tone>;
+
 export const trendsSchema = z.object({
   days: z.number(),
-  score: z.array(point),
-  series: z.array(
-    z.object({ metric: z.string(), label: z.string(), latest: z.string(), points: z.array(point) }),
+  /** The few changes that say most. */
+  highlights: z.array(z.object({ label: z.string(), said: z.string(), tone })),
+  training: z
+    .object({
+      said: z.string().nullable(),
+      tone,
+      /** The most time first. */
+      kinds: z.array(z.object({ kind: z.string(), label: z.string() })),
+      weeks: z.array(
+        z.object({
+          start: z.string(),
+          total: z.string(),
+          detail: z.string(),
+          kinds: z.array(z.object({ kind: z.string(), hours: z.number() })),
+        }),
+      ),
+    })
+    .nullable(),
+  trends: z.array(
+    z.object({
+      key: z.string(),
+      group: z.enum(["recovery", "fitness", "strength"]),
+      label: z.string(),
+      latest: z.string(),
+      /** How it has moved since the start of the period. */
+      said: z.string().nullable(),
+      tone,
+      /** What it means, for whoever doesn't know. */
+      about: z.string().nullable(),
+      /** Where this person mostly is. */
+      usual: z.tuple([z.number(), z.number()]).nullable(),
+      level: z.number().nullable(),
+      level_label: z.string().nullable(),
+      points: z.array(point.extend({ text: z.string() })),
+    }),
   ),
 });
 export type Trends = z.infer<typeof trendsSchema>;
+export type Trend = Trends["trends"][number];
 
 export const garminStatusSchema = z.object({
   connected: z.boolean(),
@@ -176,6 +213,27 @@ export const garminConnectSchema = z.object({
 export const PARTS = ["chest", "shoulders", "arms", "core", "back", "legs"] as const;
 export type Part = (typeof PARTS)[number];
 
+/** The muscles an exercise can work, from the top down. */
+export const MUSCLES = [
+  "chest",
+  "shoulders",
+  "biceps",
+  "triceps",
+  "forearms",
+  "abs",
+  "obliques",
+  "traps",
+  "lats",
+  "lower_back",
+  "glutes",
+  "quads",
+  "hamstrings",
+  "adductors",
+  "calves",
+] as const;
+export type Muscle = (typeof MUSCLES)[number];
+const muscles = z.array(z.enum(MUSCLES));
+
 export const setSchema = z.object({
   category: z.string().nullable(),
   exercise: z.string().nullable(),
@@ -210,8 +268,12 @@ export const workoutDetailSchema = workoutSchema.extend({
       change: z.string().nullable(),
       improved: z.boolean(),
       record: z.boolean(),
+      main: muscles,
+      also: muscles,
     }),
   ),
+  /** What the whole session worked. `unknown` counts the sets of an exercise without a name. */
+  muscles: z.object({ main: muscles, also: muscles, unknown: z.number() }),
 });
 export type WorkoutDetail = z.infer<typeof workoutDetailSchema>;
 export const workoutsSchema = z.object({ workouts: z.array(workoutSchema), more: z.boolean() });

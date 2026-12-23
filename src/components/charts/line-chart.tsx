@@ -47,19 +47,23 @@ export function LineChart({
   range?: [number, number];
   /** A dashed line across the chart. Say what it is beside the chart. */
   level?: number;
+  /** Shades from one value to another across the chart. Say what it is beside the chart. */
+  band?: [number, number];
   /** Leaves the numbers off the side. Each point's `label` is the caller's to hide. */
   hideValues?: boolean;
   /** Shades what's under the line, for an amount rather than a score. */
   filled?: boolean;
 }) {
   if (points.length === 0) return null;
+  const [first, last] = [points[0].date, points[points.length - 1].date];
+  const years = first.slice(0, 4) !== last.slice(0, 4);
   return (
     <Plot
       {...rest}
       title={title}
       hint="Use the arrow keys to read each day."
       along="Date"
-      ends={[shortDate(points[0].date), points.length > 1 ? shortDate(points[points.length - 1].date) : ""]}
+      ends={[shortDate(first, years), points.length > 1 ? shortDate(last, years) : ""]}
       spots={points.map((p) => ({
         at: dayOf(p.date),
         where: shortDate(p.date, true),
@@ -112,6 +116,7 @@ function Plot({
   includeZero = false,
   range,
   level,
+  band,
   pace = false,
   hideValues = false,
   filled = false,
@@ -126,6 +131,7 @@ function Plot({
   includeZero?: boolean;
   range?: [number, number];
   level?: number;
+  band?: [number, number];
   pace?: boolean;
   hideValues?: boolean;
   filled?: boolean;
@@ -142,7 +148,7 @@ function Plot({
     return () => observer.disconnect();
   }, []);
 
-  const values = [...spots.map((p) => p.value), ...(includeZero ? [0] : []), ...(level === undefined ? [] : [level])];
+  const values = [...spots.map((p) => p.value), ...(includeZero ? [0] : []), ...(level === undefined ? [] : [level]), ...(band ?? [])];
   const low = range?.[0] ?? Math.min(...values);
   const high = range?.[1] ?? Math.max(...values);
   const ticks = range ? [low, (low + high) / 2, high] : pace ? paceTicks(low, high) : niceTicks(low, high);
@@ -201,6 +207,16 @@ function Plot({
       >
         {width > 0 && (
           <svg width={width} height={HEIGHT} aria-hidden className="block overflow-visible motion-safe:animate-appear">
+            {band && (
+              <rect
+                x={PAD.left}
+                width={inner}
+                y={y(band[1])}
+                height={Math.max(1, y(band[0]) - y(band[1]))}
+                fill="var(--color-text-secondary)"
+                fillOpacity={0.14}
+              />
+            )}
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--color-border)" />
@@ -277,7 +293,7 @@ function Plot({
         </thead>
         <tbody>
           {spots
-            .filter((_, i) => i % every === 0 || i === last)
+            .filter((_, i) => i % every === 0 || i === last || spots[i].marked)
             .map((p) => (
               <tr key={p.at}>
                 <td>{p.where}</td>

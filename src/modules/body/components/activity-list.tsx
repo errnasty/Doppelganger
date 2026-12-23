@@ -4,6 +4,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { Text } from "@astryxdesign/core/Text";
 import type { Activity } from "@/lib/vitals/types";
 import { dayLabel } from "@/lib/days";
+import { ActivityBadge } from "./activity-icon";
 
 /** Activities, a row each: what and when, then how far or how long. Each opens in full. */
 export function ActivityList({ activities }: { activities: Activity[] }) {
@@ -16,6 +17,7 @@ export function ActivityList({ activities }: { activities: Activity[] }) {
               href={`/body/activities/${a.id}`}
               className="flex items-center justify-between gap-3 px-4 py-3 -outline-offset-2 hover:bg-accent"
             >
+              <ActivityBadge type={a.type} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <Text weight="semibold" maxLines={1}>
                   {a.name}

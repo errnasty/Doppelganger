@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/back-link";
 import { ConnectionList } from "@/components/settings/connections";
 import { requireUser } from "@/lib/auth";
 import { hiddenTabs } from "@/lib/flags";
@@ -32,6 +33,7 @@ export default async function ConnectionsPage() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl px-5 py-6 lg:px-6 lg:py-10">
+        <BackLink className="mb-3" />
         <header className="mb-6">
           <h1 className="editorial-display text-3xl lg:text-4xl">Connections</h1>
           <p className="mt-2 text-sm text-muted-foreground">What brings your data in, and when each last worked. Select one to set it up or fix it.</p>

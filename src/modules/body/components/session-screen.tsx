@@ -10,9 +10,11 @@ import { Meter } from "@/components/meter";
 import { Screen } from "@/components/screen";
 import { fullDay } from "@/lib/days";
 import type { ActivityDetail, WorkoutDetail } from "@/lib/vitals/types";
+import { ActivityBadge } from "@/modules/body/components/activity-icon";
 import { ActivityFill } from "@/modules/body/components/activity-fill";
 import { DeleteUpload } from "@/modules/body/components/delete-upload";
 import { ExerciseCards } from "@/modules/body/components/exercise-cards";
+import { Muscles } from "@/modules/body/components/muscles";
 import { RouteMap } from "@/modules/body/components/route-map";
 
 type Props =
@@ -32,9 +34,12 @@ export function SessionScreen({ activity, workout }: Props) {
   return (
     <Screen wide>
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <Heading level={1}>{name}</Heading>
-          <Text color="secondary">{about.filter(Boolean).join(" · ")}</Text>
+        <div className="flex min-w-0 items-center gap-3">
+          <ActivityBadge type={activity?.type ?? "strength_training"} large />
+          <div className="flex min-w-0 flex-col gap-1">
+            <Heading level={1}>{name}</Heading>
+            <Text color="secondary">{about.filter(Boolean).join(" · ")}</Text>
+          </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
           {workout && <Button label={workout.sets.length ? "Edit sets" : "Add sets"} href={`/body/gym/${workout.id}/edit`} />}
@@ -70,6 +75,7 @@ export function SessionScreen({ activity, workout }: Props) {
         </div>
       </Card>
 
+      {workout && <Muscles muscles={workout.muscles} />}
       {workout && workout.exercises.length > 0 && <ExerciseCards exercises={workout.exercises} />}
       {activity && <Recording activity={activity} />}
     </Screen>

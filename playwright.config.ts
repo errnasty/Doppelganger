@@ -61,6 +61,7 @@ export default defineConfig({
         VITALS_API_URL: `http://localhost:${MOCK_PORT}/vitals`,
         VITALS_SERVICE_KEY: SERVICE_KEY,
         MOOMOO_URL: `http://localhost:${MOCK_PORT}/moomoo`,
+        YAHOO_URL: `http://localhost:${MOCK_PORT}/yahoo`,
         TIGER_SIGNIN_URL: `http://localhost:${MOCK_PORT}/tiger`,
         TIGER_API_URL: `http://localhost:${MOCK_PORT}/tiger/gateway`,
         APP_ENCRYPTION_KEY: "e2e-only-key-e2e-only-key-e2e-only-key",

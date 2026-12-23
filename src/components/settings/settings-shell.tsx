@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { RotateCcw, Search } from "lucide-react";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { BackLink } from "@/components/back-link";
 import type { TabId } from "@/components/shell/nav";
 import { useKeepInView } from "@/components/shell/use-keep-in-view";
 import { Hint } from "@/components/start/hint";
@@ -111,6 +112,7 @@ export function SettingsShell({
   return (
     <div ref={page} className="h-full overflow-y-auto">
       <div className="mx-auto max-w-6xl px-5 py-6 lg:px-10 lg:py-10">
+        <BackLink className="mb-3" />
         <header className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <h1 className="editorial-display text-3xl lg:text-4xl">Settings</h1>

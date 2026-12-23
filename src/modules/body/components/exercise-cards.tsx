@@ -6,7 +6,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { fullDay } from "@/lib/days";
 import type { WorkoutDetail } from "@/lib/vitals/types";
 import { describeSet } from "@/modules/body/sets";
-import { PartDot, partName } from "./body-figure";
+import { sentence } from "./muscles";
 
 /** Each exercise of a session: its sets, and how the best one compares with last time. */
 export function ExerciseCards({ exercises }: { exercises: WorkoutDetail["exercises"] }) {
@@ -20,13 +20,11 @@ export function ExerciseCards({ exercises }: { exercises: WorkoutDetail["exercis
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <Heading level={3}>{e.label}</Heading>
-                  {e.sets[0]?.part && (
-                    <span className="flex items-center gap-2">
-                      <PartDot part={e.sets[0].part} />
-                      <Text type="supporting" color="secondary">
-                        {partName(e.sets[0].part)}
-                      </Text>
-                    </span>
+                  {e.main.length > 0 && (
+                    <Text type="supporting" color="secondary">
+                      {sentence(e.main)}
+                      {e.also.length > 0 && `, helped by ${sentence(e.also).toLowerCase()}`}
+                    </Text>
                   )}
                 </div>
                 {e.record && (

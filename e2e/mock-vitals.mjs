@@ -5,6 +5,10 @@ import { randomUUID } from "node:crypto";
 const day = (ago = 0) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
 const series = (n, f) => Array.from({ length: n }, (_, i) => ({ date: day(n - 1 - i), value: f(i) }));
 const PART = { BENCH_PRESS: "chest", SQUAT: "legs" };
+const WORKED = {
+  BENCH_PRESS: { main: ["chest"], also: ["triceps", "shoulders"] },
+  SQUAT: { main: ["quads", "glutes"], also: ["hamstrings", "adductors", "lower_back"] },
+};
 const LABELS = { BARBELL_BENCH_PRESS: "Bench press", BARBELL_BACK_SQUAT: "Back squat" };
 
 const settings = {
@@ -60,9 +64,16 @@ const inFull = (w) => ({
       change: best.weight_kg === 60 ? null : `+${best.weight_kg - 60} kg`,
       improved: best.weight_kg > 60,
       record: best.weight_kg > 60,
+      ...worked([sets[0]]),
     };
   }),
+  muscles: { ...worked(w.sets), unknown: w.sets.filter((s) => !WORKED[s.category]).length },
 });
+function worked(sets) {
+  const all = (list) => [...new Set(sets.flatMap((s) => WORKED[s.category]?.[list] ?? []))];
+  const main = all("main");
+  return { main, also: all("also").filter((m) => !main.includes(m)) };
+}
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 /** Older activities arrive as a summary; the rest is there after the first fetch. */
@@ -148,6 +159,44 @@ const activityLog = Array.from({ length: 60 }, (_, i) => {
     avg_hr: i % 5 ? "148 bpm" : null,
   };
 });
+const hours = (h) => `${Math.floor(h)}h ${Math.round((h % 1) * 60)}m`;
+function trends(days) {
+  const trend = (key, group, label, n, f, text, more) => {
+    const points = series(n, f).map((p) => ({ ...p, text: text(p.value) }));
+    return { key, group, label, latest: points.at(-1).text, said: null, tone: null, about: null, usual: null, level: null, level_label: null, points, ...more };
+  };
+  const heart = { said: "4 bpm lower than 3 months ago", tone: "good" };
+  const sleep = { said: "30m less than 3 months ago", tone: "watch" };
+  const weeks = Array.from({ length: 13 }, (_, i) => {
+    const [run, gym, ride] = [1.6 + (i % 4) * 0.5 + i * 0.06, i % 5 === 3 ? 0 : 1.5 + (i % 2) * 0.6, i % 6 === 2 ? 2 : 0];
+    return {
+      start: day((12 - i) * 7),
+      total: hours(run + gym + ride),
+      detail: [`Running ${hours(run)} (${(run * 10).toFixed(1)} km)`, gym && `Gym ${hours(gym)}`, ride && `Cycling ${hours(ride)}`].filter(Boolean).join(", "),
+      kinds: [{ kind: "run", hours: run }, { kind: "gym", hours: gym }, { kind: "ride", hours: ride }],
+    };
+  });
+  return {
+    days,
+    highlights: [
+      { label: "Resting heart rate", ...heart },
+      { label: "Bench press", said: "8 kg more than 3 months ago", tone: "good" },
+      { label: "Sleep", ...sleep },
+    ],
+    training: {
+      said: "4h 40m a week over the last 4 full weeks, 40m more than the 4 before",
+      tone: "good",
+      kinds: [{ kind: "run", label: "Running" }, { kind: "gym", label: "Gym" }, { kind: "ride", label: "Cycling" }],
+      weeks,
+    },
+    trends: [
+      trend("sleep", "recovery", "Sleep", 90, (i) => 7.3 - i * 0.006 + 0.3 * Math.sin(i / 5), hours, { ...sleep, level: 7, level_label: "7 hours, the least most adults need", about: "7 hours or more on 41 of 90 nights." }),
+      trend("resting_hr", "recovery", "Resting heart rate", 90, (i) => 56 - i * 0.045 + Math.sin(i / 6), (v) => `${Math.round(v)} bpm`, { ...heart, usual: [52, 56], about: "It drifts down as you get fitter, and up with tiredness, illness or alcohol." }),
+      trend("fitness", "fitness", "Training base", 90, (i) => 30 + i * 0.2, (v) => String(Math.round(v)), { said: "18 higher than 3 months ago", tone: "good", about: "How much training you've built up over the last six weeks." }),
+      trend("lift_bench", "strength", "Bench press", 12, (i) => 64 + i * 0.7 + (i % 3), (v) => `${Math.round(v)} kg`, { said: "8 kg more than 3 months ago", tone: "good", about: "What your best set each day says you could lift once. 12 sessions." }),
+    ],
+  };
+}
 let synced = false;
 /** What each person without a watch added: files, Apple Health, and sessions typed in by hand. */
 const others = new Map();
@@ -299,15 +348,7 @@ export function mockVitals(method, path, body, query, noWatch = null) {
       ];
     }
     case "GET /trends":
-      if (!garmin) return [200, { days: 90, score: [], series: [] }];
-      return [
-        200,
-        {
-          days: 90,
-          score: series(60, (i) => 60 + 15 * Math.sin(i / 6)),
-          series: [{ metric: "ctl", label: "Fitness", latest: "48", points: series(60, (i) => 30 + i * 0.3) }],
-        },
-      ];
+      return [200, garmin ? trends(Number(query?.get?.("days") ?? 90)) : { days: 90, highlights: [], training: null, trends: [] }];
     // Today's run is recorded already, so Home has nothing to say about the plan.
     case "GET /training-plan": {
       const planned = (ago, name, more) => ({ date: day(ago), name, type: "running", duration: "45m", distance: null, rest: false, race: false, activity_id: null, ...more });

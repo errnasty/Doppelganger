@@ -237,7 +237,20 @@ test("a holding opens with its price, trades and dividends", async () => {
     const chart = page.getByRole("group", { name: /^Price of VWRA/ });
     await chart.focus();
     await page.keyboard.press("Home");
-    await expect(chart.getByRole("status")).toContainText("US$138.00, bought 12");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("img", { name: /bought/ })).toHaveCount(0);
+    await expect(chart.getByRole("status")).toContainText("US$");
+    // Yahoo's year of prices, with the trades on it, and its figures beside the broker's.
+    await expect(page.getByText("Prices from Yahoo Finance.")).toBeVisible();
+    await expect(page.getByRole("table", { name: "Price of VWRA" })).toContainText("bought 12");
+    const market = page.locator("section").filter({ has: page.getByRole("heading", { name: "In the market" }) }).last();
+    await expect(market).toContainText("Vanguard FTSE All-World UCITS ETF");
+    await expect(market).toContainText("Yahoo Finance and IBKR agree on the price for");
+    await expect(market).toContainText("US$1.50 a share");
+    await expect(market.getByRole("link", { name: /VWRA\.L on Yahoo Finance/ })).toHaveAttribute("href", "https://finance.yahoo.com/quote/VWRA.L");
+    await page.getByRole("radio", { name: "5 years" }).click();
+    await page.waitForURL(/span=5y/);
+    await expect(page.getByText("Prices from Yahoo Finance.")).toBeVisible();
 
     // Someone else's address, or a wrong one, finds nothing.
     for (const path of [`${id}_99`, `${u}_77`, "nonsense"]) {
@@ -247,6 +260,8 @@ test("a holding opens with its price, trades and dividends", async () => {
     // The broker sent no cost for this one, and there are no trades to work it out from.
     await page.goto(`/money/investments/${id}_88`);
     await expect(page.getByText(/on what you paid/)).toHaveCount(0);
+    // Yahoo has this symbol, but at a price that can't be the same thing.
+    await expect(page.getByText("Yahoo Finance has nothing with this symbol, currency and price, so only IBKR’s figures are here.")).toBeVisible();
     await page.getByRole("textbox", { name: /^Average cost per share/ }).or(page.getByRole("spinbutton", { name: /^Average cost per share/ })).fill("45");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("+$150 (+16.7%) on what you paid")).toBeVisible();

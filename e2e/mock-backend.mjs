@@ -1,6 +1,7 @@
 // Stand-ins for the services the app talks to, so the signed-in tests need no
 // accounts, keys or network: Supabase sign-in, Voyage embeddings, Anthropic and
 // OpenRouter, which only has credit for the default model. The app reaches the last three through redirect-apis.mjs.
+import { yahoo } from "./mock-yahoo.mjs";
 import { createServer } from "node:http";
 import { createMoomoo } from "./mock-moomoo.mjs";
 import { createTiger } from "./mock-tiger.mjs";
@@ -162,6 +163,8 @@ createServer(async (req, res) => {
     const [status, data] = mockVitals(req.method, path, await body(req), url.searchParams, watchless(account.user.id)) ?? [404, null];
     return status === 204 ? res.writeHead(204).end() : json(status, data);
   }
+
+  if (url.pathname.startsWith("/yahoo/")) return json(...yahoo(url));
 
   if (url.pathname.startsWith("/moomoo/")) {
     const path = url.pathname.slice("/moomoo".length);

@@ -49,11 +49,11 @@ one place and is built around a few ideas:
 - **Today:** how recovered you are, and what is behind it.
 - **Strength and Stamina:** what each score is made of, and its history.
 - **What you've trained:** a figure with the parts of the body that got work in the last 14 days, and the sets for each.
-- **Activities:** every run, ride and session. Open one for its route, laps, heart rate, pace and zones.
+- **Activities:** every run, ride and session. Open one for its route, laps, heart rate, pace and zones, or for the muscles a gym session worked.
 - **Training plan:** the coming days of the plan you follow in Garmin, ticked off by what you did.
 - **Gym log:** sets are filled in from the watch, so you only correct the weights. Open a session to compare it with the
   last one. **Next session** suggests exercises and weights from what you lifted last time.
-- **Trends** over time.
+- **Trends:** what has changed and whether that is good, training week by week, then sleep, heart rate, fitness and lifts against your usual.
 - **Where the data comes from:** Garmin, Apple Health, a Strava export, or FIT, GPX and TCX files from another watch app.
 
 ### Mind
@@ -72,7 +72,7 @@ one place and is built around a few ideas:
 - **Insights:** where money came from and went, by week, month, quarter or year, compared with the period before.
   **Regular bills** lists what comes back every month, quarter or year, when it is next due, and price rises.
 - **Investments:** holdings, trades and dividends from Interactive Brokers, Tiger Brokers and moomoo. Open a stock or ETF for its
-  value over time, average cost and gain.
+  value over time, average cost and gain, and what Yahoo Finance adds: five years of prices, dividends and its 52-week range.
 
 ### Ask
 
@@ -215,11 +215,13 @@ Settings → Help → Connections shows each person when their own sources last 
 - Bank files are read for the import and never stored, and card numbers are cut to their last four digits.
 - Everyone can download their own data as JSON, and their transactions as CSV. Keys and sign-ins to other services are left out.
 - The text of bank emails is cleared after 30 days.
+- Yahoo Finance is asked about a symbol only, never who owns it or how much. Its figures show only when its currency and price
+  fit the broker's.
 - Deleting an account removes its data from the web app and Vitals, then the sign-in itself.
 
 ## Quality and releases
 
-- **Tests:** 1,246 unit tests, 85 database tests and 96 browser tests for the web app. Vitals has its own suite.
+- **Tests:** over 1,300 unit tests, 90 database tests and 100 browser tests for the web app. Vitals has its own suite.
 - **On every change:** GitHub runs the type check, lint, unit, database and browser tests and a package check.
 - **Design:** phone first, light and dark. A test keeps the text of every colour palette at a readable contrast.
 - **Release:** changes are merged into `main`, then a chosen version is deployed to Railway. Database changes run just before

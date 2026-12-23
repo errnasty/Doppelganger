@@ -27,6 +27,30 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-q",
+    date: "December 23, 2026",
+    tag: "feature",
+    title: "More about each stock and fund you own",
+    summary: "Open a holding to see up to five years of prices with your own trades on them, how it has moved, its dividends and where it stands in its year.",
+    items: [
+      "These come from Yahoo Finance and are checked against your broker’s price. If the two don’t fit, Yahoo’s figures are left out.",
+      "Only the symbol is sent to Yahoo, never how much you own.",
+    ],
+  },
+  {
+    id: "2026-12-23-p",
+    date: "December 23, 2026",
+    tag: "improvement",
+    title: "Body shows what you worked, and what changed",
+    summary: "Gym sessions show the muscles you trained, front and back. Trends now tells you what changed and whether that’s good, before it shows you a chart.",
+    items: [
+      "Muscles worked: strong blue for the main ones, pale blue for those that helped.",
+      "Trends: what stands out, your training week by week, and your sleep, heart rate, fitness and lifts against your usual.",
+      "Every kind of activity has its own icon.",
+      "On a computer, screens you open from another one now have a link back.",
+    ],
+  },
+  {
     id: "2026-12-23-o",
     date: "December 23, 2026",
     tag: "improvement",

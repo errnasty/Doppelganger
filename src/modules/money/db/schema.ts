@@ -11,6 +11,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { ParsedAlert } from "@/modules/money/lib/email/parsers";
+import type { Listing } from "@/modules/money/lib/market/yahoo";
 
 const money = (name: string) => numeric(name, { precision: 18, scale: 2, mode: "number" });
 const exact = (name: string) => numeric(name, { precision: 24, scale: 8, mode: "number" });
@@ -260,4 +261,16 @@ export const fxRates = pgTable(
     perEuro: numeric("per_euro", { precision: 24, scale: 10, mode: "number" }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.currency, t.day] })],
+);
+
+/** What Yahoo Finance said about a symbol. The same for everyone, so it has no owner. */
+export const marketData = pgTable(
+  "market_data",
+  {
+    symbol: text("symbol").notNull(),
+    currency: text("currency").notNull(),
+    data: jsonb("data").$type<Listing>(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.symbol, t.currency] })],
 );
