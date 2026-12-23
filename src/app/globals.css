@@ -49,6 +49,12 @@
     --tab-money: 144 58% 30%;
     --tab-ask: 319 35% 36%;
     --stamina: 49 100% 31%;
+    /* The same four in the logo and the app icon, a little brighter: they are
+       small there, and no text is written in them. */
+    --logo-body: 16 77% 50%;
+    --logo-mind: 244 73% 63%;
+    --logo-money: 146 67% 37%;
+    --logo-ask: 319 44% 48%;
     /* The parts of the body, in blues and teals no tab uses. Chosen to stay
        apart from each other for people who are colour-blind too. */
     --part-chest: 170 80% 64%;
@@ -97,6 +103,10 @@
     --tab-money: 143 45% 50%;
     --tab-ask: 320 49% 64%;
     --stamina: 42 73% 45%;
+    --logo-body: 18 82% 62%;
+    --logo-mind: 233 85% 75%;
+    --logo-money: 144 51% 52%;
+    --logo-ask: 320 60% 67%;
     --part-chest: 166 76% 84%;
     --part-shoulders: 198 84% 67%;
     --part-arms: 176 100% 22%;

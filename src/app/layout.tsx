@@ -29,11 +29,11 @@ export const metadata: Metadata = {
     // SVG first (crisp at any size); PNG fallback for browsers without SVG
     // favicon support. apple-touch-icon for iOS home-screen installs.
     icon: (["light", "dark"] as const).flatMap((theme) => [
-      { url: `/icons/tab-${theme}.svg`, type: "image/svg+xml", media: `(prefers-color-scheme: ${theme})` },
-      { url: `/icons/tab-32-${theme}.png`, type: "image/png", sizes: "32x32", media: `(prefers-color-scheme: ${theme})` },
+      { url: `/icons/tab-mix-${theme}.svg`, type: "image/svg+xml", media: `(prefers-color-scheme: ${theme})` },
+      { url: `/icons/tab-32-mix-${theme}.png`, type: "image/png", sizes: "32x32", media: `(prefers-color-scheme: ${theme})` },
     ]),
     // One, without a condition: iPhones aren't documented to read it.
-    apple: [{ url: "/icons/touch-180-light.png", sizes: "180x180" }],
+    apple: [{ url: "/icons/touch-180-mix-light.png", sizes: "180x180" }],
   },
 };
 

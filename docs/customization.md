@@ -60,7 +60,9 @@ Use these, never a fixed value.
 
 `contrast.test.ts` reads the palettes from the CSS and fails if any text falls under 4.5:1, for every palette, light and dark, every card style and higher contrast. An accent of someone's own is made lighter or darker until it passes.
 
-The four tab colours, Stamina's and the body's blues are in `globals.css`, one set for light and one for dark, shared by every palette. **Tab colours** in Settings turns the first five back into the accent. The logo, Home and Settings always use the palette's own accent.
+The four tab colours, Stamina's and the body's blues are in `globals.css`, one set for light and one for dark, shared by every palette. **Tab colours** in Settings turns the first five back into the accent. Home and Settings always use the palette's own accent.
+
+The logo and the app icon mix the same four colours, a little brighter (`--logo-*` in `globals.css`), in every palette. After changing them or the shapes in `brand-shape.ts`, run `node scripts/make-icons.mjs`.
 
 The parts of the body are never a tab's colour, and they were picked by measuring how far apart they look, for people who are colour-blind too. Always write the part's name or number of sets beside its colour.
 

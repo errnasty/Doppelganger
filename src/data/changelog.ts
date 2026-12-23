@@ -27,6 +27,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-l",
+    date: "December 23, 2026",
+    tag: "improvement",
+    title: "A new icon in four colours",
+    summary: "The triangle inside the logo now mixes the colours of Body, Mind, Money and Ask.",
+    items: [
+      "The app icon, the browser tab and the logo all have it, on white in the light theme and black in the dark one.",
+      "Still seeing the old icon on your phone? Remove the app from your home screen and add it again, then sign in and turn the evening reminder back on. Your data stays in your account.",
+    ],
+  },
+  {
     id: "2026-12-23-k",
     date: "December 23, 2026",
     tag: "feature",

@@ -100,7 +100,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(note.title || "Doppelgänger", {
       body: note.body,
-      icon: "/icons/app-192-dark.png",
+      icon: "/icons/app-192-mix-dark.png",
       tag: "check-in",
       data: { url: note.url || "/home" },
     }),

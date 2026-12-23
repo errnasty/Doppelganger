@@ -60,8 +60,8 @@
    page, windows and menus included. Anything about another tab, such as a row
    on Home, says so with a data-tab of its own.
 
-   Set on <body>, so that <html> still knows the palette's own accent: the logo,
-   Home and Settings use that one. */
+   Set on <body>, so that <html> still knows the palette's own accent: Home and
+   Settings use that one. */
 :root {
   --own-brand: var(--brand);
   --stat-strength: var(--tab-body);
