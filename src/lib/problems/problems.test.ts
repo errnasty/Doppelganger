@@ -1,6 +1,6 @@
 import { describe as suite, expect, it } from "vitest";
 import { describe, newCode, redact, UNEXPLAINED } from "./describe";
-import { detailsText } from "./browser";
+import { detailsText, explain, reportFromBrowser } from "./browser";
 import { group } from "./group";
 import { missingSettings } from "@/lib/setup-check";
 
@@ -8,6 +8,21 @@ const dbError = (code: string, message: string, more = {}) =>
   Object.assign(new Error("Failed query: insert into money (amount) values ($1)\nparams: 8123.55,ada@example.com"), {
     cause: Object.assign(new Error(message), { code, ...more }),
   });
+
+suite("a connection that went", () => {
+  it.each(["Failed to fetch", "NetworkError when attempting to fetch resource.", "Load failed", "network error", "Connection closed."])(
+    "is no fault of the app's: %s",
+    (words) => {
+      expect(reportFromBrowser("Saving", new TypeError(words))).toBeNull();
+      expect(explain("Saving", new TypeError(words))).toMatchObject({ code: null });
+    },
+  );
+
+  it("says to look first when the server had begun to answer", () => {
+    expect(explain("Saving", new TypeError("network error")).reason).toMatch(/^The connection dropped before the answer arrived/);
+    expect(explain("Saving", new TypeError("Failed to fetch")).reason).toMatch(/^The server can't be reached/);
+  });
+});
 
 suite("describing an error", () => {
   it("names the table and constraint, and leaves out the values", () => {

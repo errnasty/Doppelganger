@@ -1,9 +1,11 @@
+import { isConnectionLost } from "@/lib/ui/severed";
 import { newCode, redact } from "./describe";
 import { VERSION } from "./version";
 
 // Things browsers raise that aren't faults in the app.
 const NOISE = /ResizeObserver loop|AbortError|aborted|^Script error\.?$|NEXT_(REDIRECT|NOT_FOUND)|NEXT_HTTP_ERROR/i;
-const OFFLINE = /Failed to fetch|NetworkError|Load failed|network connection was lost/i;
+/** The server had begun to answer, so what was asked may well be done. */
+const CUT_SHORT = /network error|connection closed|network connection was lost/i;
 /** What Next sends instead of a server error's own words. */
 const MASKED = /Server Components render|omitted in production/i;
 /** Nobody is signed in on these, so there is no list to file a problem in. */
@@ -26,7 +28,7 @@ export type Known = { message: string; detail: string | null };
  */
 export function reportFromBrowser(place: string, err: unknown, onKnown?: (known: Known) => void): string | null {
   const text = textOf(err);
-  if (NOISE.test(text) || OFFLINE.test(text) || SIGNED_OUT.test(location.pathname)) return null;
+  if (NOISE.test(text) || isConnectionLost(text) || SIGNED_OUT.test(location.pathname)) return null;
   // The same thing again is the same problem.
   const digest = digestOf(err);
   const known = recent.get(digest ?? text);
@@ -57,7 +59,10 @@ export function reportFromBrowser(place: string, err: unknown, onKnown?: (known:
 /** Why a call failed, in words, and the code it was filed under (null when there's nothing to look up). */
 export function explain(place: string, err: unknown): { reason: string; code: string | null } {
   const text = textOf(err).trim();
-  if (OFFLINE.test(text) || !navigator.onLine) {
+  if (CUT_SHORT.test(text)) {
+    return { reason: "The connection dropped before the answer arrived. Check if it went through before trying again.", code: null };
+  }
+  if (isConnectionLost(text) || !navigator.onLine) {
     return { reason: "The server can't be reached. Check your connection and try again.", code: null };
   }
   if (/Server Action/.test(text)) {

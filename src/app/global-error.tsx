@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRecovery } from "@/components/use-recovery";
 import { reportFromBrowser } from "@/lib/problems/browser";
 
 /**
@@ -16,10 +17,12 @@ export default function GlobalError({
   reset: () => void;
 }) {
   const [code, setCode] = useState(error.digest ?? null);
+  const why = useRecovery(error);
   useEffect(() => {
+    if (why) return console.warn("Opening the app:", error.message);
     console.error("Global error:", error);
     setCode(reportFromBrowser("Opening the app", error) ?? error.digest ?? null);
-  }, [error]);
+  }, [error, why]);
 
   return (
     <html lang="en">
@@ -35,13 +38,15 @@ export default function GlobalError({
         }}
       >
         <div style={{ textAlign: "center", padding: 24, maxWidth: 420 }}>
-          <h1 style={{ fontSize: 20, marginBottom: 8 }}>Something went wrong</h1>
+          <h1 style={{ fontSize: 20, marginBottom: 8 }}>{why === "cut" ? "The connection dropped" : "Something went wrong"}</h1>
           <p style={{ fontSize: 14, opacity: 0.7, marginBottom: 16 }}>
-            The app failed to load. Reloading usually fixes it.
+            {why === "cut"
+              ? "Anything you just saved is safe. The app opens again by itself once you're back online."
+              : "The app failed to load. Reloading usually fixes it."}
           </p>
           {code && <p style={{ fontSize: 12, opacity: 0.7, marginBottom: 16 }}>Reference {code}</p>}
           <button
-            onClick={reset}
+            onClick={why ? () => window.location.reload() : reset}
             style={{
               padding: "8px 16px",
               borderRadius: 6,
