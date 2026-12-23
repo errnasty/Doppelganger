@@ -73,6 +73,10 @@ const TEXT: [string, string[]][] = [
 /** What may colour a tinted card or an icon in one, and the quietest text there (preferences.css). */
 const TINTS = ["--tab-body", "--tab-mind", "--tab-money", "--tab-ask", "--brand"];
 const QUIET_TEXT = 0.72;
+/** How much of a tab's colour is in the heading of a part of Home, and in its icon. */
+const mixed = (what: string) =>
+  Number(readFileSync("src/app/preferences.css", "utf8").match(new RegExp(`\\.home-section-${what} \\{ color: color-mix\\(in srgb, hsl\\(var\\(--brand\\)\\) (\\d+)%`))![1]) / 100;
+const [HEADING, ICON] = [mixed("title"), mixed("icon")];
 /** A drawing needs less than text does. */
 const MIN_DRAWN = 3;
 
@@ -100,6 +104,8 @@ function faint(all: Tokens): string[] {
       return [
         ...low(`quiet text on ${name}`, contrast(over(colour(all, "--foreground"), QUIET_TEXT, card), card), MIN_CONTRAST),
         ...low(`${name} on its circle`, contrast(colour(all, name), circle), MIN_DRAWN),
+        ...low(`a heading near ${name}`, contrast(over(colour(all, name), HEADING, colour(all, "--foreground")), page), MIN_CONTRAST),
+        ...low(`a softened ${name} on its circle`, contrast(over(colour(all, name), ICON, colour(all, "--muted-foreground")), circle), MIN_DRAWN),
       ];
     }),
     ...PAGES.flatMap((surface) => low(`--stamina on ${surface}`, contrast(colour(all, "--stamina"), colour(all, surface)), MIN_DRAWN)),

@@ -1,6 +1,5 @@
-import { ChevronRight, TriangleAlert } from "lucide-react";
+import { CalendarDays, ChevronRight, TriangleAlert } from "lucide-react";
 import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { TABS, type TabId } from "@/components/shell/nav";
@@ -9,6 +8,7 @@ import { money } from "@/modules/money";
 import type { loadHome } from "@/modules/home/queries";
 import { Amount } from "./amounts";
 import { CountUp } from "./opening";
+import { Section } from "./section";
 
 type Data = Awaited<ReturnType<typeof loadHome>>;
 type Row = { tab: TabId; label: string; href: string; value: React.ReactNode; note: React.ReactNode };
@@ -18,8 +18,7 @@ export function TodayList({ data }: { data: Data }) {
   const rows = [readiness(data), cards(data), ...moneyRows(data)];
   const todos = data.money?.todos ?? [];
   return (
-    <section className="flex flex-col gap-3">
-      <Heading level={2}>Today</Heading>
+    <Section title="Today" tab="home" icon={CalendarDays}>
       <Card padding={0}>
         <ul className="divide-y divide-border px-4 py-0.5">
           {rows.map((r) => (
@@ -51,7 +50,7 @@ export function TodayList({ data }: { data: Data }) {
           ))}
         </ul>
       </Card>
-    </section>
+    </Section>
   );
 }
 

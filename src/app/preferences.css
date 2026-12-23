@@ -96,6 +96,12 @@ body [data-tab="home"] { --brand: var(--own-brand); }
 .tinted-large { background-color: hsl(var(--brand) / calc(var(--tint) * 0.65)); }
 .tinted-badge { background-color: hsl(var(--brand) / calc(var(--tint) * 1.35)); }
 
+/* A part of Home (modules/home/components/section.tsx) only hints at its tab's
+   colour: a heading a little towards it, a softened icon, a faint line on top. */
+.home-section-title { color: color-mix(in srgb, hsl(var(--brand)) 35%, hsl(var(--foreground))); }
+.home-section-icon { color: color-mix(in srgb, hsl(var(--brand)) 70%, hsl(var(--muted-foreground))); }
+.home-section > .astryx-card { border-top: 2px solid hsl(var(--brand) / 0.35); }
+
 /* Stronger quiet text and lines, for tired eyes or a bright room. */
 :root[data-contrast="high"] {
   --muted-foreground: 0 0% 25%;

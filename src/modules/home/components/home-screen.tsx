@@ -1,4 +1,4 @@
-import { CalendarRange, Check, SlidersHorizontal } from "lucide-react";
+import { CalendarRange, ChartColumn, Check, SlidersHorizontal, TrendingUp } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
@@ -22,6 +22,7 @@ import { Budgets, DailyBriefCard, LatestActivities, PickUpReading, Tasks } from 
 import { LevelUpMoment } from "./level-up";
 import { Opening } from "./opening";
 import { Radar } from "./radar";
+import { Section } from "./section";
 import { Shortcuts } from "./shortcuts";
 import { SetupList, type SetupItem } from "./setup-list";
 import { StatNumbers, type StatRow } from "./stats";
@@ -133,43 +134,43 @@ function DailyResult({ data: { money, today } }: { data: Data }) {
   const { investments, hasAccounts, spending } = money;
   if (!hasAccounts && !investments.connected && !investments.days.length) return null;
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <Heading level={2}>Daily result</Heading>
-        <AmountsToggle />
-      </div>
-      <div className="grid grid-cols-2 gap-5">
-        {investments.days.length > 0 ? (
-          <DailyChart title="Investments" href="/money/investments" bars={gainBars(money, today)} />
-        ) : (
-          <Missing
-            title="Investments"
-            href="/money/investments"
-            note={investments.connected ? "The first result comes after two market closes." : "Connect a broker to see each day’s gain or loss."}
-          />
-        )}
-        {hasAccounts ? (
-          <DailyChart
-            title="Spending"
-            href="/money/transactions"
-            bars={spendingBars(money, today)}
-            line={spending.allowance ?? undefined}
-          />
-        ) : (
-          <Missing title="Spending" href="/money/accounts/new" note="Add an account to see what goes out each day." />
-        )}
-      </div>
-      {hasAccounts && !!spending.allowance && (
-        <Text type="supporting" color="secondary">
-          The dashed line is what your budgets allow for today.
-        </Text>
-      )}
-      {money.unknownCurrencies.length > 0 && (
-        <Text type="supporting" color="secondary">
-          Amounts in {money.unknownCurrencies.join(", ")} are left out: there’s no exchange rate for them yet.
-        </Text>
-      )}
-    </section>
+    <Section title="Daily result" tab="money" icon={ChartColumn} aside={<AmountsToggle />}>
+      <Card padding={4}>
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-5">
+            {investments.days.length > 0 ? (
+              <DailyChart title="Investments" href="/money/investments" bars={gainBars(money, today)} />
+            ) : (
+              <Missing
+                title="Investments"
+                href="/money/investments"
+                note={investments.connected ? "The first result comes after two market closes." : "Connect a broker to see each day’s gain or loss."}
+              />
+            )}
+            {hasAccounts ? (
+              <DailyChart
+                title="Spending"
+                href="/money/transactions"
+                bars={spendingBars(money, today)}
+                line={spending.allowance ?? undefined}
+              />
+            ) : (
+              <Missing title="Spending" href="/money/accounts/new" note="Add an account to see what goes out each day." />
+            )}
+          </div>
+          {hasAccounts && !!spending.allowance && (
+            <Text type="supporting" color="secondary">
+              The dashed line is what your budgets allow for today.
+            </Text>
+          )}
+          {money.unknownCurrencies.length > 0 && (
+            <Text type="supporting" color="secondary">
+              Amounts in {money.unknownCurrencies.join(", ")} are left out: there’s no exchange rate for them yet.
+            </Text>
+          )}
+        </div>
+      </Card>
+    </Section>
   );
 }
 
@@ -189,11 +190,12 @@ function Missing({ title, href, note }: { title: string; href: string; note: str
 /** `guided`: the guide above already has this as its next step, so the button here stays quiet. */
 function Skills({ skills, guided }: { skills: Data["skills"]; guided: boolean }) {
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <Heading level={2}>Next levels</Heading>
-        {skills.length > 0 && <Button label="Add skill" variant="ghost" size="sm" className="-mr-3" href="/home/skills/new" />}
-      </div>
+    <Section
+      title="Next levels"
+      tab="home"
+      icon={TrendingUp}
+      aside={skills.length > 0 && <Button label="Add skill" variant="ghost" size="sm" className="-mr-3" href="/home/skills/new" />}
+    >
       {skills.length === 0 ? (
         <Card padding={4}>
           <div className="flex flex-col items-start gap-3">
@@ -204,35 +206,37 @@ function Skills({ skills, guided }: { skills: Data["skills"]; guided: boolean })
           </div>
         </Card>
       ) : (
-        <ul className="flex flex-col gap-5">
-          {skills.map((s) => (
-            <li key={s.id} className="relative flex flex-col gap-1.5">
-              <div className="flex items-baseline justify-between gap-3">
-                <Link href={`/home/skills/${s.id}`} color="inherit" className="min-w-0 truncate font-semibold after:absolute after:inset-0">
-                  {s.name}
-                </Link>
-                <span className="shrink-0">
-                  <Text color="secondary" hasTabularNumbers>
-                    Level {s.level}, {rankOf(s.level)}
-                  </Text>
-                </span>
-              </div>
-              <Meter label={`${s.name}: progress to the next level`} value={s.fraction * 100} colour="var(--color-accent)" />
-              <Text type="supporting" color="secondary" hasTabularNumbers>
-                {s.left === 0 ? (
-                  "There is no higher level."
-                ) : (
-                  <>
-                    <span className="text-foreground">{duration(s.left)}</span> to level {s.level + 1}
-                    {s.days !== null && `, ${roughly(s.days)} at this pace`}
-                  </>
-                )}
-              </Text>
-            </li>
-          ))}
-        </ul>
+        <Card padding={4}>
+          <ul className="flex flex-col gap-5">
+            {skills.map((s) => (
+              <li key={s.id} className="relative flex flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <Link href={`/home/skills/${s.id}`} color="inherit" className="min-w-0 truncate font-semibold after:absolute after:inset-0">
+                    {s.name}
+                  </Link>
+                  <span className="shrink-0">
+                    <Text color="secondary" hasTabularNumbers>
+                      Level {s.level}, {rankOf(s.level)}
+                    </Text>
+                  </span>
+                </div>
+                <Meter label={`${s.name}: progress to the next level`} value={s.fraction * 100} colour="var(--color-accent)" />
+                <Text type="supporting" color="secondary" hasTabularNumbers>
+                  {s.left === 0 ? (
+                    "There is no higher level."
+                  ) : (
+                    <>
+                      <span className="text-foreground">{duration(s.left)}</span> to level {s.level + 1}
+                      {s.days !== null && `, ${roughly(s.days)} at this pace`}
+                    </>
+                  )}
+                </Text>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
-    </section>
+    </Section>
   );
 }
 

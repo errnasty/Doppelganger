@@ -1,16 +1,17 @@
 import NextLink from "next/link";
-import { ChevronRight } from "lucide-react";
+import { BookOpen, ChevronRight, ListChecks, Newspaper, Wallet, Watch, type LucideIcon } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { Meter } from "@/components/meter";
+import type { TabId } from "@/components/shell/nav";
 import { addDays, dayLabel } from "@/lib/days";
 import { ActivityList } from "@/modules/body";
 import type { loadHome } from "@/modules/home/queries";
 import { toggleTaskAction } from "@/modules/mind";
 import { money } from "@/modules/money";
 import { Amount } from "./amounts";
+import { Section } from "./section";
 import { TaskList } from "./task-list";
 
 // The cards someone can add to Home. Each gets what it shows from loadExtras,
@@ -21,20 +22,36 @@ type Extras = Data["extras"];
 
 const MOST_BUDGETS = 4;
 
-function Part({ title, note, more, children }: { title: string; note?: string; more?: { label: string; href: string }; children: React.ReactNode }) {
+type PartProps = { note?: string; more?: { label: string; href: string }; children: React.ReactNode };
+
+/** What each card is about: the tab that gives it its colour, and its icon. */
+const PARTS = {
+  "Daily Brief": ["mind", Newspaper],
+  Budgets: ["money", Wallet],
+  "Pick up reading": ["mind", BookOpen],
+  Tasks: ["mind", ListChecks],
+  "Latest activities": ["body", Watch],
+} as const satisfies Record<string, readonly [TabId, LucideIcon]>;
+
+function Part({ title, note, more, children }: PartProps & { title: keyof typeof PARTS }) {
+  const [tab, icon] = PARTS[title];
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <Heading level={2}>{title}</Heading>
-        {note && (
+    <Section
+      title={title}
+      tab={tab}
+      icon={icon}
+      aside={
+        note ? (
           <Text type="supporting" color="secondary" hasTabularNumbers>
             {note}
           </Text>
-        )}
-        {more && <Button label={more.label} variant="ghost" size="sm" className="-mr-3" href={more.href} />}
-      </div>
+        ) : (
+          more && <Button label={more.label} variant="ghost" size="sm" className="-mr-3" href={more.href} />
+        )
+      }
+    >
       {children}
-    </section>
+    </Section>
   );
 }
 
@@ -114,26 +131,28 @@ export function Budgets({ data: m }: { data: Data["money"] }) {
   }
   return (
     <Part title={title} more={{ label: budgets.length > MOST_BUDGETS ? `All ${budgets.length} budgets` : "Change budgets", href: "/money/budgets" }}>
-      <ul className="flex flex-col gap-4">
-        {budgets.slice(0, MOST_BUDGETS).map(({ id, name, spent, limit }) => {
-          const used = limit > 0 ? Math.round((spent / limit) * 100) : 100;
-          const left = limit - spent;
-          return (
-            <li key={id} className="flex flex-col gap-1.5">
-              <div className="flex items-baseline justify-between gap-3">
-                <Text maxLines={1}>{name}</Text>
-                <Text color="secondary" hasTabularNumbers>
-                  {used}% used
+      <Card padding={4}>
+        <ul className="flex flex-col gap-4">
+          {budgets.slice(0, MOST_BUDGETS).map(({ id, name, spent, limit }) => {
+            const used = limit > 0 ? Math.round((spent / limit) * 100) : 100;
+            const left = limit - spent;
+            return (
+              <li key={id} className="flex flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <Text maxLines={1}>{name}</Text>
+                  <Text color="secondary" hasTabularNumbers>
+                    {used}% used
+                  </Text>
+                </div>
+                <Meter label={`${name}: budget used`} value={Math.min(used, 100)} colour={left < 0 ? "hsl(var(--warning))" : "var(--color-accent)"} />
+                <Text type="supporting" color="secondary" hasTabularNumbers>
+                  <Amount>{money(Math.abs(left), m.currency)}</Amount> {left < 0 ? "over" : "left this month"}
                 </Text>
-              </div>
-              <Meter label={`${name}: budget used`} value={Math.min(used, 100)} colour={left < 0 ? "hsl(var(--warning))" : "var(--color-accent)"} />
-              <Text type="supporting" color="secondary" hasTabularNumbers>
-                <Amount>{money(Math.abs(left), m.currency)}</Amount> {left < 0 ? "over" : "left this month"}
-              </Text>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
     </Part>
   );
 }

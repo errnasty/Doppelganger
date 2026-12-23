@@ -27,6 +27,13 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-s",
+    date: "December 23, 2026",
+    tag: "improvement",
+    title: "Home’s sections are easier to tell apart",
+    summary: "Each section now has its own box, an icon, and a soft hint of its tab’s colour, such as violet for the Daily Brief and green for your daily result.",
+  },
+  {
     id: "2026-12-23-r",
     date: "December 23, 2026",
     tag: "fix",
