@@ -22,8 +22,8 @@ export function useSignOut() {
       await clearOfflineMirror();
       // Forget which account's scoped prefs are active (the prefs themselves
       // stay, so signing back in restores this account's look instantly).
-      const { clearActiveUser } = await import("@/lib/settings");
-      clearActiveUser();
+      const { detachAccount } = await import("@/lib/preferences/store");
+      detachAccount();
       await createSupabaseBrowserClient().auth.signOut();
       router.replace("/login");
       router.refresh();

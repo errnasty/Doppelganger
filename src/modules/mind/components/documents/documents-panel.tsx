@@ -71,14 +71,14 @@ export function DocumentsPanel({
                     )}
                   >
                     <button onClick={() => select(doc.id)} className="flex-1 text-left">
-                      <div className="mb-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <div className="mb-1 flex items-center gap-1.5 text-2xs text-muted-foreground">
                         <KindIcon kind={doc.kind} />
                         <span className="uppercase">{doc.kind}</span>
                         {doc.pageCount ? <span>· {doc.pageCount} pp</span> : null}
                         {doc.sizeBytes ? <span>· {formatBytes(doc.sizeBytes)}</span> : null}
                       </div>
                       <div className="text-sm font-medium leading-snug">{doc.title}</div>
-                      <div className="mt-1 text-[11px] text-muted-foreground">
+                      <div className="mt-1 text-2xs text-muted-foreground">
                         Added {formatRelativeTime(doc.createdAt)}
                       </div>
                     </button>

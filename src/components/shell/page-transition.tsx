@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { directionOf } from "@/components/shell/nav";
+import { usePreferences } from "@/lib/preferences/react";
 
 /**
  * Replays a short fade/rise each time the pathname changes, so section
@@ -21,6 +22,7 @@ import { directionOf } from "@/components/shell/nav";
  */
 export function PageTransition({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { tabOrder } = usePreferences("layout");
   // "Adjust state during render" pattern: remembers where this navigation came
   // from. Lives in PageTransition itself (not the keyed div), so it survives
   // the per-pathname remount of the children.
@@ -35,7 +37,7 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
     forward: "max-lg:motion-safe:animate-page-in-left",
     back: "max-lg:motion-safe:animate-page-in-right",
     none: "max-lg:motion-safe:animate-page-in",
-  }[from === null ? "none" : directionOf(from, pathname)];
+  }[from === null ? "none" : directionOf(from, pathname, tabOrder)];
 
   return (
     <div

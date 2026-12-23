@@ -4,11 +4,11 @@
 import { createServer } from "node:http";
 import { createTiger } from "./mock-tiger.mjs";
 import { mockVitals } from "./mock-vitals.mjs";
-import { ANSWER, MOCK_PORT, MONEY_USER, PASSWORD, UPLOAD_USER, USER, SERVICE_KEY } from "./fixtures.mjs";
+import { ANSWER, LOOK_USER, MOCK_PORT, MONEY_USER, PASSWORD, UPLOAD_USER, USER, SERVICE_KEY } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
-const accounts = [USER, MONEY_USER, UPLOAD_USER].map(({ id, email }) => ({
+const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER].map(({ id, email }) => ({
   token: `${b64({ alg: "none", typ: "JWT" })}.${b64({ sub: id, email, exp: expiresAt() })}.x`,
   user: {
     id,

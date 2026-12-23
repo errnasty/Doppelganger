@@ -36,7 +36,7 @@ export function TodayTiles({ data }: { data: Data }) {
         <ul className="flex flex-col divide-y divide-border border-y border-border">
           {todos.map((t) => (
             <li key={t.id} className="relative flex min-h-11 items-center gap-3 py-2">
-              <TriangleAlert aria-hidden className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+              <TriangleAlert aria-hidden className="h-4 w-4 shrink-0 text-warning" />
               <span className="min-w-0 flex-1">
                 <Link href={t.href} color="inherit" className="after:absolute after:inset-0">
                   {t.text}

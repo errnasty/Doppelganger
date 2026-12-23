@@ -1,5 +1,13 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+/** The sizes tailwind.config.ts adds, so a later class still replaces an earlier one. */
+const twMerge = extendTailwindMerge({
+  extend: {
+    theme: { spacing: ["control-xs", "control-sm", "control-md", "control-lg", "control-xl", "icon-sm", "icon", "icon-lg"] },
+    classGroups: { "font-size": [{ text: ["2xs", "note", "body"] }] },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

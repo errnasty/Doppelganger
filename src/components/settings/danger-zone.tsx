@@ -36,8 +36,8 @@ export function DangerZone() {
           import("@/modules/mind/lib/offline/db"),
         ]);
         await clearOfflineMirror();
-        const { clearActiveUser } = await import("@/lib/settings");
-        clearActiveUser();
+        const { detachAccount } = await import("@/lib/preferences/store");
+        detachAccount();
         await createSupabaseBrowserClient().auth.signOut();
       } catch {
         // Session is already invalid server-side.

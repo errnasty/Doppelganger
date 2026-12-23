@@ -1,16 +1,13 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { activeScreen, directionOf, parentOf, sectionFor, tabFor, TABS, visibleTabs } from "./nav";
+import { DEFAULTS, parsePreferences } from "@/lib/preferences/schema";
+import { arrange, menuTabs, startScreen } from "./menu";
+import { activeScreen, directionOf, parentOf, sectionFor, tabFor, TABS, type TabId } from "./nav";
 
 describe("navigation", () => {
   it("has the five tabs, in order", () => {
     expect(TABS.map((t) => t.label)).toEqual(["Home", "Body", "Mind", "Money", "Ask"]);
-  });
-
-  it("leaves out the tabs a server hides", () => {
-    expect(visibleTabs(["body"]).map((t) => t.id)).toEqual(["home", "mind", "money", "ask"]);
-    expect(visibleTabs([])).toHaveLength(5);
   });
 
   it("puts every Mind page in Mind", () => {
@@ -86,5 +83,42 @@ describe("navigation", () => {
       const dynamic = join(dirname(path), "[id]");
       expect([path, dynamic].some((p) => existsSync(join(p, "page.tsx"))), href).toBe(true);
     }
+  });
+});
+
+describe("each person's menus", () => {
+  const layout = (patch: object) => parsePreferences({ layout: patch }).layout;
+  const ids = (l: ReturnType<typeof layout>, unavailable: TabId[] = []) => menuTabs(l, unavailable).map((t) => t.id);
+
+  it("follow their order, without what they or the server left out", () => {
+    expect(ids(DEFAULTS.layout)).toEqual(["home", "body", "mind", "money", "ask"]);
+    expect(ids(DEFAULTS.layout, ["body"])).toEqual(["home", "mind", "money", "ask"]);
+    expect(ids(layout({ tabOrder: ["ask", "mind"], hiddenTabs: ["money", "home"] }))).toEqual(["ask", "mind", "home", "body"]);
+  });
+
+  it("leave out a screen, and open the tab on the next one", () => {
+    const [body] = menuTabs(layout({ hiddenScreens: ["/body"] }), []).filter((t) => t.id === "body");
+    expect(body.href).toBe("/body/gym");
+    expect(body.sections!.map((s) => s.id)).toEqual(["gym", "activities", "trends"]);
+    const [mind] = menuTabs(layout({ hiddenScreens: ["/feeds"] }), []).filter((t) => t.id === "mind");
+    expect(mind.sections!.find((s) => s.id === "read")!.href).toBe("/feeds?view=all&sort=trending");
+  });
+
+  it("still show the screen someone is on", () => {
+    const body = tabFor("/body/trends")!;
+    expect(arrange(body, layout({ hiddenScreens: ["/body/trends"] }), "/body/trends").sections!.at(-1)!.id).toBe("trends");
+  });
+
+  it("open on a screen that exists and that this server has", () => {
+    const at = (start: string, unavailable: TabId[] = []) => startScreen(parsePreferences({ layout: { start } }), unavailable);
+    expect(at("/today")).toBe("/today");
+    expect(at("/body/gym")).toBe("/body/gym");
+    expect(at("/body/gym", ["body"])).toBe("/home");
+    expect(at("//elsewhere.example")).toBe("/home");
+  });
+
+  it("set which way a screen slides in", () => {
+    expect(directionOf("/home", "/ask")).toBe("forward");
+    expect(directionOf("/home", "/ask", ["ask", "home", "body", "mind", "money"])).toBe("back");
   });
 });

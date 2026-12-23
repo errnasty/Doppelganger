@@ -28,12 +28,16 @@ import {
   Rss,
   Search,
   Settings,
+  SlidersHorizontal,
   Sparkles,
   TrendingUp,
   Wallet,
   Watch,
 } from "lucide-react";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
+import { searchSettings } from "@/components/shell/setting-commands";
+import { useAllPreferences } from "@/lib/preferences/react";
+import { setPreferences } from "@/lib/preferences/store";
 import { cn } from "@/lib/utils";
 import { isComposing, isEnter } from "@/lib/ui/keys";
 import { globalSearchAction, type GlobalSearchHit } from "@/modules/mind/actions/search";
@@ -121,22 +125,15 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
   const inputRef = useRef<HTMLInputElement>(null);
   const nav = useMemo(() => NAV.filter((n) => !hidden.some((t) => t === tabFor(n.href)?.id)), [hidden]);
 
-  // Global ⌘K / Ctrl+K toggle, plus a custom event so touch UIs (the mobile
+  // The shortcut toggles it (see GlobalShortcuts); another event lets touch UIs (the mobile
   // top-bar search button) can open the palette without a keyboard.
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setOpen((v) => !v);
-      }
-    }
-    function onOpen() {
-      setOpen(true);
-    }
-    window.addEventListener("keydown", onKey);
+    const onToggle = () => setOpen((v) => !v);
+    const onOpen = () => setOpen(true);
+    window.addEventListener("toggle-command-palette", onToggle);
     window.addEventListener("open-command-palette", onOpen);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("toggle-command-palette", onToggle);
       window.removeEventListener("open-command-palette", onOpen);
     };
   }, []);
@@ -191,7 +188,12 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
     );
   }, [query, nav]);
 
-  // Flattened option list for keyboard nav: actions, then nav commands, then hits.
+  const preferences = useAllPreferences();
+  const { commands, places } = useMemo(() => searchSettings(query, preferences, hidden), [query, preferences, hidden]);
+  // An exact name still comes first, whatever settings also match.
+  const before = actionMatches.length + navMatches.length;
+
+  // Flattened option list for keyboard nav, in the order it's drawn.
   const searchAllHref =
     query.trim().length >= 2 ? `/search?q=${encodeURIComponent(query.trim())}` : null;
 
@@ -199,10 +201,12 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
     () => [
       ...actionMatches.map((a) => ({ kind: "action" as const, node: a })),
       ...navMatches.map((n) => ({ kind: "nav" as const, href: n.href, node: n })),
+      ...commands.map((c) => ({ kind: "setting" as const, node: c })),
+      ...places.map((p) => ({ kind: "place" as const, href: p.href, node: p })),
       ...hits.map((h) => ({ kind: "hit" as const, href: h.href, node: h })),
       ...(searchAllHref ? [{ kind: "search-all" as const, href: searchAllHref, node: null }] : []),
     ],
-    [actionMatches, navMatches, hits, searchAllHref],
+    [actionMatches, navMatches, commands, places, hits, searchAllHref],
   );
 
   useEffect(() => {
@@ -222,6 +226,9 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
       if (opt.kind === "action") {
         setOpen(false);
         opt.node.run();
+      } else if (opt.kind === "setting") {
+        // Stays open, so the next one can be tried and this one undone.
+        setPreferences(opt.node.section, opt.node.patch);
       } else {
         go(opt.href);
       }
@@ -264,7 +271,8 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Jump to… or search your library"
+              aria-label="Search and go to"
+              placeholder="Go to a screen, change a setting or search"
               className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
             {searching && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />}
@@ -311,10 +319,42 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
                     })}
                   </Section>
                 )}
+                {commands.length + places.length > 0 && (
+                  <Section label="Settings">
+                    {commands.map((c, i) => (
+                      <Row
+                        key={c.id}
+                        icon={c.isOn ? <Check className="h-4 w-4 text-brand" /> : <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />}
+                        title={c.label}
+                        note={c.isOn ? "On now" : undefined}
+                        activeRow={active === before + i}
+                        onHover={() => setActive(before + i)}
+                        onClick={() => {
+                          setPreferences(c.section, c.patch);
+                          inputRef.current?.focus();
+                        }}
+                      />
+                    ))}
+                    {places.map((p, i) => {
+                      const idx = before + commands.length + i;
+                      return (
+                        <Row
+                          key={p.id}
+                          icon={<Settings className="h-4 w-4 text-muted-foreground" />}
+                          title={p.label}
+                          note={p.section}
+                          activeRow={active === idx}
+                          onHover={() => setActive(idx)}
+                          onClick={() => go(p.href)}
+                        />
+                      );
+                    })}
+                  </Section>
+                )}
                 {hits.length > 0 && (
                   <Section label="Library">
                     {hits.map((h, i) => {
-                      const idx = actionMatches.length + navMatches.length + i;
+                      const idx = before + commands.length + places.length + i;
                       return (
                         <Row
                           key={h.kind + h.id}
@@ -333,15 +373,15 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE }: { ini
                   <Row
                     icon={<Search className="h-4 w-4 text-muted-foreground" />}
                     title={`See all results for “${query.trim()}”`}
-                    activeRow={active === actionMatches.length + navMatches.length + hits.length}
-                    onHover={() => setActive(actionMatches.length + navMatches.length + hits.length)}
+                    activeRow={active === options.length - 1}
+                    onHover={() => setActive(options.length - 1)}
                     onClick={() => go(searchAllHref)}
                   />
                 )}
               </>
             )}
           </div>
-          <div className="flex items-center gap-3 border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-3 border-t border-border px-3 py-2 text-2xs text-muted-foreground">
             <span>↑↓ navigate</span>
             <span>⏎ open</span>
             <span>esc close</span>
@@ -365,6 +405,7 @@ function Row({
   icon,
   title,
   subtitle,
+  note,
   activeRow,
   onHover,
   onClick,
@@ -372,6 +413,7 @@ function Row({
   icon: React.ReactNode;
   title: string;
   subtitle?: string;
+  note?: string;
   activeRow: boolean;
   onHover: () => void;
   onClick: () => void;
@@ -392,6 +434,7 @@ function Row({
         <span className="truncate">{title}</span>
         {subtitle && <span className="truncate text-xs text-muted-foreground">{subtitle}</span>}
       </span>
+      {note && <span className="shrink-0 text-xs text-muted-foreground">{note}</span>}
     </button>
   );
 }

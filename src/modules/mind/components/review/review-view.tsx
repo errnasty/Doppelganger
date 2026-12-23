@@ -232,7 +232,7 @@ export function ReviewView({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span
-            className="rounded-full px-2.5 py-1 font-mono text-[11px] tabular-nums"
+            className="rounded-full px-2.5 py-1 font-mono text-2xs tabular-nums"
             style={{ color: "hsl(var(--brand))", background: "hsl(var(--brand) / 0.08)" }}
           >
             {remainingDue} due
@@ -247,7 +247,7 @@ export function ReviewView({
           )}
           <div className="editorial-display text-xl font-medium leading-snug">{current.question}</div>
           {showAnswer && (
-            <div className="mt-4 border-t border-border pt-4 text-[15px] leading-relaxed text-foreground/90">
+            <div className="mt-4 border-t border-border pt-4 text-body leading-relaxed text-foreground/90">
               {current.answer}
             </div>
           )}
@@ -256,7 +256,7 @@ export function ReviewView({
         {!showAnswer ? (
           <Button onClick={() => setShowAnswer(true)} className="gap-1.5">
             <Check className="h-4 w-4" /> Show answer
-            <kbd className="ml-1 hidden rounded border border-border/50 bg-background/20 px-1 text-[11px] font-medium sm:inline">
+            <kbd className="ml-1 hidden rounded border border-border/50 bg-background/20 px-1 text-2xs font-medium sm:inline">
               space
             </kbd>
           </Button>
@@ -270,10 +270,10 @@ export function ReviewView({
                 className={cn(
                   "flex-1 max-w-[120px] gap-1.5",
                   g.label === "Again" && "hover:border-destructive hover:text-destructive",
-                  g.label === "Easy" && "hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-400",
+                  g.label === "Easy" && "hover:border-success hover:text-success",
                 )}
               >
-                <kbd className="hidden rounded border border-border bg-muted px-1 text-[11px] font-medium text-muted-foreground sm:inline">
+                <kbd className="hidden rounded border border-border bg-muted px-1 text-2xs font-medium text-muted-foreground sm:inline">
                   {i + 1}
                 </kbd>
                 {g.label}
@@ -330,7 +330,7 @@ function LeechPanel({ leeches }: { leeches: LeechCard[] }) {
             key={l.id}
             className="flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2"
           >
-            <span className="min-w-0 flex-1 truncate text-[13px]" title={l.question}>
+            <span className="min-w-0 flex-1 truncate text-note" title={l.question}>
               {l.question}
             </span>
             <span className="shrink-0 text-xs text-destructive/80">

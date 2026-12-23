@@ -21,7 +21,9 @@ import { ProblemListener } from "@/components/shell/problem-listener";
 import { RouteProgress } from "@/components/shell/route-progress";
 import { GenerationStatus } from "@/modules/mind/components/shell/generation-status";
 import { BackgroundSort } from "@/modules/mind/components/shell/background-sort";
-import { SettingsEffects } from "@/components/settings-effects";
+import { bootAccount } from "@/lib/preferences/boot";
+import { AccountPreferences } from "@/lib/preferences/react";
+import { parseRecord, type PreferencesRecord } from "@/lib/preferences/schema";
 import { AppDialogProvider } from "@/components/ui/app-dialogs";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -36,6 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let onboardingDone = true;
   let interests: string[] = [];
   let displayName: string | null = null;
+  let preferences: PreferencesRecord | null = null;
   const [settingsResult, nameResult, timezoneResult] = await Promise.allSettled([
     getUserSettings(user.id),
     getDisplayName(user.id),
@@ -46,6 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     lastSeenChangelog = settingsResult.value.lastSeenChangelog ?? null;
     onboardingDone = settingsResult.value.onboardingDone ?? false;
     interests = settingsResult.value.interests ?? [];
+    preferences = parseRecord(settingsResult.value.preferences);
   }
   if (nameResult.status === "fulfilled") displayName = nameResult.value;
 
@@ -53,56 +57,56 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const hidden = hiddenTabs();
 
   return (
-    <AppDialogProvider>
-      <AstryxProvider>
-        <ServedAddress>
-          <a
-            href="#content"
-            className="fixed left-3 top-3 z-[60] -translate-y-20 rounded-md bg-background px-3 py-2 text-sm font-medium focus:translate-y-0"
-          >
-            Skip to content
-          </a>
-          <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
-            <Suspense>
-              <Sidebar accountName={accountName} hidden={hidden} />
-            </Suspense>
-            {/* Phones stack the top bar, the page and the tab bar; wide screens
-                show only the page beside the sidebar. */}
-            <div className="flex min-w-0 flex-1 flex-col">
-              <TopBar accountName={accountName} />
+    <AccountPreferences userId={user.id} record={preferences}>
+      <script dangerouslySetInnerHTML={{ __html: bootAccount(user.id, preferences) }} />
+      <AppDialogProvider>
+        <AstryxProvider>
+          <ServedAddress>
+            <a
+              href="#content"
+              className="fixed left-3 top-3 z-[60] -translate-y-20 rounded-md bg-background px-3 py-2 text-sm font-medium focus:translate-y-0"
+            >
+              Skip to content
+            </a>
+            <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
               <Suspense>
-                <ScreenRow />
+                <Sidebar accountName={accountName} hidden={hidden} />
               </Suspense>
-              <main id="content" tabIndex={-1} className="app-content min-h-0 min-w-0 flex-1 overflow-hidden outline-none">
-                <TimezoneProvider value={timezoneResult.status === "fulfilled" ? timezoneResult.value : "Asia/Singapore"}>
-                  <PageTransition>{children}</PageTransition>
-                </TimezoneProvider>
-              </main>
-              <Suspense>
-                <TabBar hidden={hidden} />
-              </Suspense>
+              {/* Phones stack the top bar, the page and the tab bar; wide screens
+                  show only the page beside the sidebar. */}
+              <div className="flex min-w-0 flex-1 flex-col">
+                <TopBar accountName={accountName} />
+                <Suspense>
+                  <ScreenRow />
+                </Suspense>
+                <main id="content" tabIndex={-1} className="app-content min-h-0 min-w-0 flex-1 overflow-hidden outline-none">
+                  <TimezoneProvider value={timezoneResult.status === "fulfilled" ? timezoneResult.value : "Asia/Singapore"}>
+                    <PageTransition>{children}</PageTransition>
+                  </TimezoneProvider>
+                </main>
+                <Suspense>
+                  <TabBar hidden={hidden} />
+                </Suspense>
+              </div>
             </div>
-          </div>
-        </ServedAddress>
-      </AstryxProvider>
-      {/* Re-applies prefs from the signed-in account's scoped keys (the root
-          layout's instance runs before the user is known). */}
-      <SettingsEffects userId={user.id} />
-      {timezoneResult.status === "fulfilled" && <TimezoneSync saved={timezoneResult.value} />}
-      <ProblemListener />
-      <RouteProgress />
-      <GenerationStatus />
-      <BackgroundSort />
-      <CommandPalette hidden={hidden} />
-      <QuickCapture />
-      <LazyShellExtras
-        hasUnseenChangelog={unseenChangelog(lastSeenChangelog).length > 0}
-        lastSeenChangelog={lastSeenChangelog}
-        onboardingDone={onboardingDone}
-        displayName={displayName}
-        interests={interests}
-      />
-      <GlobalShortcuts hidden={hidden} />
-    </AppDialogProvider>
+          </ServedAddress>
+        </AstryxProvider>
+        {timezoneResult.status === "fulfilled" && <TimezoneSync saved={timezoneResult.value} />}
+        <ProblemListener />
+        <RouteProgress />
+        <GenerationStatus />
+        <BackgroundSort />
+        <CommandPalette hidden={hidden} />
+        <QuickCapture />
+        <LazyShellExtras
+          hasUnseenChangelog={unseenChangelog(lastSeenChangelog).length > 0}
+          lastSeenChangelog={lastSeenChangelog}
+          onboardingDone={onboardingDone}
+          displayName={displayName}
+          interests={interests}
+        />
+        <GlobalShortcuts hidden={hidden} />
+      </AppDialogProvider>
+    </AccountPreferences>
   );
 }

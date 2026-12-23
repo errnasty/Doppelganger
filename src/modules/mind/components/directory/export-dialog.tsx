@@ -137,7 +137,7 @@ export function ExportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                 ))
               )}
               {scope === "tags" && selectedTags.size > 0 && (
-                <p className="mt-1 w-full text-[11px] text-muted-foreground">
+                <p className="mt-1 w-full text-2xs text-muted-foreground">
                   Items matching ALL {selectedTags.size} selected tag(s) will be exported.
                 </p>
               )}

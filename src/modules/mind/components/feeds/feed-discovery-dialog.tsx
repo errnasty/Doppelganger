@@ -125,7 +125,7 @@ export function FeedDiscoveryDialog({
           <div className="relative mt-2">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              className="pl-9"
+              className="pl-icon-lg"
               aria-label="Search for feeds"
               placeholder="A site, a writer or a topic"
               value={query}
@@ -160,7 +160,7 @@ export function FeedDiscoveryDialog({
                       )}
                     >
                       <span className="text-base leading-none">{cat.icon}</span>
-                      <span className="truncate text-[13px]">{cat.label}</span>
+                      <span className="truncate text-note">{cat.label}</span>
                     </button>
                   ))}
                 </div>
@@ -205,9 +205,9 @@ export function FeedDiscoveryDialog({
                   ) : null}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="truncate text-[13px] font-medium leading-tight">{feed.title}</span>
+                      <span className="truncate text-note font-medium leading-tight">{feed.title}</span>
                       {feed.subscribers && feed.subscribers > 0 && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-2xs text-muted-foreground">
                           <Users className="h-2.5 w-2.5" />
                           {formatSubs(feed.subscribers)}
                         </span>

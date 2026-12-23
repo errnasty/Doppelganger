@@ -99,7 +99,7 @@ export function NoteOutline({
               <button
                 onClick={() => jump(h.slug, h.line)}
                 className={cn(
-                  "block w-full truncate rounded py-1 pr-2 text-left text-[13px] leading-snug transition-colors hover:bg-accent/60",
+                  "block w-full truncate rounded py-1 pr-2 text-left text-note leading-snug transition-colors hover:bg-accent/60",
                   active === h.slug ? "bg-accent/70 font-medium text-foreground" : "text-muted-foreground",
                 )}
                 style={{ paddingLeft: `${0.5 + (Math.min(h.level, 4) - 1) * 0.65}rem` }}
@@ -111,7 +111,7 @@ export function NoteOutline({
           ))}
         </ul>
       ) : (
-        <p className="px-2 text-[13px] italic text-muted-foreground">
+        <p className="px-2 text-note italic text-muted-foreground">
           No headings yet — start a line with <code className="not-italic">##</code>.
         </p>
       )}

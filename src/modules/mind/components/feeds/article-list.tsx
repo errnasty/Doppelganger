@@ -50,7 +50,9 @@ import { trendReason } from "@/modules/mind/lib/feeds/trend-reason";
 const FEED_PAGE_SIZE = 100;
 import { toast } from "@/lib/toast";
 import { DiscoverFeedsButton } from "@/modules/mind/components/feeds/discover-feeds-button";
-import { useShortcuts } from "@/modules/mind/components/reader/use-shortcuts";
+import { usePreferences } from "@/lib/preferences/react";
+import { setPreferences } from "@/lib/preferences/store";
+import { useShortcuts } from "@/lib/shortcuts/react";
 import Image from "next/image";
 
 export type ArticleListItem = {
@@ -190,51 +192,15 @@ export function ArticleList({
     }
   }, [loadingMore, hasMore, view, feedId, folderId, sort, items.length, extra.length]);
 
-  // Row density (compact vs comfortable), persisted locally.
-  const [compact, setCompact] = useState(false);
-  useEffect(() => {
-    try {
-      setCompact(localStorage.getItem("feeds.compact.v1") === "1");
-    } catch {
-      // ignore
-    }
-  }, []);
-  function toggleCompact() {
-    setCompact((v) => {
-      const next = !v;
-      try {
-        localStorage.setItem("feeds.compact.v1", next ? "1" : "0");
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }
-
-  // "Mark read while scrolling" — OFF by default. This used to be unconditional
-  // in the Unread view, which meant a single flick down the list silently
-  // cleared everything you scrolled past, whether or not you'd read any of it.
-  // Destroying unread state is not something to do without being asked, so it's
-  // now opt-in and persisted like the density setting.
-  const [autoReadOnScroll, setAutoReadOnScroll] = useState(false);
-  useEffect(() => {
-    try {
-      setAutoReadOnScroll(localStorage.getItem("feeds.autoReadOnScroll.v1") === "1");
-    } catch {
-      // ignore
-    }
-  }, []);
+  // How rows look, and "Mark read while scrolling": off unless asked for, since
+  // a flick down the list would otherwise clear what was never read. Both are in
+  // Settings as well.
+  const { compactLists: compact } = usePreferences("layout");
+  const { markReadOnScroll: autoReadOnScroll } = usePreferences("reading");
+  const toggleCompact = () => setPreferences("layout", { compactLists: !compact });
   function toggleAutoReadOnScroll() {
-    setAutoReadOnScroll((v) => {
-      const next = !v;
-      try {
-        localStorage.setItem("feeds.autoReadOnScroll.v1", next ? "1" : "0");
-      } catch {
-        // ignore
-      }
-      toast.success(next ? "Articles mark read as you scroll past" : "Scrolling no longer marks articles read");
-      return next;
-    });
+    setPreferences("reading", { markReadOnScroll: !autoReadOnScroll });
+    toast.success(autoReadOnScroll ? "Scrolling no longer marks articles read" : "Articles mark read as you scroll past");
   }
 
   // Multi-select for bulk actions.
@@ -500,16 +466,8 @@ export function ArticleList({
 
   useShortcuts(
     {
-      j: () => {
-        if (selectedId) return;
-        if (displayed[0]) openArticle(displayed[0].id);
-      },
-      k: () => {
-        if (selectedId) return;
-      },
-      "/": () => {
-        searchInputRef.current?.focus();
-      },
+      "list-next": () => displayed[0] && openArticle(displayed[0].id),
+      "list-search": () => searchInputRef.current?.focus(),
     },
     !selectedId,
   );
@@ -559,7 +517,7 @@ export function ArticleList({
           >
             {meta.label}
           </h2>
-          <span className="font-mono text-[11px] tabular-nums" style={{ color: "hsl(var(--brand))" }}>
+          <span className="font-mono text-2xs tabular-nums" style={{ color: "hsl(var(--brand))" }}>
             {showingSearch ? `${displayed.length} matches` : `${displayed.length}${hasMore ? "+" : ""}`}
           </span>
         </div>
@@ -572,7 +530,7 @@ export function ArticleList({
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             ref={searchInputRef}
-            className="h-8 pl-8 pr-8 text-[13px]"
+            className="h-8 pl-icon pr-icon text-note"
             placeholder="Search articles… (/)"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -755,6 +713,8 @@ function VirtualizedArticleList({
   canLoadMore: boolean;
   compact: boolean;
 }) {
+  const { listExcerpts, listImages, listTags } = usePreferences("layout");
+  const { density } = usePreferences("appearance");
   const parentRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const lastScrollTop = useRef(0);
@@ -781,7 +741,7 @@ function VirtualizedArticleList({
 
   useEffect(() => {
     virtualizer.measure();
-  }, [compact, virtualizer]);
+  }, [compact, listExcerpts, listImages, listTags, density, virtualizer]);
 
   // Auto-mark-read runs only after scrolling *settles*, and only for rows that
   // are a full screen-ful above the fold. Marking on every scroll tick meant
@@ -892,7 +852,7 @@ function VirtualizedArticleList({
                 className={cn(
                   "flex w-full gap-3 pr-4 text-left transition-colors",
                   compact ? "py-2" : "py-4",
-                  selected.size > 0 ? "pl-9" : "pl-4",
+                  selected.size > 0 ? "pl-icon-lg" : "pl-4",
                   isSelected ? "bg-accent" : "hover:bg-accent/50",
                   selected.has(item.id) && "bg-accent/40",
                   item.readStatus === "read" && "opacity-55",
@@ -913,7 +873,7 @@ function VirtualizedArticleList({
                         }}
                       />
                     ) : (
-                      <span className="h-[10px] w-[10px] shrink-0 rounded-[2px] bg-muted-foreground/30" />
+                      <span className="h-[10px] w-[10px] shrink-0 rounded-sm bg-muted-foreground/30" />
                     )}
                     <span className="truncate normal-case" style={{ letterSpacing: 0 }}>{item.feedTitle}</span>
                     <span className="opacity-50">·</span>
@@ -941,29 +901,29 @@ function VirtualizedArticleList({
                         {reason.label}
                       </span>
                     )}
-                    {item.starred && <Star className="h-3 w-3 shrink-0 fill-current text-yellow-500" />}
+                    {item.starred && <Star className="h-3 w-3 shrink-0 fill-current text-star" />}
                   </div>
                   <div
                     className={cn(
                       "leading-snug tracking-[-0.005em]",
-                      compact ? "text-[0.85rem]" : "text-[0.95rem]",
+                      compact ? "text-note" : "text-body",
                       item.readStatus === "unread" ? "font-semibold text-foreground" : "font-normal text-foreground/75",
                     )}
                     style={{ fontFamily: "var(--app-font-display)" }}
                   >
                     {item.title}
                   </div>
-                  {!compact && item.excerpt && (
-                    <div className="mt-1.5 line-clamp-2 text-[0.78rem] leading-relaxed text-muted-foreground">
+                  {!compact && listExcerpts && item.excerpt && (
+                    <div className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                       {item.excerpt}
                     </div>
                   )}
-                  {!compact && itemTagsById[item.id] && itemTagsById[item.id].length > 0 && (
+                  {!compact && listTags && itemTagsById[item.id] && itemTagsById[item.id].length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {itemTagsById[item.id].slice(0, 5).map((tag) => (
                         <span
                           key={tag}
-                          className="inline-flex items-center rounded-full bg-muted px-1.5 py-0 font-mono text-[11px] text-muted-foreground"
+                          className="inline-flex items-center rounded-full bg-muted px-1.5 py-0 font-mono text-2xs text-muted-foreground"
                         >
                           #{tag}
                         </span>
@@ -971,7 +931,7 @@ function VirtualizedArticleList({
                     </div>
                   )}
                 </div>
-                {!compact && item.imageUrl && (
+                {!compact && listImages && item.imageUrl && (
                   <Image
                     src={item.imageUrl}
                     alt=""
@@ -995,8 +955,8 @@ function VirtualizedArticleList({
                     onToggleStory(item.id);
                   }}
                   className={cn(
-                    "-mt-1 mb-2 block text-left font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground",
-                    selected.size > 0 ? "pl-9" : "pl-4",
+                    "-mt-1 mb-2 block text-left font-mono text-2xs text-muted-foreground transition-colors hover:text-foreground",
+                    selected.size > 0 ? "pl-icon-lg" : "pl-4",
                   )}
                 >
                   {storyOpen
@@ -1112,7 +1072,7 @@ function SortControls({
         <Button
           size="sm"
           variant="ghost"
-          className="h-8 gap-1 px-2 text-[11px] font-medium"
+          className="h-8 gap-1 px-2 text-2xs font-medium"
           title="Sort & filter"
         >
           <ArrowDownUp className="h-3.5 w-3.5" />

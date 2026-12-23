@@ -11,7 +11,8 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
+  :root,
+  [data-palette="parchment"] {
     /* Pure black & white light palette — the editorial default */
     --background: 0 0% 100%;
     --foreground: 0 0% 4%;
@@ -32,18 +33,19 @@
     --border: 0 0% 84%;
     --input: 0 0% 84%;
     --ring: 0 0% 4%;
-    --radius: 0.75rem;
     /* Black accent — the single highlight color (primary CTAs, active nav). */
     --brand: 0 0% 4%;
     --brand-foreground: 0 0% 100%;
-    /* Optical-size display face for headings. Falls back through the body face
-       so a missed network load doesn't reflow the page. */
-    --app-font-display: var(--font-source-serif), Georgia, "Times New Roman", serif;
-    /* Controls, labels and lists. Text for reading uses --app-font-body, picked in Settings. */
-    --app-font-ui: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+    /* Said with an icon or words as well, never by colour alone. */
+    --success: 152 60% 26%;
+    --warning: 32 90% 30%;
+    --info: 214 80% 40%;
+    --star: 38 95% 38%;
+    --overlay: 0 0% 0%;
   }
 
-  .dark {
+  .dark,
+  .dark [data-palette="parchment"] {
     /* Warm dark — deep charcoal/leather, not cold blue-grey */
     /* True-black canvas (OLED). Surfaces separate via borders + the raised
        popover/accent tints below, not via a lifted background lightness. */
@@ -69,18 +71,23 @@
     /* Lighter brass for dark mode (desaturated/raised L for contrast). */
     --brand: 36 65% 60%;
     --brand-foreground: 0 0% 0%;
+    --success: 152 45% 62%;
+    --warning: 40 85% 64%;
+    --info: 210 85% 72%;
+    --star: 42 90% 60%;
   }
 
   /* ── Colour palettes ──────────────────────────────────────────────────
      Orthogonal to light/dark: each palette re-defines the neutral + brand
      tokens for BOTH modes, so every palette works light and dark. Selected
-     via a `data-palette` attribute on <html> (see src/lib/settings.ts).
-     `parchment` is the default and lives in :root/.dark above — no override.
-     Specificity: [data-palette] (0,2,0) beats :root (0,1,0); the dark blocks
-     come after the light blocks so, when both match in dark mode, dark wins. */
+     via a `data-palette` attribute on <html> (see src/lib/preferences), or on
+     any element, which then shows itself in that palette: Settings does so.
+     `parchment` is the default and lives in :root/.dark above.
+     A palette comes after :root and .dark, so it wins over them; its dark block
+     has one more class than its light one, so in dark mode that wins. */
 
   /* Mono — black & white (light) */
-  :root[data-palette="mono"] {
+  [data-palette="mono"] {
     --background: 0 0% 100%;
     --foreground: 0 0% 10%;
     --card: 0 0% 100%;
@@ -102,7 +109,8 @@
     --brand-foreground: 0 0% 100%;
   }
   /* Mono (dark) */
-  .dark[data-palette="mono"] {
+  .dark[data-palette="mono"],
+  .dark [data-palette="mono"] {
     --background: 0 0% 0%;
     --foreground: 0 0% 92%;
     --card: 0 0% 0%;
@@ -125,7 +133,7 @@
   }
 
   /* Ocean — cool slate neutrals, blue accent (light) */
-  :root[data-palette="ocean"] {
+  [data-palette="ocean"] {
     --background: 210 20% 98%;
     --foreground: 215 25% 12%;
     --card: 210 20% 98%;
@@ -147,7 +155,8 @@
     --brand-foreground: 0 0% 100%;
   }
   /* Ocean (dark) */
-  .dark[data-palette="ocean"] {
+  .dark[data-palette="ocean"],
+  .dark [data-palette="ocean"] {
     --background: 0 0% 0%;
     --foreground: 210 16% 90%;
     --card: 0 0% 0%;
@@ -170,7 +179,7 @@
   }
 
   /* Forest — green accent (light) */
-  :root[data-palette="forest"] {
+  [data-palette="forest"] {
     --background: 100 14% 98%;
     --foreground: 140 20% 11%;
     --card: 100 14% 98%;
@@ -188,11 +197,12 @@
     --border: 120 12% 86%;
     --input: 120 12% 86%;
     --ring: 148 55% 32%;
-    --brand: 148 55% 32%;
+    --brand: 148 55% 30%;
     --brand-foreground: 0 0% 100%;
   }
   /* Forest (dark) */
-  .dark[data-palette="forest"] {
+  .dark[data-palette="forest"],
+  .dark [data-palette="forest"] {
     --background: 0 0% 0%;
     --foreground: 120 12% 90%;
     --card: 0 0% 0%;
@@ -218,15 +228,14 @@
   /* Soft Beach — derived from the literal 5-colour reference palette
      ("Minimal Colors, Soft Beach" by Duminda Perera): Bright Blue #51e2f5,
      Blue Green #9df9ef, Dusty White #edf756, Pink Sand #ffa8b6, Dark Sand
-     #a28089 (all shown as-is in the theme picker — see PALETTE_OPTIONS in
-     lib/settings.ts). Bright Blue anchors brand/ring/accent, Blue Green
+     #a28089 . Bright Blue anchors brand/ring/accent, Blue Green
      anchors the background/foreground hue, Pink Sand anchors secondary,
      and Dark Sand anchors the muted-foreground/border/popover hue. Dusty
      White (a vivid yellow-green, despite the name) isn't pushed into a
      text/surface role — at that saturation it would hurt legibility — so
      it stays visible only in the picker's swatch, true to the source.
      Light: */
-  :root[data-palette="soft-beach"] {
+  [data-palette="soft-beach"] {
     --background: 174 40% 97%;
     --foreground: 344 20% 16%;
     --card: 174 40% 97%;
@@ -244,11 +253,12 @@
     --border: 344 15% 85%;
     --input: 344 15% 85%;
     --ring: 187 80% 48%;
-    --brand: 187 80% 30%;
+    --brand: 187 80% 28%;
     --brand-foreground: 0 0% 100%;
   }
   /* Soft Beach (dark) */
-  .dark[data-palette="soft-beach"] {
+  .dark[data-palette="soft-beach"],
+  .dark [data-palette="soft-beach"] {
     --background: 0 0% 0%;
     --foreground: 174 25% 90%;
     --card: 0 0% 0%;
@@ -260,7 +270,7 @@
     --secondary: 350 15% 14%;
     --secondary-foreground: 174 25% 90%;
     --muted: 350 15% 14%;
-    --muted-foreground: 344 8% 58%;
+    --muted-foreground: 344 8% 62%;
     --accent: 187 20% 16%;
     --accent-foreground: 174 25% 90%;
     --border: 344 15% 17%;
@@ -278,7 +288,7 @@
      Purple anchors background, Ice Cold + Medium Purple anchor the two
      secondary/muted/accent tints, and Heavy Purple anchors muted-foreground
      and border. Light: */
-  :root[data-palette="purple90s"] {
+  [data-palette="purple90s"] {
     --background: 221 45% 97%;
     --foreground: 269 25% 16%;
     --card: 221 45% 97%;
@@ -290,7 +300,7 @@
     --secondary: 200 40% 94%;
     --secondary-foreground: 269 25% 16%;
     --muted: 200 40% 94%;
-    --muted-foreground: 344 10% 44%;
+    --muted-foreground: 344 10% 40%;
     --accent: 261 50% 92%;
     --accent-foreground: 269 25% 16%;
     --border: 344 15% 85%;
@@ -300,7 +310,8 @@
     --brand-foreground: 0 0% 100%;
   }
   /* Purple 90's (dark) */
-  .dark[data-palette="purple90s"] {
+  .dark[data-palette="purple90s"],
+  .dark [data-palette="purple90s"] {
     --background: 0 0% 0%;
     --foreground: 261 20% 90%;
     --card: 0 0% 0%;
@@ -329,7 +340,7 @@
      contrast for a solid CTA); Crown Yellow, Sister Sister, and Blue Light
      tint the secondary/muted/accent surfaces respectively, on a clean
      high-contrast neutral base. Light: */
-  :root[data-palette="bright-power"] {
+  [data-palette="bright-power"] {
     --background: 0 0% 100%;
     --foreground: 0 0% 8%;
     --card: 0 0% 100%;
@@ -351,7 +362,8 @@
     --brand-foreground: 0 0% 100%;
   }
   /* Bright Power (dark) */
-  .dark[data-palette="bright-power"] {
+  .dark[data-palette="bright-power"],
+  .dark [data-palette="bright-power"] {
     --background: 0 0% 0%;
     --foreground: 0 0% 92%;
     --card: 0 0% 0%;
@@ -377,6 +389,13 @@
 @layer base {
   * {
     @apply border-border;
+  }
+  :root {
+    /* Headings, and controls, labels and lists. Text for reading uses
+       --app-font-body. Settings can change all three (lib/preferences/look.ts);
+       the fallbacks keep a missed font load from moving the page. */
+    --app-font-display: var(--font-source-serif), Georgia, "Times New Roman", serif;
+    --app-font-ui: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
   }
   html {
     /* Global type scale set from Settings. Tailwind is rem-based, so scaling
@@ -496,11 +515,10 @@
   max-width: 100%;
 }
 .prose-reader {
-  /* Per-article reader override (--reader-font) wins; otherwise inherit the
-     app-wide font chosen in Settings (--app-font-body); Georgia as last resort. */
-  font-family: var(--reader-font, var(--app-font-body, Georgia)), "Times New Roman", serif;
-  font-size: var(--reader-font-size, 19px);
-  line-height: var(--reader-line-height, 1.85);
+  /* The font, size and line spacing for reading, from Settings. */
+  font-family: var(--app-font-body, Georgia), "Times New Roman", serif;
+  font-size: calc(1.125rem * var(--reading-scale));
+  line-height: calc(1.85 * var(--reading-leading));
   /* w-full + max-w-[68ch]: on a narrow phone 68ch exceeds the viewport, so
      the width cap must be relative to the pane, not the character count
      alone — without w-full the mx-auto container could still let content
@@ -592,8 +610,8 @@
    the smaller base.
    ─────────────────────────────────────────────────────────────────── */
 .prose-answer {
-  font-size: 15px;
-  line-height: 1.7;
+  font-size: calc(0.9375rem * var(--reading-scale));
+  line-height: calc(1.7 * var(--reading-leading));
 }
 .prose-answer h1 {
   @apply mb-3 mt-6;
@@ -629,8 +647,8 @@
 
 @media (max-width: 640px) {
   .prose-answer {
-    font-size: 14px;
-    line-height: 1.65;
+    font-size: calc(0.875rem * var(--reading-scale));
+    line-height: calc(1.65 * var(--reading-leading));
   }
 }
 
@@ -647,8 +665,8 @@
    ─────────────────────────────────────────────────────────────────── */
 .prose-note {
   font-family: var(--app-font-body, ui-sans-serif), system-ui, -apple-system, sans-serif;
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: calc(1rem * var(--reading-scale));
+  line-height: calc(1.6 * var(--reading-leading));
   width: 100%;
   max-width: 100%;
   /* Long URLs and unbroken tokens must wrap, not push the pane sideways. */
@@ -706,7 +724,7 @@
 }
 .prose-note pre {
   @apply my-4 overflow-x-auto rounded-md border border-border bg-muted p-3;
-  font-size: 13.5px;
+  font-size: 0.844em;
   line-height: 1.55;
 }
 .prose-note pre code {
@@ -764,8 +782,8 @@
 /* Phones: one step down, and lists lose the indent they can't afford. */
 @media (max-width: 640px) {
   .prose-note {
-    font-size: 15.5px;
-    line-height: 1.58;
+    font-size: calc(0.96875rem * var(--reading-scale));
+    line-height: calc(1.58 * var(--reading-leading));
   }
   .prose-note h1 {
     @apply text-xl mt-6;
@@ -800,18 +818,20 @@
   @apply mt-0;
 }
 .prose-brief p {
-  @apply my-3.5 leading-[1.65];
-  font-size: 1rem;
+  @apply my-3.5;
+  line-height: calc(1.65 * var(--reading-leading));
+  font-size: calc(1rem * var(--reading-scale));
 }
 .prose-brief ul {
   @apply my-3 list-none pl-0;
 }
 .prose-brief ul li {
-  @apply relative my-2 pl-5 leading-[1.6];
+  @apply relative my-2 pl-5;
+  line-height: calc(1.6 * var(--reading-leading));
 }
 .prose-brief ul li::before {
   content: "›";
-  @apply absolute left-0 top-0 font-mono text-[12px];
+  @apply absolute left-0 top-0 font-mono text-xs;
   color: hsl(var(--brand));
 }
 .prose-brief strong {
@@ -825,12 +845,36 @@
   color: inherit;
 }
 
-/* Sepia theme */
-[data-reader-theme="sepia"] {
-  background-color: #f5ead8;
+/* Writing a note or fixing a document, at the size it's read. */
+.reading-editor {
+  font-family: var(--app-font-body);
+  font-size: calc(1rem * var(--reading-scale));
+  line-height: calc(1.6 * var(--reading-leading));
 }
-[data-reader-theme="sepia"] .prose-reader {
-  color: #3d2f1a;
+
+/* Sepia paper: a page of its own inside any theme, so everything on it, the
+   bar above the text as well, takes these colours. */
+[data-paper="sepia"] .reading-paper {
+  --background: 37 59% 90%;
+  --foreground: 36 40% 17%;
+  --muted: 37 40% 84%;
+  --muted-foreground: 34 22% 34%;
+  --accent: 37 42% 82%;
+  --accent-foreground: 36 40% 17%;
+  --primary: 36 40% 17%;
+  --primary-foreground: 37 59% 90%;
+  --border: 36 28% 74%;
+  --input: 36 28% 74%;
+  --ring: 28 60% 30%;
+  --brand: 28 60% 30%;
+  --brand-foreground: 0 0% 100%;
+  --destructive: 0 72% 38%;
+  --success: 152 60% 22%;
+  --warning: 28 90% 26%;
+  --star: 32 95% 32%;
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  color-scheme: light;
 }
 
 /* ── Landing page motion ─────────────────────────────────────────────

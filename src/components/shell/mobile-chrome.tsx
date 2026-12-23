@@ -13,15 +13,16 @@ import {
   parentOf,
   sectionFor,
   tabFor,
-  visibleTabs,
   type Action,
   type Screen,
   type TabId,
 } from "@/components/shell/nav";
+import { arrange, menuTabs } from "@/components/shell/menu";
 import { LinkPendingReporter } from "@/components/shell/route-progress";
 import { SectionControl } from "@/components/shell/section-control";
 import { useKeepInView } from "@/components/shell/use-keep-in-view";
 import { Spinner } from "@/components/ui/spinner";
+import { usePreferences } from "@/lib/preferences/react";
 import { cn } from "@/lib/utils";
 import { FolderDrawer } from "@/modules/mind/components/shell/folder-drawer";
 
@@ -30,7 +31,9 @@ const TITLES: Record<string, string> = { "/search": "Search" };
 /** Phone top bar: Back or the tab's sections (or its name), search and the account menu. */
 export function TopBar({ accountName }: { accountName: string }) {
   const pathname = usePathname();
-  const tab = tabFor(pathname);
+  const layout = usePreferences("layout");
+  const found = tabFor(pathname);
+  const tab = found && arrange(found, layout, pathname);
   const section = tab && sectionFor(tab, pathname);
   const parent = parentOf(pathname);
 
@@ -49,7 +52,7 @@ export function TopBar({ accountName }: { accountName: string }) {
             <span className="sr-only">Back to </span>
             <span className="truncate">{parent.label}</span>
           </Link>
-        ) : tab && section ? (
+        ) : tab && section && tab.sections!.length > 1 ? (
           <SectionControl tab={tab} active={section.id} />
         ) : (
           <span className="text-base font-semibold">
@@ -71,8 +74,10 @@ export function TopBar({ accountName }: { accountName: string }) {
 /** The screens inside a section (Read's Feeds, Trending, Directory…), phones only. */
 export function ScreenRow() {
   const { pathname, params } = useAddress();
+  const layout = usePreferences("layout");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const tab = tabFor(pathname);
+  const found = tabFor(pathname);
+  const tab = found && arrange(found, layout, pathname);
   const section = tab && sectionFor(tab, pathname);
   // An open article, document or note gets the whole screen.
   const shown = section?.screens && !isReading(params);
@@ -109,7 +114,7 @@ function ScreenLink({ screen, active }: { screen: Screen; active: boolean }) {
       href={screen.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "shrink-0 rounded-full px-3 py-1.5 text-[13px] transition-colors",
+        "shrink-0 rounded-full px-3 py-1.5 text-note transition-colors",
         active ? "bg-accent font-semibold text-foreground" : "text-muted-foreground",
       )}
     >
@@ -125,7 +130,9 @@ function isReading(params: { has(name: string): boolean }) {
 
 /** Phone bottom bar: the tabs, with the active tab's action button above it. */
 export function TabBar({ hidden }: { hidden: TabId[] }) {
-  const active = tabFor(useAddress().pathname);
+  const { pathname } = useAddress();
+  const active = tabFor(pathname);
+  const layout = usePreferences("layout");
   return (
     <nav
       aria-label="Tabs"
@@ -133,7 +140,7 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ActionButton action={active?.action} />
-      {visibleTabs(hidden).map((tab) => (
+      {menuTabs(layout, hidden).map((tab) => (
         <Link
           key={tab.id}
           href={tab.href}
@@ -146,7 +153,7 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
           )}
         >
           <TabIcon icon={tab.icon} />
-          <span className={cn("text-[11px]", tab.id === active?.id && "font-semibold")}>
+          <span className={cn(layout.tabLabels ? "text-2xs" : "sr-only", tab.id === active?.id && "font-semibold")}>
             {tab.label}
           </span>
           <LinkPendingReporter />

@@ -12,9 +12,9 @@ const CommandPaletteImpl = dynamic(() =>
 );
 
 /**
- * Thin, always-mounted trigger for the ⌘K palette. It owns the shortcut and the
- * `open-command-palette` event so the first press never misses, and only then
- * mounts the real palette. The chunk is also warmed on idle, so opening it
+ * Thin, always-mounted trigger for the ⌘K palette. It catches the shortcut's
+ * event (toggle) and the buttons' (open) so the first press never misses, and
+ * only then mounts the real palette. The chunk is also warmed on idle, so opening it
  * still feels instant on a cold session.
  */
 export function CommandPalette({ hidden }: { hidden: TabId[] }) {
@@ -23,19 +23,11 @@ export function CommandPalette({ hidden }: { hidden: TabId[] }) {
   useEffect(() => {
     // Once the palette is mounted its own listeners take over; these only have
     // to catch the very first open, before the chunk exists.
-    function onKey(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setMounted(true);
-      }
-    }
-    function onOpen() {
-      setMounted(true);
-    }
-    window.addEventListener("keydown", onKey);
+    const onOpen = () => setMounted(true);
+    window.addEventListener("toggle-command-palette", onOpen);
     window.addEventListener("open-command-palette", onOpen);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("toggle-command-palette", onOpen);
       window.removeEventListener("open-command-palette", onOpen);
     };
   }, []);

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/lib/preferences/react";
 import { iconTheme, KEPT_ICON_KEY, themedAddress, type IconTheme } from "@/lib/ui/theme-icons";
 
 /**

@@ -19,8 +19,9 @@ import {
   Wallet,
   Watch,
 } from "lucide-react";
+import { TAB_IDS, type TabId } from "@/lib/preferences/schema";
 
-export type TabId = "home" | "body" | "mind" | "money" | "ask";
+export type { TabId };
 
 export type Screen = { label: string; href: string; icon: LucideIcon };
 
@@ -43,7 +44,7 @@ export type Tab = Screen & {
   action?: Action;
 };
 
-/** The whole navigation, in tab-bar order. */
+/** The whole navigation, in its usual order. Each person can rearrange it: see menu.ts. */
 export const TABS: Tab[] = [
   {
     id: "home",
@@ -134,11 +135,6 @@ export const TABS: Tab[] = [
   },
 ];
 
-/** Every tab but the ones this server hides (hiddenTabs in lib/flags). */
-export function visibleTabs(hidden: readonly TabId[]): Tab[] {
-  return TABS.filter((t) => !hidden.includes(t.id));
-}
-
 const owns = (paths: string[], pathname: string) =>
   paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
@@ -184,11 +180,11 @@ export function parentOf(pathname: string): { href: string; label: string } | un
 }
 
 /** A screen's place on the phone's navigation, left to right. */
-function position(pathname: string): number | undefined {
+function position(pathname: string, order: readonly TabId[]): number | undefined {
   const tab = tabFor(pathname);
   if (!tab) return undefined;
   const section = sectionFor(tab, pathname);
-  return TABS.indexOf(tab) * 10 + (section ? tab.sections!.indexOf(section) : 0);
+  return order.indexOf(tab.id) * 10 + (section ? tab.sections!.indexOf(section) : 0);
 }
 
 const isUnder = (pathname: string, ancestor: string): boolean => {
@@ -197,10 +193,10 @@ const isUnder = (pathname: string, ancestor: string): boolean => {
 };
 
 /** Which way a navigation goes: deeper or rightwards is forward. */
-export function directionOf(from: string, to: string): "forward" | "back" | "none" {
+export function directionOf(from: string, to: string, order: readonly TabId[] = TAB_IDS): "forward" | "back" | "none" {
   if (isUnder(to, from)) return "forward";
   if (isUnder(from, to)) return "back";
-  const [a, b] = [position(from), position(to)];
+  const [a, b] = [position(from, order), position(to, order)];
   if (a === undefined || b === undefined || a === b) return "none";
   return b > a ? "forward" : "back";
 }

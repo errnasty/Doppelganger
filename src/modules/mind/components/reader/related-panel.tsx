@@ -121,7 +121,7 @@ export function RelatedPanel({ articleId }: { articleId: string }) {
                         </div>
                       )}
                     </div>
-                    <span className="shrink-0 self-center text-[11px] tabular-nums text-muted-foreground">
+                    <span className="shrink-0 self-center text-2xs tabular-nums text-muted-foreground">
                       {Math.round(item.similarity * 100)}%
                     </span>
                   </button>

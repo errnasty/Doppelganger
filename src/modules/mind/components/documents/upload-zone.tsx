@@ -99,7 +99,7 @@ export function UploadZone({ folderId }: { folderId?: string | null }) {
         <FileText className="h-3 w-3" />
         <span>PDF · Markdown · Text · ePub</span>
       </div>
-      <div className="text-[11px] text-muted-foreground">Max {MAX_UPLOAD_LABEL} per file</div>
+      <div className="text-2xs text-muted-foreground">Max {MAX_UPLOAD_LABEL} per file</div>
     </div>
   );
 }

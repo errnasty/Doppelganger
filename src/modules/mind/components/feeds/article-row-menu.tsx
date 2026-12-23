@@ -30,7 +30,7 @@ export function ArticleRowMenuItems({
         <Eye className="mr-2 h-3.5 w-3.5" /> Open
       </Item>
       <Item onClick={onToggleStar}>
-        <Star className={`mr-2 h-3.5 w-3.5 ${item.starred ? "fill-current text-yellow-500" : ""}`} />
+        <Star className={`mr-2 h-3.5 w-3.5 ${item.starred ? "fill-current text-star" : ""}`} />
         {item.starred ? "Unstar" : "Star"}
       </Item>
       <Item onClick={onToggleReadLater}>

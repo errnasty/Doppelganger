@@ -1,0 +1,72 @@
+/* What each setting on <html> does. The attributes and variables come from
+   src/lib/preferences/look.ts, before the first paint. Unlayered, so these win
+   over the palettes in globals.css (the "reset" layer) whatever the order.
+
+   Everything below changes tokens only. Tailwind (tailwind.config.ts) and Astryx
+   (astryx-theme.css) both read the same ones, so the two halves of the app
+   always change together. */
+:root {
+  --app-font-scale: 100%;
+  --reading-scale: 1;
+  --reading-leading: 1;
+
+  /* Space inside and between things: a multiple of the usual. */
+  --density: 1;
+  /* Heights of buttons and fields. */
+  --control-step: 0rem;
+  --control-xs: calc(1.5rem + var(--control-step));
+  --control-sm: calc(1.75rem + var(--control-step));
+  --control-md: calc(2rem + var(--control-step));
+  --control-lg: calc(2.25rem + var(--control-step));
+  --control-xl: calc(2.5rem + var(--control-step));
+
+  /* The corner of a box. Smaller things take a share of it. */
+  --radius: 0.75rem;
+
+  --elevation-card: 0 1px 2px 0 hsl(var(--shadow) / 0.05);
+  --shadow: 0 0% 0%;
+}
+
+[data-density="compact"] { --density: 0.8; --control-step: -0.125rem; }
+[data-density="spacious"] { --density: 1.2; --control-step: 0.25rem; }
+
+[data-corners="square"] { --radius: 0rem; }
+[data-corners="soft"] { --radius: 0.375rem; }
+[data-corners="round"] { --radius: 1.25rem; }
+
+/* How a card stands apart from the page: by its line, a tint, or a shadow. */
+:root[data-surface="filled"] { --card: var(--muted); --elevation-card: none; }
+:root[data-surface="raised"] {
+  --elevation-card: 0 1px 2px hsl(var(--shadow) / 0.08), 0 6px 16px hsl(var(--shadow) / 0.1);
+}
+/* A shadow can't be seen on black, so there a raised card is also lighter. */
+:root.dark[data-surface="raised"] { --card: var(--popover); }
+
+/* A colour of one's own in place of the palette's accent (color.ts makes both
+   readable). Three classes' weight, to win over a palette's dark block. */
+:root[data-accent="custom"] {
+  --brand: var(--accent-light);
+  --brand-foreground: 0 0% 100%;
+  --ring: var(--accent-light);
+}
+:root.dark[data-accent="custom"] {
+  --brand: var(--accent-dark);
+  --brand-foreground: 0 0% 0%;
+  --ring: var(--accent-dark);
+}
+
+/* Stronger quiet text and lines, for tired eyes or a bright room. */
+:root[data-contrast="high"] {
+  --muted-foreground: 0 0% 25%;
+  --border: 0 0% 52%;
+  --input: 0 0% 45%;
+}
+:root.dark[data-contrast="high"] {
+  --muted-foreground: 0 0% 80%;
+  --border: 0 0% 45%;
+  --input: 0 0% 52%;
+}
+
+[data-heading-font="match"] { --app-font-display: var(--app-font-ui); }
+
+:root[data-surface="raised"] .astryx-card { box-shadow: var(--elevation-card); }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/lib/preferences/react";
 import { BookOpen, CircleUserRound, Gift, LogOut, Moon, NotebookPen, Settings, Sun } from "lucide-react";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { useSignOut } from "@/components/shell/use-sign-out";

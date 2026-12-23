@@ -156,7 +156,7 @@ export function StudyShell({
               onClick={() => select(t.id)}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "tap-area flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] transition-colors sm:rounded-md sm:text-sm",
+                "tap-area flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-note transition-colors sm:rounded-md sm:text-sm",
                 active
                   ? "bg-accent font-semibold text-foreground"
                   : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",

@@ -14,6 +14,7 @@ import { rankOf } from "@/modules/home/lib/levels";
 import { roughly } from "@/modules/home/lib/pace";
 import { OUTLINE_DAYS, type loadHome } from "@/modules/home/queries";
 import { AmountsProvider, AmountsToggle } from "./amounts";
+import { Arranged } from "./arranged";
 import { DailyChart } from "./daily-chart";
 import { LevelUpMoment } from "./level-up";
 import { Opening } from "./opening";
@@ -25,10 +26,7 @@ import { TodayTiles } from "./today-tiles";
 
 type Data = Awaited<ReturnType<typeof loadHome>>;
 
-/** Sections follow one another in as Home opens. */
-const rise = (step: number) => ({ className: "opening-rise empty:hidden", style: { animationDelay: `${300 + step * 80}ms` } });
-
-/** Your double first, then what today asks, then how far each skill has come. */
+/** Your double first, then what today asks, then how far each skill has come, unless arranged otherwise. */
 export function HomeScreen({ data, setup }: { data: Data; setup: SetupItem[] }) {
   const { name, skills, levelUps, confirmed, today, settings, suggestions } = data;
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
@@ -51,40 +49,34 @@ export function HomeScreen({ data, setup }: { data: Data; setup: SetupItem[] }) 
             )}
           </div>
 
-          {/* One column on a phone, in reading order. On a computer the skills go
-              under the double, and the second column takes the rest. */}
-          <div className="grid gap-x-14 gap-y-8 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
-            <div className="flex min-w-0 flex-col gap-6">
-              <Radar rows={rows} then={longDay(data.then)} />
-              <StatNumbers rows={rows} days={OUTLINE_DAYS} />
-            </div>
-
-            <div className="flex min-w-0 flex-col gap-8 max-lg:border-t max-lg:border-border max-lg:pt-8 lg:row-span-2">
-              {!settings.setupListHidden && <SetupList items={[...bodySetup(data), ...setup]} />}
-              {/* Sunday evening and the morning after. */}
-              {weekday <= 1 && skills.length > 0 && (
-                <ClickableCard label="Your week" href="/home/week" padding={4}>
-                  <div className="flex flex-col">
-                    <Text weight="semibold">Your week</Text>
-                    <Text color="secondary">What moved, and where the hours went.</Text>
-                  </div>
-                </ClickableCard>
-              )}
-              <div {...rise(0)}>
-                <Suggestion items={suggestions} />
-              </div>
-              <div {...rise(1)}>
-                <TodayTiles data={data} />
-              </div>
-              <div {...rise(2)}>
-                <DailyResult data={data} />
-              </div>
-            </div>
-
-            <div {...rise(3)}>
-              <Skills skills={skills} />
-            </div>
-          </div>
+          <Arranged
+            before={
+              <>
+                {!settings.setupListHidden && <SetupList items={[...bodySetup(data), ...setup]} />}
+                {/* Sunday evening and the morning after. */}
+                {weekday <= 1 && skills.length > 0 && (
+                  <ClickableCard label="Your week" href="/home/week" padding={4}>
+                    <div className="flex flex-col">
+                      <Text weight="semibold">Your week</Text>
+                      <Text color="secondary">What moved, and where the hours went.</Text>
+                    </div>
+                  </ClickableCard>
+                )}
+              </>
+            }
+            sections={{
+              double: (
+                <div className="flex flex-col gap-6">
+                  <Radar rows={rows} then={longDay(data.then)} />
+                  <StatNumbers rows={rows} days={OUTLINE_DAYS} />
+                </div>
+              ),
+              suggestion: <Suggestion items={suggestions} />,
+              today: <TodayTiles data={data} />,
+              daily: <DailyResult data={data} />,
+              skills: <Skills skills={skills} />,
+            }}
+          />
         </AmountsProvider>
       </Opening>
     </Screen>

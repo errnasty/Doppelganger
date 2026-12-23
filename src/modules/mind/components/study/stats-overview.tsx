@@ -99,7 +99,7 @@ export function StatsOverview({
           {headline}
         </h1>
         {stats.totalCards === 0 && (
-          <p className="mt-3 max-w-[60ch] text-[15px] leading-snug text-muted-foreground">
+          <p className="mt-3 max-w-[60ch] text-body leading-snug text-muted-foreground">
             Open a note or document in the{" "}
             <Link href="/directory" className="text-foreground underline underline-offset-4">
               Directory
@@ -108,7 +108,7 @@ export function StatsOverview({
           </p>
         )}
         {stats.dueToday > 0 && stats.cardsReviewedWeek > 0 && (
-          <p className="mt-3 max-w-[60ch] text-[15px] leading-snug text-muted-foreground">
+          <p className="mt-3 max-w-[60ch] text-body leading-snug text-muted-foreground">
             {stats.dueToday} {stats.dueToday === 1 ? "card is" : "cards are"} due now, and{" "}
             {stats.itemsWeek} new {stats.itemsWeek === 1 ? "item has" : "items have"} landed in your
             library this week.
@@ -134,7 +134,7 @@ export function StatsOverview({
                   <span className="text-xs text-muted-foreground">(of {summary.dueCount} due)</span>
                 )}
               </div>
-              {sessionLine && <p className="mt-1.5 text-[13px] text-muted-foreground">{sessionLine}</p>}
+              {sessionLine && <p className="mt-1.5 text-note text-muted-foreground">{sessionLine}</p>}
             </div>
             <div className="flex shrink-0 gap-2">
               <button
@@ -191,7 +191,7 @@ export function StatsOverview({
             <span className="text-xs text-muted-foreground">Estimated from your reviews</span>
           </div>
           {weakest && (
-            <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-[13px]">
+            <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-note">
               <TrendingDown className="h-4 w-4 shrink-0 text-destructive" />
               <span>
                 <span className="font-semibold">Weak link:</span> {weakest.subject} is your lowest at{" "}
@@ -202,8 +202,8 @@ export function StatsOverview({
           <div className="space-y-2">
             {stats.retentionBySubject.map((s) => (
               <div key={s.subject} className="flex items-center gap-3">
-                <span className="w-32 shrink-0 truncate text-[13px]" title={s.subject}>{s.subject}</span>
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                <span className="w-32 shrink-0 truncate text-note" title={s.subject}>{s.subject}</span>
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-foreground/10">
                   <div
                     className={cn("h-full rounded-full", s.pct < 60 ? "bg-destructive" : "bg-brand")}
                     style={{
@@ -213,7 +213,7 @@ export function StatsOverview({
                     }}
                   />
                 </div>
-                <span className="w-14 shrink-0 text-right font-mono text-[11px] tabular-nums text-muted-foreground">
+                <span className="w-14 shrink-0 text-right font-mono text-2xs tabular-nums text-muted-foreground">
                   {s.pct}% · {s.cards}
                 </span>
               </div>

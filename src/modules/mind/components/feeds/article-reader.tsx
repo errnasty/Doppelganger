@@ -47,7 +47,7 @@ import { saveArticleToDirectoryAction } from "@/modules/mind/actions/directory";
 import { formatRelativeTime } from "@/lib/utils";
 import { runOptimistic } from "@/lib/ui/optimistic";
 import { toast } from "@/lib/toast";
-import { ReaderControls, useReaderPrefs } from "@/modules/mind/components/reader/reader-controls";
+import { ReaderControls } from "@/modules/mind/components/reader/reader-controls";
 import { detectLanguage, languageName, LANGUAGE_NAMES, type LanguageCode } from "@/modules/mind/lib/i18n/detect-language";
 import {
   getCachedTranslation,
@@ -59,7 +59,7 @@ import {
 import { getCachedSimplified, putCachedSimplified } from "@/modules/mind/lib/reader/simplify-cache";
 import { walkChunks } from "./chunked-rewrite";
 import { getHighlights } from "@/modules/mind/lib/reader/highlights";
-import { useShortcuts } from "@/modules/mind/components/reader/use-shortcuts";
+import { useShortcuts } from "@/lib/shortcuts/react";
 import { RelatedPanel } from "@/modules/mind/components/reader/related-panel";
 import { DocQueryPanel } from "@/modules/mind/components/reader/doc-query-panel";
 import { SelectionToCard } from "@/modules/mind/components/review/selection-card";
@@ -149,7 +149,6 @@ export function ArticleReader({
   onToggleList?: () => void;
 }) {
   const router = useRouter();
-  const prefs = useReaderPrefs();
   useReadingTime(selectedId ? { kind: "article", id: selectedId } : null);
 
   const [article, setArticle] = useState<ArticleData | null>(null);
@@ -680,19 +679,16 @@ export function ArticleReader({
 
   useShortcuts(
     {
-      j: () => nextId && goToArticle(nextId),
-      n: () => nextId && goToArticle(nextId),
-      arrowright: () => nextId && goToArticle(nextId),
-      k: () => prevId && goToArticle(prevId),
-      p: () => prevId && goToArticle(prevId),
-      arrowleft: () => prevId && goToArticle(prevId),
-      m: () => toggleRead(),
-      s: () => toggleStar(),
-      b: () => toggleReadLater(),
-      l: () => toggleListen(),
-      v: () => article && window.open(article.url, "_blank"),
-      o: () => article && window.open(article.url, "_blank"),
-      escape: close,
+      "reader-next": () => nextId && goToArticle(nextId),
+      "key:arrowright": () => nextId && goToArticle(nextId),
+      "reader-previous": () => prevId && goToArticle(prevId),
+      "key:arrowleft": () => prevId && goToArticle(prevId),
+      "reader-read": () => toggleRead(),
+      "reader-star": () => toggleStar(),
+      "reader-later": () => toggleReadLater(),
+      "reader-listen": () => toggleListen(),
+      "reader-original": () => article && window.open(article.url, "_blank"),
+      "key:escape": close,
     },
     !!article,
   );
@@ -840,7 +836,7 @@ export function ArticleReader({
   const minutesRemaining = readingMinutes ? Math.max(0, Math.ceil(readingMinutes * (1 - progress))) : null;
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col overflow-hidden motion-safe:animate-page-in" data-reader-theme={prefs.theme}>
+    <section className="flex min-w-0 flex-1 flex-col overflow-hidden motion-safe:animate-page-in reading-paper">
       {/* Collapses (mobile only) while reading forward — see setChromeHidden.
           max-h caps well above the row's natural ~52px so it never clips. */}
       <div
@@ -933,7 +929,7 @@ export function ArticleReader({
           disabled={!article}
           className="hidden sm:inline-flex"
         >
-          <Star className={article?.starred ? "fill-yellow-500 text-yellow-500" : ""} />
+          <Star className={article?.starred ? "fill-star text-star" : ""} />
         </Button>
 
         <DropdownMenu>
@@ -952,7 +948,7 @@ export function ArticleReader({
               {article?.readLater ? "Remove from Read Later" : "Read later"}
             </DropdownMenuItem>
             <DropdownMenuItem className="sm:hidden" onClick={toggleStar} disabled={!article}>
-              <Star className={cn("mr-2 h-3.5 w-3.5", article?.starred && "fill-yellow-500 text-yellow-500")} />
+              <Star className={cn("mr-2 h-3.5 w-3.5", article?.starred && "fill-star text-star")} />
               {article?.starred ? "Unstar" : "Star"}
             </DropdownMenuItem>
             <DropdownMenuSeparator className="sm:hidden" />
@@ -966,7 +962,7 @@ export function ArticleReader({
                   <Volume2 className="mr-2 h-3.5 w-3.5" />
                 )}
                 {ttsState === "speaking" ? "Pause" : ttsState === "paused" ? "Resume" : "Listen"}
-                <span className="ml-auto text-[11px] text-muted-foreground">L</span>
+                <span className="ml-auto text-2xs text-muted-foreground">L</span>
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={loadTakeaways} disabled={takeawaysLoading}>
@@ -983,7 +979,7 @@ export function ArticleReader({
             <DropdownMenuItem asChild>
               <a href={article?.url ?? "#"} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="mr-2 h-3.5 w-3.5" /> Open original
-                <span className="ml-auto text-[11px] text-muted-foreground">V</span>
+                <span className="ml-auto text-2xs text-muted-foreground">V</span>
               </a>
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -998,15 +994,7 @@ export function ArticleReader({
         />
       </div>
       <ScrollArea ref={scrollRootRef} className="min-w-0 flex-1">
-        <article
-          className="prose-reader overflow-x-hidden px-4 py-8"
-          style={
-            {
-              "--reader-font": prefs.font,
-              "--reader-font-size": `${prefs.fontSize}px`,
-            } as React.CSSProperties
-          }
-        >
+        <article className="prose-reader overflow-x-hidden px-4 py-8">
           {loadingMeta || !article ? (
             <div className="space-y-3">
               <Skeleton className="h-8 w-3/4" />
@@ -1106,7 +1094,7 @@ export function ArticleReader({
                       <button
                         onClick={makeTakeawayCards}
                         disabled={takeawayCards !== "idle"}
-                        className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-[11px] font-medium transition-colors hover:bg-accent disabled:opacity-60"
+                        className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-2xs font-medium transition-colors hover:bg-accent disabled:opacity-60"
                       >
                         {takeawayCards === "making" ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -1117,10 +1105,10 @@ export function ArticleReader({
                       </button>
                     </span>
                   </div>
-                  <p className="mb-2 text-[14px] font-medium leading-snug">{takeaways.tldr}</p>
+                  <p className="mb-2 text-sm font-medium leading-snug">{takeaways.tldr}</p>
                   <ul className="space-y-1">
                     {takeaways.keyPoints.slice(0, 5).map((p, i) => (
-                      <li key={i} className="flex gap-2 text-[13px] leading-snug text-foreground/85">
+                      <li key={i} className="flex gap-2 text-note leading-snug text-foreground/85">
                         <span style={{ color: "hsl(var(--brand))" }}>—</span>
                         <span>{p}</span>
                       </li>
@@ -1221,7 +1209,7 @@ function HighlightsRecap({ highlights }: { highlights: string[] }) {
         </span>
         <button
           onClick={() => setOpen((v) => !v)}
-          className="text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+          className="text-2xs text-muted-foreground transition-colors hover:text-foreground"
         >
           {open ? "Hide" : `Show ${highlights.length}`}
         </button>
@@ -1231,7 +1219,7 @@ function HighlightsRecap({ highlights }: { highlights: string[] }) {
           {highlights.map((h, i) => (
             <li
               key={`${i}-${h.slice(0, 24)}`}
-              className="border-l-2 pl-3 text-[13px] leading-relaxed text-muted-foreground"
+              className="border-l-2 pl-3 text-note leading-relaxed text-muted-foreground"
               style={{ borderColor: "hsl(var(--brand) / 0.5)" }}
             >
               {h}
@@ -1379,7 +1367,7 @@ function TranslationBar({
               className="flex items-center justify-between"
             >
               {languageName(code)}
-              {code === target && <span className="text-[11px] text-muted-foreground">current</span>}
+              {code === target && <span className="text-2xs text-muted-foreground">current</span>}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
@@ -1472,7 +1460,7 @@ function CardsFromArticle({ title, text }: { title: string; text: string }) {
             {cards.map((c, i) => (
               <div key={`${i}-${c.question}`} className="rounded-md border border-border p-3">
                 <div className="text-sm font-medium leading-snug">{c.question}</div>
-                <div className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{c.answer}</div>
+                <div className="mt-1 text-note leading-relaxed text-muted-foreground">{c.answer}</div>
                 <div className="mt-2 flex gap-1.5">
                   <Button
                     size="sm"

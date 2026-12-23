@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/auth";
  * in `patch` replace existing ones, so nested objects (e.g. `wipLimits`) must be
  * sent whole. Returns `{ ok }`.
  */
-export async function updateUserSettingsAction(patch: Partial<UserSettingsData>) {
+export async function updateUserSettingsAction(patch: Omit<Partial<UserSettingsData>, "preferences">) {
   const { user } = await requireUser();
   await db
     .insert(userSettings)
@@ -25,5 +25,7 @@ export async function updateUserSettingsAction(patch: Partial<UserSettingsData>)
       },
     });
   revalidatePath("/directory");
+  // Settings draws from these again whenever one of its sections is opened.
+  revalidatePath("/settings");
   return { ok: true as const };
 }

@@ -1,0 +1,73 @@
+# Customization
+
+Everything a person can shape about the app is one validated object, the preferences. This page says where it lives, how it reaches the screen, and how to add to it.
+
+## The pieces
+
+| What | Where |
+|---|---|
+| Fields, defaults and limits | `src/lib/preferences/schema.ts` |
+| Names of the choices, accents and the five looks | `src/lib/preferences/options.ts` |
+| Preferences to attributes and variables on `<html>` | `src/lib/preferences/look.ts` |
+| Start-up scripts, run before the first paint | `src/lib/preferences/boot.ts` |
+| Live store: this browser, other tabs, the account | `src/lib/preferences/store.ts` |
+| React hooks (`usePreferences`, `useTheme`) | `src/lib/preferences/react.tsx` |
+| Export and import | `src/lib/preferences/file.ts` |
+| What each attribute and variable does | `src/app/preferences.css`, `tailwind.config.ts` |
+| Settings, its search and its deep links | `src/components/settings/catalog.ts` |
+| Menus after hiding and reordering | `src/components/shell/menu.ts` |
+| Settings in the search window | `src/components/shell/setting-commands.ts` |
+| Keyboard shortcuts | `src/lib/shortcuts/registry.ts` |
+
+## Storage
+
+- **In the browser:** `localStorage`, under `app.preferences.v1.u_<hash>`, one record for each account. The hash is of the user's id, so accounts sharing a browser stay apart.
+- **In the account:** `user_settings.settings.preferences`, saved a moment after a change through `PUT /api/preferences`. No table of its own.
+- **When they differ:** each record carries `updatedAt`, and the newer one wins. The database compares the times in one statement, so two devices can't undo each other.
+- **When a value is wrong or missing:** that field alone goes back to its default. Older and newer records both load.
+
+A model choice, study settings and the reminder are not preferences: the server uses them, so they stay in their own columns.
+
+## No flash
+
+The record also holds its look ready-made: the attributes and variables for `<html>`. A small script at the top of `<body>` copies them on before anything is painted, and a second one, in the signed-in layout, does the same with the account's record if that is newer. `look.test.ts` checks that the script and `applyLook` give the same result.
+
+The server knows the account's preferences, so menus and Home are drawn in the right order from the start. It can't know light or dark when that follows the device, so anything drawn from `resolvedTheme` must cope with `undefined`.
+
+In development, React reports a differing `data-theme` on Astryx's wrapper. It also reports differing generated ids on some loads. Neither appears in a production build.
+
+## Tokens
+
+Use these, never a fixed value.
+
+| For | Use |
+|---|---|
+| Colour | `bg-background`, `bg-card`, `text-muted-foreground`, `bg-brand` with `text-brand-foreground`, `text-success`, `text-warning`… |
+| Space | Tailwind's padding, margin and gap steps. They follow `--density`. |
+| Buttons and fields | `h-control-xs` to `h-control-xl` |
+| Room beside an icon in a field | `pl-icon-sm`, `pl-icon`, `pl-icon-lg`. Icons don't move with density, so this doesn't either. |
+| Corners | `rounded-sm` to `rounded-xl`. They follow `--radius`. |
+| Card shadow | `var(--elevation-card)` |
+| Type | `--app-font-ui`, `--app-font-display` (`editorial-display`), `--app-font-body` (`prose-*`) |
+| Text size | `rem`, or `text-2xs`, `text-note` and `text-body`. They follow `--app-font-scale`. |
+
+`contrast.test.ts` reads the palettes from the CSS and fails if any text falls under 4.5:1, for every palette, light and dark, every card style and higher contrast. An accent of someone's own is made lighter or darker until it passes.
+
+## Adding things
+
+**A setting**
+1. Add the field, its default and its check to `SCHEMA` in `schema.ts`.
+2. If it changes the look, set an attribute or variable in `look.ts` and use it in `preferences.css`.
+3. Add it to `SETTINGS` in `catalog.ts`. Search, deep links and the search window then find it.
+4. Draw its control in the matching file in `src/components/settings/`.
+5. If it's worth changing without opening Settings, add it to `setting-commands.ts`.
+
+Raise `PREFERENCES_VERSION` only when an existing field changes its meaning.
+
+**A look:** add it to `LOOKS` in `options.ts`. It lists only appearance fields, and leaves light or dark alone.
+
+**A palette:** add its light and dark blocks to `globals.css`, its id to `PALETTES` and its name to `PALETTE_CHOICES`. The contrast test picks it up.
+
+**A shortcut:** add it to `SHORTCUTS` in `registry.ts`, then handle it with `useShortcuts` where it works. The dispatcher, the reference window and Settings all read that list.
+
+**A section on Home:** add its id to `HOME_SECTIONS`, its name to `HOME_SECTION_LABELS` and its element in `home-screen.tsx`. Existing people see it at the end of their own order.

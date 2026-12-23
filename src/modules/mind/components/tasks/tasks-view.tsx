@@ -142,7 +142,7 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
                     {bucket}
                   </span>
                   <span className="editorial-section-rule" />
-                  <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{rows.length}</span>
+                  <span className="font-mono text-2xs tabular-nums text-muted-foreground">{rows.length}</span>
                 </div>
                 <ul className="space-y-0.5">
                   {rows.map((t) => (
@@ -164,7 +164,7 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
                         </div>
                         <button
                           onClick={() => router.push(`/directory?item=${t.itemId}`)}
-                          className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                          className="mt-0.5 truncate font-mono text-2xs text-muted-foreground hover:text-foreground hover:underline"
                         >
                           {t.itemTitle}
                           {t.dueDate && (

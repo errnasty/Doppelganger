@@ -58,7 +58,7 @@ export default async function TagsPage() {
               >
                 Tags
               </h1>
-              <p className="mt-3 max-w-[60ch] text-[15px] leading-snug text-muted-foreground">
+              <p className="mt-3 max-w-[60ch] text-body leading-snug text-muted-foreground">
                 {allTags.length === 0
                   ? "No tags yet. Upload a document or save an article to your Directory, and tags are added for you."
                   : topTag

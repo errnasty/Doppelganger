@@ -25,7 +25,7 @@ export function SetupList({ items }: { items: SetupItem[] }) {
         </div>
         <ul className="flex flex-col">
           {left.map((i) => (
-            <li key={i.id} className="relative flex min-h-11 items-center gap-3">
+            <li key={i.id} className="relative flex min-h-11 items-center gap-3 py-1">
               <span className="flex-1">
                 <Link href={i.href} color="inherit" className="after:absolute after:inset-0">
                   {i.label}

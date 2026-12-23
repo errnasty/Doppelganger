@@ -1,7 +1,7 @@
 // Resets the e2e users in the test database: one feed, article, note and due
 // flashcard. Only ever runs against a database on this machine.
 import postgres from "postgres";
-import { ARTICLE, CARD, FORWARD_TOKEN, MONEY_USER, NOTE, SPARE_CARD, TAG, UPLOAD_USER, USER } from "./fixtures.mjs";
+import { ARTICLE, CARD, FORWARD_TOKEN, LOOK_USER, MONEY_USER, NOTE, SPARE_CARD, TAG, UPLOAD_USER, USER } from "./fixtures.mjs";
 
 export async function seed(url) {
   const host = new URL(url).hostname;
@@ -49,12 +49,13 @@ export async function seed(url) {
       await tx`insert into home_settings (user_id, set_up_at) values (${m}, now())`;
       await tx`insert into inbound_addresses (user_id, token) values (${m}, ${FORWARD_TOKEN})`;
 
-      const w = UPLOAD_USER.id;
-      await tx`delete from profiles where id = ${w}`;
-      await tx`insert into profiles (id, email, display_name, timezone) values (${w}, ${UPLOAD_USER.email}, 'Cy', 'UTC')`;
-      await tx`insert into user_settings (user_id, settings)
-               values (${w}, ${tx.json({ onboardingDone: true, lastSeenChangelog: "9999" })})`;
-      await tx`insert into home_settings (user_id, set_up_at) values (${w}, now())`;
+      for (const [who, name] of [[UPLOAD_USER, "Cy"], [LOOK_USER, "Di"]]) {
+        await tx`delete from profiles where id = ${who.id}`;
+        await tx`insert into profiles (id, email, display_name, timezone) values (${who.id}, ${who.email}, ${name}, 'UTC')`;
+        await tx`insert into user_settings (user_id, settings)
+                 values (${who.id}, ${tx.json({ onboardingDone: true, lastSeenChangelog: "9999" })})`;
+        await tx`insert into home_settings (user_id, set_up_at) values (${who.id}, now())`;
+      }
     });
   } finally {
     await sql.end();

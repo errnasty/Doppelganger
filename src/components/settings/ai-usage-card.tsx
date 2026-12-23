@@ -36,7 +36,7 @@ export async function AiUsageCard({ userId }: { userId: string }) {
           </span>
           <span className="text-muted-foreground">{pct}%</span>
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+        <div className="h-2 w-full overflow-hidden rounded-full bg-foreground/10">
           <div
             className={pct >= 90 ? "h-full bg-destructive" : "h-full bg-foreground"}
             style={{ width: `${pct}%` }}

@@ -544,7 +544,7 @@ function FolderSection({
                 <span className="flex-1 truncate">{folder.name}</span>
               )}
               {!renaming && (unread.perFolder[folder.id] ?? 0) > 0 && (
-                <span className="text-[11px] tabular-nums text-muted-foreground">
+                <span className="text-2xs tabular-nums text-muted-foreground">
                   {unread.perFolder[folder.id]}
                 </span>
               )}
@@ -740,11 +740,11 @@ function FeedRow({
               className="shrink-0 rounded p-0.5 hover:bg-accent"
               title={`Last sync failed: ${feed.lastError}. Click to retry.`}
             >
-              <AlertTriangle className={cn("h-3.5 w-3.5 text-amber-500", pending && "animate-pulse")} />
+              <AlertTriangle className={cn("h-3.5 w-3.5 text-warning", pending && "animate-pulse")} />
             </button>
           )}
           {!renaming && count > 0 && (
-            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{count}</span>
+            <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">{count}</span>
           )}
         </div>
       </ContextMenuTrigger>
@@ -878,7 +878,7 @@ function NavRow({
       {icon}
       <span className="flex-1 truncate">{label}</span>
       {count > 0 && (
-        <span className="text-[11px] tabular-nums text-muted-foreground group-hover:text-accent-foreground">
+        <span className="text-2xs tabular-nums text-muted-foreground group-hover:text-accent-foreground">
           {count}
         </span>
       )}

@@ -88,7 +88,7 @@ export function ConnectionsPanel({ itemId }: { itemId: string }) {
           )}
           {tensions.length > 0 && (
             <Group
-              icon={<Zap className="h-3.5 w-3.5 text-amber-500" />}
+              icon={<Zap className="h-3.5 w-3.5 text-warning" />}
               label="Tensions found"
               items={tensions}
               onOpen={(id) => router.push(`/directory?item=${id}`)}
@@ -126,7 +126,7 @@ function Group({
             <button
               onClick={() => onOpen(it.itemId)}
               className={`group w-full rounded-md border p-2.5 text-left transition-colors hover:bg-accent/50 ${
-                accent ? "border-amber-500/30" : "border-border"
+                accent ? "border-warning/30" : "border-border"
               }`}
             >
               <div className="text-sm font-medium leading-snug group-hover:underline">{it.title}</div>

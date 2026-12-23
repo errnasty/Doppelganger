@@ -11,7 +11,7 @@ export function Meter({ label, value, colour }: { label: string; value: number; 
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(value)}
-      className="h-1.5 overflow-hidden rounded-full bg-muted"
+      className="h-1.5 overflow-hidden rounded-full bg-foreground/10"
     >
       <div
         className="h-full rounded-full transition-transform duration-500 ease-settle motion-safe:animate-meter"

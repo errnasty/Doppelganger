@@ -1,5 +1,24 @@
 import type { Config } from "tailwindcss";
 import tailwindcssAnimate from "tailwindcss-animate";
+import { spacing } from "tailwindcss/defaultTheme";
+
+/** Tailwind's space scale, drawn in or let out by the density in Settings. Widths,
+ *  heights and icon sizes keep the plain scale, so nothing is squashed. */
+const roomy = Object.fromEntries(
+  Object.entries(spacing).map(([step, size]) => [step, size.endsWith("rem") ? `calc(${size} * var(--density))` : size]),
+);
+
+const CONTROLS = {
+  "control-xs": "var(--control-xs)",
+  "control-sm": "var(--control-sm)",
+  "control-md": "var(--control-md)",
+  "control-lg": "var(--control-lg)",
+  "control-xl": "var(--control-xl)",
+};
+
+/** Room for an icon inside a field or a row. Icons keep their place at every
+ *  density, so this does too. */
+const BESIDE_ICON = { "icon-sm": "1.75rem", icon: "2rem", "icon-lg": "2.25rem" };
 
 const config: Config = {
   darkMode: ["class"],
@@ -16,11 +35,32 @@ const config: Config = {
     },
     fontFamily: {
       serif: ["Georgia", '"Times New Roman"', "serif"],
-      sans: ["ui-sans-serif", "system-ui", "Inter", "sans-serif"],
+      sans: ["var(--app-font-ui)"],
       mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
     },
     extend: {
+      padding: { ...roomy, ...BESIDE_ICON },
+      margin: roomy,
+      gap: roomy,
+      space: roomy,
+      // Buttons and fields. Astryx's take the same heights.
+      height: CONTROLS,
+      width: CONTROLS,
+      minHeight: CONTROLS,
+      // In rem, so they follow the text size, but never under what can be read.
+      fontSize: {
+        "2xs": "max(11px, 0.6875rem)",
+        xs: ["max(11px, 0.75rem)", { lineHeight: "1rem" }],
+        note: "max(11px, 0.8125rem)",
+        body: "0.9375rem",
+      },
+      boxShadow: { sm: "var(--elevation-card)" },
       colors: {
+        success: "hsl(var(--success))",
+        warning: "hsl(var(--warning))",
+        info: "hsl(var(--info))",
+        star: "hsl(var(--star))",
+        overlay: "hsl(var(--overlay))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
@@ -59,12 +99,15 @@ const config: Config = {
           foreground: "hsl(var(--card-foreground))",
         },
       },
-      // Astryx's corners: 12px for boxes, 10px for controls, 6px inside them.
+      // Astryx's corners, and shares of the one in Settings: 12px for boxes, 10px
+      // for controls and 6px inside them when it's left alone.
       borderRadius: {
+        "2xl": "calc(var(--radius) * 1.3333)",
+        xl: "var(--radius)",
         lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 6px)",
-        DEFAULT: "calc(var(--radius) - 6px)",
+        md: "calc(var(--radius) * 0.8333)",
+        sm: "calc(var(--radius) * 0.5)",
+        DEFAULT: "calc(var(--radius) * 0.5)",
       },
       // The same curve Astryx uses, so both halves of the app settle alike.
       transitionTimingFunction: { settle: "cubic-bezier(0.24, 1, 0.4, 1)" },

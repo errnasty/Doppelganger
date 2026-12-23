@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/lib/preferences/react";
 import { Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 

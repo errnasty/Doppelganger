@@ -103,3 +103,8 @@
     }
   }
 }
+
+/* Home's boxes take their places only where there are two columns (arranged.tsx). */
+@media (min-width: 1024px) {
+  .home-box { grid-column: var(--column, auto); grid-row: var(--row, auto); }
+}

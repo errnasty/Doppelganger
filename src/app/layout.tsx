@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Crimson_Pro, DM_Sans, Lora, Source_Serif_4 } from "next/font/google";
+import { Atkinson_Hyperlegible_Next, Crimson_Pro, DM_Sans, Lora, Source_Serif_4 } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
-import { SettingsEffects } from "@/components/settings-effects";
+import { BOOT } from "@/lib/preferences/boot";
 import { EARLY_TAPS } from "@/lib/early-taps";
 import { SwRegister } from "@/components/shell/sw-register";
 import { Toaster } from "sonner";
@@ -9,6 +9,7 @@ import "@astryxdesign/core/astryx.css";
 import "@astryxdesign/theme-neutral/theme.css";
 import "./globals.css";
 import "./astryx-theme.css";
+import "./preferences.css";
 
 // next/font self-hosts these; the page's policy allows fonts from nowhere else.
 // Every screen uses the first two. The others are choices in Settings, fetched
@@ -17,6 +18,7 @@ const dmSans = DM_Sans({ subsets: ["latin"], display: "swap", variable: "--font-
 const sourceSerif = Source_Serif_4({ subsets: ["latin"], display: "swap", variable: "--font-source-serif" });
 const crimson = Crimson_Pro({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-crimson" });
 const lora = Lora({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-lora" });
+const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-atkinson" });
 
 export const metadata: Metadata = {
   title: { default: "Doppelgänger", template: "%s · Doppelgänger" },
@@ -50,22 +52,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${dmSans.variable} ${sourceSerif.variable} ${crimson.variable} ${lora.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${dmSans.variable} ${sourceSerif.variable} ${crimson.variable} ${lora.variable} ${atkinson.variable}`}>
       <body className="theme-transition">
-        {/* Set the colour palette before first paint so switching away from the
-            default (parchment) doesn't flash. Mirrors next-themes' own anti-FOUC
-            script; safe under suppressHydrationWarning since React doesn't own
-            the data-palette attribute. Tries the signed-in account's scoped key
-            first (see scopedKey in lib/settings), then the legacy shared key. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html:
-              "try{var h=localStorage.getItem('app.activeUser.v1');var p=(h&&localStorage.getItem('app.palette.v1.u_'+h))||localStorage.getItem('app.palette.v1');if(p)document.documentElement.setAttribute('data-palette',p);}catch(e){}",
-          }}
-        />
+        {/* The look someone chose, on the page before anything is painted. It
+            changes <html> before React starts, hence suppressHydrationWarning. */}
+        <script dangerouslySetInnerHTML={{ __html: BOOT }} />
         <script dangerouslySetInnerHTML={{ __html: EARLY_TAPS }} />
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          <SettingsEffects />
+        <ThemeProvider>
           <SwRegister />
           {children}
           {/* On a phone, clear of the tab bar. */}

@@ -166,7 +166,7 @@ export function QuickCaptureImpl({ initialOpen = false }: { initialOpen?: boolea
               className="min-h-[40vh] resize-none border-0 px-1 text-sm leading-relaxed shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
             />
           </div>
-          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2 text-2xs text-muted-foreground">
             <span>
               {urlToSave ? (
                 "This link's whole page will be saved"

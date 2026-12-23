@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+    <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-2xs font-medium text-foreground">
       {children}
     </kbd>
   );
@@ -41,7 +41,7 @@ export default function GuidePage() {
           >
             Doppelgänger, in plain English.
           </h1>
-          <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
+          <p className="mt-3 max-w-2xl text-body leading-relaxed text-muted-foreground">
             A character sheet for your real life: your body, your mind and your money, and the skills
             you&rsquo;re working on. Here&rsquo;s the whole app in a few minutes.
           </p>
@@ -63,7 +63,7 @@ export default function GuidePage() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-baseline gap-2">
-                      <span className="font-mono text-[11px] text-muted-foreground">{s.step}</span>
+                      <span className="font-mono text-2xs text-muted-foreground">{s.step}</span>
                       <span className="font-semibold">{s.label}</span>
                     </div>
                     <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{s.blurb}</p>
@@ -145,7 +145,7 @@ export default function GuidePage() {
                 <span className="flex shrink-0 items-center gap-1.5">
                   {s.keys.map((k, idx) => (
                     <span key={k} className="flex items-center gap-1.5">
-                      {idx > 0 && <span className="text-[11px] text-muted-foreground">/</span>}
+                      {idx > 0 && <span className="text-2xs text-muted-foreground">/</span>}
                       <Kbd>{k}</Kbd>
                     </span>
                   ))}

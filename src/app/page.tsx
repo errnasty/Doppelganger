@@ -10,10 +10,16 @@ import {
   House,
   Wallet,
 } from "lucide-react";
+import { requireUser } from "@/lib/auth";
+import { hiddenTabs } from "@/lib/flags";
+import { parsePreferences, parseRecord } from "@/lib/preferences/schema";
+import { getUserSettings } from "@/lib/settings/store";
+import { VERIFIED_USER_HEADER } from "@/lib/supabase/middleware";
 import { Reveal } from "@/components/landing/reveal";
 import { LandingReveal } from "@/components/landing/landing-reveal";
 import { BrandMark } from "@/components/shell/brand-mark";
 import { BrandName } from "@/components/shell/brand-name";
+import { startScreen } from "@/components/shell/menu";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 
 export const metadata: Metadata = {
@@ -27,8 +33,6 @@ export const metadata: Metadata = {
     type: "website",
   },
 };
-
-const VERIFIED_USER_HEADER = "x-sb-verified-user";
 
 const PILLARS = [
   {
@@ -66,8 +70,12 @@ const COMPARE = [
 ];
 
 export default async function LandingPage() {
-  const h = await headers();
-  if (h.get(VERIFIED_USER_HEADER)) redirect("/home");
+  // Opening the app lands here: go straight on to the screen they chose.
+  if ((await headers()).get(VERIFIED_USER_HEADER)) {
+    const { user } = await requireUser();
+    const settings = await getUserSettings(user.id).catch(() => null);
+    redirect(startScreen(parsePreferences(parseRecord(settings?.preferences)?.preferences), hiddenTabs()));
+  }
 
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Singapore" });
 
@@ -226,7 +234,7 @@ export default async function LandingPage() {
                         { tag: "Infrastructure", title: "Why megaprojects always run over" },
                       ].map((item) => (
                         <div key={item.title} className="border-l-2 border-foreground pl-3">
-                          <div className="editorial-eyebrow mb-1 text-[11px]">{item.tag}</div>
+                          <div className="editorial-eyebrow mb-1 text-2xs">{item.tag}</div>
                           <div className="text-sm font-semibold leading-snug">{item.title}</div>
                           {item.body && (
                             <div className="mt-1 text-xs leading-snug text-muted-foreground">{item.body}</div>
@@ -251,27 +259,27 @@ export default async function LandingPage() {
                     <div className="editorial-eyebrow mb-3 font-medium text-foreground">Feeds</div>
                     <div className="flex flex-col gap-1.5">
                       <div className="flex justify-between bg-foreground px-2 py-1 text-xs text-background">
-                        <span>All</span><span className="font-mono text-[11px]">37</span>
+                        <span>All</span><span className="font-mono text-2xs">37</span>
                       </div>
                       <div className="flex justify-between px-2 py-1 text-xs text-muted-foreground">
-                        <span>Starred</span><span className="font-mono text-[11px]">11</span>
+                        <span>Starred</span><span className="font-mono text-2xs">11</span>
                       </div>
                       <div className="flex justify-between px-2 py-1 text-xs text-muted-foreground">
-                        <span>Read later</span><span className="font-mono text-[11px]">18</span>
+                        <span>Read later</span><span className="font-mono text-2xs">18</span>
                       </div>
-                      <div className="editorial-eyebrow mt-3 px-2 text-[11px]">Folders</div>
+                      <div className="editorial-eyebrow mt-3 px-2 text-2xs">Folders</div>
                       <div className="px-2 py-1 text-xs text-muted-foreground">Macroeconomics · 8</div>
                       <div className="px-2 py-1 text-xs text-muted-foreground">AI &amp; Tooling · 14</div>
                     </div>
                   </div>
                   <div className="flex-1 overflow-hidden p-4">
                     <div className="mb-3 flex gap-1">
-                      <span className="bg-foreground px-2 py-1 text-[11px] text-background">Unread</span>
-                      <span className="text-[11px] text-muted-foreground">All</span>
-                      <span className="text-[11px] text-muted-foreground">Starred</span>
+                      <span className="bg-foreground px-2 py-1 text-2xs text-background">Unread</span>
+                      <span className="text-2xs text-muted-foreground">All</span>
+                      <span className="text-2xs text-muted-foreground">Starred</span>
                     </div>
                     <div className="border-l-2 border-foreground bg-muted/40 px-3 py-2.5">
-                      <div className="editorial-eyebrow mb-1 text-[11px]">Stratechery · 2h · 9 min</div>
+                      <div className="editorial-eyebrow mb-1 text-2xs">Stratechery · 2h · 9 min</div>
                       <div className="text-sm font-semibold leading-snug">
                         The aggregation theory of LLM distribution
                       </div>
@@ -280,11 +288,11 @@ export default async function LandingPage() {
                       </div>
                     </div>
                     <div className="border-b border-border py-2.5">
-                      <div className="editorial-eyebrow mb-1 text-[11px]">FT Alphaville · 3h · 7 min</div>
+                      <div className="editorial-eyebrow mb-1 text-2xs">FT Alphaville · 3h · 7 min</div>
                       <div className="text-sm font-semibold leading-snug">Japan&apos;s yield curve is telling you something</div>
                     </div>
                     <div className="py-2.5 opacity-55">
-                      <div className="editorial-eyebrow mb-1 text-[11px]">Benedict Evans · yesterday</div>
+                      <div className="editorial-eyebrow mb-1 text-2xs">Benedict Evans · yesterday</div>
                       <div className="text-sm leading-snug">The compounding economics of compute</div>
                     </div>
                   </div>
@@ -311,23 +319,23 @@ export default async function LandingPage() {
                         Summarize what I&apos;ve read about AI safety this week.
                       </div>
                     </div>
-                    <div className="editorial-eyebrow mb-2 font-medium text-foreground text-[11px]">◆ Answer · grounded in 4 sources</div>
+                    <div className="editorial-eyebrow mb-2 font-medium text-foreground text-2xs">◆ Answer · grounded in 4 sources</div>
                     <div className="text-xs leading-relaxed">
                       <p className="m-0 mb-2">
                         Across the four pieces you saved, the thread is a <em>shift away from capability benchmarks</em>{" "}
-                        toward elicitation-grounded evaluation. <span className="font-mono text-[11px] font-bold">[01]</span>{" "}
-                        <span className="font-mono text-[11px] font-bold">[02]</span>
+                        toward elicitation-grounded evaluation. <span className="font-mono text-2xs font-bold">[01]</span>{" "}
+                        <span className="font-mono text-2xs font-bold">[02]</span>
                       </p>
                       <p className="m-0 mb-2">
                         METR proposes a <em>task-time horizon</em> metric.{" "}
-                        <span className="font-mono text-[11px] font-bold">[03]</span>
+                        <span className="font-mono text-2xs font-bold">[03]</span>
                       </p>
                     </div>
                     <div className="mt-4 border-t border-border pt-3">
-                      <div className="editorial-eyebrow mb-1.5 text-[11px]">Sources</div>
+                      <div className="editorial-eyebrow mb-1.5 text-2xs">Sources</div>
                       <div className="text-xs leading-relaxed text-muted-foreground">
-                        <div><span className="font-mono text-[11px] font-bold">[01]</span> METR&apos;s 2025 retrospective</div>
-                        <div><span className="font-mono text-[11px] font-bold">[02]</span> AISI: Why capability evals fail</div>
+                        <div><span className="font-mono text-2xs font-bold">[01]</span> METR&apos;s 2025 retrospective</div>
+                        <div><span className="font-mono text-2xs font-bold">[02]</span> AISI: Why capability evals fail</div>
                       </div>
                     </div>
                   </div>
@@ -350,7 +358,7 @@ export default async function LandingPage() {
                     <span className="editorial-eyebrow">4 / 12</span>
                   </div>
                   <div className="mt-5 flex min-h-[200px] flex-col border border-foreground bg-muted/40 p-6">
-                    <div className="editorial-eyebrow mb-4 text-[11px]">Prompt · from &ldquo;The Aggregation Theory&rdquo;</div>
+                    <div className="editorial-eyebrow mb-4 text-2xs">Prompt · from &ldquo;The Aggregation Theory&rdquo;</div>
                     <div className="editorial-display text-xl font-semibold leading-snug">
                       Which layer of the LLM stack does Thompson now argue captures the aggregation rents?
                     </div>
@@ -366,7 +374,7 @@ export default async function LandingPage() {
                     <div className="h-[3px] flex-1 bg-border">
                       <div className="h-full w-1/3 bg-foreground" />
                     </div>
-                    <span className="editorial-eyebrow text-[11px]">Next in 3d</span>
+                    <span className="editorial-eyebrow text-2xs">Next in 3d</span>
                   </div>
                 </div>
                 <figcaption className="mt-3 flex items-baseline gap-2">

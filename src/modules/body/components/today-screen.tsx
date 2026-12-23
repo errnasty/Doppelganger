@@ -37,7 +37,7 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
         />
       )}
 
-      <div className="grid grid-cols-2 gap-3 md:gap-6">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 md:gap-6">
         <StatCard name="strength" stat={stats.strength} />
         <StatCard name="stamina" stat={stats.stamina} />
       </div>

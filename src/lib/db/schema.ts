@@ -1,5 +1,6 @@
 // Tables every module may use. Each module keeps its own tables in
 // src/modules/<tab>/db/schema.ts, which no other module imports.
+import type { PreferencesRecord } from "@/lib/preferences/schema";
 import {
   boolean,
   integer,
@@ -52,6 +53,10 @@ export type Profile = typeof profiles.$inferSelect;
 // One row per user; `settings` is a merged JSONB blob of UI preferences that
 // must persist + sync (board WIP limits, board filters, …).
 export type UserSettingsData = {
+  // How the person shaped the app: theme, layout, shortcuts (src/lib/preferences/schema.ts),
+  // with when it last changed, since the newest of a device's and this one wins.
+  // Written only by /api/preferences. Additive jsonb key — no migration needed.
+  preferences?: PreferencesRecord;
   // Preferred AI model id (a CHAT_MODELS id) applied to EVERY AI call in the
   // app — Ask + background generation (decks, quizzes, flashcards, tagging…).
   // Unset/null = the env-configured provider defaults. Additive jsonb key —

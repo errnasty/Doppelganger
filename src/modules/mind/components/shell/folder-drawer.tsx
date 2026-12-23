@@ -72,7 +72,7 @@ export function FolderDrawer({ open, onClose }: { open: boolean; onClose: () => 
       {/* Scrim */}
       <div
         className={cn(
-          "fixed inset-0 z-40 bg-black/40 transition-opacity lg:hidden",
+          "fixed inset-0 z-40 bg-overlay/40 transition-opacity lg:hidden",
           open ? "opacity-100" : "pointer-events-none opacity-0",
         )}
         onClick={onClose}
@@ -131,7 +131,7 @@ export function FolderDrawer({ open, onClose }: { open: boolean; onClose: () => 
                   <button
                     key={t.id}
                     onClick={() => go(`/directory?tags=${t.id}`)}
-                    className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                    className="rounded-full bg-muted px-2 py-0.5 text-2xs text-muted-foreground hover:text-foreground"
                   >
                     #{t.name}
                   </button>

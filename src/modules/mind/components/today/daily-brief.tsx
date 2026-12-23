@@ -1473,7 +1473,7 @@ export function DailyBrief({
         >
           {greeting}{name ? `, ${name}` : ""}.
         </h1>
-        <div className="not-prose mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-muted-foreground">
+        <div className="not-prose mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-note text-muted-foreground">
           <span>{dateLine}</span>
           {(loading || generatedAt) && <span aria-hidden className="opacity-40">·</span>}
           {loading && !refreshing ? (
@@ -1499,7 +1499,7 @@ export function DailyBrief({
                 </span>
               )}
               {(isStale || newArticles) && !refreshing && (
-                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-800 dark:text-amber-400">
+                <span className="rounded bg-warning/15 px-1.5 py-0.5 text-xs text-warning">
                   {newArticles ? "New articles since" : "From an earlier day"}
                 </span>
               )}
@@ -1575,7 +1575,7 @@ export function DailyBrief({
                 <Compass className="hidden sm:block h-3.5 w-3.5" />
                 Topics
                 {followed.length > 0 && (
-                  <span className="ml-1.5 rounded bg-brand/15 px-1 text-[11px] text-brand">
+                  <span className="ml-1.5 rounded bg-brand/15 px-1 text-2xs text-brand">
                     {followed.length}
                   </span>
                 )}
@@ -1583,7 +1583,7 @@ export function DailyBrief({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="max-h-[70vh] w-80 overflow-y-auto">
               <DropdownMenuLabel>Topics you follow</DropdownMenuLabel>
-              <p className="px-2 pb-1.5 text-[11px] leading-snug text-muted-foreground">
+              <p className="px-2 pb-1.5 text-2xs leading-snug text-muted-foreground">
                 These lead the brief. Everything else comes after.
               </p>
               <DropdownMenuSeparator />
@@ -1606,7 +1606,7 @@ export function DailyBrief({
                       >
                         <span className="flex-1 truncate">{d.label}</span>
                         {count > 0 && (
-                          <span className="ml-2 text-[11px] tabular-nums text-muted-foreground">
+                          <span className="ml-2 text-2xs tabular-nums text-muted-foreground">
                             {count}
                           </span>
                         )}
@@ -1644,15 +1644,15 @@ export function DailyBrief({
                       key={sug.id}
                       className="mx-1 mb-1 rounded-md border border-brand/30 bg-brand/5 px-2 py-2"
                     >
-                      <p className="text-[12px] font-medium">Add {sug.label} as a topic?</p>
-                      <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                      <p className="text-xs font-medium">Add {sug.label} as a topic?</p>
+                      <p className="mt-0.5 text-2xs leading-snug text-muted-foreground">
                         {sug.reason}.
                       </p>
                       <div className="mt-1.5 flex gap-1.5">
                         <Button
                           size="sm"
                           variant="brand"
-                          className="h-6 px-2 text-[11px]"
+                          className="h-6 px-2 text-2xs"
                           onClick={() => acceptSuggestion(sug)}
                         >
                           Add it
@@ -1660,7 +1660,7 @@ export function DailyBrief({
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-6 px-2 text-[11px]"
+                          className="h-6 px-2 text-2xs"
                           onClick={() => setDismissedSuggestions((prev) => [...prev, sug.id])}
                         >
                           No thanks
@@ -1698,7 +1698,7 @@ export function DailyBrief({
                   >
                     <span className="flex-1">{t.label}</span>
                     {count > 0 && (
-                      <span className="ml-2 text-[11px] tabular-nums text-muted-foreground">
+                      <span className="ml-2 text-2xs tabular-nums text-muted-foreground">
                         {count}
                       </span>
                     )}
@@ -1736,7 +1736,7 @@ export function DailyBrief({
                     </span>
                     {l === level && <Check className="h-3.5 w-3.5" />}
                   </span>
-                  <span className="text-[11px] leading-snug text-muted-foreground">
+                  <span className="text-2xs leading-snug text-muted-foreground">
                     {BRIEF_LEVEL_CONFIG[l].blurb}
                   </span>
                 </DropdownMenuItem>
@@ -1780,7 +1780,7 @@ export function DailyBrief({
               <GraduationCap className="h-3 w-3" />Today&apos;s plan
             </span>
             <span className="editorial-section-rule" />
-            <span className="text-[11px] italic text-muted-foreground">{studyTasks.length} due</span>
+            <span className="text-2xs italic text-muted-foreground">{studyTasks.length} due</span>
           </div>
           <div className="overflow-hidden rounded-lg border border-border bg-card">
             {studyTasks.map((t, i) => (
@@ -1792,7 +1792,7 @@ export function DailyBrief({
                   i !== studyTasks.length - 1 && "border-b border-border",
                 )}
               >
-                <span className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded-[3px] border border-muted-foreground/50" />
+                <span className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded-sm border border-muted-foreground/50" />
                 <span className="flex-1 leading-snug">{t.text}</span>
               </button>
             ))}
@@ -1825,7 +1825,7 @@ export function DailyBrief({
               <button
                 key={e}
                 onClick={() => addExample(e)}
-                className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+                className="rounded-full border border-border px-2 py-0.5 text-2xs text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
                 title="Add to your instructions"
               >
                 + {e}
@@ -1840,7 +1840,7 @@ export function DailyBrief({
             className="min-h-[120px] text-sm"
           />
           <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="text-[11px] tabular-nums text-muted-foreground">
+            <span className="text-2xs tabular-nums text-muted-foreground">
               {draftInstructions.length}/{MAX_BRIEF_INSTRUCTIONS}
             </span>
             <span className="flex items-center gap-2">
@@ -1863,22 +1863,22 @@ export function DailyBrief({
               in one piece, so applying it wholesale would fight every section
               prompt — but the reader's intent inside it is usually still good. */}
           {legacyPrompt && (
-            <div className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
+            <div className="mt-4 rounded-md border border-warning/40 bg-warning/5 p-3">
               <p className="text-xs font-medium">Your old brief prompt is no longer used</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+              <p className="mt-1 text-2xs leading-relaxed text-muted-foreground">
                 The brief used to be one pass in whatever shape you asked for. It is now written
                 topic by topic — which is what lets it cluster stories, drop repeats and stream as
                 it goes — so customization is these instructions instead. Here is what you had
                 written, in case you want to keep any of it:
               </p>
-              <pre className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap rounded bg-background/60 p-2 text-[11px] leading-snug text-muted-foreground">
+              <pre className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap rounded bg-background/60 p-2 text-2xs leading-snug text-muted-foreground">
                 {legacyPrompt}
               </pre>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-7 text-[11px]"
+                  className="h-7 text-2xs"
                   onClick={() => {
                     setDraftInstructions((prev: string) =>
                       (prev.trim() ? `${prev.trimEnd()}\n${legacyPrompt}` : legacyPrompt).slice(
@@ -1894,7 +1894,7 @@ export function DailyBrief({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-7 text-[11px]"
+                  className="h-7 text-2xs"
                   onClick={dismissLegacyPrompt}
                 >
                   Discard it
@@ -1957,7 +1957,7 @@ export function DailyBrief({
       )}
 
       {started && sectionKeys.length > 0 && (
-        <div className="not-prose mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px] text-muted-foreground">
+        <div className="not-prose mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-2xs text-muted-foreground">
           <span>
             {briefComplete
               ? "Brief read"
@@ -1971,7 +1971,7 @@ export function DailyBrief({
           independently, so the lead is readable while the desks are still
           being written — and a section that fails retries on its own. */}
       {started && (
-        <div className="prose-brief max-w-[68ch] text-[1.05rem] leading-[1.65]">
+        <div className="prose-brief max-w-[68ch]">
           <h2 className="sr-only">Today&apos;s brief</h2>
           {blocks.map((b) => (
             <section
@@ -2012,8 +2012,8 @@ export function DailyBrief({
                   reports rather than accuses: here is the claim, and it wasn't
                   found in the source it cites. */}
               {checks.has(b.key) && (
-                <div className="not-prose mt-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-[11px] leading-snug text-muted-foreground">
-                  <p className="flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-400">
+                <div className="not-prose mt-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-2xs leading-snug text-muted-foreground">
+                  <p className="flex items-center gap-1.5 font-medium text-warning">
                     <AlertTriangle className="h-3 w-3 shrink-0" />
                     Checked against the sources
                   </p>
@@ -2040,7 +2040,7 @@ export function DailyBrief({
                   a touch device has no hover and a feedback control nobody can
                   find collects no feedback. */}
               {b.status === "done" && b.kind !== "stored" && b.text.trim() && (
-                <div className="not-prose mt-3 flex items-center gap-1 text-[11px] text-muted-foreground opacity-50 transition-opacity focus-within:opacity-100 hover:opacity-100 group-hover/section:opacity-100">
+                <div className="not-prose mt-3 flex items-center gap-1 text-2xs text-muted-foreground opacity-50 transition-opacity focus-within:opacity-100 hover:opacity-100 group-hover/section:opacity-100">
                   <span className="mr-0.5">
                     {verdicts[b.key] === "more"
                       ? "More of this tomorrow"
@@ -2080,13 +2080,13 @@ export function DailyBrief({
                 </div>
               )}
               {b.status === "error" && (
-                <div className="not-prose my-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-muted-foreground">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div className="not-prose my-3 flex flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-muted-foreground">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning" />
                   <span className="flex-1">{b.error ?? "This section didn't come through."}</span>
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-6 gap-1 px-2 text-[11px]"
+                    className="h-6 gap-1 px-2 text-2xs"
                     onClick={() => retrySection(b.key)}
                   >
                     <RotateCw className="h-3 w-3" /> Retry
@@ -2187,14 +2187,14 @@ export function DailyBrief({
               <Newspaper className="h-3 w-3" />Sources in this brief
             </span>
             <span className="editorial-section-rule" />
-            <span className="text-[11px] italic text-muted-foreground">
+            <span className="text-2xs italic text-muted-foreground">
               {sources.length} {sources.length === 1 ? "item" : "items"}
             </span>
             {unreadSourceIds.length > 0 && (
               <Button
                 size="sm"
                 variant="ghost"
-                className="-my-1 h-6 gap-1 px-2 text-[11px]"
+                className="-my-1 h-6 gap-1 px-2 text-2xs"
                 onClick={() => markRead(unreadSourceIds)}
                 title="Mark every article in this brief as read"
               >
@@ -2332,7 +2332,7 @@ export function DailyBrief({
                   placeholder="singapore, mas, temasek, gic, straits times, asean"
                   onChange={(e) => setDeskDraft({ ...deskDraft, keywords: e.target.value })}
                 />
-                <p className="text-[11px] leading-snug text-muted-foreground">
+                <p className="text-2xs leading-snug text-muted-foreground">
                   Comma-separated. A single one in a headline is enough to claim the article, so
                   prefer distinctive names over broad words. Leave it empty to match the topic name
                   alone.
@@ -2348,7 +2348,7 @@ export function DailyBrief({
                   placeholder="Singapore policy, markets and the region around it"
                   onChange={(e) => setDeskDraft({ ...deskDraft, remit: e.target.value })}
                 />
-                <p className="text-[11px] leading-snug text-muted-foreground">
+                <p className="text-2xs leading-snug text-muted-foreground">
                   Tells the writer what angle to take.
                 </p>
               </div>
@@ -2473,9 +2473,9 @@ function CitationCard({
       className="z-50 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-lg"
     >
       <p className="text-xs text-muted-foreground">Why this is here</p>
-      <p className="mt-1 line-clamp-2 text-[13px] font-medium leading-snug">{source.title}</p>
+      <p className="mt-1 line-clamp-2 text-note font-medium leading-snug">{source.title}</p>
 
-      <ul className="mt-2 space-y-1 text-[11px] leading-snug text-muted-foreground">
+      <ul className="mt-2 space-y-1 text-2xs leading-snug text-muted-foreground">
         <li>
           <span className="text-foreground">{source.feedTitle}</span>
           {why && why.outlets > 1 && <> · carried by {why.outlets} of your feeds</>}
@@ -2496,13 +2496,13 @@ function CitationCard({
       </ul>
 
       <div className="mt-3 flex flex-wrap gap-1.5">
-        <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={onOpen}>
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-2xs" onClick={onOpen}>
           <ExternalLink className="mr-1 h-3 w-3" /> Open
         </Button>
         <Button
           size="sm"
           variant={following ? "brand" : "ghost"}
-          className="h-7 px-2 text-[11px]"
+          className="h-7 px-2 text-2xs"
           onClick={() => onFollow(!following)}
           title={
             following
@@ -2517,7 +2517,7 @@ function CitationCard({
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 px-2 text-[11px] text-muted-foreground"
+            className="h-7 px-2 text-2xs text-muted-foreground"
             onClick={onMisfile}
             title={`This story doesn't belong under ${why.desk}`}
           >
@@ -2575,7 +2575,7 @@ function RecallCheck() {
           <Brain className="h-3 w-3" />Still remember?
         </span>
         <span className="editorial-section-rule" />
-        <span className="text-[11px] italic text-muted-foreground">
+        <span className="text-2xs italic text-muted-foreground">
           {cards.length} {cards.length === 1 ? "card" : "cards"} due
         </span>
       </div>
@@ -2583,7 +2583,7 @@ function RecallCheck() {
         <div className="text-sm font-medium leading-snug">{card.question}</div>
         {revealed ? (
           <>
-            <div className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{card.answer}</div>
+            <div className="mt-2 text-note leading-relaxed text-muted-foreground">{card.answer}</div>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {RECALL_GRADES.map((g) => (
                 <Button
@@ -2696,7 +2696,7 @@ function WeeklySynthesisSection() {
         </span>
         <span className="editorial-section-rule" />
         {result?.articleCount ? (
-          <span className="text-[11px] italic text-muted-foreground">
+          <span className="text-2xs italic text-muted-foreground">
             {result.articleCount} articles
           </span>
         ) : null}
@@ -2710,7 +2710,7 @@ function WeeklySynthesisSection() {
               {result.themes.map((t) => (
                 <span
                   key={t}
-                  className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground"
+                  className="rounded-full border border-border px-2 py-0.5 text-2xs text-muted-foreground"
                 >
                   {t}
                 </span>
@@ -2722,7 +2722,7 @@ function WeeklySynthesisSection() {
               <div className="editorial-eyebrow mb-1.5">Where sources disagreed</div>
               <ul className="space-y-1.5">
                 {result.tensions.map((t) => (
-                  <li key={t} className="text-[13px] leading-relaxed text-muted-foreground">
+                  <li key={t} className="text-note leading-relaxed text-muted-foreground">
                     {t}
                   </li>
                 ))}

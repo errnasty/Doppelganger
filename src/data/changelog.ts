@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-23-c",
+    date: "December 23, 2026",
+    tag: "feature",
+    title: "Make it yours",
+    summary:
+      "Settings is new. Pick one of five looks, or change any part of the app and watch it happen as you go. Your choices follow you to every device.",
+    items: [
+      "Your own accent colour, adjusted if it would be hard to read. Fonts, text size, spacing, corners and cards too.",
+      "Reorder or hide the tabs, the screens in the menus and the sections on Home. Choose the screen the app opens on.",
+      "On a computer, fold the sidebar or drag its edge, and set your own keyboard shortcuts.",
+      "Change a setting straight from the search window: try typing \u201cdark\u201d or \u201ccompact\u201d.",
+      "Search every setting, reset one section or everything, and save your settings as a file.",
+    ],
+  },
+  {
     id: "2026-12-23-b",
     date: "December 23, 2026",
     tag: "improvement",

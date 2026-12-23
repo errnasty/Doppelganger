@@ -148,7 +148,7 @@ export function WhatsNew({
                       {e.date}
                     </span>
                   </div>
-                  <h3 className="text-[15px] font-semibold leading-snug">{e.title}</h3>
+                  <h3 className="text-body font-semibold leading-snug">{e.title}</h3>
                   <p className="text-sm leading-relaxed text-muted-foreground">{e.summary}</p>
                   {e.items && e.items.length > 0 && (
                     <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-muted-foreground">

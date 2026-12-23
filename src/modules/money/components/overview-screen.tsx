@@ -220,7 +220,7 @@ function Spending({ rows, currency }: { rows: SpendRow[]; currency: string }) {
               </Text>
             </div>
             <div aria-hidden className="relative h-2">
-              <div className="h-full origin-left rounded-r-[4px] motion-safe:animate-grow-x" style={{ width: at(r.spent), background: "var(--color-accent)" }} />
+              <div className="h-full origin-left rounded-r-sm motion-safe:animate-grow-x" style={{ width: at(r.spent), background: "var(--color-accent)" }} />
               {r.limit !== null && (
                 <div className="absolute -inset-y-1 w-0.5 bg-foreground/60" style={{ left: `calc(${at(r.limit)} - 2px)` }} />
               )}

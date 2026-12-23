@@ -262,13 +262,13 @@ export function TagManager({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {g.names.map((n, j) => (
-                      <span key={j} className="inline-flex items-center gap-1 font-mono text-[12px]">
+                      <span key={j} className="inline-flex items-center gap-1 font-mono text-xs">
                         <Hash className="h-3 w-3 opacity-50" />{n}
                         {j < g.names.length - 1 && <span className="opacity-40">≈</span>}
                       </span>
                     ))}
                   </div>
-                  <div className="mt-0.5 text-[11px] italic text-muted-foreground">{g.reason}</div>
+                  <div className="mt-0.5 text-2xs italic text-muted-foreground">{g.reason}</div>
                 </div>
                 <div className="flex shrink-0 gap-1">
                   <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => mergeGroup(g)}>
@@ -312,7 +312,7 @@ export function TagManager({
             {underused.map((t) => (
               <span
                 key={t.id}
-                className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
+                className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-mono text-2xs text-muted-foreground"
                 title={`${usage[t.id]?.total ?? 0} item${(usage[t.id]?.total ?? 0) === 1 ? "" : "s"}`}
               >
                 <Hash className="h-2.5 w-2.5 opacity-60" />{t.name}
@@ -331,7 +331,7 @@ export function TagManager({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search tags…"
-            className="h-8 pl-8 text-sm"
+            className="h-8 pl-icon text-sm"
           />
         </div>
         <div className="inline-flex rounded-md border border-border p-0.5">
@@ -420,7 +420,7 @@ export function TagManager({
                         />
                         <button
                           onClick={commitEdit}
-                          className="rounded p-1 text-green-600 hover:bg-accent"
+                          className="rounded p-1 text-success hover:bg-accent"
                           title="Save"
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -436,7 +436,7 @@ export function TagManager({
                     ) : (
                       <button
                         onClick={() => openInDirectory(tag)}
-                        className="inline-flex items-center gap-1.5 font-mono text-[12.5px] hover:underline"
+                        className="inline-flex items-center gap-1.5 font-mono text-xs hover:underline"
                         style={{ color: "hsl(var(--brand))" }}
                         title="Filter Directory by this tag"
                       >
@@ -448,7 +448,7 @@ export function TagManager({
                   <td className="px-4 py-3 tabular-nums">{u.total}</td>
                   <td className="hidden w-40 px-4 py-3 sm:table-cell">
                     {/* Brass distribution bar — at-a-glance tag weight */}
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
                       <div
                         className="h-full rounded-full"
                         style={{

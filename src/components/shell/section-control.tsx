@@ -23,6 +23,7 @@ export function SectionControl({ tab, active }: { tab: Tab; active: string | und
       label={`${tab.label} sections`}
       size="sm"
       layout="fill"
+      className="section-tabs"
       value={value}
       onChange={(id) => {
         const next = sections.find((s) => s.id === id);

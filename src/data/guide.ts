@@ -191,7 +191,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     title: "Settings",
     what: "Theme, colour palette, fonts, text size, the evening reminder, and study preferences.",
     why: "Tune the reading experience and how AI generates flashcards and quizzes.",
-    how: "Open Settings to switch light/dark, pick a palette, or replay this tour.",
+    how: "Pick a look, then change any part of it: colours, text, spacing, menus, Home and shortcuts. Search finds every setting, and Reset puts it back.",
     href: "/settings",
   },
 ];
@@ -201,6 +201,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: ["⌘K", "Ctrl K"], label: "Open search & command palette" },
   { keys: ["c"], label: "Quick-capture a note" },
   { keys: ["g", "then a letter"], label: "Jump between sections" },
+  { keys: ["["], label: "Fold or unfold the sidebar" },
   { keys: ["?"], label: "Show all keyboard shortcuts" },
 ];
 

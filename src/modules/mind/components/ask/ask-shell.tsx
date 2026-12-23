@@ -992,7 +992,7 @@ export function AskShell({
       {/* Mobile drawer */}
       <div
         className={cn(
-          "fixed inset-0 z-40 bg-black/40 transition-opacity lg:hidden",
+          "fixed inset-0 z-40 bg-overlay/40 transition-opacity lg:hidden",
           drawerOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
         onClick={() => setDrawerOpen(false)}
@@ -1117,7 +1117,7 @@ export function AskShell({
                 {contextItems.map((c) => (
                   <span
                     key={c.id}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-[12px]"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs"
                     title={c.title}
                   >
                     <KindIcon kind={c.kind} />
@@ -1180,7 +1180,7 @@ export function AskShell({
                 placeholder={
                   studyMode ? "Describe your study goal… e.g. Master React hooks" : "Ask about you or your notes…"
                 }
-                className="min-h-[56px] resize-none border-0 bg-transparent px-3.5 pt-3 pb-12 text-[15px] shadow-none focus-visible:ring-0"
+                className="min-h-[56px] resize-none border-0 bg-transparent px-3.5 pt-3 pb-12 text-body shadow-none focus-visible:ring-0"
                 disabled={streaming}
               />
               {/* Composer toolbar (inside the input frame) */}
@@ -1201,7 +1201,7 @@ export function AskShell({
                       <DropdownMenuItem key={m.id} onClick={() => chooseModel(m.id)} className="flex items-center justify-between gap-2">
                         <span className="flex flex-col">
                           <span>{m.label}</span>
-                          {m.hint && <span className="text-[11px] text-muted-foreground">{m.hint}</span>}
+                          {m.hint && <span className="text-2xs text-muted-foreground">{m.hint}</span>}
                         </span>
                         {modelId === m.id && <Check className="h-3.5 w-3.5" />}
                       </DropdownMenuItem>
@@ -1252,7 +1252,7 @@ export function AskShell({
                     >
                       <span className="inline-flex items-center gap-2">
                         <Globe className="h-3.5 w-3.5" /> Web search
-                        {agentMode && <span className="text-[11px] text-muted-foreground">(built in)</span>}
+                        {agentMode && <span className="text-2xs text-muted-foreground">(built in)</span>}
                       </span>
                       {web && !agentMode && <Check className="h-3.5 w-3.5" style={{ color: "hsl(var(--brand))" }} />}
                     </DropdownMenuItem>
@@ -1279,7 +1279,7 @@ export function AskShell({
                       <span className="inline-flex items-center gap-2">
                         <Brain className="h-3.5 w-3.5" /> Show thinking
                         {!isThinkingCapable(modelId) && (
-                          <span className="text-[11px] text-muted-foreground">(not supported)</span>
+                          <span className="text-2xs text-muted-foreground">(not supported)</span>
                         )}
                       </span>
                       {showThinking && <Check className="h-3.5 w-3.5" style={{ color: "hsl(var(--brand))" }} />}
@@ -1309,7 +1309,7 @@ export function AskShell({
                       <span className="inline-flex items-center gap-2">
                         <Paperclip className="h-3.5 w-3.5" /> Attach context
                       </span>
-                      {contextItems.length > 0 && <span className="text-[11px] tabular-nums text-muted-foreground">{contextItems.length}</span>}
+                      {contextItems.length > 0 && <span className="text-2xs tabular-nums text-muted-foreground">{contextItems.length}</span>}
                     </DropdownMenuItem>
                     {voiceSupported && (
                       <DropdownMenuItem
@@ -1436,7 +1436,7 @@ function AttachContextPanel({
                 onClick={() => onAdd(it)}
                 disabled={added}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] transition-colors",
+                  "flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-note transition-colors",
                   added ? "text-muted-foreground" : "hover:bg-accent",
                 )}
               >
@@ -1536,7 +1536,7 @@ function VerificationBadge({ verification }: { verification: Verification }) {
   const tip = issues.length ? issues.join("\n• ") : "Some claims go beyond the cited sources";
   return (
     <span
-      className={cn(base, verdict === "unsupported" ? "text-destructive" : "text-amber-700 dark:text-amber-400")}
+      className={cn(base, verdict === "unsupported" ? "text-destructive" : "text-warning")}
       title={`• ${tip}`}
     >
       <ShieldAlert className="h-3 w-3" /> {verdict === "unsupported" ? "Unsupported" : "Partly supported"}
@@ -1672,7 +1672,7 @@ const MessageBubble = memo(function MessageBubble({
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-brand/10 px-4 py-2.5 text-[14.5px] leading-snug">
+        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-brand/10 px-4 py-2.5 text-body leading-snug">
           {message.content}
         </div>
       </div>
@@ -1757,7 +1757,7 @@ const MessageBubble = memo(function MessageBubble({
         )}
       </div>
       {message.severed && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+        <div className="flex items-center gap-2 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span className="flex-1">Connection dropped — this answer may be incomplete.</span>
           {question && (
@@ -1786,7 +1786,7 @@ const MessageBubble = memo(function MessageBubble({
         </div>
       )}
       {message.usage && message.usage.totalTokens > 0 && (
-        <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+        <div className="flex items-center gap-1.5 font-mono text-2xs tabular-nums text-muted-foreground">
           <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5">
             AI use: {message.usage.totalTokens.toLocaleString()} tokens
           </span>
@@ -1829,7 +1829,7 @@ const MessageBubble = memo(function MessageBubble({
                     Linked
                   </span>
                 ) : (
-                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                  <span className="shrink-0 font-mono text-2xs tabular-nums text-muted-foreground">
                     {Math.round(s.similarity * 100)}%
                   </span>
                 )
@@ -1856,7 +1856,7 @@ const MessageBubble = memo(function MessageBubble({
             <button
               key={f}
               onClick={() => onFollowup(f)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-left text-[12.5px] text-foreground/85 transition-colors hover:border-brand/40 hover:bg-accent"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-left text-xs text-foreground/85 transition-colors hover:border-brand/40 hover:bg-accent"
             >
               <CornerDownRight className="h-3 w-3 shrink-0" style={{ color: "hsl(var(--brand))" }} />
               {f}
@@ -1890,7 +1890,7 @@ function ThinkingPanel({ text, answering }: { text: string; answering: boolean }
         <ChevronDown className={cn("ml-auto h-3 w-3 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="max-h-64 overflow-y-auto whitespace-pre-wrap px-3 pb-2.5 text-[12.5px] italic leading-relaxed text-muted-foreground">
+        <div className="max-h-64 overflow-y-auto whitespace-pre-wrap px-3 pb-2.5 text-xs italic leading-relaxed text-muted-foreground">
           {text}
         </div>
       )}

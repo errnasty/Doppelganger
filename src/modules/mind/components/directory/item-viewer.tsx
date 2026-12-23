@@ -883,7 +883,7 @@ export function ItemViewer({
                 <div className="mt-2 space-y-2">
                   <p className="text-sm font-medium leading-snug">{full.summary.tldr}</p>
                   {full.summary.keyPoints.length > 0 && (
-                    <ul className="list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-foreground/90">
+                    <ul className="list-disc space-y-1 pl-5 text-note leading-relaxed text-foreground/90">
                       {full.summary.keyPoints.map((k, i) => (
                         <li key={i}>{k}</li>
                       ))}
@@ -1052,7 +1052,7 @@ export function ItemViewer({
                 editBufRef.current = { id: item.id, kind: item.kind, title, content: e.target.value };
               }}
               placeholder="Document text… edits re-index this document for Ask."
-              className="min-h-[60vh] resize-none border-0 px-0 text-[1.05rem] leading-[1.85] shadow-none focus-visible:ring-0"
+              className="min-h-[60vh] resize-none border-0 px-0 reading-editor shadow-none focus-visible:ring-0"
             />
           )}
 
@@ -1063,7 +1063,7 @@ export function ItemViewer({
                   {linkifyWikilinks(content || docBody, outgoing)}
                 </Markdown>
               ) : content || docBody ? (
-                <div className="whitespace-pre-wrap break-words font-[Georgia,'Times_New_Roman',serif] text-[1.05rem] leading-[1.85]">
+                <div className="whitespace-pre-wrap break-words">
                   {content || docBody}
                 </div>
               ) : (

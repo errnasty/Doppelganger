@@ -7,7 +7,7 @@ export function useKeepInView<T extends HTMLElement>(current: string | undefined
   const strip = useRef<T>(null);
   useEffect(() => {
     const box = strip.current;
-    const item = box?.querySelector('[aria-current="page"]');
+    const item = box?.querySelector("[aria-current]");
     if (!box || !item) return;
     const a = box.getBoundingClientRect();
     const b = item.getBoundingClientRect();

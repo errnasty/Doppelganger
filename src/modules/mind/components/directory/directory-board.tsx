@@ -193,7 +193,7 @@ function WipCount({
             if (isEnter(e)) { onSetLimit(Number(value) || null); setEditing(false); }
             if (e.key === "Escape") setEditing(false);
           }}
-          className="h-5 w-10 rounded border border-border bg-background px-1 text-[11px] tabular-nums outline-none"
+          className="h-5 w-10 rounded border border-border bg-background px-1 text-2xs tabular-nums outline-none"
         />
         <button
           onClick={() => { onSetLimit(Number(value) || null); setEditing(false); }}
@@ -247,7 +247,7 @@ function BoardCard({
       ref={setNodeRef}
       onClick={() => onOpen(item.id)}
       className={cn(
-        "group relative cursor-pointer rounded-md border border-border bg-background p-2.5 pr-7 text-left shadow-sm transition-colors hover:bg-accent/50",
+        "group relative cursor-pointer rounded-md border border-border bg-background p-2.5 pr-icon-sm text-left shadow-sm transition-colors hover:bg-accent/50",
         selected && "ring-2 ring-primary",
         isDragging && "opacity-40",
       )}
@@ -264,7 +264,7 @@ function BoardCard({
       >
         <GripVertical className="h-3.5 w-3.5" />
       </button>
-      <div className="mb-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+      <div className="mb-1 flex items-center gap-1.5 text-2xs text-muted-foreground">
         {KIND_ICON[item.kind]}
         <span>{formatRelativeTime(item.updatedAt)}</span>
       </div>

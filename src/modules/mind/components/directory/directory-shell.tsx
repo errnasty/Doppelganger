@@ -81,7 +81,7 @@ const CurriculumDialog = dynamic(
 const SaveUrlDialog = dynamic(() => import("./save-url-dialog").then((m) => m.SaveUrlDialog), {
   ssr: false,
 });
-import { useShortcuts } from "@/modules/mind/components/reader/use-shortcuts";
+import { useShortcuts } from "@/lib/shortcuts/react";
 import { useListCollapse } from "@/components/shell/use-list-collapse";
 import { lastLocation } from "@/modules/mind/lib/last-location";
 import type { DirectoryFolder } from "@/modules/mind/db/schema";
@@ -353,13 +353,13 @@ export function DirectoryShell({
     },
     [filteredItems, selectedId, selectItem],
   );
-  useShortcuts({ escape: () => selectItem(null) });
+  useShortcuts({ "key:escape": () => selectItem(null) });
   useShortcuts(
     {
-      j: () => moveSelection(1),
-      k: () => moveSelection(-1),
-      arrowdown: () => moveSelection(1),
-      arrowup: () => moveSelection(-1),
+      "list-next": () => moveSelection(1),
+      "list-previous": () => moveSelection(-1),
+      "key:arrowdown": () => moveSelection(1),
+      "key:arrowup": () => moveSelection(-1),
     },
     !selectedId,
   );
@@ -698,7 +698,7 @@ export function DirectoryShell({
                 )}
               </button>
             )}
-            <span className="shrink-0 font-mono text-[11px] tabular-nums" style={{ color: "hsl(var(--brand))" }}>
+            <span className="shrink-0 font-mono text-2xs tabular-nums" style={{ color: "hsl(var(--brand))" }}>
               {countLabel} {countLabel === "1" ? "item" : "items"}
             </span>
           </div>
@@ -1181,13 +1181,13 @@ function DraggableItemRow({
               <span className="normal-case" style={{ letterSpacing: 0 }}>{formatRelativeTime(item.updatedAt)}</span>
             </div>
             <div
-              className="pr-6 text-[0.95rem] font-medium leading-snug tracking-[-0.008em]"
+              className="pr-6 text-body font-medium leading-snug tracking-[-0.008em]"
               style={{ fontFamily: "var(--app-font-display)" }}
             >
               {item.title}
             </div>
             {item.preview && (
-              <div className="mt-1 line-clamp-2 text-[0.78rem] leading-relaxed text-muted-foreground">
+              <div className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                 {markdownPreview(item.preview)}
               </div>
             )}
@@ -1196,7 +1196,7 @@ function DraggableItemRow({
                 {tags.slice(0, 5).map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex items-center rounded-full bg-muted px-1.5 py-0 font-mono text-[11px] text-muted-foreground"
+                    className="inline-flex items-center rounded-full bg-muted px-1.5 py-0 font-mono text-2xs text-muted-foreground"
                   >
                     #{tag}
                   </span>
@@ -1298,9 +1298,9 @@ function ChildFolderTile({
         <FolderClosed className="h-4 w-4 text-muted-foreground" />
       </span>
       <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{folder.name}</span>
+        <span className="min-w-0 flex-1 truncate text-note font-medium">{folder.name}</span>
         {count > 0 && (
-          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{count}</span>
+          <span className="shrink-0 font-mono text-2xs tabular-nums text-muted-foreground">{count}</span>
         )}
       </button>
     </div>
@@ -1316,7 +1316,7 @@ function NewFolderTile({ onCreate }: { onCreate: () => void }) {
       className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-muted-foreground transition-colors hover:border-brand/40 hover:bg-accent hover:text-foreground"
     >
       <FolderPlus className="h-4 w-4 shrink-0" />
-      <span className="text-[13px] font-medium">New folder</span>
+      <span className="text-note font-medium">New folder</span>
     </button>
   );
 }

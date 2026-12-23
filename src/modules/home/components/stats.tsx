@@ -23,7 +23,7 @@ export const change = (value: number, before: number | null) =>
 /** The numbers behind the chart, side by side. Each opens what it is made of. */
 export function StatNumbers({ rows, days }: { rows: StatRow[]; days: number }) {
   return (
-    <ul className="grid grid-cols-3 gap-3">
+    <ul className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3">
       {rows.map((r) => {
         const { label, href } = STATS.find((s) => s.id === r.id)!;
         const moved = r.value !== null && change(r.value, r.before);

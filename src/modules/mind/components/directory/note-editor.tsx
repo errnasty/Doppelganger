@@ -53,7 +53,7 @@ export function NoteEditor(props: NoteEditorProps) {
           }
           placeholder={props.placeholder}
           autoFocus={props.autoFocus}
-          className="min-h-[60vh] resize-none border-0 px-0 text-base leading-[1.6] shadow-none focus-visible:ring-0"
+          className="min-h-[60vh] resize-none border-0 px-0 reading-editor shadow-none focus-visible:ring-0"
         />
       }
     >

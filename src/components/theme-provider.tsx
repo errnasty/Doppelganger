@@ -2,26 +2,28 @@
 
 import * as React from "react";
 import { ThemeIcons } from "@/components/theme-icons";
-import { ThemeProvider as NextThemesProvider, useTheme, type ThemeProviderProps } from "next-themes";
+import { PreferencesRoot, useAllPreferences, useTheme } from "@/lib/preferences/react";
 
-export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
+/** Around every page: how the app looks, kept in step with the preferences. */
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (
-    <NextThemesProvider {...props}>
+    <PreferencesRoot>
       <StatusBarColour />
       <ThemeIcons />
       {children}
-    </NextThemesProvider>
+    </PreferencesRoot>
   );
 }
 
-/** The phone's status bar follows the app's theme, also when it differs from the phone's. */
+/** The phone's status bar takes the app's background, whatever theme it's in. */
 function StatusBarColour() {
   const { resolvedTheme } = useTheme();
+  const { appearance } = useAllPreferences();
   React.useEffect(() => {
     if (!resolvedTheme) return;
-    for (const tag of document.querySelectorAll('meta[name="theme-color"]')) {
-      tag.setAttribute("content", resolvedTheme === "dark" ? "#000000" : "#ffffff");
-    }
-  }, [resolvedTheme]);
+    // The page's own value, so no colour is written down twice.
+    const background = getComputedStyle(document.documentElement).getPropertyValue("--background").trim();
+    for (const tag of document.querySelectorAll('meta[name="theme-color"]')) tag.setAttribute("content", `hsl(${background.replace(/ /g, ", ")})`);
+  }, [resolvedTheme, appearance]);
   return null;
 }

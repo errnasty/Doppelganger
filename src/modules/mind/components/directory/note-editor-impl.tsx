@@ -234,12 +234,13 @@ const theme = EditorView.theme({
   "&": {
     color: "hsl(var(--foreground))",
     backgroundColor: "transparent",
-    fontSize: "16px",
+    // Never under 16px: an iPhone zooms in on a smaller field.
+    fontSize: "max(16px, calc(1rem * var(--reading-scale)))",
   },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": {
     fontFamily: "var(--app-font-body, ui-sans-serif), system-ui, sans-serif",
-    lineHeight: "1.6",
+    lineHeight: "calc(1.6 * var(--reading-leading))",
     overflow: "visible",
   },
   ".cm-content": { padding: "0", caretColor: "hsl(var(--foreground))" },
@@ -274,16 +275,16 @@ const theme = EditorView.theme({
   ".cm-tooltip.cm-tooltip-autocomplete": {
     border: "1px solid hsl(var(--border))",
     backgroundColor: "hsl(var(--popover, var(--background)))",
-    borderRadius: "0.5rem",
-    boxShadow: "0 8px 24px hsl(0 0% 0% / 0.12)",
+    borderRadius: "calc(var(--radius) * 0.667)",
+    boxShadow: "0 8px 24px hsl(var(--shadow) / 0.12)",
     overflow: "hidden",
   },
   ".cm-tooltip.cm-tooltip-autocomplete > ul": {
-    fontFamily: "var(--app-font-body, ui-sans-serif), system-ui, sans-serif",
-    fontSize: "13px",
+    fontFamily: "var(--app-font-ui)",
+    fontSize: "0.8125rem",
     maxHeight: "16rem",
   },
-  ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "4px 10px" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "calc(0.25rem * var(--density)) calc(0.625rem * var(--density))" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": {
     backgroundColor: "hsl(var(--accent))",
     color: "hsl(var(--accent-foreground))",

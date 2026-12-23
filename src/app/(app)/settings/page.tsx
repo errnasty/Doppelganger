@@ -1,9 +1,9 @@
 import { requireUser } from "@/lib/auth";
-import { SettingsForm } from "@/components/settings/settings-form";
+import { ModelSetting } from "@/components/settings/model-setting";
+import { SettingsShell } from "@/components/settings/settings-shell";
 import { ProfileSettings } from "@/components/settings/profile-settings";
 import { getDisplayName } from "@/lib/profile/store";
 import { StudyGenerationSettings } from "@/modules/mind/components/settings/study-generation-settings";
-import { SettingsShortcuts } from "@/components/shell/keyboard-shortcuts";
 import { ReplayTutorial } from "@/components/settings/replay-tutorial";
 import { DangerZone } from "@/components/settings/danger-zone";
 import { ProblemsCard } from "@/components/settings/problems-card";
@@ -11,6 +11,8 @@ import { SignOut } from "@/components/settings/sign-out";
 import { ReminderSettings, getSettings as getHomeSettings, pushPublicKey } from "@/modules/home";
 import { AiUsageCard } from "@/components/settings/ai-usage-card";
 import { ChangePassword } from "@/components/settings/change-password";
+import { dailyTokenBudget } from "@/lib/ai/budget";
+import { hiddenTabs } from "@/lib/flags";
 import { report } from "@/lib/problems/report";
 import { getUserSettings } from "@/lib/settings/store";
 import type { UserSettingsData } from "@/lib/db/schema";
@@ -38,37 +40,30 @@ export default async function SettingsPage() {
   else report("Settings: reminder", homeResult.reason, { userId: user.id });
   const pushKey = pushPublicKey();
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-2xl px-6 py-10">
-        <header className="editorial-rule mb-8 pb-4">
-          <h1 className="editorial-display m-0" style={{ fontSize: "clamp(1.875rem, 3.6vw, 2.625rem)" }}>
-            Settings
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">{user.email}</p>
-        </header>
-        <ProfileSettings initialName={displayName} initialInterests={settings.interests ?? []} />
-        <SettingsForm serverAiModel={settings.aiModel ?? null} />
-        <StudyGenerationSettings
-          initial={{
-            flashcardDifficulty: settings.flashcardDifficulty,
-            flashcardCount: settings.flashcardCount,
-            quizDifficulty: settings.quizDifficulty,
-            quizCount: settings.quizCount,
-          }}
-        />
-        <div className="mt-8 space-y-3">
-          {pushKey && <ReminderSettings minutes={reminderMinutes} pushKey={pushKey} />}
-          <AiUsageCard userId={user.id} />
-          <SettingsShortcuts />
-          <ReplayTutorial />
-          <ProblemsCard />
-        </div>
-        <div className="mt-8 space-y-3">
-          <ChangePassword />
-          <SignOut />
-          <DangerZone />
-        </div>
-      </div>
-    </div>
+    <SettingsShell
+      email={user.email ?? ""}
+      unavailable={hiddenTabs()}
+      parts={{
+        profile: <ProfileSettings initialName={displayName} initialInterests={settings.interests ?? []} />,
+        model: <ModelSetting saved={settings.aiModel ?? null} />,
+        study: (
+          <StudyGenerationSettings
+            initial={{
+              flashcardDifficulty: settings.flashcardDifficulty,
+              flashcardCount: settings.flashcardCount,
+              quizDifficulty: settings.quizDifficulty,
+              quizCount: settings.quizCount,
+            }}
+          />
+        ),
+        usage: dailyTokenBudget() ? <AiUsageCard userId={user.id} /> : null,
+        reminder: pushKey ? <ReminderSettings minutes={reminderMinutes} pushKey={pushKey} /> : null,
+        password: <ChangePassword />,
+        "sign-out": <SignOut />,
+        delete: <DangerZone />,
+        guide: <ReplayTutorial />,
+        problems: <ProblemsCard />,
+      }}
+    />
   );
 }

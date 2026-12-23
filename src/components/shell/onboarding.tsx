@@ -1,6 +1,6 @@
 "use client";
 
-import { useModKey } from "@/components/shell/use-mod-key";
+import { useModKey } from "@/lib/shortcuts/use-mod-key";
 import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
@@ -21,14 +21,10 @@ import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import {
-  PALETTE_OPTIONS,
-  getPalette,
-  getScopedItem,
-  setPalette,
-  setScopedItem,
-  type PaletteId,
-} from "@/lib/settings";
+import { PALETTE_CHOICES } from "@/lib/preferences/options";
+import { usePreferences } from "@/lib/preferences/react";
+import { setPreferences } from "@/lib/preferences/store";
+import { getScopedItem, setScopedItem } from "@/lib/settings";
 import { updateUserSettingsAction } from "@/lib/settings/actions";
 import { updateDisplayNameAction } from "@/lib/profile/actions";
 import { isEnter } from "@/lib/ui/keys";
@@ -57,7 +53,7 @@ const brass = { color: "hsl(var(--brand))" };
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium">
+    <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-2xs font-medium">
       {children}
     </kbd>
   );
@@ -161,7 +157,7 @@ export function Onboarding({
   const [name, setName] = useState(initialName ?? "");
   const [interests, setInterests] = useState<string[]>(initialInterests);
   const [customInterest, setCustomInterest] = useState("");
-  const [palette, setPaletteState] = useState<PaletteId>("parchment");
+  const { palette } = usePreferences("appearance");
 
   // Auto-open on the account's first ever visit. Server flag is authoritative;
   // a legacy local flag (pre server-gating) is silently backfilled so existing
@@ -192,11 +188,6 @@ export function Onboarding({
     window.addEventListener("open-onboarding", onOpen);
     return () => window.removeEventListener("open-onboarding", onOpen);
   }, []);
-
-  // Palette state mirrors the live setting once the dialog opens.
-  useEffect(() => {
-    if (open) setPaletteState(getPalette());
-  }, [open]);
 
   function finish() {
     setScopedItem(DONE_KEY, "1"); // fast path for this browser
@@ -256,7 +247,7 @@ export function Onboarding({
                 <DialogPrimitive.Title className="editorial-display mt-4 text-2xl" style={{ letterSpacing: "-0.018em" }}>
                   Your double.
                 </DialogPrimitive.Title>
-                <DialogPrimitive.Description className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
+                <DialogPrimitive.Description className="mt-2 text-body leading-relaxed text-muted-foreground">
                   A character sheet for your real life: your body, your mind and your money, and the skills
                   you&apos;re working on. Let&apos;s make it yours: about 90 seconds.
                 </DialogPrimitive.Description>
@@ -269,7 +260,7 @@ export function Onboarding({
                 <DialogPrimitive.Title className="editorial-display mt-4 text-2xl" style={{ letterSpacing: "-0.018em" }}>
                   What should we call you?
                 </DialogPrimitive.Title>
-                <DialogPrimitive.Description className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
+                <DialogPrimitive.Description className="mt-2 text-body leading-relaxed text-muted-foreground">
                   Home and your daily brief use it. You can leave it empty.
                 </DialogPrimitive.Description>
                 <Input
@@ -290,7 +281,7 @@ export function Onboarding({
                 <DialogPrimitive.Title className="editorial-display mt-4 text-2xl" style={{ letterSpacing: "-0.018em" }}>
                   What do you want to learn?
                 </DialogPrimitive.Title>
-                <DialogPrimitive.Description className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
+                <DialogPrimitive.Description className="mt-2 text-body leading-relaxed text-muted-foreground">
                   Stories about these rank higher in Trending. You can change them in Settings.
                 </DialogPrimitive.Description>
                 <div className="mt-4 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
@@ -342,17 +333,14 @@ export function Onboarding({
                 <DialogPrimitive.Title className="editorial-display mt-4 text-2xl" style={{ letterSpacing: "-0.018em" }}>
                   Make it yours.
                 </DialogPrimitive.Title>
-                <DialogPrimitive.Description className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
-                  Pick a colour palette. Fonts, text size and dark mode are in Settings.
+                <DialogPrimitive.Description className="mt-2 text-body leading-relaxed text-muted-foreground">
+                  Pick a colour palette. Everything else about the look, the menus and Home is in Settings.
                 </DialogPrimitive.Description>
                 <div className="mt-4 grid grid-cols-2 gap-2">
-                  {PALETTE_OPTIONS.map((p) => (
+                  {PALETTE_CHOICES.map((p) => (
                     <button
                       key={p.id}
-                      onClick={() => {
-                        setPaletteState(p.id);
-                        setPalette(p.id);
-                      }}
+                      onClick={() => setPreferences("appearance", { palette: p.id })}
                       aria-pressed={palette === p.id}
                       className={cn(
                         "rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
@@ -374,7 +362,7 @@ export function Onboarding({
                 <DialogPrimitive.Title className="editorial-display mt-4 text-2xl" style={{ letterSpacing: "-0.018em" }}>
                   {tourStep.title}
                 </DialogPrimitive.Title>
-                <DialogPrimitive.Description className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
+                <DialogPrimitive.Description className="mt-2 text-body leading-relaxed text-muted-foreground">
                   {tourStep.body}
                 </DialogPrimitive.Description>
               </>

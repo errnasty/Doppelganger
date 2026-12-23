@@ -159,7 +159,7 @@ export function CardsTab() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search question, answer, or document…"
-          className="pl-8"
+          className="pl-icon"
         />
       </div>
 
@@ -218,7 +218,7 @@ export function CardsTab() {
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{c.question}</div>
-                      <div className="mt-0.5 line-clamp-2 text-[13px] text-muted-foreground">{c.answer}</div>
+                      <div className="mt-0.5 line-clamp-2 text-note text-muted-foreground">{c.answer}</div>
                       <div className="mt-1.5 text-xs text-muted-foreground">
                         {c.itemTitle ?? "General"} · due {formatRelativeTime(c.dueDate)}
                       </div>

@@ -5,7 +5,7 @@
 [data-astryx-theme="neutral"] {
   color-scheme: light;
 
-  --font-family-body: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-family-body: var(--app-font-ui);
   --font-family-heading: var(--app-font-display);
 
   --color-accent: hsl(var(--brand));
@@ -33,6 +33,29 @@
   --color-border: hsl(var(--border));
   --color-border-emphasized: hsl(var(--input));
 
+  /* Space, control heights and corners, from Settings (preferences.css). */
+  --spacing-0-5: calc(0.125rem * var(--density));
+  --spacing-1: calc(0.25rem * var(--density));
+  --spacing-1-5: calc(0.375rem * var(--density));
+  --spacing-2: calc(0.5rem * var(--density));
+  --spacing-3: calc(0.75rem * var(--density));
+  --spacing-4: calc(1rem * var(--density));
+  --spacing-5: calc(1.25rem * var(--density));
+  --spacing-6: calc(1.5rem * var(--density));
+  --spacing-7: calc(1.75rem * var(--density));
+  --spacing-8: calc(2rem * var(--density));
+  --spacing-9: calc(2.25rem * var(--density));
+  --spacing-10: calc(2.5rem * var(--density));
+  --spacing-11: calc(2.75rem * var(--density));
+  --spacing-12: calc(3rem * var(--density));
+  --size-element-sm: var(--control-sm);
+  --size-element-md: var(--control-md);
+  --size-element-lg: var(--control-lg);
+  --radius-inner: calc(var(--radius) * 0.5);
+  --radius-element: calc(var(--radius) * 0.8333);
+  --radius-container: var(--radius);
+  --radius-page: calc(var(--radius) * 2.3333);
+
   /* The three stats, one colour each wherever they appear. */
   --color-stat-strength: light-dark(#a8482f, #e08a70);
   --color-stat-stamina: light-dark(#2f7355, #7cc3a2);
@@ -52,3 +75,12 @@
   font-size: 1rem;
   line-height: 1.5;
 }
+
+/* The phone's top bar has one line for up to four names, so large text stops
+   growing there when the names would no longer fit. */
+.section-tabs .astryx-segmented-control-item {
+  flex: 1 1 auto;
+  font-size: min(0.875rem, 3.6vw);
+  padding-inline: min(0.5rem, 1vw);
+}
+.section-tabs .astryx-segmented-control-item span { font-size: inherit; }

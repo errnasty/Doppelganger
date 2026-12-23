@@ -278,7 +278,7 @@ export function DocQueryPanel({
       {/* Mobile-only scrim. Desktop has none so the document stays interactive. */}
       <div
         className={cn(
-          "fixed inset-0 z-40 bg-black/40 transition-opacity sm:hidden",
+          "fixed inset-0 z-40 bg-overlay/40 transition-opacity sm:hidden",
           open ? "opacity-100" : "pointer-events-none opacity-0",
         )}
         onClick={onClose}

@@ -64,7 +64,7 @@ export function SessionRunner({ plan, onExit }: { plan: SessionPlan; onExit: () 
               <div
                 key={s}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition-colors",
+                  "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-2xs transition-colors",
                   active
                     ? "bg-accent font-semibold text-foreground"
                     : done

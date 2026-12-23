@@ -46,7 +46,7 @@ function HitRow({ hit }: { hit: SearchHit }) {
         )}
       </span>
       {typeof hit.similarity === "number" && (
-        <span className="ml-auto mt-0.5 shrink-0 font-mono text-[11px] text-muted-foreground">
+        <span className="ml-auto mt-0.5 shrink-0 font-mono text-2xs text-muted-foreground">
           {(hit.similarity * 100).toFixed(0)}%
         </span>
       )}

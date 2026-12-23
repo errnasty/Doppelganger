@@ -348,7 +348,7 @@ export function DirectoryNav({
             value={treeQuery}
             onChange={(e) => setTreeQuery(e.target.value)}
             placeholder="Filter folders…"
-            className="w-full rounded-md border border-border bg-transparent py-1.5 pl-7 pr-7 text-sm outline-none focus:border-primary"
+            className="w-full rounded-md border border-border bg-transparent py-1.5 pl-icon-sm pr-icon-sm text-sm outline-none focus:border-primary"
           />
           {treeQuery && (
             <button
@@ -415,7 +415,7 @@ export function DirectoryNav({
                     key={`${entry.kind}-${entry.id}`}
                     onClick={() => openRecent(entry)}
                     onMouseEnter={() => entry.kind === "folder" && prefetchFolder(entry.id)}
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-[13px] text-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground"
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-note text-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground"
                   >
                     <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     <span className="flex-1 truncate">{entry.title}</span>
@@ -511,7 +511,7 @@ export function DirectoryNav({
                       >
                         <button
                           onClick={() => applyTags(v.tagIds)}
-                          className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px]"
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left text-note"
                         >
                           <Bookmark className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                           <span className="flex-1 truncate">{v.name}</span>
@@ -554,7 +554,7 @@ export function DirectoryNav({
                       key={t.id}
                       onClick={() => toggleTag(t.id)}
                       className={cn(
-                        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] transition-colors",
+                        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-2xs transition-colors",
                         active
                           ? "border-transparent text-brand"
                           : "border-border text-muted-foreground hover:text-foreground",
@@ -722,7 +722,7 @@ function FolderTreeNode({
                   onClick={() => onOpenItem(node.folder.id, item.id, item.title)}
                   style={{ paddingLeft: (depth + 1) * 12 + 20 }}
                   className={cn(
-                    "flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-[13px] transition-colors",
+                    "flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-note transition-colors",
                     activeItem === item.id
                       ? "bg-accent text-accent-foreground"
                       : "text-foreground/70 hover:bg-accent hover:text-accent-foreground",
@@ -769,7 +769,7 @@ function DroppableUnsorted({
       <Inbox className="h-4 w-4" />
       <span className="flex-1 truncate">Unsorted</span>
       {count > 0 && (
-        <span className="text-[11px] tabular-nums text-muted-foreground">{count}</span>
+        <span className="text-2xs tabular-nums text-muted-foreground">{count}</span>
       )}
     </button>
   );
@@ -874,7 +874,7 @@ function FolderRow({
             )}
           </button>
           {!renaming && count > 0 && (
-            <span className="text-[11px] tabular-nums text-muted-foreground">{count}</span>
+            <span className="text-2xs tabular-nums text-muted-foreground">{count}</span>
           )}
           {!renaming && (
             <button

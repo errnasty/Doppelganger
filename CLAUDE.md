@@ -50,7 +50,8 @@ Use both as references. Don't run their `install` commands or add their hooks wi
 
 House rules:
 
-- Controls, labels and lists use DM Sans (`--app-font-ui`). Headings use Source Serif 4 (`editorial-display`). The reading font from Settings is only for text people read at length (`prose-*`).
+- People can change the fonts, colours, sizes, spacing, corners and shortcuts in Settings, so take them from tokens and never write a hex colour, pixel size or key by hand. `docs/customization.md` lists the tokens and shows how to add a setting.
+- Controls, labels and lists use `--app-font-ui` (DM Sans unless changed). Headings use `editorial-display` (Source Serif 4 unless changed). The reading font from Settings is only for text people read at length (`prose-*`).
 - Nothing smaller than 11px, and no all-capitals labels, section numbers or decorative lines above a heading.
 - Text on `--brand` uses `text-brand-foreground`, never `text-white`. Every palette needs 4.5:1 in light and dark.
 - Icons inside `Button` need no margin; the button spaces them.

@@ -3,6 +3,8 @@ export const MOCK_PORT = 54399;
 export const USER = { id: "e2e00000-0000-4000-8000-000000000001", email: "e2e@example.com" };
 /** Money's tests have their own account, so Home's level-up can't cover their screen. */
 export const MONEY_USER = { id: "e2e00000-0000-4000-8000-000000000002", email: "e2e-money@example.com" };
+/** Changes how the app looks and works, so has an account no other test is in. */
+export const LOOK_USER = { id: "e2e00000-0000-4000-8000-000000000004", email: "e2e-look@example.com" };
 /** Has no Garmin watch: activities come from files. */
 export const UPLOAD_USER = { id: "e2e00000-0000-4000-8000-000000000003", email: "e2e-uploads@example.com" };
 export const PASSWORD = "e2e-password";

@@ -106,7 +106,7 @@ export function QuizPickerDialog({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search your documents…"
-            className="pl-8"
+            className="pl-icon"
           />
         </div>
 

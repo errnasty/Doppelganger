@@ -112,7 +112,7 @@ export function SortReportDialog({
                   <div className="mb-1.5 flex items-center gap-1.5 text-sm font-medium">
                     <span className="truncate">{g.folder}</span>
                     {created.has(g.folder) && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-2xs font-normal text-muted-foreground">
                         <FolderPlus className="h-2.5 w-2.5" /> new
                       </span>
                     )}
@@ -122,7 +122,7 @@ export function SortReportDialog({
                   </div>
                   <ul className="space-y-0.5 border-l border-border pl-3">
                     {g.items.map((item, i) => (
-                      <li key={`${item.title}-${i}`} className="text-[13px] leading-snug">
+                      <li key={`${item.title}-${i}`} className="text-note leading-snug">
                         <span className="text-foreground">{item.title}</span>{" "}
                         {/* Where it came from is the half that matters on a
                             re-run: moving something OUT of a folder you chose
@@ -143,7 +143,7 @@ export function SortReportDialog({
                   </div>
                   <ul className="space-y-0.5 border-l border-dashed border-border pl-3">
                     {report.report.unplaced.map((title, i) => (
-                      <li key={`${title}-${i}`} className="text-[13px] leading-snug text-muted-foreground">
+                      <li key={`${title}-${i}`} className="text-note leading-snug text-muted-foreground">
                         {title}
                       </li>
                     ))}
@@ -156,7 +156,7 @@ export function SortReportDialog({
                   <div className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
                     <FolderMinus className="h-3.5 w-3.5" /> Empty folders removed
                   </div>
-                  <p className="border-l border-dashed border-border pl-3 text-[13px] leading-snug text-muted-foreground">
+                  <p className="border-l border-dashed border-border pl-3 text-note leading-snug text-muted-foreground">
                     {report.foldersRemoved.join(", ")}
                   </p>
                 </section>

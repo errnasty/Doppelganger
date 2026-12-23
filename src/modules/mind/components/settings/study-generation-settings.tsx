@@ -15,7 +15,7 @@ import {
   QUIZ_COUNT_RANGE,
   type StudyDifficulty,
 } from "@/modules/mind/lib/ai/study-options";
-import { Row } from "@/components/settings/settings-form";
+import { Row } from "@/components/settings/row";
 
 const DIFFICULTIES: { id: StudyDifficulty; label: string }[] = [
   { id: "easy", label: "Easy" },
@@ -115,10 +115,7 @@ export function StudyGenerationSettings({ initial }: { initial: Prefs }) {
   }
 
   return (
-    <section className="pt-4">
-      <h2 className="pb-1 pt-2 text-base font-semibold text-foreground">
-        Flashcards &amp; Quiz
-      </h2>
+    <section aria-label="Flashcards and quizzes">
 
       <Row title="Flashcard difficulty" desc="How much inference vs. plain recall new flashcards test.">
         <DifficultyPicker

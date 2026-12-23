@@ -1,5 +1,6 @@
 "use client";
 
+import { KeyHint } from "@/components/shell/key-caps";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -157,14 +158,11 @@ export function FeedsShell({
           onToggleList={toggleListCollapsed}
         />
       ) : (
-        <section className="hidden flex-1 flex-col items-center justify-center gap-2 text-sm text-muted-foreground lg:flex">
+        <section className="hidden flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-sm text-muted-foreground lg:flex">
           <div>Select an article to read.</div>
-          <div className="text-xs">
-            <kbd className="rounded border border-border px-1.5 py-0.5">j</kbd> next ·
-            <kbd className="ml-1 rounded border border-border px-1.5 py-0.5">k</kbd> previous ·
-            <kbd className="ml-1 rounded border border-border px-1.5 py-0.5">m</kbd> mark read ·
-            <kbd className="ml-1 rounded border border-border px-1.5 py-0.5">s</kbd> star ·
-            <kbd className="ml-1 rounded border border-border px-1.5 py-0.5">v</kbd> open original
+          <div className="text-xs leading-7">
+            <KeyHint id="list-next" /> next · <KeyHint id="reader-previous" /> previous · <KeyHint id="reader-read" /> mark read ·{" "}
+            <KeyHint id="reader-star" /> star · <KeyHint id="reader-original" /> open original
           </div>
         </section>
       )}

@@ -1,7 +1,8 @@
 /**
  * Runs as the page arrives, before React. A button is on screen for a moment
  * before it works; this remembers a tap made in that moment and makes it once
- * the button is ready. Links and typing already work by themselves.
+ * the button is ready. Links and typing already work by themselves. A colour or
+ * a menu choice doesn't, so one made too early is made again in the same way.
  *
  * Ready means React has marked the element. React listens on the document and
  * can hurry to handle a tap, or swallow one it can't handle yet. So the check
@@ -35,4 +36,25 @@ export const EARLY_TAPS = `(function () {
       if (!waiting) wait();
     }, { capture: true, once: true });
   }, true);
+
+  var pick = null;
+  function choose() {
+    var el = pick.el;
+    if (!el.isConnected || Date.now() > pick.until) { pick = null; return; }
+    if (!ready(el)) { setTimeout(choose, 30); return; }
+    el.value = pick.value;
+    pick = null;
+    // React ignores a value it has already seen, and it saw this one on arrival.
+    if (el._valueTracker) el._valueTracker.setValue("");
+    el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+  }
+  function picked(e) {
+    var el = e.target;
+    if (!(el instanceof Element) || !el.matches("select,input[type=color]") || ready(el)) return;
+    var waiting = pick;
+    pick = { el: el, value: el.value, until: Date.now() + 8000 };
+    if (!waiting) setTimeout(choose, 30);
+  }
+  addEventListener("input", picked, true);
+  addEventListener("change", picked, true);
 })()`;

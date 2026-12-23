@@ -142,7 +142,7 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
                 {day.date.getDate()}
               </span>
               <span className="mt-auto flex gap-0.5">
-                {tasks > 0 && <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />}
+                {tasks > 0 && <span className="h-1.5 w-1.5 rounded-full bg-info" />}
                 {cards > 0 && <span className="h-1.5 w-1.5 rounded-full" style={{ background: "hsl(var(--brand))" }} />}
               </span>
             </button>
@@ -169,7 +169,7 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
                   className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/50"
                 >
                   {e.kind === "task" ? (
-                    <CheckSquare className="h-3.5 w-3.5 shrink-0 text-sky-500" />
+                    <CheckSquare className="h-3.5 w-3.5 shrink-0 text-info" />
                   ) : (
                     <Brain className="h-3.5 w-3.5 shrink-0" style={{ color: "hsl(var(--brand))" }} />
                   )}

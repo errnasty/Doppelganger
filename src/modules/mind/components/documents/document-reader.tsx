@@ -5,13 +5,12 @@ import { X } from "lucide-react";
 import type { Document } from "@/modules/mind/db/schema";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ReaderControls, useReaderPrefs } from "@/modules/mind/components/reader/reader-controls";
+import { ReaderControls } from "@/modules/mind/components/reader/reader-controls";
 import { formatRelativeTime } from "@/lib/utils";
 
 export function DocumentReader({ document }: { document: Document | null }) {
   const router = useRouter();
   const params = useSearchParams();
-  const prefs = useReaderPrefs();
 
   function close() {
     const sp = new URLSearchParams(params.toString());
@@ -32,7 +31,7 @@ export function DocumentReader({ document }: { document: Document | null }) {
     : null;
 
   return (
-    <section className="flex min-w-0 flex-1 flex-col overflow-hidden motion-safe:animate-page-in" data-reader-theme={prefs.theme}>
+    <section className="flex min-w-0 flex-1 flex-col overflow-hidden motion-safe:animate-page-in reading-paper">
       <div className="flex items-center gap-2 border-b border-border px-4 py-2">
         <Button size="icon" variant="ghost" onClick={close} className="lg:hidden" title="Close reader">
           <X className="h-4 w-4" />
@@ -45,15 +44,7 @@ export function DocumentReader({ document }: { document: Document | null }) {
         <ReaderControls />
       </div>
       <ScrollArea className="min-w-0 flex-1">
-        <article
-          className="prose-reader px-4 py-8 overflow-x-hidden"
-          style={
-            {
-              "--reader-font": prefs.font,
-              "--reader-font-size": `${prefs.fontSize}px`,
-            } as React.CSSProperties
-          }
-        >
+        <article className="prose-reader px-4 py-8 overflow-x-hidden">
           <h1>{document.title}</h1>
           <div className="not-prose mb-6 text-xs text-muted-foreground">
             Added {formatRelativeTime(document.createdAt)}
