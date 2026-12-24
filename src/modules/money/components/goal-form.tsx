@@ -10,6 +10,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
+import { SaveButton } from "@/components/save-button";
 import { useSave } from "@/components/use-save";
 import { fullDay } from "@/lib/days";
 import { deleteGoal, saveGoal } from "@/modules/money/actions";
@@ -22,7 +23,7 @@ const BY_HAND = "hand";
 /** Adds a savings goal, or changes one. */
 export function GoalForm({ goal, accounts, currency, today }: { goal: Goal | null; accounts: Account[]; currency: string; today: string }) {
   const confirm = useConfirm();
-  const { error, pending, save } = useSave();
+  const { error, pending, saved: done, save } = useSave();
   const [name, setName] = useState(goal?.name ?? "");
   const [target, setTarget] = useState<number | null>(goal?.target ?? null);
   const [due, setDue] = useState(goal?.due ?? null);
@@ -37,6 +38,7 @@ export function GoalForm({ goal, accounts, currency, today }: { goal: Goal | nul
     save(
       () => saveGoal(goal?.id ?? null, { name, target: target ?? 0, due, accountId: account?.id ?? null, saved: account ? 0 : (saved ?? 0) }),
       "/money",
+      { tick: true },
     );
   }
 
@@ -80,7 +82,7 @@ export function GoalForm({ goal, accounts, currency, today }: { goal: Goal | nul
         )}
         {!account && <NumberInput label="Saved so far" units={units} hasClear min={0} step={0.01} value={saved} placeholder="0" onChange={setSaved} />}
         {error && <Banner status="error" title={error} />}
-        <Button type="submit" label={goal ? "Save" : "Add goal"} variant="primary" size="lg" isLoading={pending} />
+        <SaveButton type="submit" label={goal ? "Save" : "Add goal"} variant="primary" size="lg" pending={pending} saved={done} />
       </form>
       {goal && (
         <div>

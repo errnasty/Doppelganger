@@ -480,12 +480,16 @@ async function findTwin(tx: Tx, userId: string, input: TransactionInput): Promis
 }
 
 /** Adds it, unless it looks like one already here. `anyway` is for someone who has been asked. */
-export async function addTransaction(userId: string, input: TransactionInput, { anyway = false } = {}): Promise<Twin | null> {
+export async function addTransaction(
+  userId: string,
+  input: TransactionInput,
+  { anyway = false, id }: { anyway?: boolean; id?: string } = {},
+): Promise<Twin | null> {
   await Promise.all([assertAccount(userId, input.accountId), assertCategory(userId, input.categoryId)]);
   return db.transaction(async (tx) => {
     const twin = anyway ? null : await findTwin(tx, userId, input);
     if (twin) return twin;
-    await tx.insert(transactions).values({ userId, ...input, description: input.merchant, source: "manual" });
+    await tx.insert(transactions).values({ id, userId, ...input, description: input.merchant, source: "manual" });
     return null;
   });
 }
@@ -633,7 +637,12 @@ export async function dismissEmail(userId: string, id: string) {
  * Like `addTransaction`, it stops at a payment that looks the same, unless the
  * person has been asked: here, or by the email waiting next to that payment.
  */
-export async function bookEmail(userId: string, id: string, input: TransactionInput, { anyway = false } = {}): Promise<Twin | null> {
+export async function bookEmail(
+  userId: string,
+  id: string,
+  input: TransactionInput,
+  { anyway = false, as }: { anyway?: boolean; /** The new payment's ID. */ as?: string } = {},
+): Promise<Twin | null> {
   const account = await assertAccount(userId, input.accountId);
   await assertCategory(userId, input.categoryId);
   return db.transaction(async (tx) => {
@@ -654,6 +663,7 @@ export async function bookEmail(userId: string, id: string, input: TransactionIn
     const [booked] = await tx
       .insert(transactions)
       .values({
+        id: as,
         userId,
         ...input,
         description: email.parsed?.description ?? input.merchant,

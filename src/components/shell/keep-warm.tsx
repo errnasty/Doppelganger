@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { menuTabs } from "@/components/shell/menu";
 import { isScreen, isTabScreen, type TabId } from "@/components/shell/nav";
 import { usePreferences } from "@/lib/preferences/react";
+import { reachable } from "@/lib/ui/reachable";
 
 /** What a tab shows may be this old before it's asked again. */
 const OLD_MS = 60_000;
@@ -18,13 +19,6 @@ const isBusy = () =>
   Boolean(document.activeElement?.matches("input, textarea, select, [contenteditable=true]")) ||
   // A closed menu stays in the page without taking up any of it.
   [...document.querySelectorAll("dialog[open], [role=dialog], [role=alertdialog], [role=menu], [role=listbox]")].some((el) => el.getClientRects().length > 0);
-
-/** Drawing again without a connection would throw the screen away for an error page. */
-const reachable = () =>
-  fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(4000) }).then(
-    (res) => res.ok,
-    () => false,
-  );
 
 /**
  * Makes the tabs open at once, and with today's figures.

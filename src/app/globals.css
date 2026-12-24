@@ -1366,3 +1366,21 @@ pre:has(> code.hljs) {
 [data-leaving] * {
   animation: none !important;
 }
+
+/* A row that has just been added, for a moment (lib/ui/arrivals.ts). */
+[data-row] { position: relative; }
+.arrival-glow {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: hsl(var(--brand) / 0.14);
+  opacity: 0;
+}
+
+/* Undo and its like, big enough for a thumb. */
+html [data-sonner-toast][data-styled="true"] [data-button] {
+  height: 2.25rem;
+  padding-inline: 0.875rem;
+  font-size: 0.875rem;
+}

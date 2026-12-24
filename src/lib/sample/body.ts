@@ -521,6 +521,9 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
     return found && { data: activityInFull(found, now) };
   }
 
+  const back = method === "POST" && path.match(/^\/gym\/workouts\/([^/]+)\/restore$/)?.[1];
+  if (back) return { data: null, changes: { ...changes, removed: changes.removed.filter((id) => id !== back) } };
+
   switch (`${method} ${path}`) {
     case "GET /garmin/status":
       return { data: { connected: true, needs_login: false, trouble: null, awaiting_mfa: false, history: null, last_success_at: `${today}T00:00:00Z`, uploads: 0, apple_at: null } };

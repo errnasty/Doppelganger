@@ -144,9 +144,9 @@ export function Budgets({ data: m }: { data: Data["money"] }) {
                     {used}% used
                   </Text>
                 </div>
-                <Meter label={`${name}: budget used`} value={Math.min(used, 100)} colour={left < 0 ? "hsl(var(--warning))" : "var(--color-accent)"} />
+                <Meter name={`budget-${id}`} label={`${name}: budget used`} value={Math.min(used, 100)} colour={left < 0 ? "hsl(var(--warning))" : "var(--color-accent)"} />
                 <Text type="supporting" color="secondary" hasTabularNumbers>
-                  <Amount>{money(Math.abs(left), m.currency)}</Amount> {left < 0 ? "over" : "left this month"}
+                  <Amount name={`budget-left-${id}`}>{money(Math.abs(left), m.currency)}</Amount> {left < 0 ? "over" : "left this month"}
                 </Text>
               </li>
             );

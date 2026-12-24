@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { AuthAlert, AuthCard } from "@/components/auth/auth-card";
 import { AuthField } from "@/components/auth/auth-field";
+import { forgetKept } from "@/lib/ui/kept";
 import { authProblem, emailError, focusFirst, type AuthProblem } from "@/lib/auth-errors";
 
 function LoginForm() {
@@ -40,6 +41,7 @@ function LoginForm() {
       // Drop any previous user's offline sidebar mirror so this session never
       // paints stale cross-account folders/tags.
       await clearOfflineMirror();
+      forgetKept();
       // Switch client-side prefs (palette, fonts, model choice) to this
       // account's own scoped keys.
       if (data.user) {

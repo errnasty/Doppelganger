@@ -8,6 +8,8 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { RangeControl } from "@/components/charts/range-control";
 import { Meter } from "@/components/meter";
+import { Roll } from "@/components/roll";
+import { SpentBar } from "@/modules/money/components/spent-bar";
 import { Screen } from "@/components/screen";
 import { fullDay } from "@/lib/days";
 import { money, monthLabel, signed } from "@/modules/money/format";
@@ -125,7 +127,9 @@ export function OverviewScreen({ data, days, today, setup }: { data: Overview; d
                       >
                         <Text maxLines={1}>{a.name}</Text>
                         <span className="shrink-0">
-                          <Text hasTabularNumbers>{money(a.balance, a.currency)}</Text>
+                          <Text hasTabularNumbers>
+                            <Roll name={`balance-${a.id}`}>{money(a.balance, a.currency)}</Roll>
+                          </Text>
                         </span>
                       </NextLink>
                     </li>
@@ -170,7 +174,7 @@ function Goals({ goals, today }: { goals: Goal[]; today: string }) {
                     </Text>
                   </span>
                 </span>
-                <Meter label={`${g.name}, saved so far`} value={pace.percent} colour="var(--color-accent)" />
+                <Meter name={`goal-${g.id}`} label={`${g.name}, saved so far`} value={pace.percent} colour="var(--color-accent)" />
                 <Text type="supporting" color="secondary" hasTabularNumbers>
                   {!pace.left
                     ? "All there."
@@ -247,12 +251,12 @@ function Spending({ rows, currency }: { rows: SpendRow[]; currency: string }) {
             <div className="flex items-baseline justify-between gap-3">
               <Link color="inherit" href={`/money/transactions?category=${r.categoryId ?? "none"}`}>{r.name}</Link>
               <Text hasTabularNumbers>
-                {money(r.spent, currency, true)}
+                <Roll name={`spent-in-${r.categoryId}`}>{money(r.spent, currency, true)}</Roll>
                 {r.limit !== null && ` of ${money(r.limit, currency, true)}`}
               </Text>
             </div>
             <div aria-hidden className="relative h-2">
-              <div className="h-full origin-left rounded-r-sm motion-safe:animate-grow-x" style={{ width: at(r.spent), background: "var(--color-accent)" }} />
+              <SpentBar name={`spent-share-${r.categoryId}`} share={r.spent / most} />
               {r.limit !== null && (
                 <div className="absolute -inset-y-1 w-0.5 bg-foreground/60" style={{ left: `calc(${at(r.limit)} - 2px)` }} />
               )}

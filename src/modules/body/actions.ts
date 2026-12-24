@@ -68,6 +68,15 @@ export async function deleteWorkout(id: string): Promise<Result<null>> {
   });
 }
 
+/** Undoes a delete, for a session that came from a watch. A typed one is saved again instead. */
+export async function restoreWorkout(id: string): Promise<Result<null>> {
+  return run("undo that", async () => {
+    await vitals(`/gym/workouts/${z.string().uuid().parse(id)}/restore`, { method: "POST", schema: z.null() });
+    revalidatePath("/body", "layout");
+    return null;
+  });
+}
+
 /**
  * Asks Garmin about today, then hands back the session it found that nobody has
  * saved yet. Garmin is slow, so this waits longer than anything else here.

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Gone } from "@/components/gone";
 import { requireUser } from "@/lib/auth";
+import { canSeal } from "@/lib/secrets";
 import { todayFor } from "@/lib/profile/timezone";
 import { findTransaction, FRIENDS, listAccounts, listCategories, TransactionEditor } from "@/modules/money";
 
@@ -27,6 +28,7 @@ export async function Payment({ id, back, beside }: { id: string | undefined; ba
       today={today}
       back={back}
       beside={beside}
+      canUndo={canSeal()}
       split={
         t.amount < 0
           ? {

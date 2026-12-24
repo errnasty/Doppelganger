@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { refuseInSample } from "@/lib/auth";
@@ -16,6 +17,7 @@ import { readStatement, StatementError } from "@/modules/money/lib/bank-file/rea
 import * as filing from "@/modules/money/lib/filing";
 import * as moomoo from "@/modules/money/lib/moomoo/sync";
 import * as tiger from "@/modules/money/lib/tiger/sync";
+import * as undo from "@/modules/money/lib/undo";
 import * as store from "@/modules/money/store";
 
 /** Failures already worded for the person. */
@@ -114,6 +116,7 @@ export type TransactionForm = z.input<typeof transactionInput>;
  * `from` says what is being saved: nothing yet, a transaction, or a waiting email.
  * Something new that looks like a payment already here isn't saved: the answer is
  * that payment, and `anyway` saves it once the person has said it's another one.
+ * `added` is what a new one is called, and `undo` puts an older one back.
  */
 export async function saveTransaction(
   from: { transaction?: string; email?: string; anyway?: boolean },
@@ -128,11 +131,13 @@ export async function saveTransaction(
     let bankText: string | null = null;
     let twin: store.Twin | null = null;
     const anyway = from.anyway === true;
+    const added = randomUUID();
+    const was = from.transaction && !always ? await undo.writeDown(userId, [id.parse(from.transaction)]) : null;
     if (from.transaction) {
       const saved = await store.updateTransaction(userId, id.parse(from.transaction), values);
       bankText = saved.description;
-    } else if (from.email) twin = await store.bookEmail(userId, id.parse(from.email), values, { anyway });
-    else twin = await store.addTransaction(userId, values, { anyway });
+    } else if (from.email) twin = await store.bookEmail(userId, id.parse(from.email), values, { anyway, as: added });
+    else twin = await store.addTransaction(userId, values, { anyway, id: added });
     if (always && bankText && values.categoryId) {
       await store.saveRule(userId, {
         contains: ruleText(bankText),
@@ -140,7 +145,7 @@ export async function saveTransaction(
         categoryId: values.categoryId,
       });
     }
-    return { twin };
+    return { twin, added: from.transaction || twin ? null : added, undo: was };
   });
 }
 
@@ -161,32 +166,42 @@ function ruleText(description: string): string {
 
 export async function deleteTransaction(transactionId: string) {
   return run("delete the payment", async (userId) => {
-    await store.deleteTransaction(userId, id.parse(transactionId));
-    return null;
+    const was = await undo.writeDown(userId, [id.parse(transactionId)]);
+    await store.deleteTransaction(userId, transactionId);
+    return { undo: was };
   });
 }
 
 /** Files every waiting transaction of one place. */
 export async function fileTransactions(transactionIds: string[], categoryId: string) {
   return run("save the category", async (userId) => {
-    await store.fileTransactions(userId, z.array(id).min(1).max(1000).parse(transactionIds), id.parse(categoryId));
-    return null;
+    const ids = z.array(id).min(1).max(1000).parse(transactionIds);
+    const was = await undo.writeDown(userId, ids);
+    await store.fileTransactions(userId, ids, id.parse(categoryId));
+    return { undo: was };
   });
 }
 
 export async function setCategory(transactionId: string, categoryId: string) {
   return run("save the category", async (userId) => {
-    await store.setCategory(userId, id.parse(transactionId), id.parse(categoryId));
-    return null;
+    const was = await undo.writeDown(userId, [id.parse(transactionId)]);
+    await store.setCategory(userId, transactionId, id.parse(categoryId));
+    return { undo: was };
   });
 }
 
 /** `share` is what counts as the person's own; null puts the payment back in one piece. */
 export async function splitPayment(transactionId: string, share: number | null) {
   return run("split the payment", async (userId) => {
-    await store.splitPayment(userId, id.parse(transactionId), amount.nullable().parse(share));
-    return null;
+    const was = await undo.writeDown(userId, [id.parse(transactionId)]);
+    await store.splitPayment(userId, transactionId, amount.nullable().parse(share));
+    return { undo: was };
   });
+}
+
+/** Makes payments what they were before one of the changes above, which gave out the `note`. */
+export async function undoPayments(note: string) {
+  return run("undo that", (userId) => undo.putBack(userId, z.string().max(900_000).parse(note)));
 }
 
 /** Files everything waiting that the app's own rules can. */

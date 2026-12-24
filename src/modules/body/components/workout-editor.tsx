@@ -11,12 +11,14 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { Selector, type SelectorOptionType } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
-import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
 import { explainFailure } from "@/lib/problems/browser";
+import { SaveButton } from "@/components/save-button";
 import { useSave } from "@/components/use-save";
+import { arrive } from "@/lib/ui/arrivals";
+import { sayWithUndo } from "@/lib/ui/undo";
 import type { Exercise, TodaySync, Workout } from "@/lib/vitals/types";
-import { checkGarminForToday, deleteWorkout, saveWorkout } from "@/modules/body/actions";
+import { checkGarminForToday, deleteWorkout, restoreWorkout, saveWorkout } from "@/modules/body/actions";
 import { dayLabel, fullDay } from "@/lib/days";
 import { dropDraft, storing } from "@/lib/ui/drafts";
 import { Resumed } from "@/components/resumed";
@@ -32,6 +34,9 @@ import {
   type Block,
   type SetRow,
 } from "@/modules/body/sets";
+
+/** A set as it's saved: without what the server works out about it. */
+const plain = ({ category, exercise, reps, weight_kg, duration_s }: Workout["sets"][number]) => ({ category, exercise, reps, weight_kg, duration_s });
 
 type IsoDate = NonNullable<DateInputProps["value"]>;
 
@@ -51,7 +56,6 @@ export function WorkoutEditor({
   exercises: Exercise[];
   hasWatch?: boolean;
 }) {
-  const confirm = useConfirm();
   const [source, setSource] = useState(workout);
   const [blocks, setBlocks] = useState<Block[]>(() => toBlocks(workout?.sets ?? planned));
   const [date, setDate] = useState(workout?.date ?? "");
@@ -59,7 +63,7 @@ export function WorkoutEditor({
   const [garmin, setGarmin] = useState<GarminCheck | "checking" | null>(
     hasWatch ? "checking" : null,
   );
-  const { error, pending, save, setError } = useSave();
+  const { error, pending, saved, save, setError } = useSave();
   // Read when Garmin answers, which can be many seconds after typing began.
   const touched = useRef(false);
   const [resumed, setResumed] = useState(false);
@@ -161,22 +165,30 @@ export function WorkoutEditor({
             sets: fromBlocks(blocks),
           }),
         ),
-      workout ? `/body/gym/${workout.id}` : "/body/gym",
+      ({ id }) => {
+        if (workout) return `/body/gym/${workout.id}`;
+        arrive(id);
+        return "/body/gym";
+      },
+      { tick: true },
     );
   }
 
-  async function remove() {
+  function remove() {
     if (!source) return;
-    const sure = await confirm({
-      title: "Delete this workout?",
-      body: source.from_garmin
-        ? "It leaves your gym log for good. The activity stays in Garmin."
-        : "This can't be undone.",
-      confirmLabel: "Delete",
-      destructive: true,
-    });
-    if (!sure) return;
-    save(() => thenForget(deleteWorkout(source.id)), "/body/gym");
+    const { id, date, name, minutes, sets } = source;
+    // A watch's session is only put away. A typed one is gone, so it's saved again as it was.
+    const undo = async () => {
+      const result = source.from_garmin ? await restoreWorkout(id) : await saveWorkout(null, { date, name, minutes, sets: sets.map(plain) });
+      return result.ok ? { ok: true as const, data: [result.data?.id ?? id] } : result;
+    };
+    save(
+      () => thenForget(deleteWorkout(id)),
+      () => {
+        sayWithUndo("Workout deleted", undo);
+        return "/body/gym";
+      },
+    );
   }
 
   return (
@@ -188,7 +200,8 @@ export function WorkoutEditor({
             label="Delete workout"
             variant="ghost"
             icon={<Trash2 className="h-4 w-4" />}
-            onClick={() => void remove()}
+            isDisabled={pending}
+            onClick={remove}
           />
         )}
       </div>
@@ -331,12 +344,13 @@ export function WorkoutEditor({
 
       {error && <Banner status="error" title={error} />}
       {/* Never disabled: a number field only commits when it loses focus. */}
-      <Button
+      <SaveButton
         label="Save workout"
         variant="primary"
         size="lg"
         width="100%"
-        isLoading={pending}
+        pending={pending}
+        saved={saved}
         onClick={submit}
       />
     </Screen>

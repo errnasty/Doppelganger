@@ -35,7 +35,7 @@ export function DailyChart({ title, href, bars, line }: { title: string; href: s
         {title}
       </Link>
       <p className="editorial-display truncate text-2xl leading-tight tabular-nums">
-        <Amount>{bar.amount}</Amount>
+        {active === null ? <Amount name={`daily-${title}`}>{bar.amount}</Amount> : <Amount>{bar.amount}</Amount>}
       </p>
       <p className="min-h-10 text-sm text-muted-foreground">{shown ? bar.note : (bar.privateNote ?? bar.note)}</p>
       <div className="relative mt-2 h-20" onPointerLeave={() => setActive(null)}>

@@ -9,6 +9,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useArrivals } from "@/components/arrivals";
+import { sayWithNote } from "./say-undo";
 import { toast } from "@/lib/toast";
 import { setCategory } from "@/modules/money/actions";
 import type { categoryOptions } from "./category-options";
@@ -29,6 +31,7 @@ export function SwipeList({
   children: React.ReactNode;
 }) {
   const { pending, save } = useSave();
+  useArrivals(children);
   const [splitting, setSplitting] = useState<Splitting | null>(null);
   const [picking, setPicking] = useState<{ row: HTMLElement; at: DOMRect } | null>(null);
 
@@ -48,7 +51,7 @@ export function SwipeList({
   function file(row: HTMLElement, categoryId: string, label: string) {
     save(async () => {
       const result = await setCategory(row.dataset.payment!, categoryId);
-      if (result.ok) toast.success(`Now in ${label}`);
+      if (result.ok) sayWithNote(`Now in ${label}`, result.data.undo);
       else toast.error(result.error);
       row.scrollTo({ left: 0, behavior: "smooth" });
       return result;

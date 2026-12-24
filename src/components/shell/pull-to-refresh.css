@@ -1,0 +1,53 @@
+/* The badge that comes down with a pull (pull-to-refresh.tsx). `--pull` is how
+   far, 1 being enough. It's only moved and redrawn, so the page isn't laid out again. */
+.pull-badge {
+  --pull: 0;
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-left: -1.25rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 9999px;
+  background: hsl(var(--card));
+  box-shadow: 0 2px 8px hsl(0 0% 0% / 0.12);
+  opacity: min(1, var(--pull) * 4);
+  transform: translateY(calc(-3rem + var(--pull) * 4rem));
+}
+.pull-badge:not([data-held]) {
+  transition:
+    transform 0.25s cubic-bezier(0.24, 1, 0.4, 1),
+    opacity 0.25s;
+}
+.pull-outline {
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - min(1, var(--pull)));
+}
+/* The whole logo, over the outline that was drawn. */
+.pull-inner {
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity 0.15s,
+    transform 0.2s cubic-bezier(0.24, 1, 0.4, 1);
+}
+.pull-badge:is([data-enough], [data-busy]) .pull-inner {
+  opacity: 1;
+  transform: none;
+}
+/* Something is still going on, for as long as it is. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) .pull-badge[data-busy] .pull-inner {
+    animation: pull-wait 0.9s 0.3s ease-in-out infinite alternate;
+  }
+}
+@keyframes pull-wait {
+  to {
+    opacity: 0.45;
+  }
+}

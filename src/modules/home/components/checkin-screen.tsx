@@ -16,6 +16,7 @@ import { Collapse } from "@/components/collapse";
 import { Blank } from "@/components/blank";
 import { Hint } from "@/components/start/hint";
 import { Screen } from "@/components/screen";
+import { SaveButton } from "@/components/save-button";
 import { useSave } from "@/components/use-save";
 import { cn } from "@/lib/utils";
 import { addDays, dayLabel } from "@/lib/days";
@@ -30,7 +31,7 @@ const EDITABLE_DAYS = 7;
 export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<typeof loadCheckin>>; canRemind: boolean }) {
   const { day, today, rows, confirmed, reminder } = data;
   const router = useRouter();
-  const { error, pending, save } = useSave();
+  const { error, pending, saved, save } = useSave();
   const [edits, setEdits] = useState<Record<string, number>>({});
   const [open, setOpen] = useState<string | null>(null);
   const changed = Object.entries(edits)
@@ -133,12 +134,13 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
         </ul>
       </Card>
 
-      <Button
+      <SaveButton
         label={confirmed ? "Save" : "Confirm"}
         variant="primary"
         size="lg"
-        isLoading={pending}
-        onClick={() => save(() => confirmDay(day, changed), "/home")}
+        pending={pending}
+        saved={saved}
+        onClick={() => save(() => confirmDay(day, changed), "/home", { tick: true })}
       />
       {canRemind && reminder === null && (
         <Text color="secondary">

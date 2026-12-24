@@ -8,8 +8,8 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { Text } from "@astryxdesign/core/Text";
 import { useSave } from "@/components/use-save";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { toast } from "@/lib/toast";
 import { splitPayment } from "@/modules/money/actions";
+import { sayWithNote } from "@/modules/money/components/say-undo";
 import { amountText, money } from "@/modules/money/format";
 
 export type Splitting = {
@@ -39,7 +39,7 @@ export function SplitDialog({ payment, onClose }: { payment: Splitting; onClose:
     save(async () => {
       const result = await splitPayment(id, next);
       if (result.ok) {
-        toast.success(next === null ? "No longer split" : `Your share is ${money(next, currency)}`);
+        sayWithNote(next === null ? "No longer split" : `Your share is ${money(next, currency)}`, result.data.undo);
         onClose();
       }
       return result;

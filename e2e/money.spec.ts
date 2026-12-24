@@ -125,7 +125,6 @@ test("a transaction can be added by hand and deleted", async () => {
   await page.waitForURL("**/money/transactions");
   await page.getByRole("link", { name: /Hawker stall/ }).click();
   await page.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await page.waitForURL("**/money/transactions");
   await expect(page.getByRole("link", { name: /Hawker stall/ })).toHaveCount(0);
 });
@@ -194,7 +193,6 @@ test("a connection that drops around the answer costs nothing, and nothing is sa
   await expect(kiosk).toHaveCount(1);
   await kiosk.click();
   await page.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await page.waitForURL("**/money/transactions");
   await expect(kiosk).toHaveCount(0);
 
@@ -212,7 +210,6 @@ test("a connection that drops around the answer costs nothing, and nothing is sa
   await expect(kiosk).toHaveCount(1);
   await kiosk.click();
   await page.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await page.waitForURL("**/money/transactions");
   await expect(kiosk).toHaveCount(0);
 });

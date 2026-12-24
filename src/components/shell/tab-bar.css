@@ -1,0 +1,66 @@
+/* What a tab's icon does, once, as the pill lands on it: as small as a nod. */
+.tab-nod {
+  transform-origin: 50% 60%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) .tab-nod {
+    animation-duration: 0.42s;
+    animation-delay: 0.2s;
+    animation-timing-function: ease-in-out;
+  }
+}
+[data-icon="home"] .tab-nod {
+  animation-name: nod-hop;
+}
+[data-icon="body"] .tab-nod {
+  animation-name: nod-lift;
+}
+[data-icon="mind"] .tab-nod {
+  animation-name: nod-think;
+}
+[data-icon="money"] .tab-nod {
+  animation-name: nod-open;
+}
+[data-icon="ask"] .tab-nod {
+  animation-name: nod-speak;
+  transform-origin: 20% 90%;
+}
+@keyframes nod-hop {
+  45% {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes nod-lift {
+  35% {
+    transform: rotate(-16deg);
+  }
+  70% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes nod-think {
+  45% {
+    transform: scale(1.14);
+  }
+}
+/* The purse tips back as it's opened. */
+@keyframes nod-open {
+  45% {
+    transform: perspective(4rem) rotateX(32deg) scale(1.06);
+  }
+}
+@keyframes nod-speak {
+  35% {
+    transform: rotate(-9deg) scale(1.08);
+  }
+  70% {
+    transform: rotate(4deg);
+  }
+}
+/* Holding a tab opens its shortcuts, not the phone's own menu for links. */
+.tab-hold {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}

@@ -202,6 +202,8 @@ let synced = false;
 const others = new Map();
 const nothing = () => ({ uploads: [], typed: [], apple: { days: new Map(), nights: new Map(), at: null } });
 
+const deleted = new Map();
+
 /** `noWatch` is the id of someone without a Garmin watch. Everyone else shares the canned one. */
 export function mockVitals(method, path, body, query, noWatch = null) {
   const garmin = noWatch === null;
@@ -217,10 +219,18 @@ export function mockVitals(method, path, body, query, noWatch = null) {
     if (!found) return [404, { detail: "no such workout" }];
     if (method === "DELETE") {
       workouts = workouts.filter((w) => w !== found);
+      deleted.set(one, found);
       return [204, null];
     }
     if (method === "PUT") Object.assign(found, view(one, { ...body, name: found.name }, { from_garmin: found.from_garmin }));
     return [200, inFull(found)];
+  }
+  const back = path.match(/^\/gym\/workouts\/([^/]+)\/restore$/)?.[1];
+  if (back) {
+    if (!deleted.has(back)) return [404, { detail: "no such workout" }];
+    workouts.push(deleted.get(back));
+    deleted.delete(back);
+    return [204, null];
   }
   if (path === "/about") {
     return [200, { as_of: day(), sections: [{ title: "Activities, by month", lines: ["- November 2026: 5 runs, 31 km"] }] }];

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, Search } from "lucide-react";
@@ -19,13 +20,17 @@ import {
   type Tab,
   type TabId,
 } from "@/components/shell/nav";
+import { tabShortcuts } from "@/components/shell/home-shortcuts";
 import { arrange, menuTabs } from "@/components/shell/menu";
 import { LinkPendingReporter } from "@/components/shell/route-progress";
 import { SectionControl } from "@/components/shell/section-control";
 import { Spinner } from "@/components/ui/spinner";
 import { usePreferences } from "@/lib/preferences/react";
-import { isStill } from "@/lib/ui/motion";
+import { buzz, isStill } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils";
+import "./tab-bar.css";
+
+const TabShortcuts = dynamic(() => import("@/components/shell/tab-shortcuts"), { ssr: false });
 
 const TITLES: Record<string, string> = { "/search": "Search", "/welcome": "Welcome" };
 
@@ -88,6 +93,7 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
   const active = tabFor(pathname);
   const layout = usePreferences("layout");
   const tabs = menuTabs(layout, hidden);
+  const { held, hold, letGo } = useHold();
   return (
     <nav
       aria-label="Tabs"
@@ -103,10 +109,11 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
           // Always on screen, so every tab is warm before the first tap.
           prefetch={true}
           // The open tab again: back to its top.
-          onClick={() => pathname === tab.href && document.querySelector("[data-scroller]")?.scrollTo(0, 0)}
+          {...hold(tab, () => pathname === tab.href && document.querySelector("[data-scroller]")?.scrollTo(0, 0))}
+          draggable={false}
           aria-current={tab.id === active?.id ? "page" : undefined}
           className={cn(
-            "group flex min-h-[3.25rem] flex-1 flex-col items-center pb-1 transition-colors duration-300",
+            "tab-hold group flex min-h-[3.25rem] flex-1 flex-col items-center pb-1 transition-colors duration-300",
             layout.tabLabels ? "pt-1.5" : "pt-[0.8125rem]",
             tab.id === active?.id ? "text-brand" : "text-muted-foreground",
           )}
@@ -119,8 +126,69 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
         </Link>
       ))}
       <Selector tabs={tabs} open={tabs.findIndex((tab) => tab.id === active?.id)} className={layout.tabLabels ? "top-1.5" : "top-[0.8125rem]"} />
+      {held && <TabShortcuts tab={held.tab} link={held.link} shortcuts={tabShortcuts(held.tab.id)} onClose={letGo} />}
     </nav>
   );
+}
+
+/** As long as phones take for their own menus. */
+const HOLD_MS = 450;
+/** A finger that moves this far is on its way somewhere else. */
+const STRAY_PX = 10;
+
+/** Holding a tab, or asking for its menu with a mouse or the keyboard, opens its shortcuts. A tap still goes to it. */
+function useHold() {
+  const [held, setHeld] = useState<{ tab: Tab; link: HTMLElement } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const at = useRef({ x: 0, y: 0 });
+  // The tap that ends a hold isn't one on the tab.
+  const caught = useRef(false);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function hold(tab: Tab, tap: () => void) {
+    const has = tabShortcuts(tab.id).length > 0;
+    const open = (link: HTMLElement) => {
+      clearTimeout(timer.current);
+      if (caught.current) return;
+      caught.current = true;
+      buzz();
+      setHeld({ tab, link });
+    };
+    const stop = () => clearTimeout(timer.current);
+    return {
+      onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+        caught.current = false;
+        if (!has || e.pointerType === "mouse" || !e.isPrimary) return;
+        at.current = { x: e.clientX, y: e.clientY };
+        const link = e.currentTarget;
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => open(link), HOLD_MS);
+      },
+      onPointerMove: (e: React.PointerEvent) => {
+        if (Math.hypot(e.clientX - at.current.x, e.clientY - at.current.y) > STRAY_PX) stop();
+      },
+      onPointerUp: stop,
+      onPointerCancel: stop,
+      onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
+        if (!has) return;
+        e.preventDefault();
+        open(e.currentTarget);
+      },
+      onClick: (e: React.MouseEvent) => {
+        if (caught.current) e.preventDefault();
+        else tap();
+        caught.current = false;
+      },
+    };
+  }
+  return {
+    held,
+    hold,
+    letGo: () => {
+      setHeld(null);
+      caught.current = false;
+    },
+  };
 }
 
 function TabIcon({ icon: Icon }: { icon: Screen["icon"] }) {
@@ -147,6 +215,10 @@ const GLIDE = "motion-safe:duration-[320ms] motion-safe:ease-[cubic-bezier(0.4,0
  * the new page is being drawn.
  */
 function Selector({ tabs, open, className }: { tabs: Tab[]; open: number; className: string }) {
+  // Only where it has moved to, not where it was when the app opened.
+  const [start] = useState(open);
+  const [moved, setMoved] = useState(false);
+  if (open !== start && !moved) setMoved(true);
   if (open < 0) return null;
   return (
     <div
@@ -160,9 +232,9 @@ function Selector({ tabs, open, className }: { tabs: Tab[]; open: number; classN
         className={cn("flex h-full motion-safe:transition-[translate]", GLIDE)}
         style={{ width: `${tabs.length * 100}%`, translate: `${(-open * 100) / tabs.length}%` }}
       >
-        {tabs.map(({ id, icon: Icon }) => (
-          <span key={id} className="grid flex-1 place-items-center">
-            <Icon className="h-5 w-5" />
+        {tabs.map(({ id, icon: Icon }, i) => (
+          <span key={id} data-icon={id} className="grid flex-1 place-items-center">
+            <Icon className={cn("h-5 w-5", moved && i === open && "tab-nod")} />
           </span>
         ))}
       </div>

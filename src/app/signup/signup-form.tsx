@@ -1,5 +1,6 @@
 "use client";
 
+import { forgetKept } from "@/lib/ui/kept";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -56,6 +57,7 @@ function SignupFormInner({ requiresInvite }: { requiresInvite: boolean }) {
           const { setActiveUser } = await import("@/lib/settings");
           setActiveUser(signIn.user.id); // prefs start scoped to the new account
         }
+        forgetKept();
         router.replace("/");
         router.refresh();
         return;
@@ -73,6 +75,7 @@ function SignupFormInner({ requiresInvite }: { requiresInvite: boolean }) {
           const { setActiveUser } = await import("@/lib/settings");
           setActiveUser(data.user.id); // prefs start scoped to the new account
         }
+        forgetKept();
         router.replace("/");
         router.refresh();
       } else {

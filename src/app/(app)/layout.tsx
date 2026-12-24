@@ -21,6 +21,7 @@ import { KeepWarm } from "@/components/shell/keep-warm";
 import { GlobalShortcuts } from "@/components/shell/keyboard-shortcuts";
 import { PageTransition } from "@/components/shell/page-transition";
 import { ProblemListener } from "@/components/shell/problem-listener";
+import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { RouteProgress } from "@/components/shell/route-progress";
 import { GenerationStatus } from "@/modules/mind/components/shell/generation-status";
 import { BackgroundSort } from "@/modules/mind/components/shell/background-sort";
@@ -86,6 +87,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                   <TopBar accountName={accountName} />
                   {sampleOf && <SampleBar />}
                   <main id="content" tabIndex={-1} className="app-content relative min-h-0 min-w-0 flex-1 overflow-hidden outline-none">
+                    <PullToRefresh />
                     <TimezoneProvider value={timezoneResult.status === "fulfilled" ? timezoneResult.value : "Asia/Singapore"}>
                       <PageTransition>{children}</PageTransition>
                     </TimezoneProvider>

@@ -20,8 +20,11 @@ import { categoryOptions } from "@/modules/money/components/category-options";
 import { fullDay } from "@/lib/days";
 import { Resumed } from "@/components/resumed";
 import { useDraft } from "@/components/use-draft";
+import { SaveButton } from "@/components/save-button";
 import { useSave } from "@/components/use-save";
 import { SplitDialog, type Splitting } from "@/modules/money/components/split-dialog";
+import { sayWithNote } from "@/modules/money/components/say-undo";
+import { arrive } from "@/lib/ui/arrivals";
 import { dropDraft, storing } from "@/lib/ui/drafts";
 import type { Account, Category, Twin } from "@/modules/money/store";
 
@@ -48,6 +51,7 @@ export function TransactionEditor({
   today,
   back,
   beside = false,
+  canUndo = false,
   split = null,
 }: {
   /** What is being saved: nothing yet, a transaction, or a waiting email. */
@@ -61,13 +65,15 @@ export function TransactionEditor({
   back: string;
   /** Open beside the list. */
   beside?: boolean;
+  /** Deleting it can be undone, so there's nothing to ask first. */
+  canUndo?: boolean;
   /** The payment as it's saved, when it can be split. */
   split?: Splitting | null;
 }) {
   const [splitting, setSplitting] = useState(false);
   const confirm = useConfirm();
   const router = useRouter();
-  const { error, pending, save, setError } = useSave();
+  const { error, pending, saved, save, setError } = useSave();
   const [value, setValue] = useState(draft);
   const [out, setOut] = useState((draft.amount ?? -1) < 0);
   const [size, setSize] = useState(draft.amount === null ? null : Math.abs(draft.amount));
@@ -117,7 +123,14 @@ export function TransactionEditor({
         if (result.ok && !result.data.twin && byHand) dropDraft(TRANSACTION);
         return result;
       },
-      (saved) => (saved.twin ? setTwin(saved.twin) : back),
+      ({ twin, added, undo }) => {
+        if (twin) return setTwin(twin);
+        if (added) arrive(added);
+        const filed = value.categoryId !== draft.categoryId && categories.find((c) => c.id === value.categoryId);
+        if (undo && filed) sayWithNote(`Now in ${filed.name}`, undo);
+        return back;
+      },
+      { tick: true },
     );
   }
 
@@ -129,13 +142,22 @@ export function TransactionEditor({
   }
 
   async function remove() {
-    const sure = await confirm({
-      title: "Delete this payment?",
-      body: "The account's balance changes back.",
-      confirmLabel: "Delete",
-      destructive: true,
-    });
-    if (sure) save(() => deleteTransaction(from.transaction!), back);
+    const sure =
+      canUndo ||
+      (await confirm({
+        title: "Delete this payment?",
+        body: "The account's balance changes back.",
+        confirmLabel: "Delete",
+        destructive: true,
+      }));
+    if (!sure) return;
+    save(
+      () => deleteTransaction(from.transaction!),
+      ({ undo }) => {
+        sayWithNote("Payment deleted", undo);
+        return back;
+      },
+    );
   }
 
   return (
@@ -211,7 +233,7 @@ export function TransactionEditor({
             </div>
           </>
         ) : (
-          <Button type="submit" label="Save" variant="primary" size="lg" isLoading={pending} />
+          <SaveButton type="submit" label="Save" variant="primary" size="lg" pending={pending} saved={saved} />
         )}
       </form>
       {split && (

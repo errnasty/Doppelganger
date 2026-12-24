@@ -7,11 +7,14 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { dayLabel, fullDay } from "@/lib/days";
 import { dismissEmail, fileTransactions, saveTransaction } from "@/modules/money/actions";
+import { sayWithNote } from "@/modules/money/components/say-undo";
 import { categoryOptions } from "@/modules/money/components/category-options";
 import { useSave } from "@/components/use-save";
 import { money, signed } from "@/modules/money/format";
 import type { Place } from "@/modules/money/lib/review";
 import type { Category, Transaction, WaitingEmail } from "@/modules/money/store";
+
+const nameOf = (categories: Category[], id: string | null) => categories.find((c) => c.id === id)?.name ?? "no category";
 
 /** A booked transaction that only needs filing: choosing a category saves it. */
 export function ReviewRow({
@@ -25,12 +28,14 @@ export function ReviewRow({
 }) {
   const { error, pending, save } = useSave();
   const file = (categoryId: string | null) =>
-    save(() =>
-      saveTransaction(
-        { transaction: t.id },
-        { accountId: t.accountId, day: t.day, amount: t.amount, merchant: t.merchant, categoryId, note: t.note },
-        false,
-      ),
+    save(
+      () =>
+        saveTransaction(
+          { transaction: t.id },
+          { accountId: t.accountId, day: t.day, amount: t.amount, merchant: t.merchant, categoryId, note: t.note },
+          false,
+        ),
+      ({ undo }) => sayWithNote(`${t.merchant}: now in ${nameOf(categories, categoryId)}`, undo),
     );
   return (
     <Card padding={4}>
@@ -104,7 +109,13 @@ export function PlaceRow({ place: p, categories }: { place: Place; categories: C
               options={categoryOptions(categories)}
               value=""
               isDisabled={pending}
-              onChange={(categoryId) => categoryId && save(() => fileTransactions(p.ids, categoryId))}
+              onChange={(categoryId) =>
+                categoryId &&
+                save(
+                  () => fileTransactions(p.ids, categoryId),
+                  ({ undo }) => sayWithNote(`${p.ids.length} at ${p.merchant}: now in ${nameOf(categories, categoryId)}`, undo),
+                )
+              }
             />
           </div>
           <Button label="See them" variant="ghost" size="lg" href={`/money/transactions?q=${encodeURIComponent(p.merchant)}`} />

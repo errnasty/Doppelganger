@@ -20,6 +20,7 @@ import { createMoomoo, moomooFetch } from "../../../e2e/mock-moomoo.mjs";
 import { createTiger, tigerFetch } from "../../../e2e/mock-tiger.mjs";
 import { yahoo } from "../../../e2e/mock-yahoo.mjs";
 import { brokerConnections, categories, emailIngestLog, fxRates, holdingDays, holdings, investmentFlows, marketData, moomooConnections, tigerConnections, trades, transactions } from "./db/schema";
+import { putBack, writeDown } from "./lib/undo";
 import { aboutMoney } from "./about";
 import * as store from "./store";
 
@@ -968,6 +969,63 @@ describe("a payment split with friends", () => {
     await store.splitPayment(KIM, id, 20);
     await store.deleteCategory(KIM, friends);
     expect(await byCategory()).toEqual({ "Food & drink": 20, "No category yet": 40 });
+  });
+});
+
+describe("undoing a change to payments", () => {
+  const [MAY, NED] = [randomUUID(), randomUUID()];
+  beforeAll(() => db.insert(profiles).values([{ id: MAY }, { id: NED }]));
+  afterAll(() => db.delete(profiles).where(inArray(profiles.id, [MAY, NED])));
+
+  it("brings back everything about them, and only for their owner", async () => {
+    vi.stubEnv("APP_ENCRYPTION_KEY", "only-for-this-test-only-for-this-test");
+    const card = await store.createAccount(MAY, { name: "Card", kind: "cash", currency: "SGD", last4: [] }, 500, addDays(TODAY, -1));
+    const [food, fun] = ["Food & drink", "Fun"].map((name) => ({ name, id: "" }));
+    for (const c of await store.listCategories(MAY)) for (const mine of [food, fun]) if (c.name === mine.name) mine.id = c.id;
+    const [id, other] = [randomUUID(), randomUUID()];
+    const lunch = { accountId: card, day: TODAY, amount: -40, merchant: "Lunch place", categoryId: food.id, note: "with friends" };
+    expect(await store.addTransaction(MAY, lunch, { id })).toBeNull();
+    await store.addTransaction(MAY, { ...lunch, amount: -9, merchant: "Kiosk" }, { id: other });
+    await store.splitPayment(MAY, id, 10);
+    await db.update(transactions).set({ needsReview: true, filedByApp: true, externalId: "file:1" }).where(eq(transactions.id, id));
+    const [email] = await db
+      .insert(emailIngestLog)
+      .values({ userId: MAY, messageId: "m1", sender: "bank", subject: "Alert", status: "booked", transactionId: id })
+      .returning({ id: emailIngestLog.id });
+    const row = async () => (await db.select().from(transactions).where(eq(transactions.id, id)))[0];
+    const before = await row();
+
+    // Filed elsewhere, then back, review and all.
+    let note = (await writeDown(MAY, [id]))!;
+    await store.setCategory(MAY, id, fun.id);
+    expect(await row()).toMatchObject({ categoryId: fun.id, needsReview: false });
+    expect(await putBack(MAY, note)).toEqual([id]);
+    expect(await row()).toEqual(before);
+
+    // Deleted, then back, with the email it came from.
+    note = (await writeDown(MAY, [id]))!;
+    await store.deleteTransaction(MAY, id);
+    await expect(putBack(NED, note)).rejects.toThrow("can't be undone");
+    await expect(putBack(MAY, `${note.slice(0, -4)}AAAA`)).rejects.toThrow("can't be undone");
+    expect(await row()).toBeUndefined();
+    await putBack(MAY, note);
+    // Twice is the same as once.
+    await putBack(MAY, note);
+    expect(await row()).toEqual(before);
+    expect((await db.select().from(emailIngestLog).where(eq(emailIngestLog.id, email.id)))[0].transactionId).toBe(id);
+    expect((await store.listTransactions(MAY, {})).transactions).toHaveLength(2);
+
+    // Someone else's payments are never written down.
+    expect(await writeDown(NED, [id])).toBeNull();
+
+    // Without its category it comes back unsorted; without its account it can't.
+    note = (await writeDown(MAY, [id]))!;
+    await store.deleteTransaction(MAY, id);
+    await store.deleteCategory(MAY, food.id);
+    await putBack(MAY, note);
+    expect(await row()).toMatchObject({ categoryId: null, amount: -40 });
+    await store.deleteAccount(MAY, card);
+    await expect(putBack(MAY, note)).rejects.toThrow("can't be undone");
   });
 });
 

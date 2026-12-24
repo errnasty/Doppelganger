@@ -27,6 +27,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-24-g",
+    date: "December 24, 2026",
+    tag: "improvement",
+    title: "Undo, shortcuts and small touches",
+    summary: "Change your mind after deleting or refiling something, get to common tasks faster, and see that what you did worked.",
+    items: [
+      "Undo: after you delete a payment or workout, split a payment or change its category, an Undo button shows for a few seconds. Deleting them no longer asks first.",
+      "Hold a tab on your phone for its shortcuts, such as Add a payment or Log a workout.",
+      "Pull a page down from its top to refresh it.",
+      "Amounts and bars move to their new value, a new payment or workout slides into its list, and Save shows a tick.",
+    ],
+  },
+  {
     id: "2026-12-24-f",
     date: "December 24, 2026",
     tag: "improvement",

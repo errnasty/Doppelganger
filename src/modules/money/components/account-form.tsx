@@ -11,6 +11,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
 import { createAccount, deleteAccount, updateAccount } from "@/modules/money/actions";
+import { SaveButton } from "@/components/save-button";
 import { useSave } from "@/components/use-save";
 import { CURRENCIES, isOwed, KINDS, money, splitEndings } from "@/modules/money/format";
 import type { Account } from "@/modules/money/store";
@@ -29,7 +30,7 @@ export function AccountForm({
   forTransaction?: boolean;
 }) {
   const confirm = useConfirm();
-  const { error, pending, save } = useSave();
+  const { error, pending, saved, save } = useSave();
   const [name, setName] = useState(account?.name ?? "");
   const [kind, setKind] = useState<string>(account?.kind ?? "cash");
   const [currency, setCurrency] = useState(account?.currency ?? defaultCurrency);
@@ -45,11 +46,13 @@ export function AccountForm({
       save(
         () => updateAccount(account.id, { name, last4, closed: account.closed, balance: signedBalance }),
         "/money",
+        { tick: true },
       );
     } else {
       save(
         () => createAccount({ name, kind: kind as Account["kind"], currency, last4, balance: signedBalance ?? 0 }),
         forTransaction ? "/money/transactions/new" : "/money",
+        { tick: true },
       );
     }
   }
@@ -109,7 +112,7 @@ export function AccountForm({
           />
         )}
         {error && <Banner status="error" title={error} />}
-        <Button type="submit" label={account ? "Save" : "Add account"} variant="primary" size="lg" isLoading={pending} />
+        <SaveButton type="submit" label={account ? "Save" : "Add account"} variant="primary" size="lg" pending={pending} saved={saved} />
       </form>
       {account && (
         <div className="flex flex-wrap gap-2">

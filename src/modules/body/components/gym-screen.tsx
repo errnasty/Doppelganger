@@ -6,6 +6,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Blank } from "@/components/blank";
+import { Arrivals } from "@/components/arrivals";
 import { Screen } from "@/components/screen";
 import type { NextSession as Next, Workout } from "@/lib/vitals/types";
 import { dayLabel } from "@/lib/days";
@@ -37,7 +38,7 @@ export function GymScreen({ workouts, more, next }: { workouts: Workout[]; more:
       )}
       {next && <NextSession next={next} />}
       {workouts.map((w) => (
-        <ClickableCard key={w.id} label={`${w.name}, ${dayLabel(w.date)}`} href={`/body/gym/${w.id}`} padding={4}>
+        <ClickableCard key={w.id} data-row={w.id} label={`${w.name}, ${dayLabel(w.date)}`} href={`/body/gym/${w.id}`} padding={4}>
           <div className="flex flex-col gap-2">
             <div className="flex flex-col">
               <div className="flex items-center justify-between gap-3">
@@ -82,6 +83,7 @@ export function GymScreen({ workouts, more, next }: { workouts: Workout[]; more:
           </div>
         </ClickableCard>
       ))}
+      <Arrivals rows={workouts.map((w) => w.id).join()} />
       {more && (
         <Text>
           <Link href={`/body/gym?before=${workouts[workouts.length - 1].date}`}>Older workouts</Link>

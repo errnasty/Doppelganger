@@ -8,6 +8,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Blank } from "@/components/blank";
 import { Hint } from "@/components/start/hint";
+import { Roll } from "@/components/roll";
 import { Screen } from "@/components/screen";
 import { dayLabel } from "@/lib/days";
 import { categoryOptions } from "@/modules/money/components/category-options";
@@ -155,7 +156,7 @@ export function TransactionsScreen({
               </Heading>
               {!!spent?.days[day] && (
                 <Text type="supporting" color="secondary" hasTabularNumbers>
-                  Spent {money(spent.days[day], spent.currency)}
+                  Spent <Roll name={`spent-${day}`}>{money(spent.days[day], spent.currency)}</Roll>
                 </Text>
               )}
             </div>
@@ -164,7 +165,7 @@ export function TransactionsScreen({
                 {transactions
                   .filter((t) => t.day === day)
                   .map((t) => (
-                    <li key={t.id}>
+                    <li key={t.id} data-row={t.id}>
                       <SwipeRow id={t.id} name={t.merchant} category={t.categoryId} split={t.amount < 0 ? { paid: -t.amount, currency: t.currency, friendsPart: t.friendsPart } : null}>
                         <NextLink
                           href={`/money/transactions/${t.id}`}

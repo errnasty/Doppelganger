@@ -36,6 +36,10 @@ export const HOME_SHORTCUTS: HomeShortcut[] = [
   ...MENU_SCREENS.map((s) => ({ id: s.href, tab: s.tab, label: NAMES[s.href] ?? s.label, icon: s.icon, href: s.href })),
 ];
 
+/** What holding a tab offers: the things to do in it, not its screens, which the menu at the top has. */
+export const tabShortcuts = (tab: TabId): HomeShortcut[] =>
+  HOME_SHORTCUTS.filter((s) => s.tab === tab && s.id !== tab && !s.id.startsWith("/"));
+
 /** The chosen ones, in their order, without any this version or server doesn't have. */
 export const homeShortcuts = (ids: readonly string[], unavailable: readonly TabId[]): HomeShortcut[] =>
   ids.flatMap((id) => HOME_SHORTCUTS.find((s) => s.id === id && !unavailable.includes(s.tab)) ?? []);

@@ -97,7 +97,7 @@ function cards({ cards: { due, minutes, total } }: Data): Row {
     tab: "mind",
     label: "Cards due",
     href: due ? "/study?tab=review" : "/study",
-    value: <CountUp value={due} />,
+    value: <CountUp name="cards-due" value={due} />,
     note: due ? `About ${minutes === 1 ? "a minute" : `${minutes} minutes`}` : total ? "All reviewed" : "No cards yet",
   };
 }
@@ -112,7 +112,7 @@ function moneyRows({ money: m }: Data): Row[] {
           tab,
           label,
           href: "/money/budgets",
-          value: <Amount>{money(left, m.currency)}</Amount>,
+          value: <Amount name="left-today">{money(left, m.currency)}</Amount>,
           note: allowance ? (
             <>
               of <Amount>{money(allowance, m.currency)}</Amount>
@@ -130,7 +130,7 @@ function moneyRows({ money: m }: Data): Row[] {
       tab,
       label: "To sort",
       href: m.toSort ? "/money/transactions?review=1" : "/money/transactions",
-      value: <CountUp value={m.toSort} />,
+      value: <CountUp name="to-sort" value={m.toSort} />,
       note: m.toSort ? "Payments to check" : "Nothing waiting",
     },
   ];

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Roll } from "@/components/roll";
 import "./opening.css";
 
 // Lives as long as the open app: a full load starts it again, moving between
@@ -25,11 +26,11 @@ export function Opening({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** A number that counts up while the opening plays, and is plain text otherwise. */
-export function CountUp({ value }: { value: number }) {
+/** A number that counts up while the opening plays. With a `name` it rolls over when it has changed. */
+export function CountUp({ value, name }: { value: number; name?: string }) {
   return (
     <span className="opening-count tabular-nums" style={{ "--count-to": value } as React.CSSProperties}>
-      <span>{value}</span>
+      <span>{name ? <Roll name={name}>{String(value)}</Roll> : value}</span>
     </span>
   );
 }

@@ -8,6 +8,7 @@ import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { SaveButton } from "@/components/save-button";
 import { useSave } from "@/components/use-save";
 import type { BodySettings } from "@/lib/vitals/types";
 import { saveBodySettings } from "@/modules/body/actions";
@@ -16,7 +17,7 @@ import { formatRaceTime, parseRaceTime } from "@/modules/body/format";
 /** Asked only of people without a scale that reports to Garmin. */
 export function BodyweightForm({ settings }: { settings: BodySettings }) {
   const [weight, setWeight] = useState(settings.bodyweight_kg);
-  const { error, pending, save } = useSave();
+  const { error, pending, saved, save } = useSave();
   if (settings.bodyweight_source === "scale") {
     return (
       <Text color="secondary">
@@ -30,7 +31,7 @@ export function BodyweightForm({ settings }: { settings: BodySettings }) {
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (weight) save(() => saveBodySettings({ bodyweight_kg: weight }));
+          if (weight) save(() => saveBodySettings({ bodyweight_kg: weight }), undefined, { tick: true });
         }}
       >
         {error && <Banner status="error" title={error} />}
@@ -48,7 +49,7 @@ export function BodyweightForm({ settings }: { settings: BodySettings }) {
             />
           </div>
           {/* Never disabled: the number only commits when its field loses focus. */}
-          <Button type="submit" label="Save" isLoading={pending} />
+          <SaveButton type="submit" label="Save" pending={pending} saved={saved} />
         </div>
       </form>
     </Card>
@@ -65,7 +66,7 @@ const DISTANCES = [
 export function RaceGoalForm({ settings }: { settings: BodySettings }) {
   const [distance, setDistance] = useState<string>(settings.race_distance ?? "10k");
   const [time, setTime] = useState(settings.race_target_s ? formatRaceTime(settings.race_target_s) : "");
-  const { error, pending, save } = useSave();
+  const { error, pending, saved, save } = useSave();
   const seconds = parseRaceTime(time);
   const unchanged = distance === settings.race_distance && seconds === settings.race_target_s;
   return (
@@ -75,8 +76,10 @@ export function RaceGoalForm({ settings }: { settings: BodySettings }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (seconds) {
-            save(() =>
-              saveBodySettings({ race_distance: distance as BodySettings["race_distance"], race_target_s: seconds }),
+            save(
+              () => saveBodySettings({ race_distance: distance as BodySettings["race_distance"], race_target_s: seconds }),
+              undefined,
+              { tick: true },
             );
           }
         }}
@@ -94,7 +97,7 @@ export function RaceGoalForm({ settings }: { settings: BodySettings }) {
           />
         </div>
         <div className="flex gap-2">
-          <Button type="submit" label="Save goal" isLoading={pending} isDisabled={!seconds || unchanged} />
+          <SaveButton type="submit" label="Save goal" pending={pending} saved={saved} isDisabled={(!seconds || unchanged) && !saved} />
           {settings.race_distance && (
             <Button
               label="Remove goal"

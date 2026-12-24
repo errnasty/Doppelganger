@@ -38,7 +38,7 @@ export function Scroller({
     return () => el.removeEventListener("scroll", remember);
   }, [loading, beside]);
   return (
-    <div ref={ref} data-scroller data-skeleton={loading || undefined} className={cn("h-full overflow-y-auto", className)}>
+    <div ref={ref} data-scroller data-skeleton={loading || undefined} className={cn("h-full overflow-y-auto max-lg:overscroll-y-none", className)}>
       {children}
     </div>
   );
