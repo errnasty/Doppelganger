@@ -124,16 +124,6 @@ const config: Config = {
           from: { opacity: "0", transform: "translateY(4px)" },
           to: { opacity: "1", transform: "none" },
         },
-        // Directional variants for mobile bottom-tab switches: the new page
-        // slides in from the side the user is heading toward.
-        "page-in-left": {
-          from: { opacity: "0", transform: "translateX(24px)" },
-          to: { opacity: "1", transform: "none" },
-        },
-        "page-in-right": {
-          from: { opacity: "0", transform: "translateX(-24px)" },
-          to: { opacity: "1", transform: "none" },
-        },
         // Only `from`: the bar lands on whatever value it was given.
         meter: { from: { transform: "translateX(-100%)" } },
         "grow-x": { from: { transform: "scaleX(0)" } },
@@ -154,8 +144,6 @@ const config: Config = {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         "page-in": "page-in 0.15s ease-out",
-        "page-in-left": "page-in-left 0.2s cubic-bezier(0.24, 1, 0.4, 1)",
-        "page-in-right": "page-in-right 0.2s cubic-bezier(0.24, 1, 0.4, 1)",
         meter: "meter 0.5s cubic-bezier(0.24, 1, 0.4, 1)",
         "grow-x": "grow-x 0.5s cubic-bezier(0.24, 1, 0.4, 1)",
         "grow-y": "grow-y 0.4s cubic-bezier(0.24, 1, 0.4, 1)",

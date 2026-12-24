@@ -1,0 +1,27 @@
+/* The account menu's lines come in one after another, from the top, and go
+   together. `--line` is each one's place. */
+@keyframes menu-line {
+  from { opacity: 0; transform: translateY(-0.5rem); }
+}
+.menu-lines > *,
+.menu-lines-small [role^="menuitem"] {
+  animation: menu-line 0.26s cubic-bezier(0.24, 1, 0.4, 1) backwards;
+  animation-delay: calc(0.09s + var(--line, 0) * 0.035s);
+}
+.menu-lines-small [role^="menuitem"] { animation-delay: calc(var(--line, 0) * 0.025s); }
+.menu-lines-small [role="group"] > :nth-child(3) { --line: 1; }
+.menu-lines-small [role="group"] > :nth-child(4) { --line: 2; }
+.menu-lines-small [role="group"] > :nth-child(5) { --line: 3; }
+.menu-lines-small [role="group"] > :nth-child(6) { --line: 4; }
+.menu-lines-small [role="separator"] ~ * { --line: 5; }
+/* It covers the whole screen itself. */
+.account-screen::backdrop { background: none !important; }
+[data-closing] .menu-lines > * {
+  opacity: 0;
+  transform: translateY(-0.375rem);
+  transition: opacity 0.12s ease-out, transform 0.12s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-lines > *,
+  .menu-lines-small [role^="menuitem"] { animation: none; }
+}

@@ -131,6 +131,56 @@ test("a row grows into its page and the page shrinks back, unless things should 
   await phone.emulateMedia({ reducedMotion: null });
 });
 
+test("changing tabs slides the old page out beside the new one, unless things should stay still", async () => {
+  await phone.goto("/home");
+  await phone.waitForLoadState("networkidle");
+  const main = phone.locator("#content");
+  await phone.evaluate(() => {
+    const seen = window as unknown as { slid: string[] };
+    seen.slid = [];
+    new MutationObserver((all) => {
+      for (const m of all)
+        for (const n of m.addedNodes)
+          if (n instanceof HTMLElement && n.matches("[data-leaving]")) seen.slid.push(`${n.dataset.tab} ${n.inert} ${n.getAnimations().length}`);
+    }).observe(document.querySelector("#content")!, { childList: true });
+  });
+  const slid = () => phone.evaluate(() => (window as unknown as { slid: string[] }).slid);
+  const tab = (name: string) => phone.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name }).click();
+  await tab("Money");
+  await phone.waitForURL(/\/money$/);
+  await expect.poll(slid).toEqual(["home true 1"]);
+  // One page is left, and the colour is the new tab's.
+  await expect(main.locator(".page-frame")).toHaveCount(1);
+  await expect(phone.locator("html")).toHaveAttribute("data-tab", "money");
+  await phone.emulateMedia({ reducedMotion: "reduce" });
+  await tab("Home");
+  await phone.waitForURL(/\/home$/);
+  await expect(main.locator(".page-frame")).toHaveCount(1);
+  expect(await slid()).toHaveLength(1);
+  await phone.emulateMedia({ reducedMotion: null });
+});
+
+test("the account menu fills the phone's screen, and hands over to what was picked", async () => {
+  const button = phone.getByRole("button", { name: "Account" });
+  const menu = phone.getByRole("dialog", { name: "Account" });
+  await button.click();
+  await expect(menu.getByRole("listitem")).toHaveText(["New note", "Dark mode", "What's new", "Guide", "Settings", "Sign out"]);
+  expect(await menu.evaluate((el) => el.getBoundingClientRect().width)).toBe(390);
+  await phone.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await button.click();
+  await menu.getByRole("button", { name: "New note" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(phone.getByRole("dialog").getByRole("textbox").first()).toBeFocused();
+  await phone.keyboard.press("Escape");
+  await expect(phone.getByRole("dialog")).toHaveCount(0);
+  await button.click();
+  await menu.getByRole("link", { name: "Settings" }).click();
+  await phone.waitForURL("**/settings");
+  await expect(menu).toHaveCount(0);
+});
+
 test("Read's screens are one list behind its name", async () => {
   await phone.goto("/feeds");
   await phone.getByRole("radio", { name: "Feeds" }).click();

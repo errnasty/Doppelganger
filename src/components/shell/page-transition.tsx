@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { directionOf, isBelow } from "@/components/shell/nav";
+import { directionOf, isBelow, tabFor } from "@/components/shell/nav";
+import { noteLeaving, slideAcross, type Leaving } from "@/components/shell/page-slide";
+import { colourFor } from "@/components/shell/tab-colour";
 import { usePreferences } from "@/lib/preferences/react";
 import { isStill, SETTLE } from "@/lib/ui/motion";
 
 /** The row last tapped, until the page it leads to is there. */
 let tapped: { to: string; row: Box } | null = null;
+/** The phone's own back gesture has already moved the pages. */
+let movedByPhone = false;
 /** Pages that grew out of a row, and the list each shrinks back into. */
 const grown = new Map<string, string>();
 
@@ -24,8 +28,8 @@ const boxOf = (link: Element): Box => (link.closest("li, .astryx-card") ?? link)
  * re-render in place with no remount and no replay.
  *
  * On mobile (<lg), switching tabs or sections and going into or back out of a
- * screen slide in from the side the user is heading toward; desktop always
- * keeps the fade/rise. A row of a list instead grows into its own page, and
+ * screen slide both pages across, side by side, the way the user is heading;
+ * desktop always keeps the fade/rise. A row of a list instead grows into its own page, and
  * the page shrinks back into the row.
  *
  * Motion prefs: `motion-safe:` skips the animation for OS-level
@@ -53,9 +57,14 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
       const link = e.target instanceof Element && e.target.closest<HTMLAnchorElement>("#content :is(li, .astryx-card) a[href]");
       tapped = link ? { to: new URL(link.href).pathname, row: boxOf(link) } : null;
     };
+    const gesture = (e: PopStateEvent) => void (movedByPhone = e.hasUAVisualTransition);
     // Before anything on the page can act on it.
     document.addEventListener("click", note, true);
-    return () => document.removeEventListener("click", note, true);
+    window.addEventListener("popstate", gesture);
+    return () => {
+      document.removeEventListener("click", note, true);
+      window.removeEventListener("popstate", gesture);
+    };
   }, []);
 
   const last = useRef(pathname);
@@ -75,8 +84,9 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
   }, [pathname, way]);
 
   const mobileAnim = {
-    forward: "max-lg:motion-safe:animate-page-in-left lg:motion-safe:animate-page-in",
-    back: "max-lg:motion-safe:animate-page-in-right lg:motion-safe:animate-page-in",
+    // Phones slide instead (page-slide.ts).
+    forward: "lg:motion-safe:animate-page-in",
+    back: "lg:motion-safe:animate-page-in",
     none: "motion-safe:animate-page-in",
     // What it holds comes in once the card is open.
     grow: "motion-safe:animate-appear-late",
@@ -84,10 +94,36 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
   }[way];
 
   return (
-    <div key={pathname} ref={frame} className={`page-frame h-full min-w-0 w-full overflow-hidden ${mobileAnim}`}>
-      {children}
-    </div>
+    <Slide pathname={pathname} way={way} frame={frame}>
+      <div key={pathname} ref={frame} className={`page-frame h-full min-w-0 w-full overflow-hidden ${mobileAnim}`}>
+        {children}
+      </div>
+    </Slide>
   );
+}
+
+type SlideProps = { pathname: string; way: Way; frame: React.RefObject<HTMLDivElement | null>; children: React.ReactNode };
+
+/** A class, as only a class is told just before the old page goes. */
+class Slide extends Component<SlideProps> {
+  getSnapshotBeforeUpdate(prev: SlideProps): Leaving | null {
+    const { pathname, way, frame } = this.props;
+    if (prev.pathname === pathname) return null;
+    const slides = (way === "forward" || way === "back") && !movedByPhone && !isStill() && !matchMedia("(min-width: 1024px)").matches;
+    const leaving = slides && frame.current ? noteLeaving(frame.current, prev.pathname) : null;
+    movedByPhone = false;
+    colourFor(tabFor(pathname)?.id ?? "");
+    return leaving;
+  }
+
+  componentDidUpdate(_: SlideProps, __: unknown, leaving: Leaving | null) {
+    const { way, frame } = this.props;
+    if (leaving && frame.current && (way === "forward" || way === "back")) slideAcross(leaving, frame.current, way);
+  }
+
+  render() {
+    return this.props.children;
+  }
 }
 
 /** An empty card between a row's place and the whole page: only it moves, so it costs the page nothing. */

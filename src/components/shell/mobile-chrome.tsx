@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, Search } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
-import { AccountMenu } from "@/components/shell/account-menu";
+import { AccountScreen } from "@/components/shell/account-menu";
 import { useAddress } from "@/components/shell/address";
 import { BrandMark } from "@/components/shell/brand-mark";
 import { BrandName } from "@/components/shell/brand-name";
@@ -71,7 +71,7 @@ export function TopBar({ accountName }: { accountName: string }) {
         icon={<Search className="h-[18px] w-[18px]" />}
         onClick={() => window.dispatchEvent(new CustomEvent("open-command-palette"))}
       />
-      <AccountMenu name={accountName} />
+      <AccountScreen name={accountName} />
     </header>
   );
 }

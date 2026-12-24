@@ -36,6 +36,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "On a wide screen, a payment, activity or gym session opens next to its list. On a phone, the row you tap grows into its page.",
       "On a phone, swipe a payment left to change its category or split it with friends.",
       "Money's Activity is now called Payments, shows what each day cost, and Money starts with this month's spending.",
+      "On a phone, changing tabs slides both pages across side by side, and the account menu fades in over the whole screen, line by line.",
       "In Mind, one tap on Feeds lists its other screens, and everything that shapes the Daily Brief is in one menu beside the greeting.",
       "Ticks draw themselves, finished tasks fold away, flashcards flip, charts bend from one period to the next, and a new level fills its ring.",
       "On Android, the phone gives a light tap when something is saved or done. All of it stays still if you turn motion off.",

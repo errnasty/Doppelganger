@@ -38,7 +38,7 @@ test("Home opens while Body's server sleeps, and so does Body; both fill in by t
 });
 
 test("a tab opens where it was left, and the open tab's button goes to its top", async () => {
-  const down = () => page.locator("[data-scroller]").last().evaluate((el) => el.scrollTop);
+  const down = () => page.locator(".page-frame:not([data-leaving]) [data-scroller]").last().evaluate((el) => el.scrollTop);
   await page.goto("/body");
   await expect(main().getByText("Readiness").first()).toBeVisible();
   await page.locator("[data-scroller]").evaluate((el) => el.scrollTo(0, 250));

@@ -1099,6 +1099,13 @@ html { scroll-behavior: smooth; }
   .page-frame > * { animation: content-in 0.12s ease-out; }
   .page-frame [data-skeleton] { animation: content-in 0.2s ease-out 0.12s backwards; }
 }
+/* Astryx's placeholders spend their first second at a quarter strength, which
+   reads as an empty page while it slides in. These can be seen at once. */
+.page-frame .astryx-skeleton:not(#a#b#c) { opacity: 0.8; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) .page-frame .astryx-skeleton { animation: placeholder 0.9s ease-in-out 0.4s infinite alternate !important; }
+}
+@keyframes placeholder { from { opacity: 0.8; } to { opacity: 0.45; } }
 
 /* The one that's open beside its list. */
 [data-beside] a[aria-current="true"],
@@ -1344,4 +1351,15 @@ pre:has(> code.hljs) {
   .animate-\[generation-sweep_1\.2s_ease-in-out_infinite\] {
     animation: none;
   }
+}
+
+/* A page on its way out (page-slide.ts) stands beside the one coming in, as it was. */
+[data-leaving] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+[data-leaving],
+[data-leaving] * {
+  animation: none !important;
 }
