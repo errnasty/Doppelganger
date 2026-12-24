@@ -27,6 +27,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-24-b",
+    date: "December 24, 2026",
+    tag: "fix",
+    title: "Steadier on a slow phone or connection",
+    summary: "Less code to download when you open the app, and three annoyances are gone.",
+    items: [
+      "Scrolling while the app is still starting no longer jumps back to the top.",
+      "If the connection drops while a payment or gym session is saving, the app tells you it may already be saved, so you don't add it twice.",
+      "A task you tick by mistake on Home can be unticked again.",
+    ],
+  },
+  {
     id: "2026-12-24-a",
     date: "December 24, 2026",
     tag: "improvement",

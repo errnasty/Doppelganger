@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -20,7 +19,6 @@ import type { Category } from "@/modules/money/store";
 
 /** What the app filed by itself, to check, change or take back. */
 export function FiledScreen({ filed, categories }: { filed: FiledCategory[]; categories: Category[] }) {
-  const router = useRouter();
   const confirm = useConfirm();
   const { error, pending, save } = useSave();
   const total = filed.reduce((n, c) => n + c.count, 0);
@@ -31,7 +29,7 @@ export function FiledScreen({ filed, categories }: { filed: FiledCategory[]; cat
       body: "They lose the category the app gave them. Anything you filed yourself stays.",
       confirmLabel: "Put back",
     });
-    if (sure) save(() => unfile(), () => router.push("/money/transactions?review=1"));
+    if (sure) save(() => unfile(), "/money/transactions?review=1");
   }
 
   return (
@@ -74,7 +72,7 @@ export function FiledScreen({ filed, categories }: { filed: FiledCategory[]; cat
             label="All correct"
             variant="primary"
             isLoading={pending}
-            onClick={() => save(() => acceptFiled(), () => router.push("/money/transactions"))}
+            onClick={() => save(() => acceptFiled(), "/money/transactions")}
           />
           <Button label="Put them all back" variant="ghost" isDisabled={pending} onClick={() => void putBack()} />
         </div>

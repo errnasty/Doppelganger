@@ -159,35 +159,62 @@ test("everything here can be downloaded by the person it's about, and nobody els
   await stranger.close();
 });
 
-test("a connection that drops as the answer arrives costs nothing", async () => {
-  await page.goto("/money/transactions/new");
-  await page.getByLabel("Amount").fill("7");
-  await page.getByLabel("Paid to").fill("Tunnel kiosk");
-  // Half of the next reply to a save, and then the line goes dead.
-  await page.evaluate(() => {
+/** Cuts the next reply to a save, and then the line goes dead. */
+const cutReply = (when: "before" | "after") =>
+  page.evaluate((when) => {
     const real = window.fetch;
     window.fetch = async (...args) => {
       const res = await real(...args);
       if (!new Headers(args[1]?.headers).has("next-action")) return res;
       const all = new Uint8Array(await res.arrayBuffer());
-      const half = new ReadableStream({
+      const answer = new TextDecoder("latin1").decode(all).indexOf('"ok":true');
+      const at = when === "before" ? answer - 200 : answer + 400;
+      const part = new ReadableStream({
         start(c) {
-          c.enqueue(all.slice(0, all.length / 2));
+          c.enqueue(all.slice(0, at));
           setTimeout(() => c.error(new TypeError("network error")), 50);
         },
       });
-      return new Response(half, { status: res.status, headers: res.headers });
+      return new Response(part, { status: res.status, headers: res.headers });
     };
-  });
+  }, when);
+
+test("a connection that drops around the answer costs nothing, and nothing is saved twice", async () => {
+  const kiosk = page.getByRole("link", { name: /Tunnel kiosk/ });
+  const add = async () => {
+    await page.goto("/money/transactions/new");
+    await page.getByLabel("Amount").fill("7");
+    await page.getByLabel("Paid to").fill("Tunnel kiosk");
+  };
+  await add();
+  await cutReply("after");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  // It opens the page again by itself, where the payment is, once.
-  await expect(page.getByRole("link", { name: /Tunnel kiosk/ })).toHaveCount(1);
+  // The page after it opens by itself, with the payment there once.
   await expect(page.getByRole("heading", { name: "Transactions", level: 1 })).toBeVisible();
-  await page.getByRole("link", { name: /Tunnel kiosk/ }).click();
+  await expect(kiosk).toHaveCount(1);
+  await kiosk.click();
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await page.waitForURL("**/money/transactions");
-  await expect(page.getByRole("link", { name: /Tunnel kiosk/ })).toHaveCount(0);
+  await expect(kiosk).toHaveCount(0);
+
+  // Without the answer nobody knows, so it says that, and catches the second one.
+  await add();
+  // It reopens a page by itself only once in 15 seconds.
+  await page.evaluate(() => sessionStorage.clear());
+  await cutReply("before");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("This may already be saved")).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("This may be here already")).toBeVisible();
+  await page.getByRole("button", { name: "Don't add it" }).click();
+  await page.waitForURL("**/money/transactions");
+  await expect(kiosk).toHaveCount(1);
+  await kiosk.click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await page.waitForURL("**/money/transactions");
+  await expect(kiosk).toHaveCount(0);
 });
 
 test("Home hides amounts until asked, and remembers the choice", async () => {

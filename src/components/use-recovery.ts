@@ -26,6 +26,16 @@ export function isMissingChunk(error: Error): boolean {
   );
 }
 
+let heading: { href: string; at: number } | null = null;
+
+/**
+ * Where a finished save is going. If the rest of its reply is lost, the page to
+ * open again is that one, not the form: a blank form looks like nothing was saved.
+ */
+export function headFor(href: string) {
+  heading = { href, at: Date.now() };
+}
+
 function reloadOnce() {
   try {
     const last = Number(sessionStorage.getItem(GUARD_KEY) ?? 0);
@@ -35,7 +45,8 @@ function reloadOnce() {
     // Private mode: no way to notice a loop, so leave the reload to the person.
     return;
   }
-  window.location.reload();
+  if (heading && Date.now() - heading.at < GUARD_MS) window.location.replace(heading.href);
+  else window.location.reload();
 }
 
 /**

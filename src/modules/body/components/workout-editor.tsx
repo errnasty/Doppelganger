@@ -18,7 +18,7 @@ import { useSave } from "@/components/use-save";
 import type { Exercise, TodaySync, Workout } from "@/lib/vitals/types";
 import { checkGarminForToday, deleteWorkout, saveWorkout } from "@/modules/body/actions";
 import { dayLabel, fullDay } from "@/lib/days";
-import { dropDraft } from "@/lib/ui/drafts";
+import { dropDraft, storing } from "@/lib/ui/drafts";
 import { Resumed } from "@/components/resumed";
 import { keepWorkout, readWorkout, WORKOUT } from "@/modules/body/draft";
 import { localToday } from "@/modules/body/format";
@@ -122,7 +122,7 @@ export function WorkoutEditor({
 
   /** Once the workout is stored, or gone, there is nothing left to come back to. */
   async function thenForget<T extends { ok: boolean }>(work: Promise<T>): Promise<T> {
-    const result = await work;
+    const result = await (workout ? work : storing(WORKOUT, () => work));
     if (result.ok && !workout) dropDraft(WORKOUT);
     return result;
   }
@@ -194,7 +194,7 @@ export function WorkoutEditor({
       </div>
 
       {resumed && (
-        <Resumed what="These sets aren't saved yet." onStartOver={startOver} />
+        <Resumed form={WORKOUT} what="These sets aren't saved yet." where="the gym log" onStartOver={startOver} />
       )}
       {garmin && (
         <GarminNotice

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -14,7 +13,6 @@ import type { Skill } from "@/modules/home/store";
 import { SourcePicker, type SourceChoices } from "./source-picker";
 
 export function SkillForm({ skill, choices }: { skill: Skill | null; choices: SourceChoices }) {
-  const router = useRouter();
   const confirm = useConfirm();
   const { error, pending, save } = useSave();
   const [name, setName] = useState(skill?.name ?? "");
@@ -37,7 +35,7 @@ export function SkillForm({ skill, choices }: { skill: Skill | null; choices: So
         className="flex flex-col gap-5"
         onSubmit={(e) => {
           e.preventDefault();
-          save(() => saveSkill(skill?.id ?? null, { name, sources }), (id) => router.push(`/home/skills/${id}`));
+          save(() => saveSkill(skill?.id ?? null, { name, sources }), (id) => `/home/skills/${id}`);
         }}
       >
         {error && <Banner status="error" title={error} />}

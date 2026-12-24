@@ -21,7 +21,7 @@ import { fullDay } from "@/lib/days";
 import { Resumed } from "@/components/resumed";
 import { useDraft } from "@/components/use-draft";
 import { useSave } from "@/components/use-save";
-import { dropDraft } from "@/lib/ui/drafts";
+import { dropDraft, storing } from "@/lib/ui/drafts";
 import type { Account, Category, Twin } from "@/modules/money/store";
 
 const TRANSACTION = "transaction";
@@ -104,11 +104,12 @@ export function TransactionEditor({
     if (!size) return setError("Enter an amount.");
     save(
       async () => {
-        const result = await saveTransaction({ ...from, anyway }, { ...value, amount: out ? -size : size }, always);
+        const send = () => saveTransaction({ ...from, anyway }, { ...value, amount: out ? -size : size }, always);
+        const result = await (byHand ? storing(TRANSACTION, send) : send());
         if (result.ok && !result.data.twin && byHand) dropDraft(TRANSACTION);
         return result;
       },
-      (saved) => (saved.twin ? setTwin(saved.twin) : router.push(back)),
+      (saved) => (saved.twin ? setTwin(saved.twin) : back),
     );
   }
 
@@ -132,7 +133,7 @@ export function TransactionEditor({
   return (
     <Screen>
       <Heading level={1}>{from.transaction ? "Transaction" : "Add a transaction"}</Heading>
-      {resumed && <Resumed what="This isn't saved yet." onStartOver={startOver} />}
+      {resumed && <Resumed form={TRANSACTION} what="This isn't saved yet." where="Transactions" onStartOver={startOver} />}
       {hint && <Banner status="info" title={hint} />}
       <form
         onSubmit={(e) => {
