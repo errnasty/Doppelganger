@@ -2,8 +2,8 @@
 # Saves a copy of the whole database in a private bucket, and proves it can be
 # restored. How to get one back is in docs/backups.md.
 #
-# Nothing is ever deleted: a day's copy replaces last month's of the same day,
-# and a month's last copy stays. So a job that stops can't use up the old ones.
+# Every copy is kept, under the day it was made: a year of them costs a few
+# cents a month, and nothing here can delete one.
 #
 # Needs DATABASE_URL, and the bucket's ENDPOINT, BUCKET, REGION, ACCESS_KEY_ID
 # and SECRET_ACCESS_KEY.
@@ -66,13 +66,11 @@ pg_ctl -D "$work/try" -m immediate stop >/dev/null
 
 step="saving the copy"
 sum=$(sha256sum <"$work/copy.dump")
-for key in "daily/$(date -u +%d).dump" "monthly/$(date -u +%Y-%m).dump"; do
-  bucket "$key" --upload-file "$work/copy.dump" >/dev/null
-  bucket "$key" --output "$work/back.dump"
-  [ "$(sha256sum <"$work/back.dump")" = "$sum" ] || { step="reading back $key, which came out different"; exit 1; }
-  echo "Saved $key"
-done
+key="$(date -u +%Y-%m-%d).dump"
+bucket "$key" --upload-file "$work/copy.dump" >/dev/null
+bucket "$key" --output "$work/back.dump"
+[ "$(sha256sum <"$work/back.dump")" = "$sum" ] || { step="reading back $key, which came out different"; exit 1; }
 
 step="recording it"
 record ""
-echo "Done: $(du -h "$work/copy.dump" | cut -f1), $tables tables, restored and read back."
+echo "Saved $key: $(du -h "$work/copy.dump" | cut -f1), $tables tables, restored and read back."

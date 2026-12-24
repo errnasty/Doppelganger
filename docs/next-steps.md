@@ -7,10 +7,8 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 
 ## Now
 
-- [ ] **Nightly backup.** The job is written and tested, and waits to be set up in Railway; ask Claude to. It saves a copy
-      of the whole database every night in a private Railway bucket and test-restores it. See `docs/backups.md`.
 - [ ] **Look at Settings → Help → Connections.** Anything marked "Needs a look" says what to do.
-- [ ] **Download your own copy** now and then, and keep it outside Railway: Settings → Backup and reset → Download
+- [ ] **Download your own copy** now and then, as the weekly backup is in the same Railway account as the app: Settings → Backup and reset → Download
       everything.
 - [ ] **Review:** Money → Transactions → Review → **File … for me**, then check **Filed for you**.
 - [ ] **Budgets:** Money → Budgets. "Left to spend today" on Home needs them.

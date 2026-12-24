@@ -189,7 +189,7 @@ test("Connections shows what each source is doing, and leads to it", async () =>
   await expect(page.getByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
   for (const part of ["Body", "Money", "Mind", "Home"]) await expect(page.getByRole("heading", { level: 2, name: part })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Interactive Brokers/ })).toContainText("Not set up");
-  await expect(page.getByRole("link", { name: /^Nightly backup/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Weekly backup/ })).toBeVisible();
   await page.getByRole("link", { name: /^Bank files/ }).click();
   await page.waitForURL("**/money/transactions/import");
 });

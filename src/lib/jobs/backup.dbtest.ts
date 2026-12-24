@@ -14,12 +14,12 @@ afterAll(clear);
 
 it("says whether there is a fresh copy, and what went wrong when there isn't", async () => {
   expect(await backupSource()).toMatchObject({ state: "off", at: null });
-  await ran(10);
+  await ran(6 * 24);
   expect(await backupSource()).toMatchObject({ state: "working", says: null });
   await clear();
   // The job itself stopped running, so nothing wrote down a problem.
-  await ran(50);
-  expect(await backupSource()).toMatchObject({ state: "problem", says: expect.stringContaining("more than a day") });
+  await ran(9 * 24);
+  expect(await backupSource()).toMatchObject({ state: "problem", says: expect.stringContaining("more than a week") });
   await clear();
   await ran(20, "It failed while saving the copy.");
   expect(await backupSource()).toMatchObject({ state: "problem", says: "It failed while saving the copy." });

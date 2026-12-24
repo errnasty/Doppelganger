@@ -7,14 +7,14 @@ import { quietFor, type Source } from "@/lib/sources";
 /** What ops/backup/backup.sh calls itself. It runs on its own, and writes down how it went. */
 export const BACKUP = "backup";
 
-/** The nightly copy of the whole database, for whoever runs the app. */
+/** The weekly copy of the whole database, for whoever runs the app. */
 export async function backupSource(): Promise<Source> {
   const [run] = await db.select().from(jobRuns).where(eq(jobRuns.name, BACKUP));
   const at = run?.succeededAt ?? null;
-  const late = quietFor(at, 36);
+  const late = quietFor(at, 8 * 24);
   return {
     id: "backup",
-    name: "Nightly backup",
+    name: "Weekly backup",
     state: !run ? "off" : late || !run.done ? "problem" : "working",
     at,
     says: !run
@@ -22,7 +22,7 @@ export async function backupSource(): Promise<Source> {
       : !run.done
         ? run.problem
         : late
-          ? "There has been no new copy for more than a day."
+          ? "There has been no new copy for more than a week."
           : null,
     href: "/settings?section=backup",
   };

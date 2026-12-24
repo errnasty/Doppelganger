@@ -256,6 +256,6 @@ The layout of Money was inspired by [Sure](https://github.com/we-promise/sure). 
 | [money.md](money.md) | Accounts, bank alerts, imports, insights and brokers |
 | [customization.md](customization.md) | Settings, design tokens and how to add a setting |
 | [onboarding.md](onboarding.md) | The welcome, sample data and first steps |
-| [backups.md](backups.md) | The nightly copy, and getting one back |
+| [backups.md](backups.md) | The weekly copy, and getting one back |
 | [problems.md](problems.md) | Tracing an error from its code |
 | [next-steps.md](next-steps.md) | The to-do list: what only the owner can do |
