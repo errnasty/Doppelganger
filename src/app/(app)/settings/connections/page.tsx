@@ -1,7 +1,9 @@
 import { BackLink } from "@/components/back-link";
 import { ConnectionList } from "@/components/settings/connections";
+import { isOwner } from "@/lib/allowed-emails";
 import { requireUser } from "@/lib/auth";
 import { hiddenTabs } from "@/lib/flags";
+import { backupSource } from "@/lib/jobs/backup";
 import { failed } from "@/lib/problems/report";
 import { getTimezone } from "@/lib/profile/timezone";
 import type { Source } from "@/lib/sources";
@@ -29,6 +31,8 @@ export default async function ConnectionsPage() {
     read("Money", user.id, moneySources(user.id)),
     read("Mind", user.id, mindSources(user.id)),
     read("Home", user.id, homeSources(user.id)),
+    // Everyone's data is in the copy, but only one person can do something about it.
+    isOwner(user.email) ? read("The whole app", user.id, backupSource().then((s) => [s])) : null,
   ]);
   return (
     <div className="h-full overflow-y-auto">

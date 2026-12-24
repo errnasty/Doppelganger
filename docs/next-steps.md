@@ -7,10 +7,8 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 
 ## Now
 
-- [ ] **Backups in Railway.** Turn on point-in-time recovery for the `Postgres` service, or ask Claude to. It saves every
-      change to a Railway bucket and can go back to any moment in about the last four weeks. The database restarts once.
-      Restoring makes a second database beside the live one, so nothing is overwritten. It covers only what happens after
-      it is turned on, and it is in the same Railway account as the app, so keep the next item too.
+- [ ] **Nightly backup.** The job is written and tested, and waits to be set up in Railway; ask Claude to. It saves a copy
+      of the whole database every night in a private Railway bucket and test-restores it. See `docs/backups.md`.
 - [ ] **Look at Settings → Help → Connections.** Anything marked "Needs a look" says what to do.
 - [ ] **Download your own copy** now and then, and keep it outside Railway: Settings → Backup and reset → Download
       everything.

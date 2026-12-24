@@ -27,6 +27,13 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-24-c",
+    date: "December 24, 2026",
+    tag: "improvement",
+    title: "See whether last night's backup worked",
+    summary: "For whoever runs the app, Settings → Help → Connections now shows when everything was last backed up, and says so if a night was missed.",
+  },
+  {
     id: "2026-12-24-b",
     date: "December 24, 2026",
     tag: "fix",
