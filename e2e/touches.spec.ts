@@ -115,8 +115,12 @@ test("the action button fades as far as the list is scrolled, and comes back the
     return Number(await add.evaluate((el) => getComputedStyle(el).opacity));
   };
   await expect(add).toHaveCSS("opacity", "1");
-  await shownAt(1);
-  expect(await shownAt(41)).toBeCloseTo(0.75, 1);
+  // Nothing listens to the scrolling until the app has started.
+  await expect(async () => {
+    await shownAt(0);
+    await shownAt(1);
+    expect(await shownAt(41)).toBeCloseTo(0.75, 1);
+  }).toPass({ timeout: 10_000 });
   // It stays there while the finger does.
   await phone.waitForTimeout(400);
   await expect(add).toHaveCSS("opacity", /^0\.7/);
