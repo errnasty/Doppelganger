@@ -63,6 +63,11 @@ const TEXT: [string, string[]][] = [
   ["--success", PAGES],
   ["--warning", PAGES],
   ["--info", PAGES],
+  // A short message has the page's colours the other way round.
+  ["--background", ["--foreground"]],
+  ["--notice-success", ["--foreground"]],
+  ["--notice-warning", ["--foreground"]],
+  ["--notice-destructive", ["--foreground"]],
   // The tabs' colours take the accent's place, so they're held to the same.
   ["--tab-body", PAGES],
   ["--tab-mind", PAGES],

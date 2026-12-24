@@ -16,6 +16,7 @@ export function LoadNotice({ code }: { code: string | null }) {
       id: `load-${code}`,
       description: `What's missing may show as empty or zero. Reference ${code}.`,
       duration: Infinity,
+      closeButton: true,
       action: { label: "Try again", onClick: () => router.refresh() },
     });
     return () => void toast.dismiss(id);

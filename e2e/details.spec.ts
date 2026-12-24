@@ -84,6 +84,15 @@ test("a deleted payment comes back with Undo, and so does its category", async (
   await page.waitForURL("**/money/transactions");
   await expect(page.getByText("Payment deleted")).toBeVisible();
   await expect(row).toHaveCount(0);
+  // The message is a small pill in the middle, clear of the + button.
+  const pill = page.locator("[data-sonner-toast]").filter({ hasText: "Payment deleted" });
+  await expect(pill).toHaveAttribute("data-mounted", "true");
+  const [box, add, undo] = await Promise.all(
+    [pill, page.getByRole("button", { name: "Add a payment" }), pill.getByRole("button", { name: "Undo" })].map((at) => at.boundingBox()),
+  );
+  expect(Math.abs(box!.x + box!.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(1);
+  expect(box!.x + box!.width).toBeLessThan(add!.x);
+  expect(undo!.height).toBeGreaterThanOrEqual(44);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(row).toBeVisible();
   await expect.poll(() => seen("glow")).toBe(1);

@@ -27,6 +27,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-24-h",
+    date: "December 24, 2026",
+    tag: "improvement",
+    title: "A new look for messages",
+    summary: "The short messages that say something was saved, deleted or went wrong are now small dark pills, or light ones in dark mode.",
+    items: [
+      "They cover less of the page, and Undo is easier to tap.",
+      "Problems and warnings have a close button. Swipe the others away, or let them leave by themselves.",
+    ],
+  },
+  {
     id: "2026-12-24-g",
     date: "December 24, 2026",
     tag: "improvement",

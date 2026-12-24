@@ -42,6 +42,10 @@
     --info: 214 80% 40%;
     --star: 38 95% 38%;
     --overlay: 0 0% 0%;
+    /* On a short message, whose colours are the page's turned round. */
+    --notice-success: 152 45% 62%;
+    --notice-warning: 40 85% 64%;
+    --notice-destructive: 0 80% 68%;
     /* A colour for each tab, the same in every palette, and one for Stamina,
        which has no tab. Which of them is in use where: preferences.css. */
     --tab-body: 16 83% 40%;
@@ -101,6 +105,9 @@
     --warning: 40 85% 64%;
     --info: 210 85% 72%;
     --star: 42 90% 60%;
+    --notice-success: 152 60% 26%;
+    --notice-warning: 32 90% 30%;
+    --notice-destructive: 0 72% 42%;
     --tab-body: 18 70% 60%;
     --tab-mind: 232 70% 73%;
     --tab-money: 143 45% 50%;
@@ -1376,11 +1383,4 @@ pre:has(> code.hljs) {
   border-radius: inherit;
   background: hsl(var(--brand) / 0.14);
   opacity: 0;
-}
-
-/* Undo and its like, big enough for a thumb. */
-html [data-sonner-toast][data-styled="true"] [data-button] {
-  height: 2.25rem;
-  padding-inline: 0.875rem;
-  font-size: 0.875rem;
 }
