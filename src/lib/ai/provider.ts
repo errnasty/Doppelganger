@@ -1,8 +1,11 @@
 import { anthropic } from "@ai-sdk/anthropic";
-import { createOpenAI } from "@ai-sdk/openai";
+import { createOpenAI, openai } from "@ai-sdk/openai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import type { LanguageModelV1 } from "ai";
+import type { wrapLanguageModel } from "ai";
 import { DEFAULT_CHAT_MODEL } from "./models";
+
+/** A model that can be asked something. */
+export type AiModel = ReturnType<typeof wrapLanguageModel>;
 
 /**
  * Single switch for which provider backs the app's internal AI calls
@@ -44,12 +47,12 @@ export function openrouterKey(): string | undefined {
  * Null when there is nothing to rescue with, or when Anthropic is already the
  * active provider and has therefore just failed on its own account.
  */
-export function anthropicRescueModel(): LanguageModelV1 | null {
+export function anthropicRescueModel(): AiModel | null {
   return activeProvider() === "anthropic" ? null : claudeStandIn();
 }
 
 /** Claude, to answer when a model someone picked refuses. Null without a key. */
-export function claudeStandIn(): LanguageModelV1 | null {
+export function claudeStandIn(): AiModel | null {
   return process.env.ANTHROPIC_API_KEY ? anthropic(ANTHROPIC_FAST) : null;
 }
 
@@ -81,7 +84,13 @@ const sendWith =
   (input, init) => {
     const body = JSON.parse(String(init?.body));
     // "Auto" may land on a model that refuses to answer without thinking.
-    const more = quiet && body.model !== "openrouter/auto" ? { reasoning: { enabled: false } } : {};
+    const more: Record<string, unknown> = quiet && body.model !== "openrouter/auto" ? { reasoning: { enabled: false } } : {};
+    if (body.response_format?.json_schema) {
+      // Strict hosts refuse a shape with an optional field in it, and ours have some.
+      body.response_format.json_schema.strict = false;
+      // A few of this model's hosts take the shape and ignore it.
+      if (body.model === DEFAULT_CHAT_MODEL) more.provider = { require_parameters: true };
+    }
     return fetch(input, { ...init, body: JSON.stringify({ max_tokens: ROOM, ...more, ...body }) });
   };
 
@@ -97,7 +106,7 @@ let openrouterClientSingleton: ReturnType<typeof createOpenAI> | null = null;
  * for no thinking: this client drops what a model thought, so thinking would
  * only cost time and use up the room for the answer.
  */
-export function openrouterClient() {
+export function openrouterClient(): (id: string) => AiModel {
   if (!openrouterClientSingleton) {
     openrouterClientSingleton = createOpenAI({
       baseURL: "https://openrouter.ai/api/v1",
@@ -106,7 +115,12 @@ export function openrouterClient() {
       fetch: sendWith(true),
     });
   }
-  return openrouterClientSingleton;
+  return openrouterClientSingleton.chat;
+}
+
+/** OpenAI's own models, with its key. */
+export function openaiModel(id: string): AiModel {
+  return openai.chat(id);
 }
 
 let openrouterReasoningClientSingleton: ReturnType<typeof createOpenRouter> | null = null;
@@ -150,13 +164,13 @@ export function smartModelId(): string {
 }
 
 /** Cheap/fast model for high-volume background work (tagging, cards, distill). */
-export function fastModel(): LanguageModelV1 {
+export function fastModel(): AiModel {
   if (activeProvider() === "openrouter") return openrouterClient()(fastModelId());
   return anthropic(fastModelId());
 }
 
 /** Stronger model for long-form synthesis (study plans, curricula). */
-export function smartModel(): LanguageModelV1 {
+export function smartModel(): AiModel {
   if (activeProvider() === "openrouter") return openrouterClient()(smartModelId());
   return anthropic(smartModelId());
 }

@@ -32,15 +32,14 @@
  * deliberately do NOT go through here, so nothing is counted twice.
  */
 
-import { wrapLanguageModel, type LanguageModelV1, type LanguageModelV1Middleware } from "ai";
+import { wrapLanguageModel, type LanguageModelMiddleware } from "ai";
+import type { AiModel } from "./provider";
 
 /** Tokens from one generation, however the provider reported them. */
-function totalOf(usage: { promptTokens?: number; completionTokens?: number } | undefined): number {
-  if (!usage) return 0;
-  const prompt = Number.isFinite(usage.promptTokens) ? (usage.promptTokens ?? 0) : 0;
-  const completion = Number.isFinite(usage.completionTokens) ? (usage.completionTokens ?? 0) : 0;
-  return prompt + completion;
+function totalOf(usage?: { inputTokens?: Side; outputTokens?: Side }): number {
+  return (usage?.inputTokens?.total || 0) + (usage?.outputTokens?.total || 0);
 }
+type Side = { total: number | undefined };
 
 /**
  * Record `tokens` against the signed-in user, if there is one.
@@ -74,9 +73,7 @@ async function report(tokens: number): Promise<void> {
  * arrives, so the stream is passed through a transform that watches for it
  * rather than being buffered — the caller still gets parts as they land.
  */
-export const usageMeteringMiddleware: LanguageModelV1Middleware = {
-  middlewareVersion: "v1",
-
+export const usageMeteringMiddleware: LanguageModelMiddleware = {
   async wrapGenerate({ doGenerate }) {
     const result = await doGenerate();
     void report(totalOf(result.usage));
@@ -107,6 +104,6 @@ export const usageMeteringMiddleware: LanguageModelV1Middleware = {
 };
 
 /** `model` with usage metering attached. */
-export function withUsageMetering(model: LanguageModelV1): LanguageModelV1 {
+export function withUsageMetering(model: AiModel): AiModel {
   return wrapLanguageModel({ model, middleware: usageMeteringMiddleware });
 }

@@ -82,7 +82,7 @@ export async function simplifyChunk(html: string): Promise<string | null> {
 
   try {
     const model = await userFastModel();
-    const { text } = await generateText({ model, system: SYSTEM_PROMPT, prompt: html });
+    const { text } = await generateText({ model, temperature: 0, instructions: SYSTEM_PROMPT, prompt: html });
     // The prompt asks for HTML; this is what makes it true. Models emit
     // Markdown emphasis regardless of instruction, and `**like this**` renders
     // as literal asterisks in the reader.
@@ -126,7 +126,8 @@ export async function simplifyTitle(title: string): Promise<string | null> {
     const model = await userFastModel();
     const { text } = await generateText({
       model,
-      system:
+      temperature: 0,
+      instructions:
         "You rewrite a single news headline in plainer language. Keep the meaning and any names or numbers. Output ONLY the rewritten headline, on one line: no quotes, no notes, no explanation, no Markdown, and never more than one sentence.",
       prompt: title,
     });

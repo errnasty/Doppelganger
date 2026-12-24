@@ -1,28 +1,34 @@
-import { streamText, generateText, type LanguageModelV1 } from "ai";
-import { MockLanguageModelV1, simulateReadableStream } from "ai/test";
+import { generateText, simulateReadableStream, streamText } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
+import type { AiModel } from "./provider";
 import { withRescue } from "./rescue";
-import { textOrThrow } from "./text-stream";
+import { textOrThrow, tokensUsed } from "./text-stream";
 
 const refusal = Object.assign(new Error("Insufficient credits"), { statusCode: 402 });
-const raw = { rawPrompt: null, rawSettings: {} };
-const usage = { promptTokens: 1, completionTokens: 1 };
+const usage = {
+  inputTokens: { total: 3, noCache: 3, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 4, text: 4, reasoning: 0 },
+};
+const finishReason = { unified: "stop" as const, raw: "stop" };
 
 const says = (text: string) =>
-  new MockLanguageModelV1({
-    doGenerate: async () => ({ rawCall: raw, finishReason: "stop", usage, text }),
+  new MockLanguageModelV4({
+    doGenerate: async () => ({ content: [{ type: "text" as const, text }], finishReason, usage, warnings: [] }),
     doStream: async () => ({
-      rawCall: raw,
       stream: simulateReadableStream({
         chunks: [
-          { type: "text-delta" as const, textDelta: text },
-          { type: "finish" as const, finishReason: "stop" as const, usage },
+          { type: "stream-start" as const, warnings: [] },
+          { type: "text-start" as const, id: "1" },
+          { type: "text-delta" as const, id: "1", delta: text },
+          { type: "text-end" as const, id: "1" },
+          { type: "finish" as const, finishReason, usage },
         ],
       }),
     }),
   });
 const refuses = (err: unknown = refusal) =>
-  new MockLanguageModelV1({
+  new MockLanguageModelV4({
     doGenerate: async () => {
       throw err;
     },
@@ -31,7 +37,7 @@ const refuses = (err: unknown = refusal) =>
     },
   });
 
-const streamed = async (model: LanguageModelV1) => {
+const streamed = async (model: AiModel) => {
   let out = "";
   for await (const text of textOrThrow(streamText({ model, prompt: "?" }))) out += text;
   return out;
@@ -57,6 +63,13 @@ describe("a model that refuses", () => {
     const model = withRescue(refuses(), refuses(new Error("bad key")), vi.fn());
     await expect(streamed(model)).rejects.toThrow("Insufficient credits");
   });
+});
+
+it("counts what an answer used, and says so when there was none", async () => {
+  const answered = streamText({ model: says("hi"), prompt: "?" });
+  expect(await tokensUsed(answered)).toEqual({ promptTokens: 3, completionTokens: 4, totalTokens: 7 });
+  const refused = streamText({ model: refuses(), prompt: "?", onError: () => {} });
+  await expect(tokensUsed(refused)).rejects.toThrow();
 });
 
 it("textStream alone hides a refusal, which is why textOrThrow exists", async () => {

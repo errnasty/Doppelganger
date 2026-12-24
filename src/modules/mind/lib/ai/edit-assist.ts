@@ -44,7 +44,8 @@ export async function editAssist(
   try {
     const { text } = await generateText({
       model: await userFastModel(),
-      system: `You are a writing assistant editing a personal note.
+      temperature: 0,
+      instructions: `You are a writing assistant editing a personal note.
 
 ${MODE_INSTRUCTION[mode]}
 

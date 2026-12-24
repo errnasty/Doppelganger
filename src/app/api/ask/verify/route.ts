@@ -71,7 +71,8 @@ export async function POST(req: Request) {
     const { object } = await generateObject({
       model: await userFastModel(),
       schema: VerdictSchema,
-      system: `You check whether an ANSWER is faithful to the SOURCES it cites.
+      temperature: 0,
+      instructions: `You check whether an ANSWER is faithful to the SOURCES it cites.
 - "supported": every substantive claim is backed by the sources.
 - "partial": mostly supported but 1+ claims go beyond the sources.
 - "unsupported": key claims are not backed by the sources.

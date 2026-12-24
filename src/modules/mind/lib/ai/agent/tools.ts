@@ -55,13 +55,13 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     about_me: tool({
       description:
         "Read the figures this app keeps about the user: body (training, sleep, heart, weight), skills (levels and hours practised), study (flashcards, reading time, open tasks) and money (monthly totals, budgets and percentages only). Ask for money only when the question is about money.",
-      parameters: z.object({ areas: z.array(z.enum(AREA_IDS as [Area, ...Area[]])).min(1) }),
+      inputSchema: z.object({ areas: z.array(z.enum(AREA_IDS as [Area, ...Area[]])).min(1) }),
       execute: ({ areas }) => aboutYou(areas),
     }),
     search_library: tool({
       description:
         "Search the user's own library (notes, saved articles, uploaded documents) for items relevant to a query. Returns matches each prefixed with a [n] citation number you can cite and pass to read_item.",
-      parameters: z.object({ query: z.string().min(1).describe("What to search for") }),
+      inputSchema: z.object({ query: z.string().min(1).describe("What to search for") }),
       execute: async ({ query }) => {
         try {
           const hits = await retrieveFromDirectory(userId, query, 8);
@@ -85,7 +85,7 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     read_item: tool({
       description:
         "Read the FULL text of specific library items by their [n] citation numbers (from a prior search_library). Use this before making claims about an item's contents.",
-      parameters: z.object({ citations: z.array(z.number().int()).min(1).max(5) }),
+      inputSchema: z.object({ citations: z.array(z.number().int()).min(1).max(5) }),
       execute: async ({ citations }) => {
         const ids = sink.idsFor(citations);
         if (ids.length === 0) return "Those citation numbers aren't known yet — run search_library first.";
@@ -101,7 +101,7 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     list_directory: tool({
       description:
         "List the folder/file structure of the user's library (titles and locations only, no content). Use to see what exists and where.",
-      parameters: z.object({}),
+      inputSchema: z.object({}),
       execute: async () => {
         try {
           return (await buildDirectoryMap(userId)).slice(0, 4000);
@@ -113,7 +113,7 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     web_search: tool({
       description:
         "Search the public web for current or external facts the user's library doesn't cover. Make clear which claims came from the web.",
-      parameters: z.object({ query: z.string().min(1) }),
+      inputSchema: z.object({ query: z.string().min(1) }),
       execute: async ({ query }) => {
         try {
           const snips = await groundFromWeb(query);
@@ -126,7 +126,7 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     remember: tool({
       description:
         "Save a durable fact about the user to recall in future conversations (e.g. a goal, a preference, what they're studying). Use sparingly for genuinely lasting facts.",
-      parameters: z.object({ fact: z.string().min(3).max(400) }),
+      inputSchema: z.object({ fact: z.string().min(3).max(400) }),
       execute: async ({ fact }) => {
         const r = await addMemory(userId, fact);
         return r.ok ? `Remembered: ${fact}` : "Couldn't save that.";
@@ -141,7 +141,7 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     create_note: tool({
       description:
         "Propose creating a new note in the user's Directory. This does NOT save it — the user must approve the proposal first.",
-      parameters: z.object({
+      inputSchema: z.object({
         title: z.string().min(1).max(300),
         content: z.string().max(200000).optional(),
         folderId: z.string().uuid().nullish(),
@@ -154,7 +154,7 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     append_to_note: tool({
       description:
         "Propose appending text to an existing note (use an item found via search_library/list_directory). This does NOT save — awaiting the user's approval.",
-      parameters: z.object({
+      inputSchema: z.object({
         itemId: z.string().uuid(),
         itemTitle: z.string().min(1),
         text: z.string().min(1).max(50000),
@@ -167,7 +167,7 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     add_task: tool({
       description:
         "Propose adding a to-do item to an existing note (rendered as a checkbox line). This does NOT save — awaiting the user's approval.",
-      parameters: z.object({
+      inputSchema: z.object({
         itemId: z.string().uuid(),
         itemTitle: z.string().min(1),
         text: z.string().min(1).max(300),
@@ -180,7 +180,7 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     move_item: tool({
       description:
         "Propose moving an item to a different folder (or Unsorted, with folderId null). This does NOT move it — awaiting the user's approval.",
-      parameters: z.object({
+      inputSchema: z.object({
         itemId: z.string().uuid(),
         itemTitle: z.string().min(1),
         folderId: z.string().uuid().nullable(),
@@ -193,7 +193,7 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     }),
     create_folder: tool({
       description: "Propose creating a new folder. This does NOT create it — awaiting the user's approval.",
-      parameters: z.object({ name: z.string().min(1).max(60), parentId: z.string().uuid().nullish() }),
+      inputSchema: z.object({ name: z.string().min(1).max(60), parentId: z.string().uuid().nullish() }),
       execute: async ({ name, parentId }) => {
         onProposal?.({ id: crypto.randomUUID(), action: "create_folder", name, parentId });
         return `Proposed creating folder "${name}" — awaiting the user's approval.`;
@@ -202,7 +202,7 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     tag_item: tool({
       description:
         "Propose auto-tagging an item with AI-suggested tags. This does NOT tag it — awaiting the user's approval.",
-      parameters: z.object({ itemId: z.string().uuid(), itemTitle: z.string().min(1) }),
+      inputSchema: z.object({ itemId: z.string().uuid(), itemTitle: z.string().min(1) }),
       execute: async ({ itemId, itemTitle }) => {
         onProposal?.({ id: crypto.randomUUID(), action: "autotag", itemId, itemTitle });
         return `Proposed tagging "${itemTitle}" — awaiting the user's approval.`;
@@ -211,7 +211,7 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     delete_item: tool({
       description:
         "Propose permanently deleting an item. This is destructive and irreversible, so it ALWAYS requires the user's explicit approval — this tool never deletes anything itself.",
-      parameters: z.object({ itemId: z.string().uuid(), itemTitle: z.string().min(1) }),
+      inputSchema: z.object({ itemId: z.string().uuid(), itemTitle: z.string().min(1) }),
       execute: async ({ itemId, itemTitle }) => {
         onProposal?.({ id: crypto.randomUUID(), action: "delete", itemId, itemTitle });
         return `Proposed deleting "${itemTitle}" — awaiting the user's approval (this is permanent).`;

@@ -82,7 +82,7 @@ const chartSchema = z.object({
             fullExchangeName: z.string().nullish(),
           }),
           timestamp: z.array(z.number()).default([]),
-          events: z.object({ dividends: z.record(z.object({ amount: z.number(), date: z.number() })).optional() }).optional(),
+          events: z.object({ dividends: z.record(z.string(), z.object({ amount: z.number(), date: z.number() })).optional() }).optional(),
           indicators: z.object({ quote: z.array(z.object({ close: z.array(z.number().nullable()).optional() })) }),
         }),
       )

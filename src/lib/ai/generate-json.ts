@@ -1,5 +1,6 @@
-import { generateObject, generateText, type LanguageModelV1, type LanguageModelUsage } from "ai";
+import { generateObject, generateText, type LanguageModelUsage } from "ai";
 import type { z } from "zod";
+import type { AiModel } from "./provider";
 
 /**
  * Every valid top-level JSON value (object or array) in `text`, in the order
@@ -56,7 +57,7 @@ export function extractJsonBySchema<S extends z.ZodType>(text: string, schema: S
 }
 
 export type GenerateJsonInput<S extends z.ZodType> = {
-  model: LanguageModelV1;
+  model: AiModel;
   schema: S;
   system: string;
   prompt: string;
@@ -91,9 +92,10 @@ export async function generateJsonResult<S extends z.ZodType>(
     const { object, usage } = await generateObject({
       model,
       schema: schema as z.ZodType,
-      system,
+      instructions: system,
       prompt,
-      maxTokens,
+      temperature: 0,
+      maxOutputTokens: maxTokens,
     });
     return { object: object as z.infer<S>, usage };
   } catch (err) {
@@ -107,9 +109,10 @@ export async function generateJsonResult<S extends z.ZodType>(
     // the answer mid-object so nothing parses.
     const { text: reply, usage } = await generateText({
       model,
-      system: `${system}\n\nOutput ONLY a single JSON object with exactly the structure requested. No prose, no bullets, no code fences.`,
+      instructions: `${system}\n\nOutput ONLY a single JSON object with exactly the structure requested. No prose, no bullets, no code fences.`,
       prompt,
-      maxTokens: Math.min(60_000, Math.max(maxTokens ?? 2000, 2500)),
+      temperature: 0,
+      maxOutputTokens: Math.min(60_000, Math.max(maxTokens ?? 2000, 2500)),
     });
     const parsed = extractJsonBySchema<S>(reply, schema);
     if (parsed === null) {

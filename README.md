@@ -13,7 +13,7 @@ uploaded documents into one library, embeds everything for semantic search,
 writes you a daily brief, and turns what you read into tasks, flashcards, and
 spaced-repetition reviews.
 
-Built on **Next.js 15** (App Router, React 19 + React Compiler), **Postgres**
+Built on **Next.js 16** (App Router, React 19 + React Compiler), **Postgres**
 with `pgvector`, **Supabase Auth**, **Drizzle ORM**, **Astryx + Tailwind**, and
 the **Vercel AI SDK** with Anthropic / OpenRouter providers. Ships as a web app
 (installable PWA).
@@ -67,12 +67,11 @@ the **Vercel AI SDK** with Anthropic / OpenRouter providers. Ships as a web app
 ## Prerequisites
 
 - **Node.js 22 LTS** — pinned in `.nvmrc`, and what the hosts build with.
-  Minimum is 18.18 (Next 15).
+  That is also the minimum.
 - A **Supabase** project, for sign-in only.
 - A **Postgres** with `pgvector` 0.7 or newer.
 - An **Anthropic** API key (or an OpenRouter key — see below).
-- An embeddings provider: **Voyage** (default), **OpenAI**, or **local**
-  (`@xenova/transformers`, offline, no key).
+- An embeddings provider: **Voyage** (default) or **OpenAI**.
 
 > Anthropic ships no embeddings API. The default is Voyage `voyage-3-large`
 > (1024 dims, matching the `pgvector` column). Switching providers requires
@@ -129,7 +128,7 @@ src/
   components/         # Shared UI: shell/ (tabs, sidebar), settings/, ui/ (shadcn)
   lib/                # Shared code: ai/ (providers, models), db/ (client, shared
                       # tables), supabase/, auth, rate limits, flags
-  middleware.ts       # Session refresh + auth gate
+  proxy.ts            # Session refresh + auth gate
 e2e/                  # Playwright; signed-in tests need E2E_DATABASE_URL (a local
                       # Postgres with pgvector) and `npm run build:e2e`
 db/migrations/        # The schema (`app`), applied by scripts/db/migrate.mjs
@@ -163,14 +162,14 @@ The app starts its own timed jobs, authorised with a `CRON_SECRET` bearer token.
 The list is in `src/lib/jobs/turns.ts`.
 
 `/api/health` is an unauthenticated liveness probe — it touches no database, and
-is excluded from the middleware matcher so it answers `200` rather than
+is excluded from the proxy matcher so it answers `200` rather than
 redirecting a cookieless prober to `/login`.
 
 ## Architecture notes
 
 - **Drizzle over Prisma** — first-class `pgvector` column type, smaller bundle.
 - **`postgres-js` over `node-pg`** — single connection, low overhead.
-- **Supabase SSR pattern** — `middleware.ts` refreshes the session cookie on
+- **Supabase SSR pattern** — `proxy.ts` refreshes the session cookie on
   every request and forwards the verified user in a stripped-then-set header,
   so server components don't pay a second auth round-trip.
 - **HNSW over IVFFlat** — faster cold queries, no `ANALYZE` seeding step.

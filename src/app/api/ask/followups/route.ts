@@ -47,7 +47,8 @@ export async function POST(req: Request) {
     const { object } = await generateObject({
       model: await userFastModel(),
       schema: Schema,
-      system:
+      temperature: 0,
+      instructions:
         "Given a question and its answer, propose up to 3 natural follow-up questions the user " +
         "might ask next. Each is short (under 12 words), specific to the content, and standalone. " +
         "No numbering, no preamble.",

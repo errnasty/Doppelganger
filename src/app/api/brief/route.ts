@@ -1,7 +1,8 @@
-import { streamText, type LanguageModelV1 } from "ai";
+import { streamText } from "ai";
+import type { AiModel } from "@/lib/ai/provider";
 import { aiAvailable } from "@/lib/ai/provider";
 import { quietReasoningOptions, withReasoningHeadroom } from "@/lib/ai/models";
-import { textOrThrow } from "@/lib/ai/text-stream";
+import { textOrThrow, tokensUsed } from "@/lib/ai/text-stream";
 import { resolveUserSmartModel } from "@/lib/ai/user-model";
 import { requireUser } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -587,10 +588,10 @@ async function sectionBrief(userId: string, body: PostBody, req: Request): Promi
    * options; the retry drops them so that a backend which rejects the field
    * outright still gets a plain request rather than failing the same way twice.
    */
-  const run = (maxTokens: number, tuned: boolean, model: LanguageModelV1 = resolved.model) => {
+  const run = (maxTokens: number, tuned: boolean, model: AiModel = resolved.model) => {
     const result = streamText({
       model,
-      system: sectionSystemPrompt(section, level, {
+      instructions: sectionSystemPrompt(section, level, {
         readContext: readContext.length > 0,
         continuing: (section.continuing?.length ?? 0) > 0,
         covered: covered.length > 0,
@@ -614,11 +615,17 @@ async function sectionBrief(userId: string, body: PostBody, req: Request): Promi
       // Budget for a thinking pass the section prompt never asked for: on a
       // reasoning model the cap below covers hidden tokens too, and one sized
       // for the prose alone gets spent before the prose starts.
-      maxTokens: withReasoningHeadroom(maxTokens, resolved.provider),
+      maxOutputTokens: withReasoningHeadroom(maxTokens, resolved.provider),
       abortSignal: req.signal,
       providerOptions: tuned ? quietReasoningOptions(resolved.provider, resolved.id) : undefined,
     });
-    return { textStream: textOrThrow(result), usage: result.usage };
+    return {
+      textStream: textOrThrow(result),
+      // Only looked at after the text, when someone is there to hear it fail.
+      get usage() {
+        return tokensUsed(result);
+      },
+    };
   };
   const { standIn } = resolved;
 

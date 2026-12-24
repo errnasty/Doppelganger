@@ -1,4 +1,5 @@
-import { wrapLanguageModel, type LanguageModelV1 } from "ai";
+import { wrapLanguageModel } from "ai";
+import type { AiModel } from "./provider";
 
 /**
  * `model`, with `standIn` answering whenever it refuses. A retired model, an
@@ -7,10 +8,10 @@ import { wrapLanguageModel, type LanguageModelV1 } from "ai";
  * an answer is not rescued: part of it is already on the screen.
  */
 export function withRescue(
-  model: LanguageModelV1,
-  standIn: LanguageModelV1,
+  model: AiModel,
+  standIn: AiModel,
   onRescue: (err: unknown) => void,
-): LanguageModelV1 {
+): AiModel {
   const orRescue = async <T>(ask: () => PromiseLike<T>, askStandIn: () => PromiseLike<T>, stopped?: AbortSignal) => {
     try {
       return await ask();
@@ -30,7 +31,6 @@ export function withRescue(
   return wrapLanguageModel({
     model,
     middleware: {
-      middlewareVersion: "v1",
       wrapGenerate: ({ doGenerate, params }) =>
         orRescue(doGenerate, () => standIn.doGenerate(params), params.abortSignal),
       wrapStream: ({ doStream, params }) =>

@@ -294,7 +294,7 @@ export type NextSession = z.infer<typeof nextSessionSchema>;
 export const trainedSchema = z
   .object({
     days: z.number(),
-    parts: z.record(z.enum(PARTS), z.number()),
+    parts: z.partialRecord(z.enum(PARTS), z.number()),
     /** Sets whose exercise isn't known, so they count towards no part. */
     unknown: z.number(),
   })

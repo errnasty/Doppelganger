@@ -1,5 +1,4 @@
-import type { LanguageModelV1 } from "ai";
-import { anthropicRescueModel, openrouterClient, openrouterKey } from "./provider";
+import { anthropicRescueModel, openrouterClient, openrouterKey, type AiModel } from "./provider";
 import { userFastModel } from "./user-model";
 
 /**
@@ -9,7 +8,7 @@ import { userFastModel } from "./user-model";
  * default: they come and go without notice, every job waits for the refusal
  * first, and some keep what they're sent.
  */
-function extraModels(): LanguageModelV1[] {
+function extraModels(): AiModel[] {
   if (!openrouterKey()) return [];
   const names = (process.env.OPENROUTER_LITE_MODELS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   return names.map((name) => openrouterClient()(name));
@@ -26,7 +25,7 @@ function extraModels(): LanguageModelV1[] {
  * user can see. Only the final failure propagates, and every caller already
  * treats that as "no result" rather than an error.
  */
-export async function withLiteModel<T>(fn: (model: LanguageModelV1) => Promise<T>): Promise<T> {
+export async function withLiteModel<T>(fn: (model: AiModel) => Promise<T>): Promise<T> {
   for (const model of extraModels()) {
     try {
       return await fn(model);

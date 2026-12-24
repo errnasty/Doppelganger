@@ -4,19 +4,18 @@ import { createRequire } from "node:module";
 import { expect, it, vi } from "vitest";
 
 const require = createRequire(import.meta.url);
-// The fixes are for the production build, which only works with its own kind.
+// Browsers get the production build, which only works with its own kind.
 vi.stubEnv("NODE_ENV", "production");
 const COMPILED = "next/dist/compiled/";
 const React = require(`${COMPILED}react`) as typeof import("react");
 const { renderToString } = require(`${COMPILED}react-dom/server.node`) as typeof import("react-dom/server");
-const load = require("../../scripts/react-wakeup.cjs");
 
-/** The React that browsers get, with this project's fixes applied. */
+/**
+ * The React that browsers get. Next brings its own, and an earlier one crashed
+ * pages in these two ways, so they're checked with every new version.
+ */
 function browserReact() {
-  const source = load.call(
-    { emitWarning() {} },
-    readFileSync("node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.production.js", "utf8"),
-  );
+  const source = readFileSync("node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.production.js", "utf8");
   const exports = {} as typeof import("react-dom/client");
   new Function("require", "exports", source)(require, exports);
   return exports;

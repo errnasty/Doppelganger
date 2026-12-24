@@ -1,6 +1,4 @@
 import { anthropic } from "@ai-sdk/anthropic";
-import { openai } from "@ai-sdk/openai";
-import type { LanguageModelV1 } from "ai";
 import { isOwner } from "@/lib/allowed-emails";
 import { CHAT_MODELS, CLAUDE_CHAT_MODEL, DEFAULT_CHAT_MODEL, getChatModel, type ChatModel, type ChatProvider } from "./models";
 import { withRescue } from "./rescue";
@@ -10,11 +8,13 @@ import {
   claudeStandIn,
   fastModel,
   fastModelId,
+  openaiModel,
   smartModel,
   smartModelId,
   openrouterClient,
   openrouterKey,
   openrouterReasoningClient,
+  type AiModel,
 } from "./provider";
 
 /**
@@ -61,9 +61,9 @@ export async function userModelChoice(): Promise<ChatModel | null> {
   }
 }
 
-function instantiate(m: ChatModel): LanguageModelV1 {
+function instantiate(m: ChatModel): AiModel {
   if (m.provider === "openrouter") return openrouterClient()(m.id);
-  if (m.provider === "openai") return openai(m.id);
+  if (m.provider === "openai") return openaiModel(m.id);
   return anthropic(m.id);
 }
 
@@ -85,7 +85,7 @@ export async function reportRescue(id: string, err: unknown): Promise<string> {
 }
 
 /** `model`, with Claude standing in when it refuses and there is a key for Claude. */
-function rescued(model: LanguageModelV1, id: string, provider: ChatProvider, tell?: (note: string) => void) {
+function rescued(model: AiModel, id: string, provider: ChatProvider, tell?: (note: string) => void) {
   const standIn = provider === "anthropic" ? null : claudeStandIn();
   if (!standIn) return model;
   return withRescue(model, standIn, (err) => {
@@ -103,7 +103,7 @@ function rescued(model: LanguageModelV1, id: string, provider: ChatProvider, tel
  * `usage-middleware.ts` for why it belongs at this layer and why it only
  * reports rather than blocks.
  */
-export async function userSmartModel(): Promise<LanguageModelV1> {
+export async function userSmartModel(): Promise<AiModel> {
   const m = await userModelChoice();
   return withUsageMetering(
     m ? rescued(instantiate(m), m.id, m.provider) : rescued(smartModel(), smartModelId(), activeProvider()),
@@ -112,9 +112,9 @@ export async function userSmartModel(): Promise<LanguageModelV1> {
 
 /** A model instance plus the facts a caller needs to size a request for it. */
 export type ResolvedModel = {
-  model: LanguageModelV1;
+  model: AiModel;
   /** Claude, for when `model` answers with nothing. Null when `model` is Claude. */
-  standIn: LanguageModelV1 | null;
+  standIn: AiModel | null;
   /** Concrete model id — an env default here may be any OpenRouter slug, so
    *  this is NOT necessarily one of `CHAT_MODELS`. */
   id: string;
@@ -127,7 +127,7 @@ export type ResolvedModel = {
  * The user's chosen model — or the env default — resolved together with its id
  * and provider, for callers that put a hard ceiling on output tokens.
  *
- * Such a caller can't just take a `LanguageModelV1`: whether the ceiling has to
+ * Such a caller can't just take a `AiModel`: whether the ceiling has to
  * cover a hidden reasoning pass, and how to ask for that pass to be skipped,
  * both depend on which model actually got picked (see the reasoning helpers in
  * `models.ts`). OpenRouter is instantiated through the reasoning-capable client
@@ -153,7 +153,7 @@ export async function resolveUserSmartModel(tell?: (note: string) => void): Prom
 
 /** The user's chosen model, else the env fast default. Metered — see
  *  `userSmartModel` above. */
-export async function userFastModel(): Promise<LanguageModelV1> {
+export async function userFastModel(): Promise<AiModel> {
   const m = await userModelChoice();
   return withUsageMetering(
     m ? rescued(instantiate(m), m.id, m.provider) : rescued(fastModel(), fastModelId(), activeProvider()),

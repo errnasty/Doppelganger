@@ -63,7 +63,11 @@ export function isThinkingCapable(id: string | undefined): boolean {
 
 /** Provider options that have a thinking-capable model think, and stream what it thought. */
 export function thinkingOptions(provider: ChatProvider, id: string): ProviderOptions {
-  if (provider === "anthropic") return { anthropic: { thinking: { type: "enabled", budgetTokens: 2048 } } };
+  if (provider === "anthropic") {
+    if (id.startsWith("claude-haiku-4-5")) return { anthropic: { thinking: { type: "enabled", budgetTokens: 2048 } } };
+    // Newer Claude models decide for themselves how long to think, and refuse a set amount.
+    return { anthropic: { thinking: { type: "adaptive", display: "summarized" } } };
+  }
   // DeepSeek has no "medium".
   return { openrouter: { reasoning: { effort: id === DEFAULT_CHAT_MODEL ? "high" : "medium" } } };
 }

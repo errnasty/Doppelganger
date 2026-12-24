@@ -1,12 +1,11 @@
 import { anthropic } from "@ai-sdk/anthropic";
-import { openai } from "@ai-sdk/openai";
-import { streamText, type LanguageModelV1 } from "ai";
+import { streamText } from "ai";
 import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
 import { CLAUDE_CHAT_MODEL, type ChatModel } from "@/lib/ai/models";
 import { answeringModel } from "@/lib/ai/user-model";
-import { openrouterClient, openrouterKey } from "@/lib/ai/provider";
-import { textOrThrow } from "@/lib/ai/text-stream";
+import { openaiModel, openrouterClient, openrouterKey, type AiModel } from "@/lib/ai/provider";
+import { textOrThrow, tokensUsed } from "@/lib/ai/text-stream";
 import { streamWebAnswer } from "@/modules/mind/lib/ai/web-answer";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { checkAiBudget, recordAiUsage, budgetExceededMessage } from "@/lib/ai/budget";
@@ -53,9 +52,9 @@ Behaviour:
 - Keep each turn short. If the user says "start"/"begin" or sends nothing, open
   with your first question.`;
 
-function resolveModel(chosen: ChatModel): { model: LanguageModelV1; provider: string } {
+function resolveModel(chosen: ChatModel): { model: AiModel; provider: string } {
   if (chosen.provider === "openai") {
-    return { model: openai(chosen.id), provider: "openai" };
+    return { model: openaiModel(chosen.id), provider: "openai" };
   }
   if (chosen.provider === "openrouter") {
     return { model: openrouterClient()(chosen.id), provider: "openrouter" };
@@ -161,7 +160,7 @@ export async function POST(req: Request) {
   const result = socratic
     ? streamText({
         model,
-        system: `${SYSTEM_SOCRATIC}\n\nDOCUMENT (title: ${title}):\n"""\n${docText}\n"""`,
+        instructions: `${SYSTEM_SOCRATIC}\n\nDOCUMENT (title: ${title}):\n"""\n${docText}\n"""`,
         messages: [
           ...history.map((m) => ({ role: m.role, content: m.content })),
           { role: "user" as const, content: question || "Begin." },
@@ -171,7 +170,7 @@ export async function POST(req: Request) {
       })
     : streamText({
         model,
-        system: SYSTEM,
+        instructions: SYSTEM,
         messages: [{ role: "user", content: userMessage }],
         temperature: 0.3,
         abortSignal: req.signal,
@@ -184,12 +183,7 @@ export async function POST(req: Request) {
         for await (const delta of textOrThrow(result)) {
           controller.enqueue(encoder.encode(delta));
         }
-        const usage = await result.usage;
-        const payload = {
-          promptTokens: usage?.promptTokens ?? 0,
-          completionTokens: usage?.completionTokens ?? 0,
-          totalTokens: usage?.totalTokens ?? 0,
-        };
+        const payload = await tokensUsed(result);
         void recordAiUsage(userId, payload.totalTokens);
         controller.enqueue(encoder.encode(`\n${USAGE_SENTINEL}${JSON.stringify(payload)}`));
       } catch (err) {

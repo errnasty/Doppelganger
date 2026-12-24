@@ -180,10 +180,10 @@ export async function POST(req: Request) {
     const result = await withLiteModel((model) =>
       generateText({
         model,
-        system: VERIFY_SYSTEM_PROMPT,
+        instructions: VERIFY_SYSTEM_PROMPT,
         prompt: verifyUserPrompt(text, articleBlock),
         temperature: 0,
-        maxTokens: 400,
+        maxOutputTokens: 400,
         abortSignal: req.signal,
       }),
     );

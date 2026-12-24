@@ -13,7 +13,9 @@ const { usageMeteringMiddleware } = await import("./usage-middleware");
 /** Let the middleware's fire-and-forget reporting settle. */
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-type StreamPart = { type: string; usage?: { promptTokens: number; completionTokens: number } };
+const used = (input: number, output: number) => ({ inputTokens: { total: input }, outputTokens: { total: output } });
+
+type StreamPart = { type: string; usage?: ReturnType<typeof used> };
 
 function streamOf(parts: StreamPart[]): ReadableStream<StreamPart> {
   return new ReadableStream({
@@ -49,7 +51,7 @@ describe("usage metering — generate", () => {
   it("reports prompt + completion tokens", async () => {
     const doGenerate = vi.fn(async () => ({
       text: "hi",
-      usage: { promptTokens: 100, completionTokens: 40 },
+      usage: used(100, 40),
     }));
     await wrapGenerate({ doGenerate });
     await flush();
@@ -57,7 +59,7 @@ describe("usage metering — generate", () => {
   });
 
   it("passes the result through untouched", async () => {
-    const result = { text: "answer", usage: { promptTokens: 1, completionTokens: 1 } };
+    const result = { text: "answer", usage: used(1, 1) };
     const out = await wrapGenerate({ doGenerate: async () => result });
     expect(out).toBe(result);
   });
@@ -71,7 +73,7 @@ describe("usage metering — generate", () => {
   // Providers can report NaN when a stream was cut short.
   it("ignores non-finite token counts", async () => {
     await wrapGenerate({
-      doGenerate: async () => ({ usage: { promptTokens: NaN, completionTokens: NaN } }),
+      doGenerate: async () => ({ usage: used(NaN, NaN) }),
     });
     await flush();
     expect(recordAiUsage).not.toHaveBeenCalled();
@@ -80,7 +82,7 @@ describe("usage metering — generate", () => {
   it("does not record outside a request context", async () => {
     currentUser = null; // cron / background job
     await wrapGenerate({
-      doGenerate: async () => ({ usage: { promptTokens: 10, completionTokens: 10 } }),
+      doGenerate: async () => ({ usage: used(10, 10) }),
     });
     await flush();
     expect(recordAiUsage).not.toHaveBeenCalled();
@@ -91,7 +93,7 @@ describe("usage metering — generate", () => {
   it("never fails the generation when recording throws", async () => {
     recordAiUsage.mockRejectedValueOnce(new Error("db down"));
     const out = await wrapGenerate({
-      doGenerate: async () => ({ text: "safe", usage: { promptTokens: 5, completionTokens: 5 } }),
+      doGenerate: async () => ({ text: "safe", usage: used(5, 5) }),
     });
     await flush();
     expect(out.text).toBe("safe");
@@ -112,7 +114,7 @@ describe("usage metering — stream", () => {
   it("reports the usage carried on the finish part", async () => {
     const parts: StreamPart[] = [
       { type: "text-delta" },
-      { type: "finish", usage: { promptTokens: 200, completionTokens: 60 } },
+      { type: "finish", usage: used(200, 60) },
     ];
     const { stream } = await wrapStream({ doStream: async () => ({ stream: streamOf(parts) }) });
     await drain(stream);
@@ -124,7 +126,7 @@ describe("usage metering — stream", () => {
     const parts: StreamPart[] = [
       { type: "text-delta" },
       { type: "text-delta" },
-      { type: "finish", usage: { promptTokens: 1, completionTokens: 1 } },
+      { type: "finish", usage: used(1, 1) },
     ];
     const { stream } = await wrapStream({ doStream: async () => ({ stream: streamOf(parts) }) });
     expect((await drain(stream)).map((p) => p.type)).toEqual([

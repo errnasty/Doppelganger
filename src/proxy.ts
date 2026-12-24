@@ -1,7 +1,7 @@
 import { type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   return await updateSession(request);
 }
 
@@ -22,7 +22,7 @@ export const config = {
   //   These are prefixes, not patterns: `api/cron` skips only paths literally
   //   starting with it, which is why api/embeddings/cron-backfill had to be
   //   listed separately despite being a cron endpoint. ANY NEW ROUTE THAT
-  //   AUTHENTICATES ITSELF WITH A TOKEN MUST BE ADDED HERE — middleware-matcher
+  //   AUTHENTICATES ITSELF WITH A TOKEN MUST BE ADDED HERE — proxy-matcher
   //   .test.ts asserts that, and will fail if one is missed.
   //
   //   Note api/embeddings/backfill (no `cron-`) is deliberately NOT excluded:

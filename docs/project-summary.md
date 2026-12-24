@@ -130,7 +130,7 @@ takes 10,000. Ranks run from Novice to Master, and a skill counts at most eight 
 
 | Part | Job | Main technology |
 |---|---|---|
-| **doppelganger** | Every screen, plus the data for Home, Mind, Money and Ask | Next.js 15, React 19, TypeScript, Drizzle, Tailwind, Astryx |
+| **doppelganger** | Every screen, plus the data for Home, Mind, Money and Ask | Next.js 16, React 19, TypeScript, Drizzle, Tailwind, Astryx |
 | **api** | Body data: activities, gym sets, sleep, readiness, Strength and Stamina. Has no public address | FastAPI, SQLAlchemy, Python |
 | **sync** | Fetches Garmin data every six hours, then recalculates | The same Python code |
 | **Postgres** | Everything the app stores, in two separate areas | PostgreSQL 18 with `pgvector` |
@@ -247,7 +247,6 @@ The layout of Money was inspired by [Sure](https://github.com/we-promise/sure). 
 - **To confirm with real use:** Tiger and moomoo sign-ins and dividends, and automatic Apple Health deliveries.
 - **To review after a month:** whether Knowledge and the skill levels feel right.
 - **Before the other two people join:** a one-page privacy note, and their agreement to the Garmin connection.
-- **Maintenance:** the move to Next.js 16.
 
 ## Read more
 

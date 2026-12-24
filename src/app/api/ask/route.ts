@@ -1,6 +1,6 @@
 import { anthropic } from "@ai-sdk/anthropic";
-import { openai } from "@ai-sdk/openai";
-import { streamText, type LanguageModelV1 } from "ai";
+import { streamText } from "ai";
+import { tokensUsed } from "@/lib/ai/text-stream";
 import { failed, report } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
 import {
@@ -12,7 +12,7 @@ import {
 } from "@/modules/mind/lib/ai/rag";
 import { backfillEmbeddings } from "@/modules/mind/lib/embeddings/backfill";
 import { CLAUDE_CHAT_MODEL, isThinkingCapable, thinkingOptions, type ChatModel } from "@/lib/ai/models";
-import { claudeStandIn, openrouterClient, openrouterReasoningClient, openrouterKey } from "@/lib/ai/provider";
+import { claudeStandIn, openaiModel, openrouterClient, openrouterReasoningClient, openrouterKey, type AiModel } from "@/lib/ai/provider";
 import { rewriteQuery } from "@/modules/mind/lib/ai/retrieval/rewrite";
 import { rerankSources, unionByItem } from "@/modules/mind/lib/ai/retrieval/rerank";
 import { expandByGraph, describePath } from "@/modules/mind/lib/ai/retrieval/graph";
@@ -149,9 +149,9 @@ type Message = { role: "user" | "assistant"; content: string };
 /** Resolve the AI SDK model instance for a requested model id. `thinking`
  *  routes OpenRouter models through the dedicated client that can carry
  *  OpenRouter's `reasoning` field (see provider.ts). */
-function resolveModel(chosen: ChatModel, thinking: boolean): { model: LanguageModelV1; provider: string } {
+function resolveModel(chosen: ChatModel, thinking: boolean): { model: AiModel; provider: string } {
   if (chosen.provider === "openai") {
-    return { model: openai(chosen.id), provider: "openai" };
+    return { model: openaiModel(chosen.id), provider: "openai" };
   }
   if (chosen.provider === "openrouter") {
     if (thinking && isThinkingCapable(chosen.id)) {
@@ -549,7 +549,7 @@ export async function POST(req: Request) {
                 told = reportRescue(chosen.id, err).then(note, () => {});
               })
             : model,
-          system: SYSTEM + memory,
+          instructions: SYSTEM + memory,
           messages,
           ...(wantsThinking ? {} : { temperature: 0.3 }),
           // Stop generating (and stop paying for tokens) the moment the client
@@ -558,25 +558,19 @@ export async function POST(req: Request) {
           providerOptions,
         });
 
-        for await (const part of result.fullStream) {
+        for await (const part of result.stream) {
           if (part.type === "text-delta") {
-            send(part.textDelta);
-          } else if (part.type === "reasoning") {
+            send(part.text);
+          } else if (part.type === "reasoning-delta") {
             // Payload is the raw delta string, JSON-encoded like every other
             // frame — the client JSON.parses after base64-decoding.
-            send(frame(THINKING_SENTINEL, part.textDelta));
+            send(frame(THINKING_SENTINEL, part.text));
           } else if (part.type === "error") {
-            // Usage never settles after a refusal, so waiting for it would hang.
             throw part.error;
           }
         }
-        const usage = await result.usage;
+        const payload = await tokensUsed(result);
         await told;
-        const payload = {
-          promptTokens: usage?.promptTokens ?? 0,
-          completionTokens: usage?.completionTokens ?? 0,
-          totalTokens: usage?.totalTokens ?? 0,
-        };
         void recordAiUsage(userId, payload.totalTokens);
         send(`\n${USAGE_SENTINEL}${JSON.stringify(payload)}`);
       } catch (err) {

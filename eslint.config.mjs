@@ -1,11 +1,5 @@
-import { dirname } from "path";
-import { fileURLToPath } from "url";
-import { FlatCompat } from "@eslint/eslintrc";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-const compat = new FlatCompat({ baseDirectory: __dirname });
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTypescript from "eslint-config-next/typescript";
 
 // The app is a module for each tab, and one for getting started, on a shared
 // base (src/lib, src/components/ui). These rules are what keep them separate:
@@ -47,9 +41,20 @@ const moduleBoundaries = MODULES.map((name) => {
 });
 
 const eslintConfig = [
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  ...nextVitals,
+  ...nextTypescript,
   {
     rules: {
+      // Rules that came with Next 16 and that older screens don't meet yet. They
+      // ask for a different way of writing, not a fix: the compiler leaves such
+      // a component as it is. The other new ones are on.
+      "react-hooks/globals": "off",
+      "react-hooks/immutability": "off",
+      "react-hooks/incompatible-library": "off",
+      "react-hooks/preserve-manual-memoization": "off",
+      "react-hooks/purity": "off",
+      "react-hooks/refs": "off",
+      "react-hooks/set-state-in-effect": "off",
       // The `_` prefix is this codebase's convention for deliberately unused
       // bindings (dropped rest-destructure keys, ignored params).
       "@typescript-eslint/no-unused-vars": [

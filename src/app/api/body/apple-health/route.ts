@@ -6,7 +6,7 @@ import { vitals, VitalsError } from "@/lib/vitals/client";
 import { appleHealthSchema } from "@/lib/vitals/types";
 
 /** Vitals checks each figure; this only keeps one request to a sensible size. */
-const part = z.object({ days: z.array(z.record(z.unknown())).max(500), nights: z.array(z.record(z.unknown())).max(500) });
+const part = z.object({ days: z.array(z.record(z.string(), z.unknown())).max(500), nights: z.array(z.record(z.string(), z.unknown())).max(500) });
 
 /** One part of an export, already read in the browser. `finishUploads` does the sums after the last. */
 export async function POST(req: Request) {

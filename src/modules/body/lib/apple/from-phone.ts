@@ -5,7 +5,7 @@ export type FromPhone = { days: AppleDay[]; nights: AppleNight[]; workouts: Appl
 
 const number = z.coerce.number().finite();
 const amount = z.object({ qty: number, units: z.string().optional() }).nullish().catch(null);
-const list = z.array(z.record(z.unknown())).catch([]);
+const list = z.array(z.record(z.string(), z.unknown())).catch([]);
 /** What the Health Auto Export app sends. Fields this app has no use for are dropped unread. */
 const autoExport = z.object({
   data: z.object({

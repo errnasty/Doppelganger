@@ -268,7 +268,7 @@ Output ONLY a JSON object with this shape — no prose, no code fence:
 
   let flat: FlatQuestion[];
   try {
-    const { object } = await generateObject({ model, schema, maxTokens, system, prompt });
+    const { object } = await generateObject({ model, schema, maxOutputTokens: maxTokens, temperature: 0, instructions: system, prompt });
     flat = object.questions;
   } catch (err) {
     const firstError = err instanceof Error ? err.message : "Quiz generation failed";
@@ -279,8 +279,9 @@ Output ONLY a JSON object with this shape — no prose, no code fence:
         // Give the text pass more headroom than the schema pass: reasoning
         // models spend tokens "thinking" before the JSON, and a too-tight
         // cap truncates the answer mid-object so nothing parses.
-        maxTokens: Math.min(MAX_OUTPUT_TOKENS, Math.max(maxTokens, 400 + want * 500)),
-        system,
+        maxOutputTokens: Math.min(MAX_OUTPUT_TOKENS, Math.max(maxTokens, 400 + want * 500)),
+        temperature: 0,
+        instructions: system,
         prompt,
       });
       flat = extractQuestions(reply);

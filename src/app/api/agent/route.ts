@@ -1,11 +1,9 @@
 import { anthropic } from "@ai-sdk/anthropic";
-import { openai } from "@ai-sdk/openai";
-import type { LanguageModelV1 } from "ai";
 import { failed } from "@/lib/problems/report";
 import type { Area } from "@/lib/about/areas";
 import { requireUser } from "@/lib/auth";
 import { getChatModel, isToolCapable, isThinkingCapable, thinkingOptions, CLAUDE_CHAT_MODEL } from "@/lib/ai/models";
-import { claudeStandIn, openrouterClient, openrouterReasoningClient, openrouterKey, aiAvailable } from "@/lib/ai/provider";
+import { claudeStandIn, openrouterClient, openrouterReasoningClient, openrouterKey, openaiModel, aiAvailable, type AiModel } from "@/lib/ai/provider";
 import { withRescue } from "@/lib/ai/rescue";
 import { answeringModel, reportRescue } from "@/lib/ai/user-model";
 import { buildDirectoryMap } from "@/modules/mind/lib/ai/rag";
@@ -50,9 +48,9 @@ How to work:
 /** Resolve the AI SDK model instance for an id. `thinking` routes OpenRouter
  *  models through the dedicated client that can carry OpenRouter's
  *  `reasoning` field (see provider.ts). */
-function instantiate(id: string, thinking: boolean): { model: LanguageModelV1; provider: string } {
+function instantiate(id: string, thinking: boolean): { model: AiModel; provider: string } {
   const m = getChatModel(id);
-  if (m.provider === "openai") return { model: openai(m.id), provider: "openai" };
+  if (m.provider === "openai") return { model: openaiModel(m.id), provider: "openai" };
   if (m.provider === "openrouter") {
     if (thinking && isThinkingCapable(m.id)) {
       return { model: openrouterReasoningClient()(m.id), provider: "openrouter" };

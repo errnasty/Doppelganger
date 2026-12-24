@@ -1,5 +1,7 @@
-import { streamText, type LanguageModelV1 } from "ai";
+import { isStepCount, streamText } from "ai";
 import type { ProviderOptions } from "@/lib/ai/models";
+import type { AiModel } from "@/lib/ai/provider";
+import { tokensUsed, type TokensUsed } from "@/lib/ai/text-stream";
 import { buildAgentTools, createSourceSink, type AboutYou } from "./tools";
 import type { AgentEvent, AgentSource } from "./stream";
 
@@ -45,11 +47,8 @@ function labelFor(toolName: string, args: unknown): string {
   }
 }
 
-export type AgentUsage = { promptTokens: number; completionTokens: number; totalTokens: number };
-
 /**
- * Run one Agent turn: a bounded tool-using loop (AI SDK v4
- * streamText({ tools, maxSteps })). Streams typed events (text deltas + tool
+ * Run one Agent turn: a bounded tool-using loop. Streams typed events (text deltas + tool
  * steps) via `onEvent`; returns the final text, accumulated citations, and
  * aggregate token usage (summed across steps).
  */
@@ -66,7 +65,7 @@ export async function runAgent({
 }: {
   userId: string;
   aboutYou: AboutYou;
-  model: LanguageModelV1;
+  model: AiModel;
   system: string;
   question: string;
   history: { role: "user" | "assistant"; content: string }[];
@@ -74,7 +73,7 @@ export async function runAgent({
   signal?: AbortSignal;
   /** Has the model think, and streams that as `{ type: "thinking" }` events. */
   thinking?: ProviderOptions;
-}): Promise<{ text: string; sources: AgentSource[]; usage: AgentUsage }> {
+}): Promise<{ text: string; sources: AgentSource[]; usage: TokensUsed }> {
   const sink = createSourceSink();
   const tools = buildAgentTools(userId, sink, (proposal) => onEvent({ type: "proposal", proposal }), aboutYou);
 
@@ -82,10 +81,10 @@ export async function runAgent({
   // temperature entirely when it's on.
   const result = streamText({
     model,
-    system,
+    instructions: system,
     messages: [...history.map((m) => ({ role: m.role, content: m.content })), { role: "user" as const, content: question }],
     tools,
-    maxSteps: MAX_STEPS,
+    stopWhen: isStepCount(MAX_STEPS),
     ...(thinking ? {} : { temperature: 0.3 }),
     abortSignal: signal,
     providerOptions: thinking,
@@ -93,17 +92,18 @@ export async function runAgent({
 
   const labels = new Map<string, string>();
   let text = "";
-  for await (const part of result.fullStream) {
+  for await (const part of result.stream) {
     if (part.type === "text-delta") {
-      text += part.textDelta;
-      onEvent({ type: "text", delta: part.textDelta });
-    } else if (part.type === "reasoning") {
-      onEvent({ type: "thinking", delta: part.textDelta });
+      text += part.text;
+      onEvent({ type: "text", delta: part.text });
+    } else if (part.type === "reasoning-delta") {
+      onEvent({ type: "thinking", delta: part.text });
     } else if (part.type === "tool-call") {
-      const label = labelFor(part.toolName, part.args);
+      const label = labelFor(part.toolName, part.input);
       labels.set(part.toolCallId, label);
       onEvent({ type: "tool", id: part.toolCallId, label, status: "start" });
-    } else if (part.type === "tool-result") {
+    } else if (part.type === "tool-result" || part.type === "tool-error") {
+      // After a failed look-up the model is told so, and goes on.
       onEvent({
         type: "tool",
         id: part.toolCallId,
@@ -115,12 +115,7 @@ export async function runAgent({
     }
   }
 
-  const usageRaw = await result.usage;
-  const usage: AgentUsage = {
-    promptTokens: usageRaw?.promptTokens ?? 0,
-    completionTokens: usageRaw?.completionTokens ?? 0,
-    totalTokens: usageRaw?.totalTokens ?? 0,
-  };
+  const usage = await tokensUsed(result);
   const sources = sink.list();
   onEvent({ type: "sources", sources });
   onEvent({ type: "usage", usage });

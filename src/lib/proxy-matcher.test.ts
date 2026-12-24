@@ -10,13 +10,13 @@ import { join } from "node:path";
  * check ever saw the bearer token.
  *
  * Next requires config.matcher to be a statically analysable literal inside
- * middleware.ts, so it cannot be imported from a shared module. Read the
+ * proxy.ts, so it cannot be imported from a shared module. Read the
  * literal out of the source — that is exactly the value that ships.
  */
 function matcherRegex(): RegExp {
-  const src = readFileSync(join(process.cwd(), "src/middleware.ts"), "utf8");
+  const src = readFileSync(join(process.cwd(), "src/proxy.ts"), "utf8");
   const m = src.match(/matcher:\s*\[\s*("(?:[^"\\]|\\.)*")/);
-  if (!m) throw new Error("could not find config.matcher in src/middleware.ts");
+  if (!m) throw new Error("could not find config.matcher in src/proxy.ts");
   // The literal is a valid JSON string, so JSON.parse resolves its escapes.
   return new RegExp(`^${JSON.parse(m[1]) as string}$`);
 }

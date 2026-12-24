@@ -2,7 +2,6 @@
 
 import { startTransition, useCallback, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 import { menuTabs } from "@/components/shell/menu";
 import { isScreen, isTabScreen, type TabId } from "@/components/shell/nav";
 import { usePreferences } from "@/lib/preferences/react";
@@ -69,7 +68,7 @@ export function KeepWarm({ hidden, drawnAt }: { hidden: TabId[]; drawnAt: number
     const timers = tabs
       .split(",")
       .filter((href) => href !== pathname)
-      .map((href, i) => setTimeout(() => navigator.onLine && router.prefetch(href, { kind: PrefetchKind.FULL }), SETTLE_MS + i * STEP_MS));
+      .map((href, i) => setTimeout(() => navigator.onLine && router.prefetch(href, { kind: "full" }), SETTLE_MS + i * STEP_MS));
     return () => timers.forEach(clearTimeout);
   }, [drawnAt, pathname, tabs, router]);
 

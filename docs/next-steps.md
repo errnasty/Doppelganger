@@ -57,8 +57,6 @@ If one fails, copy it from Settings → Problems (`docs/problems.md`) and send i
 
 ## Later
 
-- [ ] Ask Claude for the move to Next.js 16, as a piece of work of its own. Until then GitHub's package check stays red and
-      the build carries three of its React fixes (`scripts/react-wakeup.cjs`).
 - [ ] After a month: see whether Knowledge and the skill levels feel right, and retire Aureus.
 - [ ] Clear out what the move left behind, once the nightly copy works:
   - Supabase: the old tables. Remove the old sign-up trigger together with them, or new people can't create an account.

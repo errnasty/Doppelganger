@@ -1,9 +1,8 @@
-import { resolve } from "node:path";
 import type { NextConfig } from "next";
 
 // Content-Security-Policy. Notes on the loose spots:
 // - script-src 'unsafe-inline': Next's hydration bootstrap is inline without a
-//   nonce setup (nonces need per-request middleware work — see the handover).
+//   nonce setup (nonces need per-request work in proxy.ts — see the handover).
 //   'unsafe-eval' is added in dev only (react-refresh needs it).
 // - img-src https: — article bodies + feed favicons legitimately load images
 //   from arbitrary feed domains (mirrors images.remotePatterns below).
@@ -48,7 +47,7 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_COMMIT: (process.env.RAILWAY_GIT_COMMIT_SHA ?? "").slice(0, 7) },
   // Keep heavy native/WASM deps out of the bundler — loaded at runtime only
   // when EMBEDDINGS_PROVIDER=local actually selects them.
-  serverExternalPackages: ["@xenova/transformers", "officeparser", "sharp"],
+  serverExternalPackages: ["officeparser", "sharp"],
   experimental: {
     serverActions: {
       // Uploads are capped at 20MB by lib/upload-limits, which is
@@ -58,7 +57,7 @@ const nextConfig: NextConfig = {
     },
     // The OTHER body limit, and the one that actually bites.
     //
-    // Every authenticated route goes through middleware, and Next buffers at
+    // Every authenticated route goes through proxy.ts, and Next buffers at
     // most 10MB of a request body before handing it over — silently. The
     // Server Action then receives a form that stops mid-file, and busboy
     // reports "Unexpected end of form", which says nothing about size and
@@ -69,7 +68,7 @@ const nextConfig: NextConfig = {
     //
     // Kept equal to bodySizeLimit so there is one effective ceiling rather than
     // two that can disagree.
-    middlewareClientMaxBodySize: "22mb",
+    proxyClientMaxBodySize: "22mb",
     // Cache the RSC payload for visited dynamic routes in the router cache so
     // navigating away and back is instant. 5 minutes for dynamic pages (like
     // /feeds and /directory), 1 hour for static ones.
@@ -80,22 +79,11 @@ const nextConfig: NextConfig = {
     // Each tab's index.ts names all its screens. Without this, a page that uses
     // one of them makes the browser load the lot, and every tab names the others.
     optimizePackageImports: ["@/modules/body", "@/modules/home", "@/modules/mind", "@/modules/money", "@/modules/start"],
-    // Auto-memoize client components (needs babel-plugin-react-compiler).
-    // Replaces the hand-rolled useMemo churn in the nav components; adds some
-    // build time in exchange for cheaper re-renders on folder/tag switching.
-    reactCompiler: true,
   },
-  // Fixes buttons that stay greyed out after a save, and pages that crash or
-  // redraw while starting up: see the file.
-  webpack(config, { isServer, dev }) {
-    if (!isServer && !dev) {
-      config.module.rules.push({
-        test: /next[\\/]dist[\\/]compiled[\\/]react-dom[\\/]cjs[\\/]react-dom-client\.production\.js$/,
-        loader: resolve("scripts/react-wakeup.cjs"),
-      });
-    }
-    return config;
-  },
+  // Auto-memoize client components (needs babel-plugin-react-compiler).
+  // Replaces the hand-rolled useMemo churn in the nav components; adds some
+  // build time in exchange for cheaper re-renders on folder/tag switching.
+  reactCompiler: true,
   poweredByHeader: false,
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**" }],

@@ -1,5 +1,5 @@
 import { anthropic } from "@ai-sdk/anthropic";
-import type { LanguageModelV1 } from "ai";
+import type { AiModel } from "@/lib/ai/provider";
 import { z } from "zod";
 import { aiAvailable } from "@/lib/ai/provider";
 import { userSmartModel } from "@/lib/ai/user-model";
@@ -12,7 +12,7 @@ import { generateJson } from "@/lib/ai/generate-json";
 // force-overrides with a specific Anthropic model id.
 const MAX_OUTPUT_TOKENS = 8000;
 
-async function planModel(): Promise<LanguageModelV1> {
+async function planModel(): Promise<AiModel> {
   if (process.env.STUDY_PLAN_MODEL) return anthropic(process.env.STUDY_PLAN_MODEL);
   return userSmartModel();
 }
