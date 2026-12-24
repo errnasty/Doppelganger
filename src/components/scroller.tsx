@@ -18,8 +18,11 @@ export function Scroller({ children, className, loading = false }: { children: R
     if (!el || loading || !isScreen(location.pathname)) return;
     // With its search: a list filtered another way is another place.
     const here = location.pathname + location.search;
-    el.scrollTop = places.get(here) ?? 0;
     const remember = () => void places.set(here, el.scrollTop);
+    const left = places.get(here);
+    if (left !== undefined) el.scrollTop = left;
+    // Someone may have scrolled already, while the app was still starting.
+    else if (el.scrollTop > 0) remember();
     el.addEventListener("scroll", remember, { passive: true });
     return () => el.removeEventListener("scroll", remember);
   }, [loading]);

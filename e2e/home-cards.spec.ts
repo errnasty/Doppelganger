@@ -65,12 +65,16 @@ test("amounts in a card stay hidden like the others, and a task can be ticked an
   await main().getByRole("button", { name: "Hide amounts" }).click();
   expect(await card("Budgets").innerText()).not.toMatch(/\$\s?\d/);
   const task = card("Tasks").getByRole("checkbox").first();
-  const ticked = page.waitForResponse((r) => r.request().method() === "POST" && r.ok());
-  await task.click();
-  await expect(task).toBeChecked();
-  await ticked;
-  await task.click();
-  await expect(task).not.toBeChecked();
+  const saved = () => page.waitForResponse((r) => r.request().method() === "POST" && r.ok()).then((r) => r.finished());
+  for (const on of [true, false, true, false]) {
+    const answer = saved();
+    await task.click();
+    await answer;
+    // A save that is refused puts the tick back a moment later.
+    await page.waitForTimeout(300);
+    await expect(task).toBeChecked({ checked: on });
+  }
+  await expect(card("Tasks").getByRole("alert")).toHaveCount(0);
   await expect(card("Pick up reading").getByRole("link").first()).toBeVisible();
   await expect(card("Latest activities").getByRole("link").nth(1)).toBeVisible();
 });

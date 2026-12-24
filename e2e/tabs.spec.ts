@@ -52,6 +52,28 @@ test("a tab opens where it was left, and the open tab's button goes to its top",
   await expect.poll(down).toBe(0);
 });
 
+test("someone who scrolls while the app is still starting stays where they are", async ({ browser }) => {
+  const early = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 384, height: 600 } });
+  const opened = await early.newPage();
+  // The page is there, and its code is still on the way.
+  let start = () => {};
+  const held = new Promise<void>((go) => (start = go));
+  await opened.route("**/_next/static/**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await opened.goto("/body", { waitUntil: "commit" });
+  const place = opened.locator("[data-scroller]:not([data-skeleton])").last();
+  const down = () => place.evaluate((el) => el.scrollTop);
+  await expect(opened.getByText("Readiness").first()).toBeVisible();
+  await place.evaluate((el) => el.scrollTo(0, 150));
+  start();
+  await expect.poll(() => place.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps")))).toBe(true);
+  await opened.waitForTimeout(500);
+  expect(await down()).toBe(150);
+  await early.close();
+});
+
 test("a conversation in Ask is still there after a visit to another tab", async () => {
   await tab("Ask");
   await page.waitForURL(/\/ask/);
