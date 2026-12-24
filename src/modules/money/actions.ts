@@ -181,6 +181,14 @@ export async function setCategory(transactionId: string, categoryId: string) {
   });
 }
 
+/** `share` is what counts as the person's own; null puts the payment back in one piece. */
+export async function splitPayment(transactionId: string, share: number | null) {
+  return run("split the payment", async (userId) => {
+    await store.splitPayment(userId, id.parse(transactionId), amount.nullable().parse(share));
+    return null;
+  });
+}
+
 /** Files everything waiting that the app's own rules can. */
 export async function fileWaiting() {
   return run("file the payments", (userId) => filing.fileWaiting(userId));

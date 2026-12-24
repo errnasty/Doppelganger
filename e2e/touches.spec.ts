@@ -87,22 +87,44 @@ test("a payment slid aside is filed without opening it", async () => {
   await expect(row).toContainText("Gifts & family");
   await row.evaluate((el) => el.scrollTo({ left: 400 }));
   await row.getByRole("button", { name: /^Split/ }).click();
-  await expect(row).toContainText("Split with friends");
-  // It's there already, so it isn't offered again.
-  await expect(row.locator("button", { hasText: "Split" })).toHaveCount(0);
+  // Splitting asks for the person's share, and shows it on the payment.
+  const split = phone.getByRole("dialog", { name: "Split with friends" });
+  await split.getByRole("radio", { name: "4" }).click();
+  await expect(split.getByText(/counts under Split with friends until they pay you back/)).toBeVisible();
+  await split.getByRole("button", { name: "Split it" }).click();
+  await expect(split).toBeHidden();
+  await expect(row).toContainText("Your share");
+  await expect(row).toContainText("Gifts & family");
+  // From the payment's own page it can be put back.
+  await row.locator("a").click();
+  await phone.waitForURL(/transactions\/[0-9a-f-]{36}$/);
+  await phone.getByRole("button", { name: "Change", exact: true }).click();
+  await split.getByRole("button", { name: "Don't split" }).click();
+  await expect(split).toBeHidden();
+  await expect(phone.getByText("Paid for friends too?")).toBeVisible();
 });
 
-test("the action button makes way on the way down a list, and comes back", async () => {
+test("the action button fades as far as the list is scrolled, and comes back the same way", async () => {
+  await phone.goto("/money/transactions");
   const add = phone.getByRole("button", { name: "Add a payment" }).locator("..");
   const list = phone.locator("[data-scroller]").first();
   // In steps, as under a finger.
-  for (const top of [200, 400, 600]) {
+  const shownAt = async (top: number) => {
     await list.evaluate((el, top) => el.scrollTo({ top }), top);
-    await phone.waitForTimeout(50);
-  }
-  await expect(add).toHaveAttribute("data-away", "true");
-  await list.evaluate((el) => el.scrollTo({ top: 300 }));
-  await expect(add).not.toHaveAttribute("data-away");
+    await phone.waitForTimeout(80);
+    return Number(await add.evaluate((el) => getComputedStyle(el).opacity));
+  };
+  await expect(add).toHaveCSS("opacity", "1");
+  await shownAt(1);
+  expect(await shownAt(41)).toBeCloseTo(0.75, 1);
+  // It stays there while the finger does.
+  await phone.waitForTimeout(400);
+  await expect(add).toHaveCSS("opacity", /^0\.7/);
+  expect(await shownAt(81)).toBeCloseTo(0.5, 1);
+  expect(await shownAt(400)).toBe(0);
+  await expect(add).toHaveCSS("pointer-events", "none");
+  expect(await shownAt(320)).toBeCloseTo(0.5, 1);
+  expect(await shownAt(0)).toBe(1);
 });
 
 test("a row grows into its page and the page shrinks back, unless things should stay still", async () => {

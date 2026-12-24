@@ -46,6 +46,8 @@ export type Payment = {
   merchant: string;
   categoryId: string | null;
   kind: Kind;
+  /** The part of a split payment that friends owe. */
+  friends?: boolean;
 };
 
 export type Slice = { from: string; to: string; spent: number };
@@ -145,6 +147,8 @@ export function insightsFor(period: Period, payments: Payment[], today: string, 
     byDay.set(p.day, (byDay.get(p.day) ?? 0) + spent);
     const category = byCategory.get(p.categoryId) ?? { now: 0, then: 0 };
     byCategory.set(p.categoryId, { ...category, now: category.now + spent });
+    // By place, only the person's own share.
+    if (p.friends) continue;
     const place = byPlace.get(p.merchant) ?? { merchant: p.merchant, spent: 0, count: 0 };
     byPlace.set(p.merchant, { ...place, spent: place.spent + spent, count: place.count + (spent > 0 ? 1 : 0) });
   }
@@ -189,7 +193,7 @@ export function insightsFor(period: Period, payments: Payment[], today: string, 
       .sort((a, b) => b.spent - a.spent || a.merchant.localeCompare(b.merchant))
       .slice(0, MOST),
     largest: now
-      .filter((p) => spending(p) > 0)
+      .filter((p) => !p.friends && spending(p) > 0)
       .sort((a, b) => a.amount - b.amount || b.day.localeCompare(a.day))
       .slice(0, MOST),
     weekdays: weekdays?.some((n) => n > 0) ? weekdays : null,

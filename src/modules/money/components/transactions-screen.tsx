@@ -17,6 +17,7 @@ import { SwipeList } from "@/modules/money/components/swipe-list";
 import { SwipeRow } from "@/modules/money/components/swipe-row";
 import { TransactionFilters } from "@/modules/money/components/transaction-filters";
 import { money, signed } from "@/modules/money/format";
+import { FRIENDS } from "@/modules/money/lib/bank-file/guess";
 import type { Review } from "@/modules/money/lib/review";
 import type { Account, Category, Transaction, TransactionFilter, WaitingEmail } from "@/modules/money/store";
 
@@ -53,7 +54,7 @@ export function TransactionsScreen({
 }) {
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
-  const split = categories.find((c) => c.name === "Split with friends");
+  const split = categories.find((c) => c.name === FRIENDS);
   const days = [...new Set(transactions.map((t) => t.day))];
   const link = (p: number) => {
     const q = new URLSearchParams();
@@ -164,7 +165,7 @@ export function TransactionsScreen({
                   .filter((t) => t.day === day)
                   .map((t) => (
                     <li key={t.id}>
-                      <SwipeRow id={t.id} name={t.merchant} category={t.categoryId} canSplit={!!split && split.id !== t.categoryId}>
+                      <SwipeRow id={t.id} name={t.merchant} category={t.categoryId} split={t.amount < 0 ? { paid: -t.amount, currency: t.currency, friendsPart: t.friendsPart } : null}>
                         <NextLink
                           href={`/money/transactions/${t.id}`}
                           className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 -outline-offset-2 hover:bg-accent"
@@ -177,7 +178,14 @@ export function TransactionsScreen({
                                 .join(" · ")}
                             </span>
                           </span>
-                          <span className="shrink-0 tabular-nums">{signed(t.amount, t.currency)}</span>
+                          <span className="flex shrink-0 flex-col items-end tabular-nums">
+                            {signed(t.amount, t.currency)}
+                            {t.friendsPart !== null && (
+                              <span className="text-sm text-muted-foreground">
+                                Your share {money(-t.amount - t.friendsPart, t.currency)}
+                              </span>
+                            )}
+                          </span>
                         </NextLink>
                       </SwipeRow>
                     </li>

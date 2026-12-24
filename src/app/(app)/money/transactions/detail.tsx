@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Gone } from "@/components/gone";
 import { requireUser } from "@/lib/auth";
 import { todayFor } from "@/lib/profile/timezone";
-import { findTransaction, listAccounts, listCategories, TransactionEditor } from "@/modules/money";
+import { findTransaction, FRIENDS, listAccounts, listCategories, TransactionEditor } from "@/modules/money";
 
 /** One payment, on its own page or beside the list. */
 export async function Payment({ id, back, beside }: { id: string | undefined; back: string; beside?: boolean }) {
@@ -27,6 +27,18 @@ export async function Payment({ id, back, beside }: { id: string | undefined; ba
       today={today}
       back={back}
       beside={beside}
+      split={
+        t.amount < 0
+          ? {
+              id: t.id,
+              merchant: t.merchant,
+              paid: -t.amount,
+              currency: t.currency,
+              friendsPart: t.friendsPart,
+              unsorted: categories.some((c) => c.id === t.categoryId && c.name === FRIENDS),
+            }
+          : null
+      }
     />
   );
 }

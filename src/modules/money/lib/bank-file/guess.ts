@@ -30,7 +30,7 @@ const WORDS: [category: string, words: RegExp][] = [
 const OWN = /^(interactive br|ibkr\b|tiger brokers|moomoo|syfe|endowus|stashaway|send back from paylah|top-?up to paylah)/i;
 const CODES: Record<string, string> = { SAL: "Salary", INT: "Other income" };
 
-const FRIENDS = "Split with friends";
+export const FRIENDS = "Split with friends";
 /** From here on it may be rent or a loan, which only its owner can say. */
 const FRIEND_MOST = 200;
 const BUSINESS = /\b(pte|ltd|llp|limited|private|inc|corp|co|company|bank|payments?|holdings?|enterprises?|services?|trading|international|singapore|society|club|school|university|council|board)\b|\d/i;

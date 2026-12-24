@@ -10,6 +10,7 @@ import {
   emailIngestLog,
   statementImports,
   transactions,
+  keptSplit,
 } from "@/modules/money/db/schema";
 import { classifier } from "@/modules/money/lib/filing";
 import { assertAccount, MoneyError } from "@/modules/money/store";
@@ -92,7 +93,7 @@ export async function importStatement(userId: string, accountId: string, file: S
       if (amounts.get(id) === amount) continue;
       await tx
         .update(transactions)
-        .set({ amount, needsReview: sql`${transactions.categoryId} is null` })
+        .set({ amount, friendsPart: keptSplit(amount), needsReview: sql`${transactions.categoryId} is null` })
         .where(and(eq(transactions.userId, userId), eq(transactions.id, id)));
     }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, Search } from "lucide-react";
@@ -23,6 +23,7 @@ import { LinkPendingReporter } from "@/components/shell/route-progress";
 import { SectionControl } from "@/components/shell/section-control";
 import { Spinner } from "@/components/ui/spinner";
 import { usePreferences } from "@/lib/preferences/react";
+import { isStill } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils";
 
 const TITLES: Record<string, string> = { "/search": "Search", "/welcome": "Welcome" };
@@ -138,18 +139,15 @@ function TabIcon({ icon: Icon, open }: { icon: Screen["icon"]; open: boolean }) 
 function ActionButton({ action }: { action: Action | undefined }) {
   const router = useRouter();
   const { pathname, params } = useAddress();
-  const away = useScrollingDown(pathname);
+  const button = useMakesWay(pathname);
   if (!action || ("href" in action && pathname === action.href) || parentOf(pathname) || isReading(params)) return null;
   const Icon = action.icon;
   return (
     <div
       key={action.label}
-      data-away={away || undefined}
-      className={cn(
-        "absolute bottom-full right-4 mb-4 rounded-full shadow-lg transition duration-200 ease-settle motion-safe:animate-pop",
-        // The keyboard can still reach it, and brings it back.
-        away && "[&:not(:focus-within)]:pointer-events-none [&:not(:focus-within)]:translate-y-20 [&:not(:focus-within)]:opacity-0",
-      )}
+      ref={button}
+      // The keyboard can still reach it when it has faded, and brings it back.
+      className="absolute bottom-full right-4 mb-4 rounded-full shadow-lg motion-safe:animate-pop focus-within:!pointer-events-auto focus-within:![translate:none] focus-within:!opacity-100"
     >
       <Button
         label={action.label}
@@ -163,25 +161,36 @@ function ActionButton({ action }: { action: Action | undefined }) {
   );
 }
 
-/** Whether whatever fills the screen was last scrolled down: true makes way for reading, a scroll back up ends it. */
-function useScrollingDown(pathname: string): boolean {
-  const [down, setDown] = useState(false);
+/** How far a finger scrolls, in pixels, to fade the button out or back in. */
+const FADE_PX = 160;
+
+/** Fades what it's put on with the scrolling itself: out on the way down, back in on the way up, and still when that stops. */
+function useMakesWay(pathname: string) {
+  const button = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    setDown(false);
-    let [box, last]: [Element | null, number] = [null, 0];
+    let [box, last, gone]: [Element | null, number, number] = [null, 0, 0];
+    const show = () => {
+      if (!button.current) return;
+      const { style } = button.current;
+      const share = gone / FADE_PX;
+      style.opacity = share ? String(1 - share) : "";
+      style.translate = share && !isStill() ? `0 ${share}rem` : "";
+      style.pointerEvents = share > 0.7 ? "none" : "";
+    };
+    show();
     // Each screen has its own scrolling box. Theirs don't bubble, so they're caught on the way in.
     const onScroll = (e: Event) => {
       const el = e.target;
       if (!(el instanceof Element) || el.scrollHeight <= el.clientHeight || el.clientHeight < innerHeight / 2) return;
       const top = Math.min(Math.max(0, el.scrollTop), el.scrollHeight - el.clientHeight);
       if (el !== box) [box, last] = [el, top];
-      if (top < 24) setDown(false);
-      else if (Math.abs(top - last) < 8) return;
-      else setDown(top > last);
+      // Never further gone than the page is scrolled, so it's whole at the top.
+      gone = Math.min(top, FADE_PX, Math.max(0, gone + top - last));
       last = top;
+      show();
     };
     document.addEventListener("scroll", onScroll, { passive: true, capture: true });
     return () => document.removeEventListener("scroll", onScroll, { capture: true });
   }, [pathname]);
-  return down;
+  return button;
 }

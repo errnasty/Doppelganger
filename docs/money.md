@@ -124,6 +124,15 @@ app. No payment is sent to an AI.
   hides the names of people paid ("JANXX DOX"), which is how they are told from shops.
 - An amount estimated from another currency always waits.
 
+## Splitting a payment
+
+Someone who paid for a group says how many people there were, or what their own part was. Their share counts in the
+payment's own category, and the friends' part under "Split with friends". What friends pay back goes there too, so it
+comes off again. Until then it counts as spent, because that money did go out. The account always shows the whole
+payment.
+
+Totals read the view `payment_parts`, which has two rows for a split payment. Balances and matching read `transactions`.
+
 ## Insights
 
 `/money/insights?by=week|month|quarter|year&at=<a day in it>`. The sums are in `src/modules/money/lib/insights.ts`, which

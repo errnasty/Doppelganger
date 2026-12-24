@@ -5,11 +5,13 @@ import {
   jsonb,
   numeric,
   pgTable,
+  pgView,
   primaryKey,
   text,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type { ParsedAlert } from "@/modules/money/lib/email/parsers";
 import type { Listing } from "@/modules/money/lib/market/yahoo";
 
@@ -106,8 +108,33 @@ export const transactions = pgTable("transactions", {
   importId: uuid("import_id"),
   /** Filed by the app's own rules, and not checked by its owner yet. */
   filedByApp: boolean("filed_by_app").default(false).notNull(),
+  /** What friends owe of it, and the category that counts in. */
+  friendsPart: money("friends_part"),
+  friendsCategoryId: uuid("friends_category_id"),
   createdAt: when("created_at").defaultNow().notNull(),
 });
+
+/** What friends owe once a payment's amount changes: as it was, unless that's now more than was paid. */
+export const keptSplit = (amount: number) =>
+  sql<number | null>`case when ${transactions.friendsPart} <= ${-amount}::numeric then ${transactions.friendsPart} end`;
+
+/**
+ * Payments as they count in totals: a split one is two rows, its owner's share
+ * and the friends' part, with the payment's ID on both. Anything that adds up
+ * by category reads this, and anything about balances reads `transactions`.
+ */
+export const paymentParts = pgView("payment_parts", {
+  id: uuid("id").notNull(),
+  userId: owner(),
+  accountId: account(),
+  day: date("day").notNull(),
+  merchant: text("merchant").notNull(),
+  categoryId: uuid("category_id"),
+  amount: money("amount").notNull(),
+  /** All of the payment, not just this part. */
+  paid: money("paid").notNull(),
+  friends: boolean("friends").notNull(),
+}).existing();
 
 export const rules = pgTable("rules", {
   id: id(),

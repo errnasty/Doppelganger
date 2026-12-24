@@ -16,6 +16,7 @@ export { TransactionsScreen } from "./components/transactions-screen";
 export { forgetOldEmails, forwardingAddress, ingestEmail } from "./lib/email/ingest";
 export { readInbound } from "./lib/email/message";
 export { money, percent, signed } from "./format";
+export { FRIENDS } from "./lib/bank-file/guess";
 export { isStretch, periodOf } from "./lib/insights";
 export { listImports } from "./lib/bank-file/import";
 export { classify, countFileable, countFiled, listFiled } from "./lib/filing";

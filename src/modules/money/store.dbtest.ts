@@ -913,6 +913,64 @@ describe("insights", () => {
   });
 });
 
+describe("a payment split with friends", () => {
+  const [KIM, LEE] = [randomUUID(), randomUUID()];
+  beforeAll(() => db.insert(profiles).values([{ id: KIM }, { id: LEE }]));
+  afterAll(() => db.delete(profiles).where(inArray(profiles.id, [KIM, LEE])));
+
+  it("counts the person's share where it was spent, and the rest until it's paid back", async () => {
+    const card = await store.createAccount(KIM, { name: "Card", kind: "cash", currency: "SGD", last4: [] }, 500, addDays(TODAY, -1));
+    const cats = await store.listCategories(KIM);
+    const [food, friends] = ["Food & drink", "Split with friends"].map((name) => cats.find((c) => c.name === name)!.id);
+    const dinner = { accountId: card, day: TODAY, amount: -100, merchant: "Dinner place", categoryId: food, note: null };
+    await store.addTransaction(KIM, dinner);
+    const [{ id }] = (await store.listTransactions(KIM, {})).transactions;
+    const byCategory = async () =>
+      Object.fromEntries((await store.loadOverview(KIM, TODAY, 30)).spending.filter((s) => s.spent).map((s) => [s.name, s.spent]));
+
+    await expect(store.splitPayment(LEE, id, 25)).rejects.toThrow("isn't here");
+    await expect(store.splitPayment(KIM, id, 100)).rejects.toThrow("less than");
+    await expect(store.splitPayment(KIM, id, -1)).rejects.toThrow("less than");
+    expect(await byCategory()).toEqual({ "Food & drink": 100 });
+
+    await store.splitPayment(KIM, id, 25);
+    expect(await store.findTransaction(KIM, id)).toMatchObject({ amount: -100, friendsPart: 75, categoryId: food });
+    expect(await byCategory()).toEqual({ "Food & drink": 25, "Split with friends": 75 });
+    const insights = await store.loadInsights(KIM, periodOf("month", TODAY), TODAY);
+    expect(insights).toMatchObject({ spent: 100, places: [{ merchant: "Dinner place", spent: 25, count: 1 }] });
+    expect(insights.largest.map((p) => p.amount)).toEqual([-25]);
+    expect((await store.spentByDay(KIM, TODAY, TODAY)).get(TODAY)).toBe(100);
+    // It's in both categories' lists, each with its own part, and the account paid all of it.
+    for (const [categoryId, spent] of [[food, 25], [friends, 75]] as const) {
+      expect((await store.listTransactions(KIM, { categoryId })).transactions).toHaveLength(1);
+      expect((await store.listDaySpending(KIM, { categoryId })).days).toEqual({ [TODAY]: spent });
+    }
+    expect((await store.loadOverview(KIM, TODAY, 30)).accounts).toMatchObject([{ id: card, balance: 400 }]);
+
+    // Paid back, only the share is left.
+    await store.addTransaction(KIM, { ...dinner, amount: 75, merchant: "A friend", categoryId: friends });
+    expect(await byCategory()).toEqual({ "Food & drink": 25 });
+
+    // A new amount keeps the split while it still fits, and one that doesn't ends it.
+    await store.updateTransaction(KIM, id, { ...dinner, amount: -120 });
+    expect(await store.findTransaction(KIM, id)).toMatchObject({ friendsPart: 75 });
+    await store.updateTransaction(KIM, id, { ...dinner, amount: -60 });
+    expect(await store.findTransaction(KIM, id)).toMatchObject({ friendsPart: null });
+    expect((await store.listTransactions(KIM, { categoryId: friends })).transactions.map((t) => t.merchant)).toEqual(["A friend"]);
+
+    await store.splitPayment(KIM, id, 0);
+    await store.splitPayment(KIM, id, null);
+    expect(await store.findTransaction(KIM, id)).toMatchObject({ friendsPart: null });
+    const friend = (await store.listTransactions(KIM, { search: "A friend" })).transactions[0];
+    await expect(store.splitPayment(KIM, friend.id, 5)).rejects.toThrow("you paid");
+
+    // Without its category, the friends' part still counts, as not sorted yet.
+    await store.splitPayment(KIM, id, 20);
+    await store.deleteCategory(KIM, friends);
+    expect(await byCategory()).toEqual({ "Food & drink": 20, "No category yet": 40 });
+  });
+});
+
 describe("savings goals", () => {
   const [HAL, IDA] = [randomUUID(), randomUUID()];
   beforeAll(() => db.insert(profiles).values([{ id: HAL }, { id: IDA }]));

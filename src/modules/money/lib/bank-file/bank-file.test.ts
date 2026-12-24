@@ -214,7 +214,7 @@ describe("what is already here", () => {
 
 it("asks about the same place once, and an estimate by itself", () => {
   const t = (id: string, merchant: string, amount: number, more: Partial<Transaction> = {}): Transaction => ({
-    id, accountId: "x", day: `2026-01-0${id}`, amount, currency: "SGD", originalAmount: null, originalCurrency: null,
+    id, accountId: "x", day: `2026-01-0${id}`, amount, currency: "SGD", originalAmount: null, originalCurrency: null, friendsPart: null,
     description: merchant, merchant, categoryId: null, note: null, needsReview: true, source: "file", ...more,
   });
   const review = groupReview(

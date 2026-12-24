@@ -60,6 +60,18 @@ export type SignalRefresh = {
   storiesWritten: number;
 };
 
+/** Two desks can carry the same story, and one insert may not write a row twice. */
+export function firstOfEach<T>(rows: T[], key: (row: T) => string): T[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => !seen.has(key(row)) && seen.add(key(row)));
+}
+
+/** What the database said. The error around it repeats every row that was sent. */
+const why = (err: unknown) => {
+  const cause = err instanceof Error ? (err.cause ?? err) : err;
+  return cause instanceof Error ? cause.message.slice(0, 300) : cause;
+};
+
 /**
  * Refresh all four signals and store them.
  *
@@ -80,7 +92,7 @@ export async function refreshSignals(now: Date = new Date()): Promise<SignalRefr
     s.status === "fulfilled" ? [s.value] : [],
   );
 
-  const termRows = results.flatMap((r) =>
+  const terms = results.flatMap((r) =>
     r.terms.map((t) => ({
       term: t.term,
       source: r.source,
@@ -90,7 +102,7 @@ export async function refreshSignals(now: Date = new Date()): Promise<SignalRefr
     })),
   );
 
-  const storyRows = results.flatMap((r) =>
+  const stories = results.flatMap((r) =>
     r.stories.map((s) => ({
       url: s.url,
       title: s.title,
@@ -106,6 +118,9 @@ export async function refreshSignals(now: Date = new Date()): Promise<SignalRefr
       fetchedAt: now,
     })),
   );
+
+  const termRows = firstOfEach(terms, (t) => `${t.source}:${t.term}`);
+  const storyRows = firstOfEach(stories, (s) => s.url);
 
   let termsWritten = 0;
   let storiesWritten = 0;
@@ -127,7 +142,7 @@ export async function refreshSignals(now: Date = new Date()): Promise<SignalRefr
         });
       termsWritten = termRows.length;
     } catch (err) {
-      console.error("[trending] term write failed:", err instanceof Error ? err.message : err);
+      console.error("[trending] term write failed:", why(err));
     }
   }
 
@@ -148,7 +163,7 @@ export async function refreshSignals(now: Date = new Date()): Promise<SignalRefr
         });
       storiesWritten = storyRows.length;
     } catch (err) {
-      console.error("[trending] story write failed:", err instanceof Error ? err.message : err);
+      console.error("[trending] story write failed:", why(err));
     }
   }
 

@@ -13,21 +13,22 @@ export function SwipeRow({
   id,
   name,
   category,
-  canSplit,
+  split,
   children,
 }: {
   id: string;
   name: string;
   category: string | null;
-  canSplit: boolean;
+  /** What a split needs to know. Nothing for money that came in. */
+  split: { paid: number; currency: string; friendsPart: number | null } | null;
   children: React.ReactNode;
 }) {
   return (
-    <div className="swipe-row" data-payment={id} data-category={category ?? undefined}>
+    <div className="swipe-row" data-payment={id} data-category={category ?? undefined} data-split={split ? JSON.stringify({ merchant: name, ...split }) : undefined}>
       <div className="swipe-face">{children}</div>
       <div className="swipe-actions" inert>
-        {canSplit && (
-          <button type="button" data-file="split" className={`${button} bg-brand text-brand-foreground`}>
+        {split && (
+          <button type="button" data-file="split" aria-haspopup="dialog" className={`${button} bg-brand text-brand-foreground`}>
             <Users aria-hidden className="h-4 w-4" />
             Split
             <span className="sr-only">{name} with friends</span>

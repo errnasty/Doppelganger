@@ -15,12 +15,13 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
 import { deleteTransaction, dismissEmail, saveTransaction } from "@/modules/money/actions";
-import { amountText, signed } from "@/modules/money/format";
+import { amountText, money, signed } from "@/modules/money/format";
 import { categoryOptions } from "@/modules/money/components/category-options";
 import { fullDay } from "@/lib/days";
 import { Resumed } from "@/components/resumed";
 import { useDraft } from "@/components/use-draft";
 import { useSave } from "@/components/use-save";
+import { SplitDialog, type Splitting } from "@/modules/money/components/split-dialog";
 import { dropDraft, storing } from "@/lib/ui/drafts";
 import type { Account, Category, Twin } from "@/modules/money/store";
 
@@ -47,6 +48,7 @@ export function TransactionEditor({
   today,
   back,
   beside = false,
+  split = null,
 }: {
   /** What is being saved: nothing yet, a transaction, or a waiting email. */
   from: { transaction?: string; email?: string };
@@ -59,7 +61,10 @@ export function TransactionEditor({
   back: string;
   /** Open beside the list. */
   beside?: boolean;
+  /** The payment as it's saved, when it can be split. */
+  split?: Splitting | null;
 }) {
+  const [splitting, setSplitting] = useState(false);
   const confirm = useConfirm();
   const router = useRouter();
   const { error, pending, save, setError } = useSave();
@@ -209,6 +214,17 @@ export function TransactionEditor({
           <Button type="submit" label="Save" variant="primary" size="lg" isLoading={pending} />
         )}
       </form>
+      {split && (
+        <div className="flex items-center justify-between gap-3">
+          <Text color={split.friendsPart === null ? "secondary" : undefined}>
+            {split.friendsPart === null
+              ? "Paid for friends too?"
+              : `Your share is ${money(split.paid - split.friendsPart, split.currency)}`}
+          </Text>
+          <Button label={split.friendsPart === null ? "Split" : "Change"} isDisabled={pending} onClick={() => setSplitting(true)} />
+        </div>
+      )}
+      {split && splitting && <SplitDialog payment={split} onClose={() => setSplitting(false)} />}
       {from.transaction && (
         <div className="flex items-center justify-between gap-3">
           <Text type="supporting" color="secondary">

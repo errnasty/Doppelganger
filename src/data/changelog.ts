@@ -27,6 +27,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-24-e",
+    date: "December 24, 2026",
+    tag: "improvement",
+    title: "Split a payment properly",
+    summary:
+      "Swipe a payment left and tap Split, or open it, to say how many people shared it or what your part was. Your share counts in the payment's own category, and the rest under Split with friends until they pay you back.",
+    items: [
+      "On phones, the + button now fades as you scroll, just as far as you do, and comes back the same way.",
+      "Trending picks up stories from outside your feeds again.",
+    ],
+  },
+  {
     id: "2026-12-24-d",
     date: "December 24, 2026",
     tag: "improvement",

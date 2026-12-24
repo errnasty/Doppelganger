@@ -12,6 +12,7 @@ import {
 import { toast } from "@/lib/toast";
 import { setCategory } from "@/modules/money/actions";
 import type { categoryOptions } from "./category-options";
+import { SplitDialog, type Splitting } from "./split-dialog";
 
 /** Far enough aside to count as open. */
 const OPEN_PX = 40;
@@ -23,11 +24,12 @@ export function SwipeList({
   children,
 }: {
   options: ReturnType<typeof categoryOptions>;
-  /** The category for what friends share, unless it's gone. */
+  /** The category for what friends owe, unless it's gone. */
   split: string | null;
   children: React.ReactNode;
 }) {
   const { pending, save } = useSave();
+  const [splitting, setSplitting] = useState<Splitting | null>(null);
   const [picking, setPicking] = useState<{ row: HTMLElement; at: DOMRect } | null>(null);
 
   // Fifty rows that can all scroll take a slow phone a quarter of a second to
@@ -58,7 +60,11 @@ export function SwipeList({
     const row = button?.closest<HTMLElement>("[data-payment]");
     if (!button || !row || pending) return;
     if (button.dataset.file === "pick") setPicking({ row, at: button.getBoundingClientRect() });
-    else if (split) file(row, split, "Split with friends");
+    else {
+      const { payment, category, split: known } = row.dataset;
+      setSplitting({ id: payment!, unsorted: split !== null && category === split, ...JSON.parse(known!) });
+      row.scrollTo({ left: 0, behavior: "smooth" });
+    }
   }
 
   return (
@@ -73,6 +79,7 @@ export function SwipeList({
       }}
     >
       {children}
+      {splitting && <SplitDialog payment={splitting} onClose={() => setSplitting(null)} />}
       {picking && (
         <DropdownMenu open onOpenChange={(open) => !open && setPicking(null)}>
           <DropdownMenuTrigger

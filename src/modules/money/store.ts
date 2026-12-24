@@ -1,6 +1,6 @@
 // Reads and writes for the Money tab. Every function takes the owner's ID,
 // which callers get from the session, and every query filters on it.
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays, daysBetween, monthOf, monthStart } from "@/lib/days";
 import {
@@ -16,7 +16,9 @@ import {
   holdings,
   inboundAddresses,
   investmentFlows,
+  keptSplit,
   moneySettings,
+  paymentParts,
   rules,
   savingsGoals,
   trades,
@@ -24,6 +26,7 @@ import {
   type AccountKind,
   type CategoryKind,
 } from "@/modules/money/db/schema";
+import { FRIENDS } from "@/modules/money/lib/bank-file/guess";
 import { dailyBalances, type Anchor } from "@/modules/money/lib/balances";
 import { DAILY_DAYS, dailyGains, dailySpending, netSpent } from "@/modules/money/lib/daily";
 import { waitingMoomoo } from "@/modules/money/lib/moomoo/sync";
@@ -302,6 +305,8 @@ export type Transaction = {
   note: string | null;
   needsReview: boolean;
   source: "manual" | "email" | "file";
+  /** What friends owe of it, when it was split. */
+  friendsPart: number | null;
 };
 
 const transactionColumns = {
@@ -318,6 +323,7 @@ const transactionColumns = {
   note: transactions.note,
   needsReview: transactions.needsReview,
   source: transactions.source,
+  friendsPart: transactions.friendsPart,
 };
 
 export type TransactionFilter = {
@@ -341,7 +347,10 @@ function matching(userId: string, filter: TransactionFilter) {
     filter.categoryId === "none"
       ? isNull(transactions.categoryId)
       : filter.categoryId
-        ? eq(transactions.categoryId, filter.categoryId)
+        ? or(
+            eq(transactions.categoryId, filter.categoryId),
+            and(isNotNull(transactions.friendsPart), eq(transactions.friendsCategoryId, filter.categoryId)),
+          )
         : undefined,
     filter.month
       ? and(
@@ -376,7 +385,8 @@ export async function listTransactions(userId: string, filter: TransactionFilter
 /**
  * What was spent on each day that matches, whole days even where a page of the
  * list ends inside one. Counted as everywhere else: refunds lower it, and
- * income, giving and moves between accounts aren't in it.
+ * income, giving and moves between accounts aren't in it. For one category,
+ * only the part of a split payment that's in it.
  */
 export async function listDaySpending(userId: string, filter: TransactionFilter) {
   const [{ currency }, rates, rows] = await Promise.all([
@@ -384,20 +394,23 @@ export async function listDaySpending(userId: string, filter: TransactionFilter)
     loadRates(),
     db
       .select({
-        day: transactions.day,
+        day: paymentParts.day,
         currency: accounts.currency,
-        spent: sql<number>`(-sum(${transactions.amount}))::float8`,
+        spent: sql<number>`(-sum(${paymentParts.amount}))::float8`,
       })
-      .from(transactions)
+      .from(paymentParts)
+      .innerJoin(transactions, eq(transactions.id, paymentParts.id))
       .innerJoin(accounts, eq(accounts.id, transactions.accountId))
-      .leftJoin(categories, eq(categories.id, transactions.categoryId))
+      .leftJoin(categories, eq(categories.id, paymentParts.categoryId))
       .where(
         and(
           matching(userId, filter),
-          or(eq(categories.kind, "expense"), and(isNull(transactions.categoryId), lt(transactions.amount, 0))),
+          eq(paymentParts.userId, userId),
+          filter.categoryId && filter.categoryId !== "none" ? eq(paymentParts.categoryId, filter.categoryId) : undefined,
+          or(eq(categories.kind, "expense"), and(isNull(paymentParts.categoryId), lt(paymentParts.amount, 0))),
         ),
       )
-      .groupBy(transactions.day, accounts.currency),
+      .groupBy(paymentParts.day, accounts.currency),
   ]);
   const days: Record<string, number> = {};
   for (const r of rows) days[r.day] = (days[r.day] ?? 0) + (convert(r.spent, r.currency, currency, rates) ?? 0);
@@ -482,7 +495,13 @@ export async function updateTransaction(userId: string, id: string, input: Trans
   await Promise.all([assertAccount(userId, input.accountId), assertCategory(userId, input.categoryId)]);
   const done = await db
     .update(transactions)
-    .set({ ...input, needsReview: false, filedByApp: false })
+    .set({
+      ...input,
+      needsReview: false,
+      filedByApp: false,
+      // A split stays, unless the new amount is less than what friends owe of it.
+      friendsPart: keptSplit(input.amount),
+    })
     .where(and(eq(transactions.userId, userId), eq(transactions.id, id)))
     .returning({ description: transactions.description });
   if (!done.length) throw new MoneyError("That transaction no longer exists.");
@@ -567,6 +586,34 @@ export async function setCategory(userId: string, transactionId: string, categor
     .where(and(eq(transactions.userId, userId), eq(transactions.id, transactionId)))
     .returning({ id: transactions.id });
   if (!done.length) throw new MoneyError("That payment isn't here any more.");
+}
+
+/**
+ * Counts only `share` of a payment as its owner's. The rest goes under "Split
+ * with friends", where what they pay back takes it off again. Null undoes it.
+ */
+export async function splitPayment(userId: string, transactionId: string, share: number | null) {
+  const mine = and(eq(transactions.userId, userId), eq(transactions.id, transactionId));
+  const [payment] = await db.select({ amount: transactions.amount }).from(transactions).where(mine);
+  if (!payment) throw new MoneyError("That payment isn't here any more.");
+  if (share === null) {
+    await db.update(transactions).set({ friendsPart: null, friendsCategoryId: null }).where(mine);
+    return;
+  }
+  if (payment.amount >= 0) throw new MoneyError("Only money you paid can be split.");
+  const friends = Math.round((-payment.amount - share) * 100) / 100;
+  if (share < 0 || friends <= 0) throw new MoneyError("Your share has to be less than what you paid.");
+  const named = and(eq(categories.userId, userId), sql`lower(${categories.name}) = lower(${FRIENDS})`);
+  // It may have been deleted since.
+  await db.insert(categories).values({ userId, name: FRIENDS, kind: "expense" }).onConflictDoNothing();
+  const [category] = await db.select({ id: categories.id }).from(categories).where(named);
+  const done = await db
+    .update(transactions)
+    .set({ friendsPart: friends, friendsCategoryId: category.id })
+    // The amount may have been changed on another screen just now.
+    .where(and(mine, eq(transactions.amount, payment.amount)))
+    .returning({ id: transactions.id });
+  if (!done.length) throw new MoneyError("That payment has just changed. Try again.");
 }
 
 /** It's no payment, or it's the one here already that it was held next to. */
@@ -728,22 +775,22 @@ async function cashFlow(
 ) {
   const rows = await db
     .select({
-      month: sql<string>`to_char(${transactions.day}, 'YYYY-MM')`,
+      month: sql<string>`to_char(${paymentParts.day}, 'YYYY-MM')`,
       currency: accounts.currency,
-      categoryId: transactions.categoryId,
-      into: sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} > 0), 0)::float8`,
-      out: sql<number>`coalesce(-sum(${transactions.amount}) filter (where ${transactions.amount} < 0), 0)::float8`,
+      categoryId: paymentParts.categoryId,
+      into: sql<number>`coalesce(sum(${paymentParts.amount}) filter (where ${paymentParts.amount} > 0), 0)::float8`,
+      out: sql<number>`coalesce(-sum(${paymentParts.amount}) filter (where ${paymentParts.amount} < 0), 0)::float8`,
     })
-    .from(transactions)
-    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .from(paymentParts)
+    .innerJoin(accounts, eq(accounts.id, paymentParts.accountId))
     .where(
       and(
-        eq(transactions.userId, userId),
-        gte(transactions.day, [monthStart(today, -5), `${today.slice(0, 4)}-01-01`].sort()[0]),
-        lte(transactions.day, today),
+        eq(paymentParts.userId, userId),
+        gte(paymentParts.day, [monthStart(today, -5), `${today.slice(0, 4)}-01-01`].sort()[0]),
+        lte(paymentParts.day, today),
       ),
     )
-    .groupBy(sql`1`, accounts.currency, transactions.categoryId);
+    .groupBy(sql`1`, accounts.currency, paymentParts.categoryId);
 
   const byId = new Map(cats.map((c) => [c.id, c]));
   const months = Array.from({ length: 6 }, (_, i) => ({
@@ -842,38 +889,47 @@ export async function loadInsights(userId: string, period: Period, today: string
     db.select({ day: sql<string | null>`min(${transactions.day})::text` }).from(transactions).where(eq(transactions.userId, userId)),
     db
       .select({
-        id: transactions.id,
-        day: transactions.day,
-        amount: transactions.amount,
+        id: paymentParts.id,
+        day: paymentParts.day,
+        amount: paymentParts.amount,
         currency: accounts.currency,
-        merchant: transactions.merchant,
-        categoryId: transactions.categoryId,
-        accountId: transactions.accountId,
+        merchant: paymentParts.merchant,
+        categoryId: paymentParts.categoryId,
+        accountId: paymentParts.accountId,
+        paid: paymentParts.paid,
+        friends: paymentParts.friends,
       })
-      .from(transactions)
-      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+      .from(paymentParts)
+      .innerJoin(accounts, eq(accounts.id, paymentParts.accountId))
       .where(
         and(
-          eq(transactions.userId, userId),
-          gte(transactions.day, now && billsFrom < before ? billsFrom : before),
-          lte(transactions.day, period.to < today ? period.to : today),
+          eq(paymentParts.userId, userId),
+          gte(paymentParts.day, now && billsFrom < before ? billsFrom : before),
+          lte(paymentParts.day, period.to < today ? period.to : today),
         ),
       ),
   ]);
   const kinds = new Map(cats.map((c) => [c.id, c.kind]));
   const unknown = new Set<string>();
-  const payments = rows.flatMap(({ currency, ...row }): (Payment & { accountId: string })[] => {
+  const payments = rows.flatMap(({ currency, ...row }): (Payment & { accountId: string; paid: number })[] => {
     const amount = convert(row.amount, currency, settings.currency, rates);
     if (amount === null) {
       if (row.day >= before) unknown.add(currency);
       return [];
     }
-    return [{ ...row, amount, kind: row.categoryId ? kinds.get(row.categoryId) : undefined }];
+    const paid = convert(row.paid, currency, settings.currency, rates)!;
+    return [{ ...row, amount, paid, kind: row.categoryId ? kinds.get(row.categoryId) : undefined }];
   });
   return {
     ...insightsFor(period, payments.filter((p) => p.day >= before), today, first.day),
     bills: now
-      ? findBills(payments.map((p) => ({ ...p, amount: p.kind === "expense" || p.kind === undefined ? -p.amount : 0 })), today)
+      ? findBills(
+          // A bill is what's charged, whoever shares it.
+          payments
+            .filter((p) => !p.friends)
+            .map((p) => ({ ...p, amount: p.kind === "expense" || p.kind === undefined ? -p.paid : 0 })),
+          today,
+        )
       : [],
     period,
     currency: settings.currency,
@@ -1212,16 +1268,16 @@ export async function spentByDay(userId: string, from: string, to: string): Prom
     loadRates(),
     db
       .select({
-        day: transactions.day,
+        day: paymentParts.day,
         currency: accounts.currency,
-        categoryId: transactions.categoryId,
-        into: sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} > 0), 0)::float8`,
-        out: sql<number>`coalesce(-sum(${transactions.amount}) filter (where ${transactions.amount} < 0), 0)::float8`,
+        categoryId: paymentParts.categoryId,
+        into: sql<number>`coalesce(sum(${paymentParts.amount}) filter (where ${paymentParts.amount} > 0), 0)::float8`,
+        out: sql<number>`coalesce(-sum(${paymentParts.amount}) filter (where ${paymentParts.amount} < 0), 0)::float8`,
       })
-      .from(transactions)
-      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
-      .where(and(eq(transactions.userId, userId), gte(transactions.day, from), lte(transactions.day, to)))
-      .groupBy(transactions.day, accounts.currency, transactions.categoryId),
+      .from(paymentParts)
+      .innerJoin(accounts, eq(accounts.id, paymentParts.accountId))
+      .where(and(eq(paymentParts.userId, userId), gte(paymentParts.day, from), lte(paymentParts.day, to)))
+      .groupBy(paymentParts.day, accounts.currency, paymentParts.categoryId),
   ]);
   const kinds = new Map(cats.map((c) => [c.id, c.kind]));
   const days = new Map<string, number>();
@@ -1244,16 +1300,16 @@ export async function loadDailyMoney(userId: string, today: string) {
     loadRates(),
     db
       .select({
-        day: transactions.day,
+        day: paymentParts.day,
         currency: accounts.currency,
-        categoryId: transactions.categoryId,
-        into: sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.amount} > 0), 0)::float8`,
-        out: sql<number>`coalesce(-sum(${transactions.amount}) filter (where ${transactions.amount} < 0), 0)::float8`,
+        categoryId: paymentParts.categoryId,
+        into: sql<number>`coalesce(sum(${paymentParts.amount}) filter (where ${paymentParts.amount} > 0), 0)::float8`,
+        out: sql<number>`coalesce(-sum(${paymentParts.amount}) filter (where ${paymentParts.amount} < 0), 0)::float8`,
       })
-      .from(transactions)
-      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
-      .where(and(eq(transactions.userId, userId), gte(transactions.day, since), lte(transactions.day, today)))
-      .groupBy(transactions.day, accounts.currency, transactions.categoryId),
+      .from(paymentParts)
+      .innerJoin(accounts, eq(accounts.id, paymentParts.accountId))
+      .where(and(eq(paymentParts.userId, userId), gte(paymentParts.day, since), lte(paymentParts.day, today)))
+      .groupBy(paymentParts.day, accounts.currency, paymentParts.categoryId),
     db
       .select({ accountId: accountBalances.accountId, day: accountBalances.day, value: accountBalances.balance })
       .from(accountBalances)
