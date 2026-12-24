@@ -1124,7 +1124,7 @@ export function AskShell({
                   />
                 ))}
                 {streaming && (
-                  <div className="flex items-center gap-2 text-xs italic text-muted-foreground">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: "hsl(var(--brand))" }} />
                     Thinking…
                   </div>
@@ -1467,11 +1467,11 @@ function AttachContextPanel({
       </div>
       <div className="max-h-44 overflow-y-auto">
         {loading ? (
-          <div className="flex items-center gap-2 px-2 py-3 text-xs italic text-muted-foreground">
+          <div className="flex items-center gap-2 px-2 py-3 text-xs text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" /> Searching…
           </div>
         ) : items.length === 0 ? (
-          <div className="px-2 py-3 text-xs italic text-muted-foreground">No items found.</div>
+          <div className="px-2 py-3 text-xs text-muted-foreground">No items found.</div>
         ) : (
           items.map((it) => {
             const added = attachedIds.includes(it.id);
@@ -1733,7 +1733,7 @@ const MessageBubble = memo(function MessageBubble({
         <div className="editorial-display mt-2 text-lg" style={{ letterSpacing: "-0.014em" }}>
           {p.title}
         </div>
-        <div className="mt-1 flex items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
+        <div className="mt-1 flex items-center gap-2 text-xs tabular-nums text-muted-foreground">
           <span>{p.taskCount} sessions</span>
           {p.fromISO && p.toISO && (
             <>
@@ -1800,11 +1800,11 @@ const MessageBubble = memo(function MessageBubble({
             {message.content}
           </CitedMarkdown>
         ) : message.status ? (
-          <span className="inline-flex items-center gap-2 text-muted-foreground italic">
+          <span className="inline-flex items-center gap-2 text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" /> {message.status}
           </span>
         ) : (
-          <span className="text-muted-foreground italic">…</span>
+          <span className="text-muted-foreground">…</span>
         )}
       </div>
       {message.severed && (
@@ -1837,7 +1837,7 @@ const MessageBubble = memo(function MessageBubble({
         </div>
       )}
       {message.usage && message.usage.totalTokens > 0 && (
-        <div className="flex items-center gap-1.5 font-mono text-2xs tabular-nums text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-2xs tabular-nums text-muted-foreground">
           <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5">
             AI use: {message.usage.totalTokens.toLocaleString()} tokens
           </span>
@@ -1880,7 +1880,7 @@ const MessageBubble = memo(function MessageBubble({
                     Linked
                   </span>
                 ) : (
-                  <span className="shrink-0 font-mono text-2xs tabular-nums text-muted-foreground">
+                  <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
                     {Math.round(s.similarity * 100)}%
                   </span>
                 )
@@ -1941,7 +1941,7 @@ function ThinkingPanel({ text, answering }: { text: string; answering: boolean }
         <ChevronDown className={cn("ml-auto h-3 w-3 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="max-h-64 overflow-y-auto whitespace-pre-wrap px-3 pb-2.5 text-xs italic leading-relaxed text-muted-foreground">
+        <div className="max-h-64 overflow-y-auto whitespace-pre-wrap px-3 pb-2.5 text-xs leading-relaxed text-muted-foreground">
           {text}
         </div>
       )}
@@ -1993,7 +1993,7 @@ function ProposalCard({
   }
   if (proposal.status === "discarded") {
     return (
-      <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs italic text-muted-foreground opacity-60">
+      <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground opacity-60">
         {title} — discarded
       </div>
     );

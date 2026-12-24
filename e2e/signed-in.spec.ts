@@ -34,6 +34,9 @@ const test = base.extend<object, { session: string }>({
   storageState: ({ session }, provide) => provide(session),
 });
 
+/** Narrower than where a row opens beside its list (touches.spec.ts has that). */
+const ONE_PAGE = { width: 1100, height: 800 };
+
 test.skip(!DB, "set E2E_DATABASE_URL to run the signed-in tests");
 
 // Not closed after the tests: a worker can come back to this file, so ending it
@@ -99,7 +102,8 @@ test("when the chosen model refuses, Claude writes the brief and answers in Ask,
   try {
     await choose("anthropic/claude-sonnet-4.6");
     await page.goto("/today");
-    await page.getByRole("button", { name: "Regenerate" }).click();
+    await page.getByRole("button", { name: "Brief options" }).click();
+    await page.getByRole("menuitem", { name: "Write it again" }).click();
     await expect(
       page.getByText(/Sonnet 4\.6 \(OpenRouter\) didn't answer, so Claude did\. The AI service is out of credit\. Reference \w+\./),
     ).toBeVisible({ timeout: 20_000 });
@@ -261,6 +265,7 @@ test("a flashcard review is saved with the time it took", async ({ page }) => {
 });
 
 test("a session from the watch is corrected and saved", async ({ page }) => {
+  await page.setViewportSize(ONE_PAGE);
   await page.goto("/body/gym/new");
   await expect(page.getByText("Filled in from your watch")).toBeVisible();
   const weight = page.getByLabel("Set 2 weight");
@@ -314,6 +319,7 @@ test("Your week says what goes together", async ({ page }) => {
 });
 
 test("a gym session opens with the watch's recording, and back again after an edit", async ({ page }) => {
+  await page.setViewportSize(ONE_PAGE);
   await page.goto("/body/gym");
   await page.getByText("Push day").click();
   await expect(page.getByRole("heading", { name: "Push day", level: 1 })).toBeVisible();
@@ -351,7 +357,7 @@ test("a screen opened from another has a way back on a computer, once", async ({
   await page.goto("/body/activities");
   // A tab's own screens have none.
   await expect(page.getByRole("link", { name: /^Back to/ })).toHaveCount(0);
-  await page.getByRole("link", { name: /^Morning run/ }).first().click();
+  await page.goto("/body/activities/1");
   await page.getByRole("link", { name: "Back to Activities" }).click();
   await page.waitForURL(/\/body\/activities$/);
   await page.goto("/settings/problems");
@@ -364,6 +370,7 @@ test("a screen opened from another has a way back on a computer, once", async ({
 
 test("a run opens with its route, laps, zones and pace", async ({ page }) => {
   const errors = watchErrors(page);
+  await page.setViewportSize(ONE_PAGE);
   await page.goto("/body/activities");
   await page.getByRole("link", { name: /^Morning run/ }).first().click();
   await expect(page.getByRole("heading", { name: "Morning run", level: 1 })).toBeVisible();
@@ -498,7 +505,7 @@ test("sets typed before saving are still there after leaving the screen", async 
 
 test("a transaction and a question half typed come back, and clear once done", async ({ page }) => {
   await page.goto("/money/accounts/new?for=transaction");
-  await expect(page.getByText("Every transaction belongs to an account")).toBeVisible();
+  await expect(page.getByText("Every payment belongs to an account")).toBeVisible();
   await page.getByLabel("Name").fill("Draft test");
   await page.getByRole("button", { name: "Add account" }).click();
   await page.waitForURL(/transactions\/new/);
@@ -510,7 +517,7 @@ test("a transaction and a question half typed come back, and clear once done", a
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(page.getByLabel("Paid to")).toHaveValue("");
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Add a transaction" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add a payment" })).toBeVisible();
   await expect(page.getByText("Picked up where you left off")).toHaveCount(0);
   await page.goto("/ask");
   await expect(page.locator("textarea").first()).toHaveValue("How far did I");
@@ -550,7 +557,8 @@ test.describe("on a phone", () => {
     await page.waitForURL("**/today");
     await page.getByRole("radio", { name: "Read" }).click();
     await page.waitForURL("**/feeds");
-    await page.getByRole("link", { name: "Directory" }).click();
+    await page.getByRole("radio", { name: "Feeds" }).click();
+    await page.getByRole("menuitem", { name: "Directory" }).click();
     await page.waitForURL("**/directory");
     await page.getByRole("button", { name: "New note", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();

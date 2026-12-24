@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronLeft, FolderTree, Search } from "lucide-react";
+import { ChevronLeft, Search } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { AccountMenu } from "@/components/shell/account-menu";
@@ -11,7 +11,6 @@ import { useAddress } from "@/components/shell/address";
 import { BrandMark } from "@/components/shell/brand-mark";
 import { BrandName } from "@/components/shell/brand-name";
 import {
-  activeScreen,
   parentOf,
   sectionFor,
   tabFor,
@@ -22,11 +21,9 @@ import {
 import { arrange, menuTabs } from "@/components/shell/menu";
 import { LinkPendingReporter } from "@/components/shell/route-progress";
 import { SectionControl } from "@/components/shell/section-control";
-import { useKeepInView } from "@/components/shell/use-keep-in-view";
 import { Spinner } from "@/components/ui/spinner";
 import { usePreferences } from "@/lib/preferences/react";
 import { cn } from "@/lib/utils";
-import { FolderDrawer } from "@/modules/mind/components/shell/folder-drawer";
 
 const TITLES: Record<string, string> = { "/search": "Search", "/welcome": "Welcome" };
 
@@ -76,59 +73,6 @@ export function TopBar({ accountName }: { accountName: string }) {
       />
       <AccountMenu name={accountName} />
     </header>
-  );
-}
-
-/** The screens inside a section (Read's Feeds, Trending, Directory…), phones only. */
-export function ScreenRow() {
-  const { pathname, params } = useAddress();
-  const layout = usePreferences("layout");
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const found = tabFor(pathname);
-  const tab = found && arrange(found, layout, pathname);
-  const section = tab && sectionFor(tab, pathname);
-  // An open article, document or note gets the whole screen.
-  const shown = section?.screens && !isReading(params);
-  const current = shown ? activeScreen(section, pathname, params.get("sort")) : undefined;
-  const strip = useKeepInView<HTMLElement>(current?.href);
-  if (!shown) return null;
-
-  return (
-    <>
-      <nav
-        ref={strip}
-        aria-label={`${section.label} screens`}
-        className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-2 py-1 [scrollbar-width:none] lg:hidden"
-      >
-        <IconButton
-          label="Browse folders and tags"
-          variant="ghost"
-          size="sm"
-          icon={<FolderTree className="h-4 w-4" />}
-          onClick={() => setDrawerOpen(true)}
-        />
-        {section.screens?.map((s) => (
-          <ScreenLink key={s.href} screen={s} active={s === current} />
-        ))}
-      </nav>
-      <FolderDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
-    </>
-  );
-}
-
-function ScreenLink({ screen, active }: { screen: Screen; active: boolean }) {
-  return (
-    <Link
-      href={screen.href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "shrink-0 rounded-full px-3 py-1.5 text-note transition-colors",
-        active ? "bg-accent font-semibold text-foreground" : "text-muted-foreground",
-      )}
-    >
-      {screen.label}
-      <LinkPendingReporter />
-    </Link>
   );
 }
 
@@ -194,10 +138,19 @@ function TabIcon({ icon: Icon, open }: { icon: Screen["icon"]; open: boolean }) 
 function ActionButton({ action }: { action: Action | undefined }) {
   const router = useRouter();
   const { pathname, params } = useAddress();
+  const away = useScrollingDown(pathname);
   if (!action || ("href" in action && pathname === action.href) || parentOf(pathname) || isReading(params)) return null;
   const Icon = action.icon;
   return (
-    <div key={action.label} className="absolute bottom-full right-4 mb-4 rounded-full shadow-lg motion-safe:animate-pop">
+    <div
+      key={action.label}
+      data-away={away || undefined}
+      className={cn(
+        "absolute bottom-full right-4 mb-4 rounded-full shadow-lg transition duration-200 ease-settle motion-safe:animate-pop",
+        // The keyboard can still reach it, and brings it back.
+        away && "[&:not(:focus-within)]:pointer-events-none [&:not(:focus-within)]:translate-y-20 [&:not(:focus-within)]:opacity-0",
+      )}
+    >
       <Button
         label={action.label}
         isIconOnly
@@ -208,4 +161,27 @@ function ActionButton({ action }: { action: Action | undefined }) {
       />
     </div>
   );
+}
+
+/** Whether whatever fills the screen was last scrolled down: true makes way for reading, a scroll back up ends it. */
+function useScrollingDown(pathname: string): boolean {
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    setDown(false);
+    let [box, last]: [Element | null, number] = [null, 0];
+    // Each screen has its own scrolling box. Theirs don't bubble, so they're caught on the way in.
+    const onScroll = (e: Event) => {
+      const el = e.target;
+      if (!(el instanceof Element) || el.scrollHeight <= el.clientHeight || el.clientHeight < innerHeight / 2) return;
+      const top = Math.min(Math.max(0, el.scrollTop), el.scrollHeight - el.clientHeight);
+      if (el !== box) [box, last] = [el, top];
+      if (top < 24) setDown(false);
+      else if (Math.abs(top - last) < 8) return;
+      else setDown(top > last);
+      last = top;
+    };
+    document.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, [pathname]);
+  return down;
 }

@@ -7,6 +7,7 @@ import { Brain, Check, Loader2, RotateCcw, Wand2 } from "lucide-react";
 import { Hint } from "@/components/start/hint";
 import { Button } from "@/components/ui/button";
 import { NoCards } from "@/modules/mind/components/study/no-cards";
+import { buzz, sendOff } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { GRADES } from "@/modules/mind/lib/srs/sm2";
@@ -74,6 +75,7 @@ export function ReviewView({
 
   const current = queue[0];
   // Time on each card: taken (and so reset) at every grade.
+  const cardRef = useRef<HTMLDivElement>(null);
   const clockRef = useActiveClock(current ? "review" : null);
   const remainingDue = Math.max(queue.length, due - uncounted);
 
@@ -133,6 +135,8 @@ export function ReviewView({
     if (!current) return;
     const card = current;
     const lapse = quality < 3;
+    sendOff(cardRef.current, lapse ? "left" : "right");
+    buzz();
     const seconds = clockRef.current?.take(Date.now());
     // Anki-style relearning: a failed card goes to the BACK of the session for
     // an immediate same-day retry (the server still schedules it for
@@ -220,14 +224,14 @@ export function ReviewView({
     <div className="mx-auto flex h-full max-w-2xl flex-col">
       <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
         <div className="min-w-0">
-          <h1 className="editorial-display m-0 flex items-center gap-2" style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)" }}>
-            <Brain className="h-5 w-5 shrink-0" style={{ color: "hsl(var(--brand))" }} /> Review
+          <h1 className="editorial-display m-0 text-2xl leading-8 flex items-center gap-2">
+            Review
           </h1>
           {scopeLabel && <p className="mt-1 truncate text-sm text-muted-foreground">{scopeLabel}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span
-            className="rounded-full px-2.5 py-1 font-mono text-2xs tabular-nums"
+            className="rounded-full px-2.5 py-1 text-2xs tabular-nums"
             style={{ color: "hsl(var(--brand))", background: "hsl(var(--brand) / 0.08)" }}
           >
             {remainingDue} due
@@ -237,7 +241,14 @@ export function ReviewView({
 
       <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-8">
         <Hint id="study" className="w-full" />
-        <div className="w-full rounded-xl border border-border bg-card p-6 shadow-sm">
+        <div
+          key={`${current.id}-${showAnswer}`}
+          ref={cardRef}
+          className={cn(
+            "w-full rounded-xl border border-border bg-card p-6 shadow-sm",
+            showAnswer ? "motion-safe:animate-flip" : "motion-safe:animate-pop",
+          )}
+        >
           {current.itemTitle && (
             <div className="editorial-eyebrow mb-3">{current.itemTitle}</div>
           )}
@@ -366,7 +377,7 @@ function Empty({
     <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
       <Brain className="h-10 w-10 text-muted-foreground/40" />
       <div className="editorial-display text-2xl">{title}</div>
-      <p className="max-w-sm text-sm italic text-muted-foreground">{body}</p>
+      <p className="max-w-sm text-sm text-muted-foreground">{body}</p>
       {action}
     </div>
   );

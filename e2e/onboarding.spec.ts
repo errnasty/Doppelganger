@@ -186,13 +186,13 @@ test("skipping lands on a Home that says what to do, and the welcome doesn't ret
   // Mind has one thing to do until a site is followed, and then the brief itself.
   await page.goto("/today");
   await expect(page.getByRole("heading", { name: "Your morning brief starts here" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Regenerate" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Brief options" })).toHaveCount(0);
   await page.getByRole("button", { name: "Find sites to follow" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Add The Verge" }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Add The Verge" })).toHaveCount(0);
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Regenerate" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Brief options" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your morning brief starts here" })).toHaveCount(0);
   await expect(page.getByRole("main")).toContainText(/Written \d/, { timeout: 20_000 });
 

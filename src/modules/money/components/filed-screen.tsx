@@ -52,7 +52,7 @@ export function FiledScreen({ filed, categories }: { filed: FiledCategory[]; cat
                 <span className="flex min-w-0 flex-col items-start text-left">
                   <Heading level={2}>{c.name}</Heading>
                   <Text type="supporting" color="secondary">
-                    {c.count === 1 ? "1 transaction" : `${c.count} transactions`}
+                    {c.count === 1 ? "1 payment" : `${c.count} payments`}
                   </Text>
                 </span>
               }

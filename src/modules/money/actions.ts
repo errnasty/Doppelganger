@@ -120,7 +120,7 @@ export async function saveTransaction(
   input: TransactionForm,
   always: boolean,
 ) {
-  return run("save the transaction", async (userId) => {
+  return run("save the payment", async (userId) => {
     const values = transactionInput.parse(input);
     if (values.day > addDays(await todayFor(userId), 1)) {
       throw new store.MoneyError("That date hasn't happened yet.");
@@ -160,7 +160,7 @@ function ruleText(description: string): string {
 }
 
 export async function deleteTransaction(transactionId: string) {
-  return run("delete the transaction", async (userId) => {
+  return run("delete the payment", async (userId) => {
     await store.deleteTransaction(userId, id.parse(transactionId));
     return null;
   });
@@ -174,9 +174,16 @@ export async function fileTransactions(transactionIds: string[], categoryId: str
   });
 }
 
+export async function setCategory(transactionId: string, categoryId: string) {
+  return run("save the category", async (userId) => {
+    await store.setCategory(userId, id.parse(transactionId), id.parse(categoryId));
+    return null;
+  });
+}
+
 /** Files everything waiting that the app's own rules can. */
 export async function fileWaiting() {
-  return run("file the transactions", (userId) => filing.fileWaiting(userId));
+  return run("file the payments", (userId) => filing.fileWaiting(userId));
 }
 
 export async function refile(transactionIds: string[], categoryId: string) {
@@ -201,7 +208,7 @@ export async function unfile() {
 }
 
 export async function importStatement(accountId: string, csv: string) {
-  return run("add the transactions", async (userId) => {
+  return run("add the payments", async (userId) => {
     const text = z.string().max(MOST_CSV, "That file is too big. Download fewer months at a time.").parse(csv);
     return addStatement(userId, id.parse(accountId), readStatement(text));
   });

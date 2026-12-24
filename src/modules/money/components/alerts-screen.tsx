@@ -41,7 +41,7 @@ export function AlertsScreen({
       <div className="flex flex-col gap-1">
         <Heading level={1}>Bank alerts</Heading>
         <Text color="secondary">
-          Forward your bank&apos;s alert emails here and each payment becomes a transaction. DBS and POSB are read
+          Forward your bank&apos;s alert emails here and each payment is added for you. DBS and POSB are read
           automatically; other banks&apos; alerts wait for you to add them.
         </Text>
       </div>

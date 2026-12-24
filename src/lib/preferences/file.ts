@@ -18,5 +18,5 @@ export function fromFile(text: string): Preferences {
   if (typeof version === "number" && version > PREFERENCES_VERSION) {
     throw new Error("That file is from a newer version of the app. Reload the page, then try again.");
   }
-  return parsePreferences(preferences);
+  return parsePreferences(preferences, version);
 }

@@ -9,7 +9,11 @@
  * costs more than the one value it got wrong. The few checks this takes are
  * written out here instead of using Zod, since every page loads this file.
  */
-export const PREFERENCES_VERSION = 1;
+export const PREFERENCES_VERSION = 2;
+
+/** Brings a section saved by an earlier version up to date. Before 2, Georgia was what everybody started with. */
+const upgraded = (section: string, values: Record<string, unknown>, version: unknown) =>
+  section === "reading" && !(Number(version) >= 2) && values.font === "georgia" ? { ...values, font: undefined } : values;
 
 export const MODES = ["system", "light", "dark"] as const;
 export const PALETTES = ["parchment", "mono", "ocean", "forest", "soft-beach", "purple90s", "bright-power"] as const;
@@ -18,7 +22,7 @@ export const CORNERS = ["square", "soft", "rounded", "round"] as const;
 export const SURFACES = ["outlined", "filled", "raised"] as const;
 export const UI_FONTS = ["dm-sans", "system", "atkinson"] as const;
 export const HEADING_FONTS = ["source-serif", "match"] as const;
-export const READING_FONTS = ["georgia", "crimson", "lora", "dmsans", "atkinson"] as const;
+export const READING_FONTS = ["source-serif", "georgia", "crimson", "lora", "dmsans", "atkinson"] as const;
 export const PAPERS = ["theme", "sepia"] as const;
 
 export const TAB_IDS = ["home", "body", "mind", "money", "ask"] as const;
@@ -106,7 +110,7 @@ const SCHEMA = {
     headingFont: oneOf(HEADING_FONTS, "source-serif"),
   },
   reading: {
-    font: oneOf(READING_FONTS, "georgia"),
+    font: oneOf(READING_FONTS, "source-serif"),
     size: within(RANGES.readingSize, 100),
     leading: within(RANGES.readingLeading, 100),
     paper: oneOf(PAPERS, "theme"),
@@ -151,12 +155,12 @@ export type Preferences = {
 export type SectionId = keyof Preferences;
 export const SECTION_IDS = Object.keys(SCHEMA) as SectionId[];
 
-/** Any value at all, turned into complete, valid preferences. */
-export function parsePreferences(value: unknown): Preferences {
+/** Any value at all, turned into complete, valid preferences. `version` is the one that saved it. */
+export function parsePreferences(value: unknown, version: unknown = PREFERENCES_VERSION): Preferences {
   const given = object(value);
   return Object.fromEntries(
     Object.entries(SCHEMA).map(([section, fields]) => {
-      const values = object(given[section]);
+      const values = upgraded(section, object(given[section]), version);
       return [section, Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, (field as Field<unknown>)(values[name])]))];
     }),
   ) as Preferences;
@@ -168,10 +172,10 @@ export const DEFAULTS: Preferences = parsePreferences({});
 export type PreferencesRecord = { version: number; updatedAt: number; preferences: Preferences };
 
 export function parseRecord(value: unknown): PreferencesRecord | null {
-  const { updatedAt, preferences } = object(value);
+  const { version, updatedAt, preferences } = object(value);
   if (typeof updatedAt !== "number" || !Number.isFinite(updatedAt) || updatedAt < 0) return null;
   if (!preferences || typeof preferences !== "object") return null;
-  return { version: PREFERENCES_VERSION, updatedAt, preferences: parsePreferences(preferences) };
+  return { version: PREFERENCES_VERSION, updatedAt, preferences: parsePreferences(preferences, version) };
 }
 
 export function samePreferences(a: Preferences, b: Preferences): boolean {

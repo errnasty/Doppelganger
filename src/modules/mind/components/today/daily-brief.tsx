@@ -11,18 +11,20 @@ import {
   Brain,
   Check,
   CheckCheck,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   Compass,
+  Ellipsis,
   ExternalLink,
   GraduationCap,
   History,
-  Layers,
   Loader2,
   Newspaper,
   RefreshCw,
   RotateCw,
   Pencil,
   Plus,
-  Settings,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
@@ -455,6 +457,12 @@ export function DailyBrief({
   const [generatedAt, setGeneratedAt] = useState<Date | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** The instructions box's contents, saved or not. */
+  /** Which list the options menu is showing. */
+  const [menu, setMenu] = useState<"all" | "topics" | "time" | "earlier">("all");
+  const openMenu = (e: Event, next: typeof menu) => {
+    e.preventDefault();
+    setMenu(next);
+  };
   const [draftInstructions, setDraftInstructions] = useState(initialInstructions ?? "");
   const [instructions, setInstructions] = useState(initialInstructions ?? "");
   /** A whole-brief prompt from before customization was layered instructions.
@@ -1488,12 +1496,238 @@ export function DailyBrief({
     <article ref={rootRef}>
       {/* ── Masthead ──────────────────────────────────────────────── */}
       <header className="editorial-rule mb-7 pb-4">
-        <h1
-          className="editorial-display m-0"
-          style={{ fontSize: "clamp(2.25rem, 4.6vw, 3.5rem)" }}
-        >
-          {greeting}{name ? `, ${name}` : ""}.
-        </h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1
+            className="editorial-display m-0 text-2xl leading-8"
+          >
+            {greeting}{name ? `, ${name}` : ""}.
+          </h1>
+          {/* Everything that shapes the brief, in one place: its lists open inside the same menu. */}
+          {!bare && (
+            <DropdownMenu onOpenChange={(open) => open && setMenu("all")}>
+              <DropdownMenuTrigger asChild>
+                <Button size="icon" variant="ghost" className="tap-area -mr-2 h-8 w-8" aria-label="Brief options" title="Brief options">
+                  <Ellipsis className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-[70vh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto">
+                {menu === "all" ? (
+                  <>
+                    <DropdownMenuItem onClick={() => generate()} disabled={loading}>
+                      <RefreshCw className="mr-2 h-3.5 w-3.5" />
+                      Write it again
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={(e) => openMenu(e, "topics")}>
+                      <Compass className="mr-2 h-3.5 w-3.5" />
+                      <span className="flex-1">Topics</span>
+                      {followed.length > 0 && <span className="text-xs text-muted-foreground">{followed.length} followed</span>}
+                      <ChevronRight className="ml-2 h-3.5 w-3.5 text-muted-foreground" />
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={(e) => openMenu(e, "time")}>
+                      <Clock className="mr-2 h-3.5 w-3.5" />
+                      <span className="flex-1">Reading time</span>
+                      <span className="text-xs text-muted-foreground">{briefMinutes} min</span>
+                      <ChevronRight className="ml-2 h-3.5 w-3.5 text-muted-foreground" />
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
+                      <Pencil className="mr-2 h-3.5 w-3.5" />
+                      Instructions
+                    </DropdownMenuItem>
+                    {history.length > 0 && (
+                      <DropdownMenuItem onSelect={(e) => openMenu(e, "earlier")}>
+                        <History className="mr-2 h-3.5 w-3.5" />
+                        <span className="flex-1">Earlier briefs</span>
+                        <ChevronRight className="ml-2 h-3.5 w-3.5 text-muted-foreground" />
+                      </DropdownMenuItem>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <DropdownMenuItem onSelect={(e) => openMenu(e, "all")} className="font-semibold">
+                      <ChevronLeft className="mr-2 h-3.5 w-3.5" />
+                      {{ topics: "Topics you follow", time: "Reading time", earlier: "Earlier briefs" }[menu]}
+                    </DropdownMenuItem>
+                    {menu === "topics" && (
+                      <>
+                        <p className="px-2 pb-1.5 text-2xs leading-snug text-muted-foreground">
+                          These lead the brief. Everything else comes after.
+                        </p>
+                        <DropdownMenuSeparator />
+                        {/* The reader's own desks come first — they are the ones this
+                            brief is actually shaped around, and the built-in list is
+                            long enough to bury them underneath it. */}
+                        {customDesks.length > 0 && (
+                          <>
+                            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                              Your own
+                            </DropdownMenuLabel>
+                            {customDesks.map((d) => {
+                              const count = desks.find((x) => x.topicId === d.id)?.count ?? 0;
+                              return (
+                                <DropdownMenuCheckboxItem
+                                  key={d.id}
+                                  checked={followed.includes(d.id)}
+                                  onCheckedChange={() => toggleDesk(d.id)}
+                                  onSelect={(e) => e.preventDefault()}
+                                >
+                                  <span className="flex-1 truncate">{d.label}</span>
+                                  {count > 0 && (
+                                    <span className="ml-2 text-2xs tabular-nums text-muted-foreground">
+                                      {count}
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="ml-2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                                    title={`Edit ${d.label}`}
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      setDeskDraft({
+                                        id: d.id,
+                                        label: d.label,
+                                        keywords: d.keywords.join(", "),
+                                        remit: d.desk,
+                                      });
+                                    }}
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                  </button>
+                                </DropdownMenuCheckboxItem>
+                              );
+                            })}
+                            <DropdownMenuSeparator />
+                          </>
+                        )}
+                        {/* Offered here, where you already are when you think about
+                            desks — not as a notification, and never twice in one sitting.
+                            The evidence is shown so the offer can be judged rather than
+                            trusted. */}
+                        {visibleSuggestions.length > 0 && customDesks.length < MAX_CUSTOM_DESKS && (
+                          <>
+                            {visibleSuggestions.map((sug) => (
+                              <div
+                                key={sug.id}
+                                className="mx-1 mb-1 rounded-md border border-brand/30 bg-brand/5 px-2 py-2"
+                              >
+                                <p className="text-xs font-medium">Add {sug.label} as a topic?</p>
+                                <p className="mt-0.5 text-2xs leading-snug text-muted-foreground">
+                                  {sug.reason}.
+                                </p>
+                                <div className="mt-1.5 flex gap-1.5">
+                                  <Button
+                                    size="sm"
+                                    variant="brand"
+                                    className="h-6 px-2 text-2xs"
+                                    onClick={() => acceptSuggestion(sug)}
+                                  >
+                                    Add it
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-6 px-2 text-2xs"
+                                    onClick={() => setDismissedSuggestions((prev) => [...prev, sug.id])}
+                                  >
+                                    No thanks
+                                  </Button>
+                                </div>
+                              </div>
+                            ))}
+                            <DropdownMenuSeparator />
+                          </>
+                        )}
+                        <DropdownMenuItem
+                          onSelect={(e) => {
+                            e.preventDefault();
+                            setDeskDraft({ id: null, label: "", keywords: "", remit: "" });
+                          }}
+                          disabled={customDesks.length >= MAX_CUSTOM_DESKS}
+                        >
+                          <Plus className="mr-2 h-3.5 w-3.5" />
+                          {customDesks.length >= MAX_CUSTOM_DESKS
+                            ? `${MAX_CUSTOM_DESKS} of your own is the limit`
+                            : "Add your own topic…"}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                          Ready-made
+                        </DropdownMenuLabel>
+                        {BRIEF_TOPICS.map((t) => {
+                          const count = desks.find((d) => d.topicId === t.id)?.count ?? 0;
+                          return (
+                            <DropdownMenuCheckboxItem
+                              key={t.id}
+                              checked={followed.includes(t.id)}
+                              onCheckedChange={() => toggleDesk(t.id)}
+                              onSelect={(e) => e.preventDefault()}
+                            >
+                              <span className="flex-1">{t.label}</span>
+                              {count > 0 && (
+                                <span className="ml-2 text-2xs tabular-nums text-muted-foreground">
+                                  {count}
+                                </span>
+                              )}
+                            </DropdownMenuCheckboxItem>
+                          );
+                        })}
+                      </>
+                    )}
+                    {menu === "time" && (
+                      <>
+                        <DropdownMenuSeparator />
+                        {BRIEF_LEVELS.map((l) => (
+                          <DropdownMenuItem
+                            key={l}
+                            onClick={() => changeLevel(l)}
+                            className="flex flex-col items-start gap-0.5"
+                          >
+                            <span className="flex w-full items-center justify-between gap-2">
+                              <span className="font-medium">
+                                About {estimateBriefMinutes(l)} min
+                                <span className="ml-1.5 font-normal text-muted-foreground">
+                                  {BRIEF_LEVEL_CONFIG[l].label}
+                                </span>
+                              </span>
+                              {l === level && <Check className="h-3.5 w-3.5" />}
+                            </span>
+                            <span className="text-2xs leading-snug text-muted-foreground">
+                              {BRIEF_LEVEL_CONFIG[l].blurb}
+                            </span>
+                          </DropdownMenuItem>
+                        ))}
+                      </>
+                    )}
+                    {menu === "earlier" && (
+                      <>
+                        <DropdownMenuSeparator />
+                        {history.map((e) => {
+                          const d = new Date(e.generatedAt);
+                          return (
+                            <DropdownMenuItem
+                              key={e.generatedAt}
+                              onClick={() => viewEntry(e)}
+                              className="flex items-center justify-between gap-2"
+                            >
+                              <span>
+                                {d.toLocaleDateString("en-GB", { month: "short", day: "numeric", timeZone: timezone })}{" "}
+                                {d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: timezone })}
+                              </span>
+                              {generatedAt && d.getTime() === generatedAt.getTime() && (
+                                <Check className="h-3.5 w-3.5" />
+                              )}
+                            </DropdownMenuItem>
+                          );
+                        })}
+                      </>
+                    )}
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
         <div className="not-prose mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-note text-muted-foreground">
           <span>{dateLine}</span>
           {((loading && !bare) || generatedAt) && <span aria-hidden className="opacity-40">·</span>}
@@ -1550,250 +1784,6 @@ export function DailyBrief({
       {glance}
       {generatedAt && !loading && <Hint id="brief" className="not-prose mb-5" />}
 
-      {/* ── Action bar ───────────────────────────────────────────── */}
-      {/* flex-wrap: on narrow phones the buttons overflow the viewport
-          otherwise (Regenerate was clipped off-screen); wrapped rows keep
-          everything tappable. */}
-      <div className={cn("not-prose mb-7 flex justify-end", bare && "hidden")}>
-        <div className="flex flex-wrap items-center justify-end gap-1 max-sm:gap-0">
-          {history.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" className="max-sm:px-1.5" title="View an earlier brief">
-                  <History className="hidden sm:block h-3.5 w-3.5" />
-                  History
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel>Recent briefs</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {history.map((e) => {
-                  const d = new Date(e.generatedAt);
-                  return (
-                    <DropdownMenuItem
-                      key={e.generatedAt}
-                      onClick={() => viewEntry(e)}
-                      className="flex items-center justify-between gap-2"
-                    >
-                      <span>
-                        {d.toLocaleDateString("en-GB", { month: "short", day: "numeric", timeZone: timezone })}{" "}
-                        {d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: timezone })}
-                      </span>
-                      {generatedAt && d.getTime() === generatedAt.getTime() && (
-                        <Check className="h-3.5 w-3.5" />
-                      )}
-                    </DropdownMenuItem>
-                  );
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-
-          {/* Desks the brief leads with. Server-stored, so it holds per person
-              rather than per browser. */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="max-sm:px-1.5" title="Choose the topics your brief covers first">
-                <Compass className="hidden sm:block h-3.5 w-3.5" />
-                Topics
-                {followed.length > 0 && (
-                  <span className="ml-1.5 rounded bg-brand/15 px-1 text-2xs text-brand">
-                    {followed.length}
-                  </span>
-                )}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-[70vh] w-80 overflow-y-auto">
-              <DropdownMenuLabel>Topics you follow</DropdownMenuLabel>
-              <p className="px-2 pb-1.5 text-2xs leading-snug text-muted-foreground">
-                These lead the brief. Everything else comes after.
-              </p>
-              <DropdownMenuSeparator />
-              {/* The reader's own desks come first — they are the ones this
-                  brief is actually shaped around, and the built-in list is
-                  long enough to bury them underneath it. */}
-              {customDesks.length > 0 && (
-                <>
-                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                    Your own
-                  </DropdownMenuLabel>
-                  {customDesks.map((d) => {
-                    const count = desks.find((x) => x.topicId === d.id)?.count ?? 0;
-                    return (
-                      <DropdownMenuCheckboxItem
-                        key={d.id}
-                        checked={followed.includes(d.id)}
-                        onCheckedChange={() => toggleDesk(d.id)}
-                        onSelect={(e) => e.preventDefault()}
-                      >
-                        <span className="flex-1 truncate">{d.label}</span>
-                        {count > 0 && (
-                          <span className="ml-2 text-2xs tabular-nums text-muted-foreground">
-                            {count}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          className="ml-2 rounded p-0.5 text-muted-foreground hover:text-foreground"
-                          title={`Edit ${d.label}`}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setDeskDraft({
-                              id: d.id,
-                              label: d.label,
-                              keywords: d.keywords.join(", "),
-                              remit: d.desk,
-                            });
-                          }}
-                        >
-                          <Pencil className="h-3 w-3" />
-                        </button>
-                      </DropdownMenuCheckboxItem>
-                    );
-                  })}
-                  <DropdownMenuSeparator />
-                </>
-              )}
-              {/* Offered here, where you already are when you think about
-                  desks — not as a notification, and never twice in one sitting.
-                  The evidence is shown so the offer can be judged rather than
-                  trusted. */}
-              {visibleSuggestions.length > 0 && customDesks.length < MAX_CUSTOM_DESKS && (
-                <>
-                  {visibleSuggestions.map((sug) => (
-                    <div
-                      key={sug.id}
-                      className="mx-1 mb-1 rounded-md border border-brand/30 bg-brand/5 px-2 py-2"
-                    >
-                      <p className="text-xs font-medium">Add {sug.label} as a topic?</p>
-                      <p className="mt-0.5 text-2xs leading-snug text-muted-foreground">
-                        {sug.reason}.
-                      </p>
-                      <div className="mt-1.5 flex gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="brand"
-                          className="h-6 px-2 text-2xs"
-                          onClick={() => acceptSuggestion(sug)}
-                        >
-                          Add it
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 px-2 text-2xs"
-                          onClick={() => setDismissedSuggestions((prev) => [...prev, sug.id])}
-                        >
-                          No thanks
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                  <DropdownMenuSeparator />
-                </>
-              )}
-              <DropdownMenuItem
-                onSelect={(e) => {
-                  e.preventDefault();
-                  setDeskDraft({ id: null, label: "", keywords: "", remit: "" });
-                }}
-                disabled={customDesks.length >= MAX_CUSTOM_DESKS}
-              >
-                <Plus className="mr-2 h-3.5 w-3.5" />
-                {customDesks.length >= MAX_CUSTOM_DESKS
-                  ? `${MAX_CUSTOM_DESKS} of your own is the limit`
-                  : "Add your own topic…"}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                Ready-made
-              </DropdownMenuLabel>
-              {BRIEF_TOPICS.map((t) => {
-                const count = desks.find((d) => d.topicId === t.id)?.count ?? 0;
-                return (
-                  <DropdownMenuCheckboxItem
-                    key={t.id}
-                    checked={followed.includes(t.id)}
-                    onCheckedChange={() => toggleDesk(t.id)}
-                    onSelect={(e) => e.preventDefault()}
-                  >
-                    <span className="flex-1">{t.label}</span>
-                    {count > 0 && (
-                      <span className="ml-2 text-2xs tabular-nums text-muted-foreground">
-                        {count}
-                      </span>
-                    )}
-                  </DropdownMenuCheckboxItem>
-                );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* How long you have. Each step is more SECTIONS, never one
-              longer call — that's what keeps every request inside the
-              host's function budget — but "more sections" is the
-              implementation, and minutes are the question. */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="max-sm:px-1.5" title="How long the brief should take to read">
-                <Layers className="hidden sm:block h-3.5 w-3.5" />{briefMinutes} min read
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-72">
-              <DropdownMenuLabel>Reading time</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {BRIEF_LEVELS.map((l) => (
-                <DropdownMenuItem
-                  key={l}
-                  onClick={() => changeLevel(l)}
-                  className="flex flex-col items-start gap-0.5"
-                >
-                  <span className="flex w-full items-center justify-between gap-2">
-                    <span className="font-medium">
-                      About {estimateBriefMinutes(l)} min
-                      <span className="ml-1.5 font-normal text-muted-foreground">
-                        {BRIEF_LEVEL_CONFIG[l].label}
-                      </span>
-                    </span>
-                    {l === level && <Check className="h-3.5 w-3.5" />}
-                  </span>
-                  <span className="text-2xs leading-snug text-muted-foreground">
-                    {BRIEF_LEVEL_CONFIG[l].blurb}
-                  </span>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <Button
-            size="sm"
-            variant="ghost"
-            className="max-sm:px-1.5"
-            onClick={() => setSettingsOpen((v) => !v)}
-            title="Standing instructions for how the brief is written"
-          >
-            <Settings className="hidden h-3.5 w-3.5 sm:block" />
-            Instructions
-          </Button>
-          <Button
-            size="sm"
-            variant="brand"
-            onClick={() => generate()}
-            disabled={loading}
-            aria-label="Regenerate"
-            title="Write today's brief again"
-          >
-            {loading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="h-3.5 w-3.5" />
-            )}
-            <span className="max-sm:hidden">Regenerate</span>
-          </Button>
-        </div>
-      </div>
-
       {/* ── Study tasks (today) ──────────────────────────────────── */}
       {studyTasks.length > 0 && (
         <section className="not-prose mb-8">
@@ -1802,7 +1792,7 @@ export function DailyBrief({
               <GraduationCap className="h-3 w-3" />Today&apos;s plan
             </span>
             <span className="editorial-section-rule" />
-            <span className="text-2xs italic text-muted-foreground">{studyTasks.length} due</span>
+            <span className="text-2xs text-muted-foreground">{studyTasks.length} due</span>
           </div>
           <div className="overflow-hidden rounded-lg border border-border bg-card">
             {studyTasks.map((t, i) => (
@@ -2216,7 +2206,7 @@ export function DailyBrief({
               <Newspaper className="h-3 w-3" />Sources in this brief
             </span>
             <span className="editorial-section-rule" />
-            <span className="text-2xs italic text-muted-foreground">
+            <span className="text-2xs text-muted-foreground">
               {sources.length} {sources.length === 1 ? "item" : "items"}
             </span>
             {unreadSourceIds.length > 0 && (
@@ -2604,7 +2594,7 @@ function RecallCheck() {
           <Brain className="h-3 w-3" />Still remember?
         </span>
         <span className="editorial-section-rule" />
-        <span className="text-2xs italic text-muted-foreground">
+        <span className="text-2xs text-muted-foreground">
           {cards.length} {cards.length === 1 ? "card" : "cards"} due
         </span>
       </div>
@@ -2725,7 +2715,7 @@ function WeeklySynthesisSection() {
         </span>
         <span className="editorial-section-rule" />
         {result?.articleCount ? (
-          <span className="text-2xs italic text-muted-foreground">
+          <span className="text-2xs text-muted-foreground">
             {result.articleCount} articles
           </span>
         ) : null}

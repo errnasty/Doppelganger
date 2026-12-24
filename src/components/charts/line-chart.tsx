@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { niceTicks, paceTicks } from "@/components/charts/scale";
+import { useTween } from "@/components/use-tween";
 import { clock } from "@/lib/clock";
 
 export type ChartPoint = {
@@ -18,6 +19,8 @@ type Spot = { at: number; where: string; value: number; label: string; marked?: 
 
 const HEIGHT = 160;
 const PAD = { top: 10, right: 12, bottom: 22, left: 44 };
+/** How many straight pieces a line is made of while it bends into another. */
+const BENDS = 60;
 /** The most rows worth hearing one after another. */
 const TABLE_ROWS = 30;
 const dayOf = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
@@ -162,7 +165,11 @@ function Plot({
     const up = (v - min) / (max - min);
     return PAD.top + (pace ? up : 1 - up) * (HEIGHT - PAD.top - PAD.bottom);
   };
-  const path = spots.map((p, i) => `${i ? "L" : "M"}${x(p).toFixed(1)},${y(p.value).toFixed(1)}`).join("");
+  // Another stretch of time: the line bends from the old one into the new.
+  const bending = useTween(heights(spots, y), `${first} ${spots[last].at} ${spots.length} ${spots[last].value}`);
+  const path = bending
+    ? bending.map((h, i) => `${i ? "L" : "M"}${(PAD.left + (i / BENDS) * inner).toFixed(1)},${h.toFixed(1)}`).join("")
+    : spots.map((p, i) => `${i ? "L" : "M"}${x(p).toFixed(1)},${y(p.value).toFixed(1)}`).join("");
   const shown = active === null ? null : spots[Math.min(active, last)];
   const every = Math.ceil(spots.length / (spots.length > 2 * TABLE_ROWS ? TABLE_ROWS : spots.length));
 
@@ -258,12 +265,12 @@ function Plot({
               <path d={`${path}L${x(spots[last]).toFixed(1)},${HEIGHT - PAD.bottom}L${PAD.left},${HEIGHT - PAD.bottom}Z`} fill={colour} fillOpacity={0.2} />
             )}
             <path d={path} fill="none" stroke={colour} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-            {spots
+            {(bending ? [] : spots)
               .filter((p) => p.marked)
               .map((p) => (
                 <circle key={p.at} cx={x(p)} cy={y(p.value)} r={4} fill="var(--color-background-card)" stroke={colour} strokeWidth={2} />
               ))}
-            {[spots[last], ...(shown ? [shown] : [])].map((p, i) => (
+            {(bending ? [] : [spots[last], ...(shown ? [shown] : [])]).map((p, i) => (
               <circle key={i} cx={x(p)} cy={y(p.value)} r={4} fill={colour} stroke="var(--color-background-card)" strokeWidth={2} />
             ))}
           </svg>
@@ -304,6 +311,20 @@ function Plot({
       </table>
     </figure>
   );
+}
+
+/** The line's height at even steps along the chart, so that two lines with different days can be compared. */
+function heights(spots: Spot[], y: (value: number) => number): number[] {
+  const first = spots[0].at;
+  const span = spots[spots.length - 1].at - first || 1;
+  let i = 0;
+  return Array.from({ length: BENDS + 1 }, (_, step) => {
+    const at = first + (step / BENDS) * span;
+    while (i < spots.length - 2 && spots[i + 1].at < at) i++;
+    const [a, b] = [spots[i], spots[Math.min(i + 1, spots.length - 1)]];
+    const share = b.at === a.at ? 0 : Math.min(1, Math.max(0, (at - a.at) / (b.at - a.at)));
+    return y(a.value + (b.value - a.value) * share);
+  });
 }
 
 /** One style for the whole axis, chosen by its largest value. */

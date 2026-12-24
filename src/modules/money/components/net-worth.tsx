@@ -6,6 +6,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Text } from "@astryxdesign/core/Text";
 import { LineChart, type ChartPoint } from "@/components/charts/line-chart";
+import { Hideable } from "@/components/hideable";
 import { money, signed } from "@/modules/money/format";
 
 // Whether it's on show, kept while someone looks at a month and then a year. It
@@ -32,14 +33,9 @@ export function NetWorth({ points, currency }: { points: ChartPoint[]; currency:
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-wrap items-baseline gap-x-3">
             <Text type="display-2" hasTabularNumbers>
-              {shown ? (
-                money(total, currency, true)
-              ) : (
-                <>
-                  <span aria-hidden>••••••</span>
-                  <span className="sr-only">Hidden</span>
-                </>
-              )}
+              <Hideable shown={shown} dots="••••••">
+                {money(total, currency, true)}
+              </Hideable>
             </Text>
             {shown && points.length > 1 && (
               <Text color="secondary" hasTabularNumbers>

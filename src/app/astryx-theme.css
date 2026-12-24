@@ -88,3 +88,5 @@ body [data-tab] {
   padding-inline: min(0.5rem, 1vw);
 }
 .section-tabs .astryx-segmented-control-item span { font-size: inherit; }
+/* The arrow of one that opens a list comes after its name. */
+.section-tabs [aria-haspopup] > :first-child { order: 1; }

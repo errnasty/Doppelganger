@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CheckSquare, ListTodo } from "lucide-react";
+import { ListTodo } from "lucide-react";
 import { Blank } from "@/components/blank";
 import { Button } from "@/components/ui/button";
+import { Collapse } from "@/components/collapse";
+import { buzz } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/lib/toast";
@@ -51,13 +53,16 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
     [tasks, overrides],
   );
 
+  // One just ticked stays a moment, crossed out, and then folds away.
+  const [leaving, setLeaving] = useState<Record<string, "struck" | "folding">>({});
+
   const visible = useMemo(() => {
     if (filter === "all") return withDone;
     if (filter === "done") return withDone.filter((t) => t.done);
     if (filter === "today")
-      return withDone.filter((t) => !t.done && bucketOf(t.dueDate, today) !== "Upcoming" && t.dueDate);
-    return withDone.filter((t) => !t.done); // "open"
-  }, [withDone, filter, today]);
+      return withDone.filter((t) => (!t.done || leaving[t.id]) && bucketOf(t.dueDate, today) !== "Upcoming" && t.dueDate);
+    return withDone.filter((t) => !t.done || leaving[t.id]); // "open"
+  }, [withDone, filter, today, leaving]);
 
   const grouped = useMemo(() => {
     const m = new Map<string, typeof visible>();
@@ -71,6 +76,14 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
   function toggle(t: (typeof withDone)[number]) {
     const next = !t.done;
     setOverrides((o) => ({ ...o, [t.id]: next }));
+    const leave = (how?: "struck" | "folding") =>
+      setLeaving(({ [t.id]: _, ...rest }) => (how ? { ...rest, [t.id]: how } : rest));
+    if (next) {
+      buzz();
+      leave("struck");
+      setTimeout(() => leave("folding"), 700);
+      setTimeout(leave, 950);
+    } else leave();
     startTransition(async () => {
       const r = await toggleTaskAction({ id: t.id, done: next });
       if (!r.ok) {
@@ -88,8 +101,8 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
     <div className="mx-auto flex h-full max-w-2xl flex-col">
       <div className="border-b border-border px-6 py-4">
         <div className="flex items-end justify-between gap-3">
-          <h1 className="editorial-display m-0 flex items-center gap-2" style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)" }}>
-            <CheckSquare className="h-5 w-5 shrink-0" style={{ color: "hsl(var(--brand))" }} /> Tasks
+          <h1 className="editorial-display m-0 text-2xl leading-8 flex items-center gap-2">
+            Tasks
           </h1>
           <div className="flex items-center rounded-md border border-border p-0.5 text-xs">
             {(["today", "open", "done", "all"] as Filter[]).map((f) => (
@@ -145,29 +158,27 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
                     {bucket}
                   </span>
                   <span className="editorial-section-rule" />
-                  <span className="font-mono text-2xs tabular-nums text-muted-foreground">{rows.length}</span>
+                  <span className="text-2xs tabular-nums text-muted-foreground">{rows.length}</span>
                 </div>
                 <ul className="space-y-0.5">
                   {rows.map((t) => (
-                    <li
-                      key={t.id}
-                      className="group flex items-start gap-3 rounded-md px-2 py-2 hover:bg-accent/50"
-                    >
+                    <li key={t.id}>
+                      <Collapse open={leaving[t.id] !== "folding"}>
+                      <div className="group flex items-start gap-3 rounded-md px-2 py-2 hover:bg-accent/50">
                       <div className="mt-0.5">
                         <Checkbox checked={t.done} onCheckedChange={() => toggle(t)} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div
-                          className={cn(
-                            "text-sm leading-snug",
-                            t.done && "text-muted-foreground line-through",
-                          )}
+                          className="text-sm leading-snug"
                         >
-                          {t.text}
+                          <span data-done={t.done} className={cn("struck", t.done && "text-muted-foreground")}>
+                            {t.text}
+                          </span>
                         </div>
                         <button
                           onClick={() => router.push(`/directory?item=${t.itemId}`)}
-                          className="mt-0.5 truncate font-mono text-2xs text-muted-foreground hover:text-foreground hover:underline"
+                          className="mt-0.5 truncate text-2xs text-muted-foreground hover:text-foreground hover:underline"
                         >
                           {t.itemTitle}
                           {t.dueDate && (
@@ -178,6 +189,8 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
                           )}
                         </button>
                       </div>
+                      </div>
+                      </Collapse>
                     </li>
                   ))}
                 </ul>

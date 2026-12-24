@@ -46,6 +46,7 @@ export function TransactionEditor({
   categories,
   today,
   back,
+  beside = false,
 }: {
   /** What is being saved: nothing yet, a transaction, or a waiting email. */
   from: { transaction?: string; email?: string };
@@ -56,6 +57,8 @@ export function TransactionEditor({
   categories: Category[];
   today: string;
   back: string;
+  /** Open beside the list. */
+  beside?: boolean;
 }) {
   const confirm = useConfirm();
   const router = useRouter();
@@ -122,7 +125,7 @@ export function TransactionEditor({
 
   async function remove() {
     const sure = await confirm({
-      title: "Delete this transaction?",
+      title: "Delete this payment?",
       body: "The account's balance changes back.",
       confirmLabel: "Delete",
       destructive: true,
@@ -131,9 +134,9 @@ export function TransactionEditor({
   }
 
   return (
-    <Screen>
-      <Heading level={1}>{from.transaction ? "Transaction" : "Add a transaction"}</Heading>
-      {resumed && <Resumed form={TRANSACTION} what="This isn't saved yet." where="Transactions" onStartOver={startOver} />}
+    <Screen close={beside ? back : undefined}>
+      <Heading level={beside ? 2 : 1}>{from.transaction ? "Payment" : "Add a payment"}</Heading>
+      {resumed && <Resumed form={TRANSACTION} what="This isn't saved yet." where="Payments" onStartOver={startOver} />}
       {hint && <Banner status="info" title={hint} />}
       <form
         onSubmit={(e) => {

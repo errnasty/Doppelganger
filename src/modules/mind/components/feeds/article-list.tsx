@@ -519,7 +519,7 @@ export function ArticleList({
           >
             {meta.label}
           </h2>
-          <span className="font-mono text-2xs tabular-nums" style={{ color: "hsl(var(--brand))" }}>
+          <span className="text-2xs tabular-nums" style={{ color: "hsl(var(--brand))" }}>
             {showingSearch ? `${displayed.length} matches` : `${displayed.length}${hasMore ? "+" : ""}`}
           </span>
         </div>
@@ -928,7 +928,7 @@ function VirtualizedArticleList({
                       {itemTagsById[item.id].slice(0, 5).map((tag) => (
                         <span
                           key={tag}
-                          className="inline-flex items-center rounded-full bg-muted px-1.5 py-0 font-mono text-2xs text-muted-foreground"
+                          className="inline-flex items-center rounded-full bg-muted px-1.5 py-0 text-2xs text-muted-foreground"
                         >
                           #{tag}
                         </span>
@@ -960,7 +960,7 @@ function VirtualizedArticleList({
                     onToggleStory(item.id);
                   }}
                   className={cn(
-                    "-mt-1 mb-2 block text-left font-mono text-2xs text-muted-foreground transition-colors hover:text-foreground",
+                    "-mt-1 mb-2 block text-left text-2xs text-muted-foreground transition-colors hover:text-foreground",
                     selected.size > 0 ? "pl-icon-lg" : "pl-4",
                   )}
                 >
@@ -1009,7 +1009,7 @@ function VirtualizedArticleList({
         })}
       </div>
       {canLoadMore && (
-        <div ref={sentinelRef} className="flex items-center justify-center py-4 text-xs italic text-muted-foreground">
+        <div ref={sentinelRef} className="flex items-center justify-center py-4 text-xs text-muted-foreground">
           {loadingMore && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
           {loadingMore ? "Loading more…" : ""}
         </div>

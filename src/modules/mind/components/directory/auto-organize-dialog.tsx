@@ -366,7 +366,7 @@ function ReviewPanel({ onBack, onDone }: { onBack: () => void; onDone: () => voi
           <Loader2 className="h-4 w-4 animate-spin" /> Thinking…
         </div>
       ) : proposals.length === 0 ? (
-        <p className="py-6 text-center text-sm italic text-muted-foreground">
+        <p className="py-6 text-center text-sm text-muted-foreground">
           Nothing confident to suggest right now — add a few more unsorted items and try again.
         </p>
       ) : (

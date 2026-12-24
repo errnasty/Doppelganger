@@ -169,7 +169,7 @@ function SessionTasks({
   return (
     <div className="mx-auto flex h-full max-w-2xl flex-col">
       <div className="border-b border-border px-6 py-4">
-        <h1 className="editorial-display m-0" style={{ fontSize: "clamp(1.25rem, 2.5vw, 1.75rem)" }}>
+        <h1 className="editorial-display m-0 text-2xl leading-8">
           Clear what&apos;s overdue
         </h1>
       </div>
@@ -266,7 +266,7 @@ function Recap({
               <span className="flex items-center gap-2 text-muted-foreground">
                 {r.icon} {r.label}
               </span>
-              <span className="font-mono tabular-nums">{r.value}</span>
+              <span className="tabular-nums">{r.value}</span>
             </div>
           ))}
         </div>

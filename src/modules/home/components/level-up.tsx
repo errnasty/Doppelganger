@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Dialog } from "@astryxdesign/core/Dialog";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
+import { buzz } from "@/lib/ui/motion";
 import { seeLevels } from "@/modules/home/actions";
 import { minutesFor, rankOf, startsRank } from "@/modules/home/lib/levels";
 import type { LevelUp } from "@/modules/home/store";
+import "./level-up.css";
 
 /** The rare full-screen moment. Several skills levelling up together share it. */
 export function LevelUpMoment({ levels }: { levels: LevelUp[] }) {
@@ -43,13 +45,22 @@ export function LevelUpMoment({ levels }: { levels: LevelUp[] }) {
   return (
     <Moment label={`${now.name} reached level ${now.level}`} onClose={close}>
         <Text color="secondary">{now.name}</Text>
-        <div className="motion-safe:animate-in motion-safe:zoom-in-75 motion-safe:fade-in motion-safe:duration-500">
-          <div className="flex h-44 w-44 flex-col items-center justify-center rounded-full border-4 border-foreground">
-            <Text color="secondary">Level</Text>
-            <Text type="display-1" hasTabularNumbers>
-              {now.level}
-            </Text>
-          </div>
+        <div className="relative flex h-44 w-44 flex-col items-center justify-center">
+          <Ring />
+          <Text color="secondary">Level</Text>
+          {/* The old level rolls away as the ring closes. */}
+          <span className="relative block overflow-hidden px-2">
+            <span className="block level-new">
+              <Text type="display-1" hasTabularNumbers>
+                {now.level}
+              </Text>
+            </span>
+            <span aria-hidden className="absolute inset-0 hidden text-center level-old">
+              <Text type="display-1" hasTabularNumbers>
+                {now.level - 1}
+              </Text>
+            </span>
+          </span>
         </div>
         <div className="flex flex-col gap-1">
           <Heading level={2}>{rank ? `You're now ${/^[AEIOU]/.test(rankOf(now.level)) ? "an" : "a"} ${rankOf(now.level)}` : "Level up"}</Heading>
@@ -61,7 +72,19 @@ export function LevelUpMoment({ levels }: { levels: LevelUp[] }) {
   );
 }
 
+/** The way to the next level, filling up. */
+function Ring() {
+  const circle = { cx: 88, cy: 88, r: 84, fill: "none", strokeWidth: 6 };
+  return (
+    <svg aria-hidden viewBox="0 0 176 176" className="absolute inset-0 -rotate-90">
+      <circle {...circle} stroke="var(--color-border)" />
+      <circle {...circle} stroke="var(--color-accent)" strokeLinecap="round" pathLength={1} className="level-ring" />
+    </svg>
+  );
+}
+
 function Moment({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => buzz([18, 70, 30]), []);
   return (
     <Dialog isOpen variant="fullscreen" aria-label={label} onOpenChange={(open) => !open && onClose()}>
       <div className="flex h-full min-h-[80dvh] flex-col items-center justify-center gap-6 text-center">

@@ -65,7 +65,7 @@ export function StatementImporter({ accounts }: { accounts: Account[] }) {
       setState({ step: "adding", at: at + 1, of: picked.length });
       const result = await importStatement(accountId!, csv).catch((err) => ({
         ok: false as const,
-        error: explainFailure("Adding the transactions", err),
+        error: explainFailure("Adding the payments", err),
       }));
       if (!result.ok) total.failed.push({ file, why: result.error });
       else {
@@ -113,7 +113,7 @@ export function StatementImporter({ accounts }: { accounts: Account[] }) {
         ))}
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button
-            label={`Add ${count(total, "transaction")}`}
+            label={`Add ${count(total, "payment")}`}
             variant="primary"
             isDisabled={picked.some((p) => !p.accountId)}
             onClick={() => void add(picked)}
@@ -144,7 +144,7 @@ export function StatementImporter({ accounts }: { accounts: Account[] }) {
     <Card padding={4}>
       <div className="flex flex-col gap-4">
         <div role="status" className="flex flex-col gap-1">
-          <Text weight="semibold">{added ? `Added ${count(added, "transaction")}` : "Nothing new to add"}</Text>
+          <Text weight="semibold">{added ? `Added ${count(added, "payment")}` : "Nothing new to add"}</Text>
           {here > 0 && (
             <Text color="secondary">{count(here, "was", "were")} already in Money, so {here === 1 ? "it was" : "they were"} skipped.</Text>
           )}
@@ -191,7 +191,7 @@ function Preview({ picked, accounts, onAccount }: { picked: Picked; accounts: Ac
         <div className="flex min-w-0 flex-col">
           <Text weight="semibold">{s.name ?? file}</Text>
           <Text color="secondary">
-            {count(s.rows.length, "transaction")}, {fullDay(days[0])} to {fullDay(days.at(-1)!)}
+            {count(s.rows.length, "payment")}, {fullDay(days[0])} to {fullDay(days.at(-1)!)}
           </Text>
           <Text color="secondary" hasTabularNumbers>
             {money(sum(1), currency)} in, {money(sum(-1), currency)} out

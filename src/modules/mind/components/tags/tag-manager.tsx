@@ -262,13 +262,13 @@ export function TagManager({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {g.names.map((n, j) => (
-                      <span key={j} className="inline-flex items-center gap-1 font-mono text-xs">
+                      <span key={j} className="inline-flex items-center gap-1 text-xs">
                         <Hash className="h-3 w-3 opacity-50" />{n}
                         {j < g.names.length - 1 && <span className="opacity-40">≈</span>}
                       </span>
                     ))}
                   </div>
-                  <div className="mt-0.5 text-2xs italic text-muted-foreground">{g.reason}</div>
+                  <div className="mt-0.5 text-2xs text-muted-foreground">{g.reason}</div>
                 </div>
                 <div className="flex shrink-0 gap-1">
                   <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => mergeGroup(g)}>
@@ -288,7 +288,7 @@ export function TagManager({
           </div>
         )}
         {dupGroups && dupGroups.length === 0 && (
-          <p className="mt-2 text-xs italic text-muted-foreground">No likely duplicates — your taxonomy is tidy.</p>
+          <p className="mt-2 text-xs text-muted-foreground">No likely duplicates — your taxonomy is tidy.</p>
         )}
       </div>
 
@@ -312,7 +312,7 @@ export function TagManager({
             {underused.map((t) => (
               <span
                 key={t.id}
-                className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-mono text-2xs text-muted-foreground"
+                className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-2xs text-muted-foreground"
                 title={`${usage[t.id]?.total ?? 0} item${(usage[t.id]?.total ?? 0) === 1 ? "" : "s"}`}
               >
                 <Hash className="h-2.5 w-2.5 opacity-60" />{t.name}
@@ -386,7 +386,7 @@ export function TagManager({
           <tbody className="divide-y divide-border">
             {visibleTags.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-sm italic text-muted-foreground">
+                <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
                   {tags.length ? "No tags match." : "No tags yet. Add one from a note, a document or an article, and it can be found and tidied here."}
                 </td>
               </tr>
@@ -436,7 +436,7 @@ export function TagManager({
                     ) : (
                       <button
                         onClick={() => openInDirectory(tag)}
-                        className="inline-flex items-center gap-1.5 font-mono text-xs hover:underline"
+                        className="inline-flex items-center gap-1.5 text-xs hover:underline"
                         style={{ color: "hsl(var(--brand))" }}
                         title="Filter Directory by this tag"
                       >
@@ -459,7 +459,7 @@ export function TagManager({
                       />
                     </div>
                   </td>
-                  <td className="hidden px-4 py-3 text-xs italic text-muted-foreground sm:table-cell">
+                  <td className="hidden px-4 py-3 text-xs text-muted-foreground sm:table-cell">
                     {[
                       u.directoryItem > 0 ? `${u.directoryItem} dir.` : null,
                       u.article > 0 ? `${u.article} art.` : null,

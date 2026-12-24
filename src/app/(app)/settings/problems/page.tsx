@@ -14,7 +14,7 @@ export default async function ProblemsPage() {
       <div className="mx-auto max-w-2xl px-6 py-10">
         <BackLink className="mb-3" />
         <header className="editorial-rule mb-8 pb-4">
-          <h1 className="editorial-display m-0" style={{ fontSize: "clamp(1.875rem, 3.6vw, 2.625rem)" }}>
+          <h1 className="editorial-display m-0 text-2xl leading-8">
             Problems
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">

@@ -40,7 +40,7 @@ export function DataSetting() {
         <Button size="sm" variant="outline" asChild>
           <a href="/api/export/transactions" download>
             <Download className="h-3.5 w-3.5" />
-            Transactions for a spreadsheet
+            Payments for a spreadsheet
           </a>
         </Button>
       </div>

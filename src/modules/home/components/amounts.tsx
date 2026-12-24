@@ -3,6 +3,7 @@
 import { createContext, useContext, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
+import { Hideable } from "@/components/hideable";
 import { useSave } from "@/components/use-save";
 import { saveShowAmounts } from "@/modules/home/actions";
 
@@ -19,7 +20,7 @@ export function AmountsProvider({ shown: saved, children }: { shown: boolean; ch
   const toggle = () => {
     picked = !shown;
     setShown(!shown);
-    save(() => saveShowAmounts(!shown));
+    save(() => saveShowAmounts(!shown), undefined, { quiet: true });
   };
   return <Amounts.Provider value={{ shown, toggle }}>{children}</Amounts.Provider>;
 }
@@ -29,13 +30,7 @@ export const useAmounts = () => useContext(Amounts);
 /** An amount, or dots in its place. */
 export function Amount({ children }: { children: string }) {
   const { shown } = useAmounts();
-  if (shown) return <>{children}</>;
-  return (
-    <>
-      <span aria-hidden>•••</span>
-      <span className="sr-only">Hidden</span>
-    </>
-  );
+  return <Hideable shown={shown}>{children}</Hideable>;
 }
 
 export function AmountsToggle() {

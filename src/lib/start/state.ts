@@ -25,7 +25,7 @@ export const HINTS = {
   feeds: "Save an article you want to keep. It goes to your Directory, where you can turn it into flashcards.",
   directory: "Open anything here and its menu can sum it up or make flashcards from it.",
   study: "Grade how well you knew each card. The harder it was, the sooner it comes back.",
-  payments: "Tap a payment to change its category. The next one from the same place then files itself.",
+  payments: "Open a payment to change its category, or swipe it left on a phone. The next one from the same place then files itself.",
   looks: "No need to go through all of this. Pick one of the Looks, and come back when something bothers you.",
 } as const;
 export type HintId = keyof typeof HINTS;

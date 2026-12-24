@@ -553,8 +553,11 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
       const types = [...Map.groupBy(all, (a) => a.type)].map(([t, list]) => ({ type: t, label: LABELS[t], count: list.length }));
       return { data: { activities: some.slice(0, 50), more: some.length > 50, types } };
     }
-    case "GET /trends":
-      return { data: trends(now, Math.min(Number(query.get("days")) || 90, HISTORY_DAYS)) };
+    case "GET /trends": {
+      // Asked for more than there is: what there is, under the name it was asked by.
+      const days = Number(query.get("days")) || 90;
+      return { data: { ...trends(now, Math.min(days, HISTORY_DAYS)), days } };
+    }
     case "GET /about":
       return { data: about(today) };
     case "GET /days":

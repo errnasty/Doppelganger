@@ -333,42 +333,75 @@ export type TransactionFilter = {
 
 const PAGE = 100;
 
-export async function listTransactions(userId: string, filter: TransactionFilter, page = 0) {
+function matching(userId: string, filter: TransactionFilter) {
   const like = filter.search && `%${filter.search.replace(/[\\%_]/g, "\\$&")}%`;
+  return and(
+    eq(transactions.userId, userId),
+    filter.accountId ? eq(transactions.accountId, filter.accountId) : undefined,
+    filter.categoryId === "none"
+      ? isNull(transactions.categoryId)
+      : filter.categoryId
+        ? eq(transactions.categoryId, filter.categoryId)
+        : undefined,
+    filter.month
+      ? and(
+          gte(transactions.day, `${filter.month}-01`),
+          lt(transactions.day, monthStart(`${filter.month}-01`, 1)),
+        )
+      : undefined,
+    filter.from ? gte(transactions.day, filter.from) : undefined,
+    filter.to ? lte(transactions.day, filter.to) : undefined,
+    like
+      ? or(
+          ilike(transactions.merchant, like),
+          ilike(transactions.description, like),
+          ilike(transactions.note, like),
+        )
+      : undefined,
+  );
+}
+
+export async function listTransactions(userId: string, filter: TransactionFilter, page = 0) {
   const rows = await db
     .select(transactionColumns)
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
-    .where(
-      and(
-        eq(transactions.userId, userId),
-        filter.accountId ? eq(transactions.accountId, filter.accountId) : undefined,
-        filter.categoryId === "none"
-          ? isNull(transactions.categoryId)
-          : filter.categoryId
-            ? eq(transactions.categoryId, filter.categoryId)
-            : undefined,
-        filter.month
-          ? and(
-              gte(transactions.day, `${filter.month}-01`),
-              lt(transactions.day, monthStart(`${filter.month}-01`, 1)),
-            )
-          : undefined,
-        filter.from ? gte(transactions.day, filter.from) : undefined,
-        filter.to ? lte(transactions.day, filter.to) : undefined,
-        like
-          ? or(
-              ilike(transactions.merchant, like),
-              ilike(transactions.description, like),
-              ilike(transactions.note, like),
-            )
-          : undefined,
-      ),
-    )
-    .orderBy(desc(transactions.day), desc(transactions.createdAt))
+    .where(matching(userId, filter))
+    .orderBy(desc(transactions.day), desc(transactions.createdAt), desc(transactions.id))
     .limit(PAGE + 1)
     .offset(page * PAGE);
   return { transactions: rows.slice(0, PAGE) as Transaction[], more: rows.length > PAGE };
+}
+
+/**
+ * What was spent on each day that matches, whole days even where a page of the
+ * list ends inside one. Counted as everywhere else: refunds lower it, and
+ * income, giving and moves between accounts aren't in it.
+ */
+export async function listDaySpending(userId: string, filter: TransactionFilter) {
+  const [{ currency }, rates, rows] = await Promise.all([
+    getSettings(userId),
+    loadRates(),
+    db
+      .select({
+        day: transactions.day,
+        currency: accounts.currency,
+        spent: sql<number>`(-sum(${transactions.amount}))::float8`,
+      })
+      .from(transactions)
+      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+      .leftJoin(categories, eq(categories.id, transactions.categoryId))
+      .where(
+        and(
+          matching(userId, filter),
+          or(eq(categories.kind, "expense"), and(isNull(transactions.categoryId), lt(transactions.amount, 0))),
+        ),
+      )
+      .groupBy(transactions.day, accounts.currency),
+  ]);
+  const days: Record<string, number> = {};
+  for (const r of rows) days[r.day] = (days[r.day] ?? 0) + (convert(r.spent, r.currency, currency, rates) ?? 0);
+  return { currency, days };
 }
 
 export async function findTransaction(userId: string, id: string): Promise<Transaction | null> {
@@ -511,7 +544,7 @@ export async function listReview(userId: string): Promise<Review> {
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
     .where(and(eq(transactions.userId, userId), eq(transactions.needsReview, true)))
-    .orderBy(desc(transactions.day), desc(transactions.createdAt))
+    .orderBy(desc(transactions.day), desc(transactions.createdAt), desc(transactions.id))
     .limit(REVIEW);
   return groupReview(rows, SINGLES);
 }
@@ -523,6 +556,17 @@ export async function fileTransactions(userId: string, ids: string[], categoryId
     .update(transactions)
     .set({ categoryId, needsReview: false })
     .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids), eq(transactions.needsReview, true)));
+}
+
+/** Another category for one payment, whatever filed it before. */
+export async function setCategory(userId: string, transactionId: string, categoryId: string) {
+  await assertCategory(userId, categoryId);
+  const done = await db
+    .update(transactions)
+    .set({ categoryId, needsReview: false, filedByApp: false })
+    .where(and(eq(transactions.userId, userId), eq(transactions.id, transactionId)))
+    .returning({ id: transactions.id });
+  if (!done.length) throw new MoneyError("That payment isn't here any more.");
 }
 
 /** It's no payment, or it's the one here already that it was held next to. */

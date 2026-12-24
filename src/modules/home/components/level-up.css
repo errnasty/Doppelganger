@@ -1,0 +1,35 @@
+/* A level reached: the ring fills, and the number rolls over as it closes. */
+@keyframes level-ring {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes level-new {
+  from {
+    transform: translateY(105%);
+  }
+}
+@keyframes level-old {
+  to {
+    transform: translateY(-105%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) {
+    & .level-ring {
+      animation: level-ring 0.9s 0.2s cubic-bezier(0.5, 0, 0.2, 1) backwards;
+    }
+    & .level-new {
+      animation: level-new 0.4s 0.95s cubic-bezier(0.24, 1, 0.4, 1) backwards;
+    }
+    & .level-old {
+      display: block;
+      animation: level-old 0.4s 0.95s cubic-bezier(0.24, 1, 0.4, 1) forwards;
+    }
+  }
+}

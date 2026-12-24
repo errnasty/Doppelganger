@@ -1146,7 +1146,7 @@ export function ArticleReader({
                 article.excerpt ? (
                   <p>{article.excerpt}</p>
                 ) : (
-                  <p className="not-prose text-sm italic text-muted-foreground">
+                  <p className="not-prose text-sm text-muted-foreground">
                     This article&apos;s text isn&apos;t available.{" "}
                     <a
                       href={article.url}
@@ -1517,7 +1517,7 @@ function NextUpFooter({
   if (!nextId) {
     return (
       <div className="not-prose mt-10 border-t border-border pt-5 text-center">
-        <p className="text-sm italic text-muted-foreground">That&apos;s the last article here.</p>
+        <p className="text-sm text-muted-foreground">That&apos;s the last article here.</p>
         <Button size="sm" variant="outline" className="mt-3" onClick={onBackToList}>
           Back to the list
         </Button>

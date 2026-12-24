@@ -53,8 +53,7 @@ export default async function TagsPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <h1
-                className="editorial-display m-0"
-                style={{ fontSize: "clamp(1.875rem, 3.6vw, 2.625rem)" }}
+                className="editorial-display m-0 text-2xl leading-8"
               >
                 Tags
               </h1>

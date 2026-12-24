@@ -406,8 +406,7 @@ export function DirectoryNav({
           {recent.length > 0 && !searching && (
             <div className="pt-4">
               <div className="editorial-section-row px-3 pb-1">
-                <span className="editorial-eyebrow-brand">Recent</span>
-                <span className="editorial-section-rule" />
+                <span className="editorial-eyebrow">Recent</span>
               </div>
               <div className="space-y-0.5">
                 {recent.map((entry) => (
@@ -482,8 +481,7 @@ export function DirectoryNav({
           {(smartViews.length > 0 || (tags.length > 0 && activeTagIds.length > 0)) && (
             <div className="pt-4">
               <div className="editorial-section-row px-3 pb-1">
-                <span className="editorial-eyebrow-brand">Views</span>
-                <span className="editorial-section-rule" />
+                <span className="editorial-eyebrow">Views</span>
                 {activeTagIds.length > 0 && (
                   <button
                     onClick={saveCurrentAsView}
@@ -535,8 +533,7 @@ export function DirectoryNav({
           {tags.length > 0 && (
             <div className="pt-4">
               <div className="editorial-section-row px-3 pb-1">
-                <span className="editorial-eyebrow-brand">Tags</span>
-                <span className="editorial-section-rule" />
+                <span className="editorial-eyebrow">Tags</span>
                 {activeTagIds.length > 0 && (
                   <button
                     onClick={() => clearTags()}
@@ -554,7 +551,7 @@ export function DirectoryNav({
                       key={t.id}
                       onClick={() => toggleTag(t.id)}
                       className={cn(
-                        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-2xs transition-colors",
+                        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs transition-colors",
                         active
                           ? "border-transparent text-brand"
                           : "border-border text-muted-foreground hover:text-foreground",
@@ -710,7 +707,7 @@ function FolderTreeNode({
           {itemCount > 0 &&
             (itemsLoading || !items ? (
               <div
-                className="flex items-center gap-1.5 py-1 text-xs italic text-muted-foreground"
+                className="flex items-center gap-1.5 py-1 text-xs text-muted-foreground"
                 style={{ paddingLeft: (depth + 1) * 12 + 20 }}
               >
                 <Loader2 className="h-3 w-3 animate-spin" /> Loading…

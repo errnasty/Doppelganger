@@ -46,7 +46,7 @@ The address must accept `+tags` (`abc123+anything@…`), because that is how the
 
 Then each person:
 
-1. In the app: Money → Transactions → Bank alerts → **Get my forwarding address**.
+1. In the app: Money → Payments → Bank alerts → **Get my forwarding address**.
 2. In the DBS or POSB app: turn on email alerts for card payments and transfers of any amount.
 3. In Gmail on a computer: Settings → Forwarding and POP/IMAP → Add a forwarding address, and paste the app's.
 4. Gmail writes to that address. Its link or code appears on the Bank alerts screen: open the link or type the code.
@@ -92,7 +92,7 @@ still waiting keeps its amount, day and shop.
 
 ## Bank files
 
-For the months before the alerts started: Money → Transactions → Import takes one or more CSV files from the bank's
+For the months before the alerts started: Money → Payments → Import takes one or more CSV files from the bank's
 website. The file is read in the browser for a preview, then again on the server to add it, and is never stored.
 
 - **Which files.** Written for DBS and POSB, whose files name the account, its cards and the real purchase date. Another

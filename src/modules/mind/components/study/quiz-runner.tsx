@@ -247,7 +247,7 @@ export function QuizRunner({
       <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
         <div className="min-w-0">
           <div className="editorial-eyebrow mb-1 truncate">{quiz.title}</div>
-          <h1 className="editorial-display m-0" style={{ fontSize: "clamp(1.25rem, 2.5vw, 1.75rem)" }}>
+          <h1 className="editorial-display m-0 text-2xl leading-8">
             Question {index + 1} of {total}
           </h1>
         </div>

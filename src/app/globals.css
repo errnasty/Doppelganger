@@ -541,6 +541,21 @@
   .editorial-section-rule {
     @apply h-px flex-1 self-center bg-border;
   }
+  /* Inside the app these look like every tab's headings. The lines and the
+     colour are for the public pages. */
+  .page-frame .editorial-eyebrow-brand {
+    color: hsl(var(--foreground));
+  }
+  .page-frame .editorial-section-row > .editorial-eyebrow-brand {
+    font-family: var(--app-font-display);
+    @apply text-xl;
+  }
+  .page-frame .editorial-section-rule {
+    background: none;
+  }
+  .page-frame .editorial-rule {
+    @apply mb-6 border-b-0 pb-0;
+  }
 }
 
 /* ── Reader ─────────────────────────────────────────────────────────── */
@@ -850,13 +865,11 @@
   font-family: var(--app-font-body, Georgia), "Times New Roman", serif;
 }
 .prose-brief h3 {
-  @apply mb-3 mt-9 flex items-baseline gap-3 text-sm font-semibold;
-  color: hsl(var(--brand));
-  font-family: var(--app-font-ui);
-}
-.prose-brief h3::after {
-  content: "";
-  @apply ml-2 block h-px flex-1 self-center bg-border;
+  font-family: var(--app-font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 2.25rem 0 0.5rem;
 }
 .prose-brief h3:first-child {
   @apply mt-0;
@@ -1085,6 +1098,22 @@ html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: no-preference) {
   .page-frame > * { animation: content-in 0.12s ease-out; }
   .page-frame [data-skeleton] { animation: content-in 0.2s ease-out 0.12s backwards; }
+}
+
+/* The one that's open beside its list. */
+[data-beside] a[aria-current="true"],
+[data-beside] .astryx-card:has(> a[aria-current="true"]) {
+  background-color: hsl(var(--accent));
+}
+
+/* Something done: a line runs through its words, one row after the other. */
+.struck {
+  background: linear-gradient(currentColor, currentColor) 0 58% / 0 1px no-repeat;
+  transition: background-size 0.25s ease-out, color 0.25s ease-out;
+}
+.struck[data-done="true"] { background-size: 100% 1px; }
+@media (forced-colors: active) {
+  .struck[data-done="true"] { text-decoration: line-through; }
 }
 
 /* A row that opens (see components/collapse.tsx). */

@@ -415,7 +415,7 @@ export function FeedsNav({
               </div>
             )}
             {uncategorizedFeeds.length === 0 && feeds.length > 0 && folders.length > 0 && (
-              <div className="px-3 py-1 text-xs italic text-muted-foreground">
+              <div className="px-3 py-1 text-xs text-muted-foreground">
                 Drop a feed here to remove from folder
               </div>
             )}
@@ -630,7 +630,7 @@ function FolderSection({
       {!collapsed && (
         <div className="ml-4 border-l border-border/50 pl-1">
           {folderFeeds.length === 0 && (
-            <div className="px-3 py-1 text-xs italic text-muted-foreground">
+            <div className="px-3 py-1 text-xs text-muted-foreground">
               Empty — drag a feed here
             </div>
           )}

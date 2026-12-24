@@ -10,19 +10,19 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 - [ ] **Look at Settings → Help → Connections.** Anything marked "Needs a look" says what to do.
 - [ ] **Download your own copy** now and then, as the weekly backup is in the same Railway account as the app: Settings → Backup and reset → Download
       everything.
-- [ ] **Review:** Money → Transactions → Review → **File … for me**, then check **Filed for you**.
+- [ ] **Review:** Money → Payments → Review → **File … for me**, then check **Filed for you**.
 - [ ] **Budgets:** Money → Budgets. "Left to spend today" on Home needs them.
 
 ## Soon
 
 - [ ] **Old book files:** in the Supabase dashboard, Storage → `books` → Empty bucket, then Delete bucket. Only you can do
       this one. Their text is already in the app.
-- [ ] **Past transactions:** Money → Transactions → Import, with the CSV files your bank lets you download.
+- [ ] **Past transactions:** Money → Payments → Import, with the CSV files your bank lets you download.
 - [ ] **Unknown costs:** where a holding says its cost isn't known, type the average your broker's app shows.
 - [ ] **Tiger Brokers**, if you use it: Money → Investments → Connect Tiger. You approve it on Tiger's own page.
 - [ ] **moomoo**: Money → Investments → Connect moomoo. Allow `trade:read` and leave `trade:write` off. Expect to sign in
   again about every two weeks.
-- [ ] **OCBC**: export a CSV and import it in Money → Transactions → Import. Then turn on email alerts in the OCBC app,
+- [ ] **OCBC**: export a CSV and import it in Money → Payments → Import. Then turn on email alerts in the OCBC app,
   so new payments can come in the way DBS's do.
 - [ ] **Apple Health**, for anyone with an iPhone or Apple Watch: Body → Apple Health. An export brings the history; an app
       or a Shortcut keeps it up to date.

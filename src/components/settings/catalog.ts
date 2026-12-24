@@ -37,7 +37,7 @@ export const SETTINGS = define({
   "heading-font": { section: "appearance", title: "Heading font", words: "typeface typography serif title" },
   motion: { section: "appearance", title: "Reduce motion", desc: "No slides, growing charts or opening animation.", words: "animation transition accessibility" },
 
-  "reading-font": { section: "reading", title: "Reading font", words: "typeface georgia lora crimson" },
+  "reading-font": { section: "reading", title: "Reading font", words: "typeface source serif georgia lora crimson" },
   "reading-size": { section: "reading", title: "Reading size", desc: "On top of the app's text size.", words: "font bigger smaller" },
   "reading-leading": { section: "reading", title: "Line spacing", words: "line height leading" },
   paper: { section: "reading", title: "Paper", desc: "The page behind articles and documents.", words: "sepia background" },

@@ -71,8 +71,7 @@ export default async function SearchPage({
       <div className="mx-auto max-w-2xl px-6 py-10">
         <header className="editorial-rule mb-6 pb-4">
           <h1
-            className="editorial-display m-0"
-            style={{ fontSize: "clamp(1.875rem, 3.6vw, 2.625rem)" }}
+            className="editorial-display m-0 text-2xl leading-8"
           >
             Search
           </h1>

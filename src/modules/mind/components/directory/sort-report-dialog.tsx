@@ -98,11 +98,11 @@ export function SortReportDialog({
               <Loader2 className="h-4 w-4 animate-spin" /> Looking it up…
             </div>
           ) : !report ? (
-            <p className="py-8 text-center text-sm italic text-muted-foreground">
+            <p className="py-8 text-center text-sm text-muted-foreground">
               That sort is no longer available.
             </p>
           ) : groups.length === 0 && report.report.unplaced.length === 0 ? (
-            <p className="py-8 text-center text-sm italic text-muted-foreground">
+            <p className="py-8 text-center text-sm text-muted-foreground">
               Nothing was moved.
             </p>
           ) : (

@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { ImportScreen, listAccounts, listImports } from "@/modules/money";
 
-export const metadata = { title: "Import transactions" };
+export const metadata = { title: "Import payments" };
 
 export default async function ImportPage() {
   const { user } = await requireUser();

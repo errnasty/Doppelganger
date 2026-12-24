@@ -1,0 +1,28 @@
+/* A row the browser slides aside for its actions. Only under a finger. */
+.swipe-actions {
+  display: none;
+}
+@media (pointer: coarse) {
+  .swipe-row {
+    /* Holds what its buttons say only out loud, which would widen the page. */
+    position: relative;
+    display: grid;
+    grid-template-columns: 100% max-content;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .swipe-row::-webkit-scrollbar {
+    display: none;
+  }
+  .swipe-face {
+    scroll-snap-align: start;
+    min-width: 0;
+  }
+  /* Near the screen: see SwipeList. */
+  .swipe-row[data-near] > .swipe-actions {
+    display: flex;
+    scroll-snap-align: end;
+  }
+}

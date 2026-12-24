@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-24-d",
+    date: "December 24, 2026",
+    tag: "improvement",
+    title: "Smoother to use, in many small ways",
+    summary: "Lists open beside what you pick on a computer, payments can be filed with a swipe on a phone, and Mind now looks like the other tabs.",
+    items: [
+      "On a wide screen, a payment, activity or gym session opens next to its list. On a phone, the row you tap grows into its page.",
+      "On a phone, swipe a payment left to change its category or split it with friends.",
+      "Money's Activity is now called Payments, shows what each day cost, and Money starts with this month's spending.",
+      "In Mind, one tap on Feeds lists its other screens, and everything that shapes the Daily Brief is in one menu beside the greeting.",
+      "Ticks draw themselves, finished tasks fold away, flashcards flip, charts bend from one period to the next, and a new level fills its ring.",
+      "On Android, the phone gives a light tap when something is saved or done. All of it stays still if you turn motion off.",
+    ],
+  },
+  {
     id: "2026-12-24-c",
     date: "December 24, 2026",
     tag: "improvement",

@@ -12,7 +12,7 @@ import { TabColour } from "@/components/shell/tab-colour";
 import { TimezoneSync } from "@/components/shell/timezone-sync";
 import { Sidebar } from "@/components/shell/sidebar";
 import { AstryxProvider } from "@/components/shell/astryx-provider";
-import { ScreenRow, TabBar, TopBar } from "@/components/shell/mobile-chrome";
+import { TabBar, TopBar } from "@/components/shell/mobile-chrome";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { QuickCapture } from "@/modules/mind/components/shell/quick-capture";
 import { LazyShellExtras } from "@/components/shell/lazy-extras";
@@ -85,9 +85,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 <div className="flex min-w-0 flex-1 flex-col">
                   <TopBar accountName={accountName} />
                   {sampleOf && <SampleBar />}
-                  <Suspense>
-                    <ScreenRow />
-                  </Suspense>
                   <main id="content" tabIndex={-1} className="app-content min-h-0 min-w-0 flex-1 overflow-hidden outline-none">
                     <TimezoneProvider value={timezoneResult.status === "fulfilled" ? timezoneResult.value : "Asia/Singapore"}>
                       <PageTransition>{children}</PageTransition>

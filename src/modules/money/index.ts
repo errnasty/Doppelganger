@@ -37,6 +37,7 @@ export {
   listGoals,
   listReview,
   listRules,
+  listDaySpending,
   listTransactions,
   listWaitingEmails,
   loadDailyMoney,

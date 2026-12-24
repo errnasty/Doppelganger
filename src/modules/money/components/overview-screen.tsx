@@ -35,7 +35,7 @@ export function OverviewScreen({ data, days, today, setup }: { data: Overview; d
       {data.review > NUDGE && (
         <Banner
           status="info"
-          title={`${data.review} transactions are waiting for you`}
+          title={`${data.review} payments are waiting for you`}
           endContent={<Button label="Review" href="/money/transactions?review=1" />}
         />
       )}
@@ -48,50 +48,6 @@ export function OverviewScreen({ data, days, today, setup }: { data: Overview; d
       )}
       {data.accounts.length > 0 && (
         <div className="grid items-start gap-6 md:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-6">
-            <section className="flex flex-col gap-3">
-              <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
-                <Heading level={2}>Net worth</Heading>
-                <RangeControl path="/money" value={String(days)} options={RANGES} />
-              </div>
-              <NetWorth points={data.netWorth} currency={currency} />
-            </section>
-            <section className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3">
-                <Heading level={2}>Accounts</Heading>
-                <Button label="Add account" variant="ghost" className="-mr-3" href="/money/accounts/new" />
-              </div>
-              <Card padding={0}>
-                <ul className="divide-y divide-border">
-                  {data.accounts.map((a) => (
-                    <li key={a.id}>
-                      <NextLink
-                        href={`/money/accounts/${a.id}`}
-                        className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 -outline-offset-2 hover:bg-accent"
-                      >
-                        <Text maxLines={1}>{a.name}</Text>
-                        <span className="shrink-0">
-                          <Text hasTabularNumbers>{money(a.balance, a.currency)}</Text>
-                        </span>
-                      </NextLink>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            </section>
-            <section className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3">
-                <Heading level={2}>Savings goals</Heading>
-                <Button label="Add goal" variant="ghost" className="-mr-3" href="/money/goals/new" />
-              </div>
-              {data.goals.length === 0 ? (
-                <Text color="secondary">Saving for something? Give it an amount and a date, and see what it takes each month.</Text>
-              ) : (
-                <Goals goals={data.goals} today={today} />
-              )}
-            </section>
-          </div>
-
           <div className="flex min-w-0 flex-col gap-6">
             <section className="flex flex-col gap-3">
               <div className="flex min-h-8 items-center justify-between gap-3">
@@ -144,6 +100,50 @@ export function OverviewScreen({ data, days, today, setup }: { data: Overview; d
                 </Card>
               </section>
             )}
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-6">
+            <section className="flex flex-col gap-3">
+              <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
+                <Heading level={2}>Net worth</Heading>
+                <RangeControl path="/money" value={String(days)} options={RANGES} />
+              </div>
+              <NetWorth points={data.netWorth} currency={currency} />
+            </section>
+            <section className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <Heading level={2}>Accounts</Heading>
+                <Button label="Add account" variant="ghost" className="-mr-3" href="/money/accounts/new" />
+              </div>
+              <Card padding={0}>
+                <ul className="divide-y divide-border">
+                  {data.accounts.map((a) => (
+                    <li key={a.id}>
+                      <NextLink
+                        href={`/money/accounts/${a.id}`}
+                        className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 -outline-offset-2 hover:bg-accent"
+                      >
+                        <Text maxLines={1}>{a.name}</Text>
+                        <span className="shrink-0">
+                          <Text hasTabularNumbers>{money(a.balance, a.currency)}</Text>
+                        </span>
+                      </NextLink>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            </section>
+            <section className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <Heading level={2}>Savings goals</Heading>
+                <Button label="Add goal" variant="ghost" className="-mr-3" href="/money/goals/new" />
+              </div>
+              {data.goals.length === 0 ? (
+                <Text color="secondary">Saving for something? Give it an amount and a date, and see what it takes each month.</Text>
+              ) : (
+                <Goals goals={data.goals} today={today} />
+              )}
+            </section>
           </div>
         </div>
       )}

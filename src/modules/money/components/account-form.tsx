@@ -25,7 +25,7 @@ export function AccountForm({
   /** Today's worked-out balance, for an existing account. */
   balance: number | null;
   currency: string;
-  /** Sent here from "Add a transaction", which goes on once there's an account. */
+  /** Sent here from "Add a payment", which goes on once there's an account. */
   forTransaction?: boolean;
 }) {
   const confirm = useConfirm();
@@ -58,7 +58,7 @@ export function AccountForm({
     if (!account) return;
     const sure = await confirm({
       title: `Delete ${account.name}?`,
-      body: "Its transactions go with it, and your net worth history changes. If you only stopped using it, close it instead.",
+      body: "Its payments go with it, and your net worth history changes. If you only stopped using it, close it instead.",
       confirmLabel: "Delete",
       destructive: true,
     });
@@ -68,7 +68,7 @@ export function AccountForm({
   return (
     <Screen>
       <Heading level={1}>{account ? account.name : "Add an account"}</Heading>
-      {forTransaction && <Text color="secondary">Every transaction belongs to an account, so add one first. Then you go on to the transaction.</Text>}
+      {forTransaction && <Text color="secondary">Every payment belongs to an account, so add one first. Then you go on to the payment.</Text>}
       {account && balance !== null && (
         <Text type="display-3" hasTabularNumbers>
           {money(balance, account.currency)}
@@ -113,7 +113,7 @@ export function AccountForm({
       </form>
       {account && (
         <div className="flex flex-wrap gap-2">
-          <Button label="See transactions" href={`/money/transactions?account=${account.id}`} />
+          <Button label="See payments" href={`/money/transactions?account=${account.id}`} />
           <Button
             label={account.closed ? "Reopen account" : "Close account"}
             variant="ghost"

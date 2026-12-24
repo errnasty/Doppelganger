@@ -22,7 +22,7 @@ type Props =
   | { activity: null; workout: WorkoutDetail };
 
 /** One session in full: what the watch recorded, what was lifted, or both. */
-export function SessionScreen({ activity, workout }: Props) {
+export function SessionScreen({ activity, workout, close }: Props & { close?: string }) {
   const day = activity?.date ?? workout!.date;
   const name = workout?.name ?? activity!.name;
   const about = [
@@ -32,12 +32,12 @@ export function SessionScreen({ activity, workout }: Props) {
     activity?.time,
   ];
   return (
-    <Screen wide>
+    <Screen wide close={close}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <ActivityBadge type={activity?.type ?? "strength_training"} large />
           <div className="flex min-w-0 flex-col gap-1">
-            <Heading level={1}>{name}</Heading>
+            <Heading level={close === undefined ? 1 : 2}>{name}</Heading>
             <Text color="secondary">{about.filter(Boolean).join(" · ")}</Text>
           </div>
         </div>
@@ -101,7 +101,7 @@ function Recording({ activity }: { activity: ActivityDetail }) {
   return (
     <>
       {(route || traces.length > 0) && (
-        <div className="grid items-start gap-4 md:grid-cols-2 [&>*]:min-w-0">
+        <div className="grid items-start gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] [&>*]:min-w-0">
           {route && (
             <Card padding={4}>
               <div className="flex flex-col gap-3">
@@ -129,7 +129,7 @@ function Recording({ activity }: { activity: ActivityDetail }) {
         </div>
       )}
       {note && <Text>{note}</Text>}
-      <div className="grid items-start gap-6 md:grid-cols-2 [&>*]:min-w-0">
+      <div className="grid items-start gap-6 grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] [&>*]:min-w-0">
         {zones.length > 0 && (
           <section className="flex flex-col gap-3">
             <Heading level={2}>Heart rate zones</Heading>

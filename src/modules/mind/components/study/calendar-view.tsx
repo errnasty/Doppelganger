@@ -94,7 +94,7 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
   return (
     <div className="mx-auto max-w-2xl px-6 py-6">
       <div className="mb-4 flex items-end justify-between gap-3 editorial-rule pb-3">
-        <h1 className="editorial-display m-0 flex items-center gap-2" style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)" }}>
+        <h1 className="editorial-display m-0 text-2xl leading-8 flex items-center gap-2">
           {MONTH_NAMES[month]} {year}
           {loadingMonth && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
         </h1>
@@ -159,7 +159,7 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
           <span className="editorial-section-rule" />
         </div>
         {selectedEntries.length === 0 ? (
-          <div className="text-sm italic text-muted-foreground">Nothing scheduled.</div>
+          <div className="text-sm text-muted-foreground">Nothing scheduled.</div>
         ) : (
           <ul className="space-y-1">
             {selectedEntries.map((e) => (

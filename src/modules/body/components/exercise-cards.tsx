@@ -13,7 +13,7 @@ export function ExerciseCards({ exercises }: { exercises: WorkoutDetail["exercis
   return (
     <section className="flex flex-col gap-3">
       <Heading level={2}>Exercises</Heading>
-      <div className="grid items-start gap-4 md:grid-cols-2 [&>*]:min-w-0">
+      <div className="grid items-start gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] [&>*]:min-w-0">
         {exercises.map((e, i) => (
           <Card key={i} padding={4}>
             <div className="flex flex-col gap-3">

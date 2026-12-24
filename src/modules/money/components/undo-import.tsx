@@ -20,7 +20,7 @@ export function UndoImport({ id, account, added }: { id: string; account: string
         onClick={async () => {
           const sure = await confirm({
             title: "Remove this import?",
-            body: `${added === 1 ? "Its transaction leaves" : `Its ${added} transactions leave`} ${account}, with any categories you gave them. You can import the file again.`,
+            body: `${added === 1 ? "Its payment leaves" : `Its ${added} payments leave`} ${account}, with any categories you gave them. You can import the file again.`,
             confirmLabel: "Remove",
           });
           if (sure) save(() => undoImport(id));

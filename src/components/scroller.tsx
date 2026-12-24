@@ -11,11 +11,22 @@ const places = new Map<string, number>();
  * What scrolls on a screen. The tabs and their sections open where they were
  * left; anything deeper starts at its top.
  */
-export function Scroller({ children, className, loading = false }: { children: React.ReactNode; className?: string; loading?: boolean }) {
+export function Scroller({
+  children,
+  className,
+  loading = false,
+  beside = false,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  loading?: boolean;
+  /** Beside the screen's own list, which is the one to remember. */
+  beside?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || loading || !isScreen(location.pathname)) return;
+    if (!el || loading || beside || !isScreen(location.pathname)) return;
     // With its search: a list filtered another way is another place.
     const here = location.pathname + location.search;
     const remember = () => void places.set(here, el.scrollTop);
@@ -25,7 +36,7 @@ export function Scroller({ children, className, loading = false }: { children: R
     else if (el.scrollTop > 0) remember();
     el.addEventListener("scroll", remember, { passive: true });
     return () => el.removeEventListener("scroll", remember);
-  }, [loading]);
+  }, [loading, beside]);
   return (
     <div ref={ref} data-scroller data-skeleton={loading || undefined} className={cn("h-full overflow-y-auto", className)}>
       {children}

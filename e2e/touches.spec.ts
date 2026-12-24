@@ -1,0 +1,143 @@
+import { expect, test, type Page } from "@playwright/test";
+import { NEWCOMERS, PASSWORD } from "./fixtures.mjs";
+
+// The small things: a list with what's open beside it, a payment slid aside, a task that folds away.
+test.describe.configure({ mode: "serial" });
+test.skip(!process.env.E2E_DATABASE_URL, "needs E2E_DATABASE_URL");
+
+let wide: Page;
+let phone: Page;
+const errors: string[] = [];
+test.beforeAll(async ({ browser }) => {
+  wide = await browser.newPage({ viewport: { width: 1360, height: 820 }, timezoneId: "UTC" });
+  await wide.goto("/login");
+  await wide.getByLabel("Email").fill(NEWCOMERS[8].email);
+  await wide.getByLabel("Password").fill(PASSWORD);
+  await wide.getByRole("button", { name: "Sign in" }).click();
+  await wide.waitForURL("**/welcome");
+  await wide.getByRole("button", { name: "Look around with sample data" }).click();
+  await wide.waitForURL(/\/home$/);
+  phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    timezoneId: "UTC",
+    storageState: await wide.context().storageState(),
+  });
+  for (const p of [wide, phone]) p.on("pageerror", (e) => errors.push(`${p.url()}: ${e.stack}`));
+});
+test.afterAll(async () => {
+  await wide?.close();
+  await phone?.close();
+});
+
+const rows = (p: Page) => p.locator("[data-beside] li a");
+
+test("on a wide screen a payment opens beside the list, and a change shows in both", async () => {
+  await wide.goto("/money/transactions");
+  await expect(wide.getByText("Pick a payment to open it here.")).toBeVisible();
+  await rows(wide).nth(1).click();
+  const pane = wide.getByRole("complementary", { name: "Open payment" });
+  await expect(pane.getByRole("heading", { level: 2, name: "Payment" })).toBeVisible();
+  await expect(wide.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(rows(wide).nth(1)).toHaveAttribute("aria-current", "true");
+  await pane.getByLabel("Paid to").fill("Changed here");
+  await pane.getByRole("button", { name: "Save" }).click();
+  await expect(wide.getByText("Pick a payment to open it here.")).toBeVisible();
+  await expect(rows(wide).nth(1)).toContainText("Changed here");
+});
+
+test("the keyboard goes into what it opened, and back to the row", async () => {
+  await rows(wide).nth(2).focus();
+  await wide.keyboard.press("Enter");
+  const pane = wide.getByRole("complementary", { name: "Open payment" });
+  await expect(pane).toBeFocused();
+  await wide.keyboard.press("Tab");
+  await wide.keyboard.press("Enter");
+  await expect(rows(wide).nth(2)).toBeFocused();
+});
+
+test("activities and gym sessions open beside their lists too", async () => {
+  await wide.goto("/body/activities");
+  await rows(wide).first().click();
+  await expect(wide.getByRole("complementary", { name: "Open activity" }).getByRole("heading", { level: 2 }).first()).toBeVisible();
+  await wide.goto("/body/gym");
+  await wide.locator("[data-beside] .astryx-card").filter({ has: wide.locator('a[href^="/body/gym/"]:not([href*="new"])') }).first().click();
+  await expect(wide.getByRole("complementary", { name: "Open workout" }).getByRole("heading", { name: "Muscles worked" })).toBeVisible();
+});
+
+test("the same address on a phone is the payment's own page", async () => {
+  await phone.goto("/money/transactions");
+  const href = (await rows(phone).first().getAttribute("href"))!;
+  await phone.goto(`/money/transactions?open=${href.split("/").at(-1)}`);
+  await phone.waitForURL(`**${href}`);
+  await expect(phone.getByRole("heading", { level: 1, name: "Payment" })).toBeVisible();
+});
+
+test("a payment slid aside is filed without opening it", async () => {
+  await phone.goto("/money/transactions");
+  const row = phone.locator(".swipe-row").first();
+  const category = row.getByRole("button", { name: /^Category/ });
+  // Out of reach until it's slid open.
+  await expect(category).toHaveCount(0);
+  await row.evaluate((el) => el.scrollTo({ left: 400 }));
+  await category.click();
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await phone.getByRole("menuitem", { name: "Gifts & family" }).click();
+  await expect(row).toContainText("Gifts & family");
+  await row.evaluate((el) => el.scrollTo({ left: 400 }));
+  await row.getByRole("button", { name: /^Split/ }).click();
+  await expect(row).toContainText("Split with friends");
+  // It's there already, so it isn't offered again.
+  await expect(row.locator("button", { hasText: "Split" })).toHaveCount(0);
+});
+
+test("the action button makes way on the way down a list, and comes back", async () => {
+  const add = phone.getByRole("button", { name: "Add a payment" }).locator("..");
+  const list = phone.locator("[data-scroller]").first();
+  // In steps, as under a finger.
+  for (const top of [200, 400, 600]) {
+    await list.evaluate((el, top) => el.scrollTo({ top }), top);
+    await phone.waitForTimeout(50);
+  }
+  await expect(add).toHaveAttribute("data-away", "true");
+  await list.evaluate((el) => el.scrollTo({ top: 300 }));
+  await expect(add).not.toHaveAttribute("data-away");
+});
+
+test("a row grows into its page and the page shrinks back, unless things should stay still", async () => {
+  // Counts the cards that move between the two.
+  await phone.evaluate(() => {
+    const seen = window as unknown as { moved: number };
+    seen.moved = 0;
+    new MutationObserver((all) => {
+      for (const m of all) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.matches(".fixed.bg-card.pointer-events-none")) seen.moved++;
+    }).observe(document.body, { childList: true });
+  });
+  const moved = () => phone.evaluate(() => (window as unknown as { moved: number }).moved);
+  const thereAndBack = async () => {
+    await rows(phone).nth(3).click();
+    await phone.waitForURL(/transactions\/[0-9a-f-]{36}$/);
+    await expect(phone.getByRole("heading", { level: 1, name: "Payment" })).toBeVisible();
+    await phone.goBack();
+    await expect(phone.getByRole("heading", { level: 1, name: "Payments" })).toBeVisible();
+  };
+  await thereAndBack();
+  await expect.poll(moved).toBe(2);
+  await expect(phone.locator(".fixed.bg-card.pointer-events-none")).toHaveCount(0);
+  await phone.emulateMedia({ reducedMotion: "reduce" });
+  await thereAndBack();
+  expect(await moved()).toBe(2);
+  await phone.emulateMedia({ reducedMotion: null });
+});
+
+test("Read's screens are one list behind its name", async () => {
+  await phone.goto("/feeds");
+  await phone.getByRole("radio", { name: "Feeds" }).click();
+  await expect(phone.getByRole("menuitem")).toHaveText(["Feeds", "Trending", "Directory", "Documents", "Tags", "Folders and tags"]);
+  await phone.getByRole("menuitem", { name: "Tags", exact: true }).click();
+  await phone.waitForURL("**/tags");
+  await expect(phone.getByRole("radio", { name: "Tags" })).toBeChecked();
+});
+
+test("no screen here started with an error", () => expect(errors).toEqual([]));

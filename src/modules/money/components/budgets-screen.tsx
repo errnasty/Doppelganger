@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
-import { IconButton } from "@astryxdesign/core/IconButton";
+import { MoreMenu } from "@astryxdesign/core/MoreMenu";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
@@ -35,7 +34,7 @@ export function BudgetsScreen({ categories, currency }: { categories: Category[]
   async function remove(c: Category) {
     const sure = await confirm({
       title: `Delete ${c.name}?`,
-      body: "Its transactions stay, without a category. Rules that use it are deleted.",
+      body: "Its payments stay, without a category. Rules that use it are deleted.",
       confirmLabel: "Delete",
       destructive: true,
     });
@@ -78,12 +77,11 @@ export function BudgetsScreen({ categories, currency }: { categories: Category[]
                         />
                       </div>
                     )}
-                    <IconButton
-                      label={`Delete ${c.name}`}
-                      variant="ghost"
-                      icon={<X className="h-4 w-4" />}
+                    <MoreMenu
+                      label={`More for ${c.name}`}
+                      alignment="end"
                       isDisabled={pending}
-                      onClick={() => void remove(c)}
+                      items={[{ label: "Delete category", variant: "destructive", onClick: () => void remove(c) }]}
                     />
                   </li>
                 ))}

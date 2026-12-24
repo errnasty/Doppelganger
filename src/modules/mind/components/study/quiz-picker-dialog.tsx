@@ -116,7 +116,7 @@ export function QuizPickerDialog({
               <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading your library…
             </div>
           ) : filtered.length === 0 ? (
-            <p className="px-3 py-10 text-center text-sm italic text-muted-foreground">
+            <p className="px-3 py-10 text-center text-sm text-muted-foreground">
               {query ? "No matches." : "Nothing in your Directory yet."}
             </p>
           ) : (

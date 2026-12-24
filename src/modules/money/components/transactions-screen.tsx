@@ -10,15 +10,19 @@ import { Blank } from "@/components/blank";
 import { Hint } from "@/components/start/hint";
 import { Screen } from "@/components/screen";
 import { dayLabel } from "@/lib/days";
+import { categoryOptions } from "@/modules/money/components/category-options";
 import { FileWaiting } from "@/modules/money/components/file-waiting";
 import { PlaceRow, ReviewRow, WaitingRow } from "@/modules/money/components/review-rows";
+import { SwipeList } from "@/modules/money/components/swipe-list";
+import { SwipeRow } from "@/modules/money/components/swipe-row";
 import { TransactionFilters } from "@/modules/money/components/transaction-filters";
-import { signed } from "@/modules/money/format";
+import { money, signed } from "@/modules/money/format";
 import type { Review } from "@/modules/money/lib/review";
 import type { Account, Category, Transaction, TransactionFilter, WaitingEmail } from "@/modules/money/store";
 
 export function TransactionsScreen({
   transactions,
+  spent,
   waiting,
   review,
   toReview,
@@ -32,6 +36,7 @@ export function TransactionsScreen({
   months,
 }: {
   transactions: Transaction[];
+  spent: { currency: string; days: Record<string, number> } | null;
   waiting: WaitingEmail[];
   review: Review | null;
   toReview: number;
@@ -48,6 +53,7 @@ export function TransactionsScreen({
 }) {
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
+  const split = categories.find((c) => c.name === "Split with friends");
   const days = [...new Set(transactions.map((t) => t.day))];
   const link = (p: number) => {
     const q = new URLSearchParams();
@@ -101,11 +107,11 @@ export function TransactionsScreen({
   return (
     <Screen>
       <div className="flex items-center justify-between gap-3">
-        <Heading level={1}>Transactions</Heading>
+        <Heading level={1}>Payments</Heading>
         <div className="flex items-center gap-2">
           {!begin && <Button label="Import" href="/money/transactions/import" />}
           <div className={begin ? "hidden" : "hidden lg:block"}>
-            <Button label="Add a transaction" variant="primary" href="/money/transactions/new" />
+            <Button label="Add a payment" variant="primary" href="/money/transactions/new" />
           </div>
         </div>
       </div>
@@ -139,43 +145,48 @@ export function TransactionsScreen({
       )}
       {!begin && transactions.length === 0 && <Text color="secondary">Nothing matches.</Text>}
       {transactions.length > 0 && <Hint id="payments" />}
-      {days.map((day) => (
-        <section key={day} className="flex flex-col gap-2">
-          <Heading level={3} accessibilityLevel={2}>
-            {dayLabel(day)}
-          </Heading>
-          <Card padding={0}>
-            <ul className="divide-y divide-border">
-              {transactions
-                .filter((t) => t.day === day)
-                .map((t) => (
-                  <li key={t.id}>
-                    <NextLink
-                      href={`/money/transactions/${t.id}`}
-                      className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 -outline-offset-2 hover:bg-accent"
-                    >
-                      <span className="flex min-w-0 flex-col">
-                        <Text maxLines={1}>{t.merchant}</Text>
-                        <Text type="supporting" color="secondary" maxLines={1}>
-                          {[
-                            t.categoryId ? categoryName.get(t.categoryId) : "No category",
-                            accountName.get(t.accountId),
-                            t.note,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </Text>
-                      </span>
-                      <span className="shrink-0">
-                        <Text hasTabularNumbers>{signed(t.amount, t.currency)}</Text>
-                      </span>
-                    </NextLink>
-                  </li>
-                ))}
-            </ul>
-          </Card>
-        </section>
-      ))}
+      <SwipeList options={categoryOptions(categories)} split={split?.id ?? null}>
+        {days.map((day) => (
+          <section key={day} className="flex flex-col gap-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <Heading level={3} accessibilityLevel={2}>
+                {dayLabel(day)}
+              </Heading>
+              {!!spent?.days[day] && (
+                <Text type="supporting" color="secondary" hasTabularNumbers>
+                  Spent {money(spent.days[day], spent.currency)}
+                </Text>
+              )}
+            </div>
+            <Card padding={0}>
+              <ul className="divide-y divide-border">
+                {transactions
+                  .filter((t) => t.day === day)
+                  .map((t) => (
+                    <li key={t.id}>
+                      <SwipeRow id={t.id} name={t.merchant} category={t.categoryId} canSplit={!!split && split.id !== t.categoryId}>
+                        <NextLink
+                          href={`/money/transactions/${t.id}`}
+                          className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 -outline-offset-2 hover:bg-accent"
+                        >
+                          <span className="flex min-w-0 flex-col">
+                            <span className="truncate">{t.merchant}</span>
+                            <span className="truncate text-sm text-muted-foreground">
+                              {[t.categoryId ? categoryName.get(t.categoryId) : "No category", accountName.get(t.accountId), t.note]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          </span>
+                          <span className="shrink-0 tabular-nums">{signed(t.amount, t.currency)}</span>
+                        </NextLink>
+                      </SwipeRow>
+                    </li>
+                  ))}
+              </ul>
+            </Card>
+          </section>
+        ))}
+      </SwipeList>
       <div className="flex flex-wrap items-center gap-4">
         {page > 0 && <Link href={link(page - 1)}>Newer</Link>}
         {more && <Link href={link(page + 1)}>Older</Link>}

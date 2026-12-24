@@ -67,7 +67,7 @@ one place and is built around a few ideas:
 ### Money
 
 - **Overview:** net worth (hidden until you tap Show), savings goals, cash flow, spending by category and budgets. Tithes and other giving are counted apart from spending.
-- **Transactions:** from forwarded DBS and POSB alert emails, from bank CSV files, or typed in. Rules file most of them, and
+- **Payments:** from forwarded DBS and POSB alert emails, from bank CSV files, or typed in. Rules file most of them, and
   the rest wait in Review.
 - **Insights:** where money came from and went, by week, month, quarter or year, compared with the period before.
   **Regular bills** lists what comes back every month, quarter or year, when it is next due, and price rises.

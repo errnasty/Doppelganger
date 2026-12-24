@@ -57,7 +57,7 @@ export async function transactionRows(userId: string): Promise<(string | number 
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
     .leftJoin(categories, eq(categories.id, transactions.categoryId))
     .where(eq(transactions.userId, userId))
-    .orderBy(desc(transactions.day), desc(transactions.createdAt));
+    .orderBy(desc(transactions.day), desc(transactions.createdAt), desc(transactions.id));
   return [
     ["Date", "Account", "Merchant", "Category", "Amount", "Currency", "Original amount", "Original currency", "Bank's text", "Note", "Added from"],
     ...rows.map((r) => Object.values(r)),

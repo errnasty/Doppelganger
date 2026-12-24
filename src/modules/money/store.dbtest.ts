@@ -280,6 +280,20 @@ describe("filing by itself", () => {
     expect((await store.loadDailyMoney(IDA, TODAY)).spending.days.at(-1)!.spent).toBe(27);
   });
 
+  it("adds up what a day cost, and files one payment again for its owner only", async () => {
+    const spent = async (filter = {}) => (await store.listDaySpending(IDA, filter))!;
+    expect(await spent()).toMatchObject({ currency: "SGD", days: { [TODAY]: 27 } });
+    const list = (await store.listTransactions(IDA, {}, 0)).transactions;
+    const one = list.find((t) => t.day === TODAY && t.amount < 0 && !t.categoryId)!;
+    const fun = (await store.listCategories(IDA)).find((c) => c.name === "Fun")!.id;
+    await expect(store.setCategory(JON, one.id, fun)).rejects.toThrow();
+    await store.setCategory(IDA, one.id, fun);
+    expect(await store.findTransaction(IDA, one.id)).toMatchObject({ categoryId: fun, needsReview: false });
+    expect(await spent({ categoryId: fun })).toMatchObject({ days: { [TODAY]: -one.amount } });
+    // As it was, for what comes next.
+    await db.update(transactions).set({ categoryId: null, needsReview: one.needsReview }).where(eq(transactions.id, one.id));
+  });
+
   it("learns from a change, and only its owner can make one", async () => {
     const food = (await listFiled(IDA)).find((c) => c.name === "Food & drink")!;
     const fun = (await store.listCategories(IDA)).find((c) => c.name === "Fun")!.id;

@@ -93,8 +93,8 @@ export function QuizTab({
     <div className="mx-auto max-w-2xl px-6 py-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <h1 className="editorial-display m-0 flex items-center gap-2" style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)" }}>
-            <Brain className="h-5 w-5 shrink-0" style={{ color: "hsl(var(--brand))" }} /> Quiz
+          <h1 className="editorial-display m-0 text-2xl leading-8 flex items-center gap-2">
+            Quiz
           </h1>
         </div>
         {quizzes.length > 0 && (
@@ -122,7 +122,7 @@ export function QuizTab({
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{q.title}</div>
-                  <div className="mt-0.5 font-mono text-2xs text-muted-foreground">
+                  <div className="mt-0.5 text-2xs text-muted-foreground">
                     {q.questionCount} question{q.questionCount === 1 ? "" : "s"} · {q.itemCount} doc
                     {q.itemCount === 1 ? "" : "s"}
                     {pct !== null && ` · best ${pct}%`}

@@ -16,6 +16,13 @@ describe("preferences", () => {
     expect(Object.keys(p)).toEqual(SECTION_IDS);
   });
 
+  it("move the old usual reading font to the new one, but keep it when picked since", () => {
+    const old = { reading: { font: "georgia" } };
+    expect(parsePreferences(old, 1).reading.font).toBe("source-serif");
+    expect(parsePreferences(old).reading.font).toBe("georgia");
+    expect(parsePreferences({ reading: { font: "lora" } }, 1).reading.font).toBe("lora");
+  });
+
   it("keep every tab and section in the order, whatever the list says", () => {
     const p = parsePreferences({ layout: { tabOrder: ["ask", "ask", "old"], hiddenTabs: ["home", "ask"] }, home: { order: ["skills"] } });
     expect(p.layout.tabOrder).toEqual(["ask", "home", "body", "mind", "money"]);

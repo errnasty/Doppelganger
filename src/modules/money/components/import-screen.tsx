@@ -14,7 +14,7 @@ export function ImportScreen({ accounts, imports }: { accounts: Account[]; impor
   return (
     <Screen>
       <div className="flex flex-col gap-1">
-        <Heading level={1}>Import transactions</Heading>
+        <Heading level={1}>Import payments</Heading>
         <Text color="secondary">
           Fill in past months from your bank&apos;s own files. On your bank&apos;s website, open the account&apos;s
           transaction history and download it as CSV.
@@ -24,7 +24,7 @@ export function ImportScreen({ accounts, imports }: { accounts: Account[]; impor
         <Banner
           status="info"
           title="Add the account first"
-          description="Then its past transactions have somewhere to go."
+          description="Then its past payments have somewhere to go."
           endContent={<Button label="Add an account" href="/money/accounts/new" />}
         />
       ) : (
@@ -40,7 +40,7 @@ export function ImportScreen({ accounts, imports }: { accounts: Account[]; impor
                   <span className="flex min-w-0 flex-col">
                     <Text>{i.account}</Text>
                     <Text type="supporting" color="secondary">
-                      {i.added === 1 ? "1 transaction" : `${i.added} transactions`}, {fullDay(i.from)} to {fullDay(i.to)}
+                      {i.added === 1 ? "1 payment" : `${i.added} payments`}, {fullDay(i.from)} to {fullDay(i.to)}
                     </Text>
                   </span>
                   <UndoImport id={i.id} account={i.account} added={i.added} />

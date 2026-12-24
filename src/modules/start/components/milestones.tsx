@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { toast } from "@/lib/toast";
 import { tickStep } from "@/lib/start/actions";
 import { tickFor, type Tick } from "@/lib/start/state";
@@ -15,7 +15,10 @@ const SAID: Record<Tick, string> = {
 
 /** Ticks the steps that only the browser sees happen: a window opened, a screen visited, the app installed. */
 export function Milestones({ sample, done }: { sample: boolean; done: string[] }) {
-  const path = usePathname();
+  const screen = usePathname();
+  // What's open beside its list has been opened too.
+  const open = useSearchParams().get("open");
+  const path = open ? `${screen}/${open}` : screen;
   const ticked = useRef(new Set(done));
   const tick = useRef(async (id: Tick) => {
     if (ticked.current.has(id)) return;

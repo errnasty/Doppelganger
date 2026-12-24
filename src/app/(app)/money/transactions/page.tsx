@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { Beside } from "@/components/beside";
 import { requireUser } from "@/lib/auth";
 import { monthOf, monthStart } from "@/lib/days";
 import { todayFor } from "@/lib/profile/timezone";
@@ -7,14 +9,19 @@ import {
   countToReview,
   listAccounts,
   listCategories,
+  listDaySpending,
   listReview,
   listTransactions,
   listWaitingEmails,
   TransactionsScreen,
 } from "@/modules/money";
+import { withoutOpen } from "@/lib/ui/without-open";
 import { day, month, text, uuid, type Query } from "../params";
+import { Payment } from "./detail";
 
-export const metadata = { title: "Transactions" };
+export const metadata = { title: "Payments" };
+
+const PATH = "/money/transactions";
 
 export default async function TransactionsPage({ searchParams }: { searchParams: Query }) {
   const { user } = await requireUser();
@@ -31,8 +38,9 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         to: day(q.to),
       };
   const page = Math.min(1000, Math.max(0, Math.trunc(Number(text(q.page)) || 0)));
-  const [{ transactions, more }, waitingFor, waiting, toReview, fileable, filed, accounts, categories, today] = await Promise.all([
+  const [{ transactions, more }, spent, waitingFor, waiting, toReview, fileable, filed, accounts, categories, today] = await Promise.all([
     review ? { transactions: [], more: false } : listTransactions(user.id, filter, page),
+    review ? null : listDaySpending(user.id, filter),
     review ? listReview(user.id) : null,
     review ? listWaitingEmails(user.id) : [],
     countToReview(user.id),
@@ -42,9 +50,11 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     listCategories(user.id),
     todayFor(user.id),
   ]);
-  return (
+  const open = uuid(q.open);
+  const list = (
     <TransactionsScreen
       transactions={transactions}
+      spent={spent}
       waiting={waiting}
       review={waitingFor}
       toReview={toReview}
@@ -57,5 +67,21 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       categories={categories}
       months={Array.from({ length: 24 }, (_, i) => monthOf(monthStart(today, -i)))}
     />
+  );
+  // Reviewing is one column of questions.
+  if (review) return list;
+  return (
+    <Beside
+      base={PATH}
+      open={open}
+      what="payment"
+      detail={
+        transactions.length || open ? (
+          <Suspense key={open}>{open && <Payment id={open} back={withoutOpen(PATH, q)} beside />}</Suspense>
+        ) : null
+      }
+    >
+      {list}
+    </Beside>
   );
 }

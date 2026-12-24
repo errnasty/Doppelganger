@@ -110,8 +110,7 @@ export const TABS: Tab[] = [
       { id: "overview", label: "Overview", href: "/money", icon: Wallet, match: ["/money"] },
       {
         id: "transactions",
-        label: "Transactions",
-        short: "Activity",
+        label: "Payments",
         href: "/money/transactions",
         icon: ListChecks,
         match: ["/money/transactions", "/money/rules", "/money/alerts"],
@@ -126,7 +125,7 @@ export const TABS: Tab[] = [
         match: ["/money/investments"],
       },
     ],
-    action: { label: "Add a transaction", href: "/money/transactions/new", icon: Plus },
+    action: { label: "Add a payment", href: "/money/transactions/new", icon: Plus },
   },
   {
     id: "ask",
@@ -167,7 +166,7 @@ const PARENTS: [RegExp, Screen["href"], string][] = [
   [/^\/body\/gym\/.+/, "/body/gym", "Gym log"],
   [/^\/body\/activities\/.+/, "/body/activities", "Activities"],
   [/^\/money\/investments\/.+/, "/money/investments", "Investments"],
-  [/^\/money\/(transactions\/.+|rules|alerts)/, "/money/transactions", "Transactions"],
+  [/^\/money\/(transactions\/.+|rules|alerts)/, "/money/transactions", "Payments"],
   [/^\/money\/((accounts|goals)\/.+|budgets)/, "/money", "Money"],
   [/^\/settings$/, "/home", "Home"],
   [/^\/settings\/.+/, "/settings", "Settings"],
@@ -198,15 +197,16 @@ function position(pathname: string, order: readonly TabId[]): number | undefined
   return order.indexOf(tab.id) * 10 + (section ? tab.sections!.indexOf(section) : 0);
 }
 
-const isUnder = (pathname: string, ancestor: string): boolean => {
+/** Whether a screen is opened from the other one, or from something opened there. */
+export const isBelow = (pathname: string, ancestor: string): boolean => {
   const parent = parentOf(pathname);
-  return parent !== undefined && (parent.href === ancestor || isUnder(parent.href, ancestor));
+  return parent !== undefined && (parent.href === ancestor || isBelow(parent.href, ancestor));
 };
 
 /** Which way a navigation goes: deeper or rightwards is forward. */
 export function directionOf(from: string, to: string, order: readonly TabId[] = TAB_IDS): "forward" | "back" | "none" {
-  if (isUnder(to, from)) return "forward";
-  if (isUnder(from, to)) return "back";
+  if (isBelow(to, from)) return "forward";
+  if (isBelow(from, to)) return "back";
   const [a, b] = [position(from, order), position(to, order)];
   if (a === undefined || b === undefined || a === b) return "none";
   return b > a ? "forward" : "back";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Download, Layers, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
+import { Check, Download, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NoCards } from "./no-cards";
 import { Input } from "@/components/ui/input";
@@ -140,8 +140,8 @@ export function CardsTab() {
     <div className="mx-auto max-w-2xl px-6 py-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <h1 className="editorial-display m-0 flex items-center gap-2" style={{ fontSize: "clamp(1.5rem, 3vw, 2rem)" }}>
-            <Layers className="h-5 w-5 shrink-0" style={{ color: "hsl(var(--brand))" }} /> Cards
+          <h1 className="editorial-display m-0 text-2xl leading-8 flex items-center gap-2">
+            Cards
           </h1>
         </div>
         {(query || cards?.length !== 0) && (

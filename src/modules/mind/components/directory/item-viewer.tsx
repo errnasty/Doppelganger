@@ -687,11 +687,11 @@ export function ItemViewer({
           <span className="hidden sm:inline">·</span>
           <span className="hidden sm:inline">{formatRelativeTime(item.updatedAt)}</span>
           {saving ? (
-            <span className="hidden italic sm:inline">· Saving…</span>
+            <span className="hidden sm:inline">· Saving…</span>
           ) : dirty ? (
-            <span className="hidden italic sm:inline">· unsaved</span>
+            <span className="hidden sm:inline">· unsaved</span>
           ) : (
-            (isNote || isDoc) && <span className="hidden italic text-muted-foreground/70 sm:inline">· Saved</span>
+            (isNote || isDoc) && <span className="hidden text-muted-foreground/70 sm:inline">· Saved</span>
           )}
         </div>
 
@@ -1024,7 +1024,7 @@ export function ItemViewer({
                   {linkifyWikilinks(content, outgoing)}
                 </Markdown>
               ) : (
-                <p className="text-muted-foreground italic">Empty note. Switch to Edit to write.</p>
+                <p className="text-muted-foreground">Empty note. Switch to Edit to write.</p>
               )}
             </div>
           )}
@@ -1042,7 +1042,7 @@ export function ItemViewer({
                 // renderer (which would misread stray *, _, # in the prose).
                 <div className="whitespace-pre-wrap break-words">{full.content}</div>
               ) : (
-                <p className="text-muted-foreground italic">Article body not available.</p>
+                <p className="text-muted-foreground">Article body not available.</p>
               )}
             </div>
           )}
@@ -1071,7 +1071,7 @@ export function ItemViewer({
                   {content || docBody}
                 </div>
               ) : (
-                <p className="text-muted-foreground italic">No text extracted from this document.</p>
+                <p className="text-muted-foreground">No text extracted from this document.</p>
               )}
             </div>
           )}

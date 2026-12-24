@@ -48,7 +48,7 @@ export function TransactionFilters({
           go({ q: search.trim() });
         }}
       >
-        <TextInput label="Search transactions" isLabelHidden placeholder="Search" type="search" value={search} onChange={setSearch} />
+        <TextInput label="Search payments" isLabelHidden placeholder="Search" type="search" value={search} onChange={setSearch} />
       </form>
       <div className="grid grid-cols-[auto_auto_auto] gap-2 [&>*]:min-w-0">
         <Selector

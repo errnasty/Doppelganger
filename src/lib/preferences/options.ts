@@ -51,6 +51,7 @@ export const HEADING_FONT_CHOICES: Choices<Appearance["headingFont"]> = [
 ];
 
 export const READING_FONT_CHOICES: Choices<Preferences["reading"]["font"]> = [
+  { id: "source-serif", label: "Source Serif" },
   { id: "georgia", label: "Georgia" },
   { id: "crimson", label: "Crimson Pro" },
   { id: "lora", label: "Lora" },

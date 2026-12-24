@@ -708,7 +708,7 @@ export function DirectoryShell({
                 )}
               </button>
             )}
-            <span className="shrink-0 font-mono text-2xs tabular-nums" style={{ color: "hsl(var(--brand))" }}>
+            <span className="shrink-0 text-2xs tabular-nums" style={{ color: "hsl(var(--brand))" }}>
               {countLabel} {countLabel === "1" ? "item" : "items"}
             </span>
           </div>
@@ -839,7 +839,7 @@ export function DirectoryShell({
             <Hint id="directory" className="mx-3 mt-3" />
             {filteredItems.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-                <p className="text-sm italic text-muted-foreground">No items match these filters.</p>
+                <p className="text-sm text-muted-foreground">No items match these filters.</p>
                 <Button size="sm" variant="ghost" onClick={() => { setTypeFilter("all"); setAgeFilter("any"); }}>
                   Reset filters
                 </Button>
@@ -1099,7 +1099,7 @@ function VirtualizedDirectoryList({
         })}
       </div>
       {loadingMore && (
-        <div className="py-3 text-center text-xs italic text-muted-foreground">Loading more…</div>
+        <div className="py-3 text-center text-xs text-muted-foreground">Loading more…</div>
       )}
     </div>
   );
@@ -1204,7 +1204,7 @@ function DraggableItemRow({
                 {tags.slice(0, 5).map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex items-center rounded-full bg-muted px-1.5 py-0 font-mono text-2xs text-muted-foreground"
+                    className="inline-flex items-center rounded-full bg-muted px-1.5 py-0 text-2xs text-muted-foreground"
                   >
                     #{tag}
                   </span>
@@ -1308,7 +1308,7 @@ function ChildFolderTile({
       <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2 text-left">
         <span className="min-w-0 flex-1 truncate text-note font-medium">{folder.name}</span>
         {count > 0 && (
-          <span className="shrink-0 font-mono text-2xs tabular-nums text-muted-foreground">{count}</span>
+          <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">{count}</span>
         )}
       </button>
     </div>

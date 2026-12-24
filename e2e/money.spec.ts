@@ -190,7 +190,7 @@ test("a connection that drops around the answer costs nothing, and nothing is sa
   await cutReply("after");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   // The page after it opens by itself, with the payment there once.
-  await expect(page.getByRole("heading", { name: "Transactions", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payments", level: 1 })).toBeVisible();
   await expect(kiosk).toHaveCount(1);
   await kiosk.click();
   await page.getByRole("button", { name: "Delete" }).click();
@@ -405,18 +405,18 @@ test("a bank's file fills in past months once, and can be taken back", async () 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/money/transactions");
   await page.getByRole("link", { name: "Import", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Import transactions", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Import payments", level: 1 })).toBeVisible();
   await choose("notes.csv", "a,b\n1,2");
   await expect(page.getByText(/doesn't look like a bank's transaction history/)).toBeVisible();
 
   // The card's ending says which account it is.
   await choose("history.csv", csv);
   const file = page.getByRole("region", { name: "history.csv" });
-  await expect(file).toContainText("6 transactions");
+  await expect(file).toContainText("6 payments");
   await expect(file).toContainText("$2,500.00 in, $260.50 out");
   await expect(file).toContainText("DBS card");
-  await page.getByRole("button", { name: "Add 6 transactions" }).click();
-  await expect(page.getByText("Added 6 transactions")).toBeVisible();
+  await page.getByRole("button", { name: "Add 6 payments" }).click();
+  await expect(page.getByText("Added 6 payments")).toBeVisible();
 
   await expect(page.getByText(/^3 were filed by the name of the place/)).toBeVisible();
 
@@ -448,7 +448,7 @@ test("a bank's file fills in past months once, and can be taken back", async () 
 
   await page.goto("/money/transactions?review=1");
   const place = page.getByRole("region", { name: "Pedal Co" });
-  await expect(place).toContainText("3 transactions");
+  await expect(place).toContainText("3 payments");
   await place.getByRole("button", { name: /^Category for all 3/ }).click();
   await page.getByRole("option", { name: "Transport" }).click();
   await expect(place).toHaveCount(0);
@@ -477,7 +477,7 @@ test("a bank's file fills in past months once, and can be taken back", async () 
 
   await page.goto("/money/transactions/import");
   // A page that is still starting misses the file, so choose until it's taken.
-  const add = page.getByRole("button", { name: "Add 6 transactions" });
+  const add = page.getByRole("button", { name: "Add 6 payments" });
   await expect(async () => {
     await choose("again.csv", csv);
     await expect(add).toBeVisible({ timeout: 2_000 });

@@ -108,8 +108,7 @@ export function StatsOverview({
       {/* ── Editorial masthead ──────────────────────────────────── */}
       <header className="editorial-rule mb-7 pb-4">
         <h1
-          className="editorial-display m-0"
-          style={{ fontSize: "clamp(1.875rem, 3.6vw, 2.625rem)" }}
+          className="editorial-display m-0 text-2xl leading-8"
         >
           {headline}
         </h1>
@@ -219,7 +218,7 @@ export function StatsOverview({
                     }}
                   />
                 </div>
-                <span className="w-14 shrink-0 text-right font-mono text-2xs tabular-nums text-muted-foreground">
+                <span className="w-14 shrink-0 text-right text-2xs tabular-nums text-muted-foreground">
                   {s.pct}% · {s.cards}
                 </span>
               </div>

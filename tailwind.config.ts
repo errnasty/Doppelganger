@@ -140,6 +140,10 @@ const config: Config = {
         "grow-y": { from: { transform: "scaleY(0)" } },
         appear: { from: { opacity: "0" } },
         pop: { from: { opacity: "0", transform: "scale(0.8)" } },
+        focus: { from: { opacity: "0.2", filter: "blur(0.35em)" } },
+        // A line drawn from its start. For paths with pathLength={1}.
+        draw: { from: { strokeDasharray: "1", strokeDashoffset: "1" }, to: { strokeDasharray: "1", strokeDashoffset: "0" } },
+        flip: { from: { opacity: "0.3", transform: "perspective(60rem) rotateX(-75deg)" } },
         "route-progress": {
           "0%": { transform: "translateX(-100%)" },
           "50%": { transform: "translateX(20%)" },
@@ -156,7 +160,11 @@ const config: Config = {
         "grow-x": "grow-x 0.5s cubic-bezier(0.24, 1, 0.4, 1)",
         "grow-y": "grow-y 0.4s cubic-bezier(0.24, 1, 0.4, 1)",
         appear: "appear 0.15s ease-out",
+        "appear-late": "appear 0.15s ease-out 0.14s backwards",
         pop: "pop 0.18s cubic-bezier(0.24, 1, 0.4, 1)",
+        focus: "focus 0.25s ease-out",
+        draw: "draw 0.22s ease-out",
+        flip: "flip 0.32s cubic-bezier(0.24, 1, 0.4, 1)",
         "route-progress": "route-progress 1s ease-in-out infinite, appear 0.15s ease-out 0.12s backwards",
       },
     },

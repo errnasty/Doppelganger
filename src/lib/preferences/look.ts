@@ -16,7 +16,9 @@ export const FONT_STACKS = {
     atkinson: "var(--font-atkinson), ui-sans-serif, system-ui, sans-serif",
   },
   reading: {
-    georgia: 'Georgia, "Times New Roman", serif',
+    "source-serif": 'var(--font-source-serif), Georgia, "Times New Roman", serif',
+    // Many phones don't have it.
+    georgia: 'Georgia, var(--font-source-serif), "Times New Roman", serif',
     crimson: "var(--font-crimson), Georgia, serif",
     lora: "var(--font-lora), Georgia, serif",
     dmsans: "var(--font-dm-sans), system-ui, sans-serif",

@@ -85,7 +85,7 @@ export function PlaceRow({ place: p, categories }: { place: Place; categories: C
           <span className="flex min-w-0 flex-col">
             <Text weight="semibold">{p.merchant}</Text>
             <Text type="supporting" color="secondary">
-              {p.ids.length} transactions, {p.from === p.to ? fullDay(p.from) : `${fullDay(p.from)} to ${fullDay(p.to)}`}
+              {p.ids.length} payments, {p.from === p.to ? fullDay(p.from) : `${fullDay(p.from)} to ${fullDay(p.to)}`}
             </Text>
           </span>
           <span className="shrink-0">
@@ -149,7 +149,7 @@ export function WaitingRow({ email }: { email: WaitingEmail }) {
           ) : (
             <>
               <Button label="Add it" href={`/money/transactions/new?email=${email.id}`} />
-              <Button label="Not a transaction" variant="ghost" isLoading={pending} onClick={() => save(() => dismissEmail(email.id))} />
+              <Button label="Not a payment" variant="ghost" isLoading={pending} onClick={() => save(() => dismissEmail(email.id))} />
             </>
           )}
         </div>
