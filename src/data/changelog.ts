@@ -27,6 +27,13 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-24-i",
+    date: "December 24, 2026",
+    tag: "fix",
+    title: "Back online by itself",
+    summary: "After your connection dropped, the \"You're offline\" page could stay up until you tapped Try again. It now keeps checking and opens your page once you're connected.",
+  },
+  {
     id: "2026-12-24-h",
     date: "December 24, 2026",
     tag: "improvement",

@@ -26,7 +26,24 @@
     <script>
       const again = () => location.reload();
       document.getElementById("again").addEventListener("click", again);
-      addEventListener("online", again);
+      // "online" comes once, often before the connection carries anything, or
+      // before this page is here to hear it. So it keeps asking, and opens the
+      // screen once the app answers.
+      let wait = 1000;
+      let next;
+      const ask = async () => {
+        clearTimeout(next);
+        if (navigator.onLine) {
+          try {
+            await fetch("/offline.html", { method: "HEAD", cache: "no-store" });
+            return again();
+          } catch {}
+        }
+        next = setTimeout(ask, wait);
+        wait = Math.min(wait * 1.5, 10000);
+      };
+      next = setTimeout(ask, wait);
+      addEventListener("online", ask);
       const names = { "/home": "Home", "/body": "Body", "/today": "Mind", "/study": "Study", "/feeds": "Feeds", "/directory": "Directory", "/money": "Money", "/ask": "Ask" };
       (async () => {
         const list = document.getElementById("kept");

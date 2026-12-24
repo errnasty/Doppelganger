@@ -173,6 +173,14 @@ test("without a connection, open tabs still open and a new screen says what's wr
   // By itself, now that there is one.
   await expect(page.getByRole("heading", { name: "You're offline" })).toHaveCount(0, { timeout: 10_000 });
   await page.waitForURL(/insights$/);
+
+  // Nor does it depend on hearing about it: that comes once, and can come too soon.
+  await page.addInitScript(() => addEventListener("online", (e) => e.stopImmediatePropagation(), true));
+  await page.context().setOffline(true);
+  await page.goto("/money/budgets");
+  await expect(page.getByRole("heading", { level: 1, name: "You're offline" })).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByRole("heading", { name: "You're offline" })).toHaveCount(0, { timeout: 15_000 });
 });
 
 test("nothing broke on the way", () => {
