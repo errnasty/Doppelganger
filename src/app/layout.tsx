@@ -53,7 +53,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning className={`${dmSans.variable} ${sourceSerif.variable} ${crimson.variable} ${lora.variable} ${atkinson.variable}`}>
-      <body className="theme-transition">
+      <body>
         {/* The look someone chose, on the page before anything is painted. It
             changes <html> before React starts, hence suppressHydrationWarning. */}
         <script dangerouslySetInnerHTML={{ __html: BOOT }} />

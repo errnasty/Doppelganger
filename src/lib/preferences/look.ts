@@ -64,13 +64,23 @@ export function applyLook(look: Look, root: HTMLElement = document.documentEleme
   applyMode(look.mode, root);
 }
 
+let fading: ReturnType<typeof setTimeout>;
+
+/** Call before a change of look: its colours then fade into the new ones (globals.css). */
+export function fadeColours(root: HTMLElement = document.documentElement) {
+  root.setAttribute("data-fading", "");
+  clearTimeout(fading);
+  // The fade takes 0.2s, once the page has been restyled, which a slow phone needs a moment for.
+  fading = setTimeout(() => root.removeAttribute("data-fading"), 500);
+}
+
 export const prefersDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
 
 export function resolveMode(mode: Mode): "light" | "dark" {
   return mode === "system" ? (prefersDark() ? "dark" : "light") : mode;
 }
 
-export function applyMode(mode: Mode, root: HTMLElement = document.documentElement) {
+function applyMode(mode: Mode, root: HTMLElement = document.documentElement) {
   const now = resolveMode(mode);
   root.classList.remove(now === "dark" ? "light" : "dark");
   root.classList.add(now);

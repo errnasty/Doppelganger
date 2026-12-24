@@ -27,6 +27,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-24-f",
+    date: "December 24, 2026",
+    tag: "improvement",
+    title: "The tab selector glides",
+    summary:
+      "On your phone, the coloured pill in the bottom bar now glides to the tab you tap and changes colour on the way, in step with the page.",
+    items: ["Side panels, arrows, bars and finished tasks move smoothly again. An old colour setting had been making them jump."],
+  },
+  {
     id: "2026-12-24-e",
     date: "December 24, 2026",
     tag: "improvement",

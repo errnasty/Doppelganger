@@ -4,6 +4,7 @@ import { DEFAULTS, type PreferencesRecord } from "./schema";
 
 const storage = new Map<string, string>();
 const put = vi.fn();
+const putOn = vi.fn();
 let store: typeof import("./store");
 
 beforeEach(async () => {
@@ -11,12 +12,13 @@ beforeEach(async () => {
   vi.resetModules();
   storage.clear();
   put.mockReset();
+  putOn.mockReset();
   put.mockImplementation(async (_url: string, init: { body: string }) => Response.json({ record: JSON.parse(init.body) }));
   vi.stubGlobal("window", {});
   vi.stubGlobal("fetch", put);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   vi.stubGlobal("document", {
-    documentElement: { setAttribute() {}, style: { setProperty() {}, removeProperty() {} }, classList: { add() {}, remove() {} } },
+    documentElement: { setAttribute: putOn, removeAttribute() {}, style: { setProperty() {}, removeProperty() {} }, classList: { add() {}, remove() {} } },
   });
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => storage.get(k) ?? null,
@@ -32,6 +34,16 @@ afterEach(() => {
 
 const here = (user: string): PreferencesRecord => JSON.parse(storage.get(`app.preferences.v1.u_${userHash(user)}`)!);
 const sent = () => put.mock.calls.map((c) => JSON.parse(c[1].body) as PreferencesRecord);
+
+it("fades into new colours, and into nothing else", () => {
+  const fades = () => putOn.mock.calls.filter(([name]) => name === "data-fading").length;
+  store.attachAccount("ada", null);
+  store.setPreferences("appearance", { textSize: 110 });
+  expect(fades()).toBe(0);
+  store.setPreferences("appearance", { mode: "dark" });
+  store.setPreferences("appearance", { palette: "forest" });
+  expect(fades()).toBe(2);
+});
 
 it("keeps a change here at once and in the account soon after, once for many", async () => {
   store.attachAccount("ada", null);

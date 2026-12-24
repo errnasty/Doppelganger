@@ -49,12 +49,6 @@
   }
 }
 
-/* .theme-transition (globals.css) fades every text colour. Here the number must
-   be back the moment the counting is taken away. */
-.opening-count > span {
-  transition: none !important;
-}
-
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   /* Bars wait for the section they are in. */
   [data-opening] .opening-rise {

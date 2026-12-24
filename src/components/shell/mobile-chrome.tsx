@@ -16,6 +16,7 @@ import {
   tabFor,
   type Action,
   type Screen,
+  type Tab,
   type TabId,
 } from "@/components/shell/nav";
 import { arrange, menuTabs } from "@/components/shell/menu";
@@ -86,6 +87,7 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
   const { pathname } = useAddress();
   const active = tabFor(pathname);
   const layout = usePreferences("layout");
+  const tabs = menuTabs(layout, hidden);
   return (
     <nav
       aria-label="Tabs"
@@ -93,7 +95,7 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ActionButton action={active?.action} />
-      {menuTabs(layout, hidden).map((tab) => (
+      {tabs.map((tab) => (
         <Link
           key={tab.id}
           data-tab={tab.id}
@@ -104,34 +106,67 @@ export function TabBar({ hidden }: { hidden: TabId[] }) {
           onClick={() => pathname === tab.href && document.querySelector("[data-scroller]")?.scrollTo(0, 0)}
           aria-current={tab.id === active?.id ? "page" : undefined}
           className={cn(
-            "group flex min-h-[3.25rem] flex-1 flex-col items-center justify-center py-1 transition-colors",
+            "group flex min-h-[3.25rem] flex-1 flex-col items-center pb-1 transition-colors duration-300",
+            layout.tabLabels ? "pt-1.5" : "pt-[0.8125rem]",
             tab.id === active?.id ? "text-brand" : "text-muted-foreground",
           )}
         >
-          <TabIcon icon={tab.icon} open={tab.id === active?.id} />
+          <TabIcon icon={tab.icon} />
           <span className={cn(layout.tabLabels ? "text-2xs" : "sr-only", tab.id === active?.id && "font-semibold")}>
             {tab.label}
           </span>
           <LinkPendingReporter />
         </Link>
       ))}
+      <Selector tabs={tabs} open={tabs.findIndex((tab) => tab.id === active?.id)} className={layout.tabLabels ? "top-1.5" : "top-[0.8125rem]"} />
     </nav>
   );
 }
 
-/** The open tab's icon stands in a pill of its colour. */
-function TabIcon({ icon: Icon, open }: { icon: Screen["icon"]; open: boolean }) {
+function TabIcon({ icon: Icon }: { icon: Screen["icon"] }) {
   const { pending } = useLinkStatus();
   return (
-    <span className={cn("grid h-[1.625rem] w-12 place-items-center rounded-full transition-colors", open && "bg-brand text-brand-foreground")}>
+    <span className="grid h-[1.625rem] place-items-center">
       {pending ? (
         <Spinner className="h-5 w-5" />
       ) : (
-        <Icon
-          className={cn("h-5 w-5 transition-transform duration-150 ease-settle motion-safe:group-active:scale-90", !open && "tab-icon")}
-        />
+        <Icon className="tab-icon h-5 w-5 transition-transform duration-150 ease-settle motion-safe:group-active:scale-90" />
       )}
     </span>
+  );
+}
+
+// In step with the pages sliding across (page-slide.ts).
+const GLIDE = "motion-safe:duration-[320ms] motion-safe:ease-[cubic-bezier(0.4,0,0.1,1)]";
+
+/**
+ * The pill on the open tab, which glides to the next one and takes its colour
+ * on the way. It's a window onto a second row of icons, in white: the window
+ * goes one way as the row goes the other, so the icons stay where they are and
+ * turn white just where the pill is. Both only move, which stays smooth while
+ * the new page is being drawn.
+ */
+function Selector({ tabs, open, className }: { tabs: Tab[]; open: number; className: string }) {
+  if (open < 0) return null;
+  return (
+    <div
+      aria-hidden
+      data-tab={tabs[open].id}
+      data-selector
+      className={cn("pointer-events-none absolute left-0 h-[1.625rem] bg-brand text-brand-foreground motion-safe:transition-[translate,background-color]", GLIDE, className)}
+      style={{ width: `${100 / tabs.length}%`, translate: `${open * 100}%`, clipPath: "inset(0 calc(50% - 1.5rem) round 1rem)" }}
+    >
+      <div
+        className={cn("flex h-full motion-safe:transition-[translate]", GLIDE)}
+        style={{ width: `${tabs.length * 100}%`, translate: `${(-open * 100) / tabs.length}%` }}
+      >
+        {tabs.map(({ id, icon: Icon }) => (
+          <span key={id} className="grid flex-1 place-items-center">
+            <Icon className="h-5 w-5" />
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 

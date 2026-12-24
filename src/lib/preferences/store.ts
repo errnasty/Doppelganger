@@ -4,7 +4,7 @@ import { clearActiveUser, getScopedItem, scopedKey, setActiveUser } from "@/lib/
 import { withLook } from "./boot";
 import { fromLegacy } from "./legacy";
 import { ACTIVE_USER_KEY, MODE_KEY, RECORD_KEY } from "./keys";
-import { applyLook, applyMode, lookOf } from "./look";
+import { applyLook, fadeColours, lookOf, resolveMode } from "./look";
 import {
   DEFAULTS,
   PREFERENCES_VERSION,
@@ -57,6 +57,25 @@ const moved = (): PreferencesRecord => ({
 
 const now = () => (record ??= readHere() ?? moved());
 
+/** Everything in the look that has to do with colour, as last put on the page. */
+let colours: string | null = null;
+const coloursOf = ({ mode, attributes, variables }: ReturnType<typeof lookOf>) =>
+  JSON.stringify([
+    resolveMode(mode),
+    ...["data-palette", "data-accent", "data-tab-colours", "data-contrast", "data-surface", "data-paper"].map((a) => attributes[a]),
+    variables["--accent-light"],
+    variables["--accent-dark"],
+  ]);
+
+/** Puts the preferences on the page. New colours fade in; anything else mustn't, as a fade holds up other movement. */
+function wear(preferences: Preferences) {
+  const look = lookOf(preferences);
+  const next = coloursOf(look);
+  if (colours !== null && colours !== next) fadeColours();
+  colours = next;
+  applyLook(look);
+}
+
 function keep(next: PreferencesRecord) {
   record = next;
   try {
@@ -66,7 +85,7 @@ function keep(next: PreferencesRecord) {
   } catch {
     // Storage is full or switched off: the account still keeps them.
   }
-  applyLook(lookOf(next.preferences));
+  wear(next.preferences);
   notify();
 }
 
@@ -153,15 +172,17 @@ export function subscribe(fn: () => void) {
 
 /** Follows the device's own light or dark, other tabs, and the connection coming back. */
 export function watchOutside() {
+  // Already on the page, from before the first paint (boot.ts).
+  colours ??= coloursOf(lookOf(now().preferences));
   const dark = matchMedia("(prefers-color-scheme: dark)");
   const onDark = () => {
-    applyMode(now().preferences.appearance.mode);
+    wear(now().preferences);
     notify();
   };
   const onStorage = (e: StorageEvent) => {
     if (e.key !== null && e.key !== ACTIVE_USER_KEY && e.key !== scopedKey(RECORD_KEY)) return;
     record = readHere() ?? moved();
-    applyLook(lookOf(record.preferences));
+    wear(record.preferences);
     notify();
   };
   const onOnline = () => {

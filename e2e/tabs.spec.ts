@@ -52,6 +52,35 @@ test("a tab opens where it was left, and the open tab's button goes to its top",
   await expect.poll(down).toBe(0);
 });
 
+test("the selector glides to the tab that's tapped, in that tab's colour", async () => {
+  const selector = page.locator("[data-selector]");
+  const middle = (el: Element) => { const box = el.getBoundingClientRect(); return Math.round(box.left + box.width / 2); };
+  const link = (name: string) => page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name, exact: true });
+  const colour = () => selector.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.goto("/body");
+  const from = await link("Body").evaluate(middle);
+  await expect.poll(() => selector.evaluate(middle)).toBe(from);
+  const orange = await colour();
+  // Notes every place it's seen in on the way.
+  await selector.evaluate((el) => {
+    const seen: number[] = ((window as unknown as { seen: number[] }).seen = []);
+    const look = () => { seen.push(el.getBoundingClientRect().left + el.clientWidth / 2); requestAnimationFrame(look); };
+    look();
+  });
+  await tab("Money");
+  await page.waitForURL(/\/money$/);
+  const to = await link("Money").evaluate(middle);
+  await expect.poll(() => selector.evaluate(middle)).toBe(to);
+  expect((await page.evaluate(() => (window as unknown as { seen: number[] }).seen)).some((x) => x > from + 5 && x < to - 5)).toBe(true);
+  // The name under it fades to the same colour, in its own time.
+  await expect(async () => expect(await colour()).toBe(await link("Money").evaluate((el) => getComputedStyle(el).color))).toPass({ timeout: 5_000 });
+  expect(await colour()).not.toBe(orange);
+  // Settings belongs to no tab.
+  await page.goto("/settings");
+  await expect(link("Home")).toBeVisible();
+  await expect(selector).toHaveCount(0);
+});
+
 test("someone who scrolls while the app is still starting stays where they are", async ({ browser }) => {
   const early = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 384, height: 600 } });
   const opened = await early.newPage();

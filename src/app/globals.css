@@ -458,6 +458,9 @@
     animation-delay: 0s !important;
     transition-duration: 0.001ms !important;
   }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: 0.001ms !important; }
+  }
   button, input, select, textarea {
     font-family: inherit;
   }
@@ -1138,10 +1141,10 @@ html { scroll-behavior: smooth; }
   .collapse-rows { transition: none; }
 }
 
-/* Theme switch: fade colors over 200ms (transform/opacity stay instant so
-   layout never janks). Only applies to elements already on the page. */
-.theme-transition,
-.theme-transition * {
+/* A change of theme fades every colour. Only while it changes (fadeColours in
+   lib/preferences/look.ts): it takes the place of every other transition. */
+html[data-fading] body,
+html[data-fading] body * {
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease !important;
 }
 
