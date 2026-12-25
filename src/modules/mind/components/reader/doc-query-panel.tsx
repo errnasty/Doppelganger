@@ -6,6 +6,7 @@ import { GraduationCap, Globe, Plus, Send, Sparkles, Trash2, X } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { saidIn } from "@/lib/ui/said";
 import { toast } from "@/lib/toast";
 import { DEFAULT_CHAT_MODEL } from "@/lib/ai/models";
 import { ASK_MODEL_KEY, getScopedItem } from "@/lib/settings";
@@ -134,8 +135,7 @@ export function DocQueryPanel({
       });
 
       if (!res.ok || !res.body) {
-        const msg = await res.text().catch(() => "");
-        toast.error(msg || `Request failed (${res.status})`);
+        toast.error(await saidIn(res));
         setStreaming(false);
         return;
       }
@@ -210,8 +210,7 @@ export function DocQueryPanel({
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
-        const msg = await res.text().catch(() => "");
-        toast.error(msg || `Request failed (${res.status})`);
+        toast.error(await saidIn(res));
         return;
       }
       const reader = res.body.getReader();

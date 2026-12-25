@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useSidebarData } from "@/modules/mind/lib/offline/use-sidebar-data";
+import { saidIn } from "@/lib/ui/said";
 import { toast } from "@/lib/toast";
 
 /**
@@ -44,7 +45,7 @@ export function ExportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     try {
       const res = await fetch(`/api/export/stream?${params.toString()}`, { cache: "no-store" });
       if (!res.ok) {
-        toast.error(`Export failed (HTTP ${res.status})`);
+        toast.error(await saidIn(res));
         return;
       }
       const blob = await res.blob();

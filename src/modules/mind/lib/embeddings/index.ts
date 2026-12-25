@@ -38,6 +38,9 @@ export function getEmbeddingsProvider(): EmbeddingsProvider {
 // text-embedding-3-small natively returns 1536 dims but supports `dimensions`
 // truncation to match our 1024-dim pgvector column (which matches Voyage native).
 
+/** A whole batch takes a second or two. Whoever is waiting can go on without. */
+const EMBED_TIMEOUT_MS = 30_000;
+
 function openaiEmbeddings(): EmbeddingsProvider {
   const apiKey = process.env.OPENAI_API_KEY;
   const model = process.env.EMBEDDINGS_MODEL ?? "text-embedding-3-small";
@@ -50,6 +53,7 @@ function openaiEmbeddings(): EmbeddingsProvider {
       if (texts.length === 0) return [];
       const res = await fetch("https://api.openai.com/v1/embeddings", {
         method: "POST",
+        signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
@@ -82,6 +86,7 @@ function voyageEmbeddings(): EmbeddingsProvider {
       if (texts.length === 0) return [];
       const res = await fetch("https://api.voyageai.com/v1/embeddings", {
         method: "POST",
+        signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,

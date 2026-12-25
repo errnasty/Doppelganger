@@ -12,12 +12,7 @@ import { fetchAndParseFeed } from "./parser";
 function mockFeed(body: string) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      headers: new Headers({ "content-type": "application/rss+xml" }),
-      text: async () => body,
-    })),
+    vi.fn(async () => new Response(body, { headers: { "content-type": "application/rss+xml" } })),
   );
 }
 

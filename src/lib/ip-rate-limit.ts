@@ -42,9 +42,10 @@ export function checkIpRateLimit(
   return { allowed: existing.count <= limit };
 }
 
-/** Client IP from proxy headers; "unknown" groups direct/headerless traffic. */
+/**
+ * Who is asking, as the host's own proxy saw it. X-Forwarded-For isn't used:
+ * a visitor can write whatever they like in it.
+ */
 export function requestIp(headers: Headers): string {
-  const fwd = headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0]!.trim();
-  return headers.get("x-real-ip") ?? "unknown";
+  return headers.get("x-real-ip")?.trim() || "unknown";
 }

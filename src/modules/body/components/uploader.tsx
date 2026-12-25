@@ -269,8 +269,7 @@ type Sent<T> =
 async function post<T>(url: string, body: BodyInit, headers?: HeadersInit): Promise<Sent<T>> {
   try {
     const answer = await fetch(url, { method: "POST", body, headers });
-    // Signed out, the request ends at the sign-in page.
-    const signedOut = answer.redirected || answer.status === 401;
+    const signedOut = answer.status === 401;
     const said = signedOut ? null : ((await answer.json().catch(() => null)) as (T & { error?: string }) | null);
     if (answer.ok && said) return { ok: true, data: said };
     return {

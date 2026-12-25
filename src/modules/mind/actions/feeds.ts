@@ -550,7 +550,7 @@ export async function searchFeedsAction(query: string): Promise<FeedSearchResult
   try {
     res = await fetch(
       `https://cloud.feedly.com/v3/search/feeds?query=${encodeURIComponent(q)}&count=30`,
-      { headers: { Accept: "application/json" }, cache: "no-store" },
+      { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10_000) },
     );
   } catch {
     return [];

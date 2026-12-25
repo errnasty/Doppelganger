@@ -8,7 +8,7 @@ import { retrieveFromDirectory } from "@/modules/mind/lib/ai/rag";
 import { generateStudyPlan } from "@/modules/mind/lib/ai/study-plan";
 import { aiAvailable } from "@/lib/ai/provider";
 import { createNoteAction, createDirectoryFolderAction } from "@/modules/mind/actions/directory";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { aiRefusal } from "@/lib/ai/allowance";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -62,8 +62,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const rl = await checkRateLimit(user.id, "analyze", 20, 60);
-  if (!rl.allowed) return NextResponse.json({ error: "Rate limited" }, { status: 429 });
+  const refused = await aiRefusal(user.id, "analyze", 20);
+  if (refused) return NextResponse.json({ error: refused }, { status: 429 });
   if (!aiAvailable()) {
     return NextResponse.json(
       { error: "No AI provider configured (ANTHROPIC_API_KEY or OPENROUTER_API_KEY)" },

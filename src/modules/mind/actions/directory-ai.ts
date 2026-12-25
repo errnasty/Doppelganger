@@ -2,6 +2,7 @@
 
 import { failed } from "@/lib/problems/report";
 import { z } from "zod";
+import { aiRefusal } from "@/lib/ai/allowance";
 import { requireUser } from "@/lib/auth";
 import { editAssist, type EditAssistMode } from "@/modules/mind/lib/ai/edit-assist";
 
@@ -27,9 +28,11 @@ export async function editAssistAction(input: {
 }) {
   const parsed = EditAssistSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "Invalid request" };
-  await requireUser();
+  const { user } = await requireUser();
 
   try {
+    const refused = await aiRefusal(user.id);
+    if (refused) return { ok: false as const, error: refused };
     const text = await editAssist(parsed.data.mode, parsed.data.selection, {
       title: parsed.data.title,
       before: parsed.data.before,

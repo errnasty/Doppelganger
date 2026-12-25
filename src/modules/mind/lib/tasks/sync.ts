@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { directoryItems, directoryTasks } from "@/modules/mind/db/schema";
 import { parseTasks } from "./parse";
 
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 /**
  * Re-materialize a Directory item's markdown tasks: delete its existing rows,
  * re-insert whatever the current content parses to. Idempotent — call after any
@@ -14,10 +16,12 @@ export async function syncDirectoryTasks(
   userId: string,
   itemId: string,
   content: string | null,
+  /** The edit this belongs to, when there is one. */
+  within?: Tx,
 ): Promise<void> {
   const parsed = parseTasks(content);
 
-  await db.transaction(async (tx) => {
+  const sync = async (tx: Tx) => {
     const mine = and(eq(directoryTasks.userId, userId), eq(directoryTasks.itemId, itemId));
     // Locked, so two saves at once can't both bring the same tasks back.
     await tx.select({ id: directoryItems.id }).from(directoryItems).where(eq(directoryItems.id, itemId)).for("update");
@@ -46,5 +50,6 @@ export async function syncDirectoryTasks(
         rawLine: t.rawLine,
       })),
     );
-  });
+  };
+  await (within ? sync(within) : db.transaction(sync));
 }

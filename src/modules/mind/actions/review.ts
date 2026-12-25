@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { directoryFlashcards, directoryItems, flashcardReviews } from "@/modules/mind/db/schema";
+import { aiRefusal } from "@/lib/ai/allowance";
 import { requireUser } from "@/lib/auth";
 import { generateFlashcards, rewriteFlashcard } from "@/modules/mind/lib/ai/flashcards";
 import { aiAvailable } from "@/lib/ai/provider";
@@ -76,6 +77,8 @@ export async function generateFlashcardsAction(itemId: string) {
   const { user } = await requireUser();
 
   try {
+    const refused = await aiRefusal(user.id);
+    if (refused) return { ok: false as const, error: refused };
     // Resolve the authoritative source text by kind: notes use content, documents
     // use documents.full_text, saved articles use the article body. Reading
     // directory_items.content directly produced ZERO cards for saved articles
@@ -264,6 +267,8 @@ export async function createCardsFromTextAction(input: { title: string; text: st
   const { user } = await requireUser();
 
   try {
+    const refused = await aiRefusal(user.id);
+    if (refused) return { ok: false as const, error: refused };
     const settings = await getUserSettings(user.id);
     const cards = await generateFlashcards(title, text.slice(0, 6000), {
       count: settings.flashcardCount ?? DEFAULT_FLASHCARD_COUNT,
@@ -318,6 +323,8 @@ export async function rewriteLeechAction(cardId: string) {
   const { user } = await requireUser();
 
   try {
+    const refused = await aiRefusal(user.id);
+    if (refused) return { ok: false as const, error: refused };
     const [card] = await db
       .select({
         question: directoryFlashcards.question,
@@ -386,6 +393,8 @@ export async function proposeCardsFromTextAction(input: { title: string; text: s
   if (!text) return { ok: false as const, error: "Nothing to make cards from" };
   const { user } = await requireUser();
   try {
+    const refused = await aiRefusal(user.id);
+    if (refused) return { ok: false as const, error: refused };
     const settings = await getUserSettings(user.id);
     const cards = await generateFlashcards(title, text.slice(0, 6000), {
       count: settings.flashcardCount ?? DEFAULT_FLASHCARD_COUNT,

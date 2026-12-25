@@ -1,3 +1,4 @@
+import { replyShape } from "./reply-shape";
 import { generateText } from "ai";
 import { aiAvailable } from "@/lib/ai/provider";
 import { userFastModel } from "@/lib/ai/user-model";
@@ -95,7 +96,7 @@ export async function simplifyChunk(html: string): Promise<string | null> {
     // Returning the source rather than null matters: null makes the route fail
     // the whole request, which loses the paragraph instead of just the rewrite.
     if (!out.trim() || looksLikeMetaCommentary(out)) {
-      console.warn("simplifyChunk rejected a non-rewrite reply:", visibleText(out).slice(0, 200));
+      console.warn(`simplifyChunk rejected a non-rewrite reply: ${replyShape(out)}`);
       return html;
     }
     // A rewrite that dropped nearly all the prose is a summary or a refusal,

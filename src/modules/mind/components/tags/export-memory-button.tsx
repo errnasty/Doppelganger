@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { saidIn } from "@/lib/ui/said";
 import { toast } from "@/lib/toast";
 
 /**
@@ -17,7 +18,7 @@ export function ExportMemoryButton() {
     try {
       const res = await fetch("/api/export/memory", { cache: "no-store" });
       if (!res.ok) {
-        toast.error(`Export failed (HTTP ${res.status})`);
+        toast.error(await saidIn(res));
         return;
       }
       const blob = await res.blob();

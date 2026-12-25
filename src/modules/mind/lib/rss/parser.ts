@@ -1,4 +1,5 @@
 import Parser from "rss-parser";
+import { fetchOutside, NotPublicError, TooLargeError } from "@/lib/net/outside";
 
 type CustomItem = {
   contentEncoded?: string;
@@ -34,7 +35,7 @@ export type NormalizedItem = {
 };
 
 // We fetch the feed ourselves (below) rather than letting rss-parser's
-// parseURL do it, so we control the timeout (AbortController), send a
+// parseURL do it, so we control the timeout and where it may go, send a
 // browser-like User-Agent (many origins 403 a bot UA), and retry transient
 // blocks. The parser is used only to PARSE the fetched XML.
 const parser: Parser<Record<string, never>, CustomItem> = new Parser({
@@ -56,6 +57,8 @@ export const BROWSER_UA =
 // not going to, and the point is to abort it rather than let it hold a
 // concurrency slot its batch-mates could be using.
 const FETCH_TIMEOUT_MS = 15_000;
+// A podcast's feed can hold every episode it ever had.
+const MOST_BYTES = 30_000_000;
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -83,8 +86,6 @@ export function pauseFor(retryAfter: string | null, now = Date.now()): number {
 async function fetchFeedText(url: string, conditional?: Conditional): Promise<FetchResult> {
   let lastError = "";
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
       const headers: Record<string, string> = {
         "User-Agent": BROWSER_UA,
@@ -95,17 +96,13 @@ async function fetchFeedText(url: string, conditional?: Conditional): Promise<Fe
       if (conditional?.etag) headers["If-None-Match"] = conditional.etag;
       if (conditional?.lastModified) headers["If-Modified-Since"] = conditional.lastModified;
 
-      const res = await fetch(url, {
-        redirect: "follow",
-        signal: controller.signal,
-        headers,
-      });
+      const res = await fetchOutside(url, { headers, timeoutMs: FETCH_TIMEOUT_MS, maxBytes: MOST_BYTES });
       // 304: nothing changed since last sync — cheapest possible path.
       if (res.status === 304) return { notModified: true };
       if (res.ok)
         return {
           notModified: false,
-          text: await res.text(),
+          text: res.text,
           etag: res.headers.get("etag"),
           lastModified: res.headers.get("last-modified"),
         };
@@ -120,16 +117,15 @@ async function fetchFeedText(url: string, conditional?: Conditional): Promise<Fe
     } catch (err) {
       // Timeouts/aborts: don't retry (already slow). Other network errors
       // (DNS, reset) fail fast, so one quick retry is cheap and worthwhile.
-      const isAbort = err instanceof Error && err.name === "AbortError";
-      if (attempt === 0 && !isAbort && !lastError) {
+      const isAbort = err instanceof Error && err.name === "TimeoutError";
+      const isFinal = isAbort || err instanceof NotPublicError || err instanceof TooLargeError;
+      if (attempt === 0 && !isFinal && !lastError) {
         lastError = err instanceof Error ? err.message : String(err);
         await delay(400);
         continue;
       }
       if (isAbort) throw new Error(`Timed out after ${FETCH_TIMEOUT_MS}ms`);
       throw err instanceof Error ? err : new Error(String(err));
-    } finally {
-      clearTimeout(timer);
     }
   }
   throw new Error(lastError || "Fetch failed");

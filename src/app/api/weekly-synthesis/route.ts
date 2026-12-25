@@ -3,6 +3,7 @@ import { and, desc, eq, gte } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
+import { aiRefusal } from "@/lib/ai/allowance";
 import { weeklySynthesis } from "@/modules/mind/lib/ai/weekly-synthesis";
 
 export const runtime = "nodejs";
@@ -21,6 +22,8 @@ const MAX_ARTICLES = 40;
 export async function POST() {
   const { user, error } = await getApiUser();
   if (!user) return NextResponse.json({ error: error?.message }, { status: error?.status });
+  const refused = await aiRefusal(user.id);
+  if (refused) return NextResponse.json({ error: refused }, { status: 429 });
 
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const rows = await db

@@ -69,7 +69,6 @@ import { AREAS, type Area } from "@/lib/about/areas";
 import { searchAttachableItemsAction, type AttachableItem } from "@/modules/mind/actions/ask";
 import { fetchDirectoryItemByIdAction } from "@/modules/mind/actions/directory";
 import {
-  appendMessage,
   createThread,
   deleteThread,
   loadThread,
@@ -77,14 +76,17 @@ import {
   type ThreadMessage,
   type ThreadSummary,
 } from "@/modules/mind/actions/ask-threads";
+import { saveMessage } from "@/modules/mind/components/ask/save-message";
 import { ThreadList } from "@/modules/mind/components/ask/thread-list";
 import { parseEvents, type AgentProposal } from "@/modules/mind/lib/ai/agent/stream";
 import { SourceRow, SourceBadge } from "@/components/ui/source-list";
 import { useDraft } from "@/components/use-draft";
+import { explainFailure } from "@/lib/problems/browser";
 import { toast } from "@/lib/toast";
 import { hasKept, keep, keptValue, useKept } from "@/lib/ui/kept";
 import { replaceUrl } from "@/lib/ui/replace-url";
 import { isEnter } from "@/lib/ui/keys";
+import { saidIn } from "@/lib/ui/said";
 
 type Source = {
   n: number;
@@ -371,16 +373,26 @@ export function AskShell({
   const removeThread = useCallback(
     async (id: string) => {
       setThreads((prev) => prev.filter((t) => t.id !== id));
-      await deleteThread(id).catch(() => {});
+      const r = await deleteThread(id).catch((err) => ({ ok: false as const, error: explainFailure("Ask: deleting a conversation", err) }));
+      if (!r.ok) {
+        toast.error(r.error);
+        return refreshThreads();
+      }
       if (id === threadId) newChat();
     },
-    [threadId, newChat, setThreads],
+    [threadId, newChat, refreshThreads, setThreads],
   );
 
   const renameThreadTitle = useCallback((id: string, title: string) => {
     setThreads((prev) => prev.map((t) => (t.id === id ? { ...t, title } : t)));
-    void renameThread(id, title).catch(() => {});
-  }, [setThreads]);
+    void renameThread(id, title)
+      .catch((err) => ({ ok: false as const, error: explainFailure("Ask: renaming a conversation", err) }))
+      .then((r) => {
+        if (r.ok) return;
+        toast.error(r.error);
+        refreshThreads();
+      });
+  }, [refreshThreads, setThreads]);
 
   // Voice dictation.
   const toggleVoice = useCallback(() => {
@@ -463,8 +475,7 @@ export function AskShell({
     try {
       const res = await fetch("/api/embeddings/backfill", { method: "POST", cache: "no-store" });
       if (!res.ok || !res.body) {
-        const text = await res.text().catch(() => "");
-        toast.error(text || `Backfill failed (HTTP ${res.status})`, { id: toastId });
+        toast.error(await saidIn(res), { id: toastId });
         return;
       }
       const reader = res.body.getReader();
@@ -529,8 +540,11 @@ export function AskShell({
   const ensureThread = useCallback(
     async (firstQuestion: string): Promise<string | null> => {
       if (threadId) return threadId;
-      const r = await createThread();
-      if (!r.ok) return null;
+      const r = await createThread().catch((err) => ({ ok: false as const, error: explainFailure("Ask: starting a conversation", err) }));
+      if (!r.ok) {
+        toast.error("This conversation won't be saved", { id: "ask-unsaved", description: r.error });
+        return null;
+      }
       setThreadId(r.id);
       replaceUrl(`/ask?thread=${r.id}`);
       // Optimistically add to the sidebar (title filled from the first question).
@@ -558,7 +572,7 @@ export function AskShell({
 
       // Persist the user turn immediately (survives a mid-stream failure).
       const tid = await ensureThread(trimmed);
-      if (tid) void appendMessage({ threadId: tid, role: "user", content: trimmed }).catch(() => {});
+      if (tid) void saveMessage({ id: userMessage.id, threadId: tid, role: "user", content: trimmed });
 
       asking.current?.abort();
       const controller = new AbortController();
@@ -588,8 +602,7 @@ export function AskShell({
           signal: controller.signal,
         });
         if (!res.ok) {
-          const text = await res.text();
-          setError(text || `HTTP ${res.status}`);
+          setError(await saidIn(res));
           setMessages((prev) => prev.filter((m) => m.id !== assistantId));
           return;
         }
@@ -682,7 +695,8 @@ export function AskShell({
         }
         // Persist the assistant turn + bump this thread to the top of the list.
         if (tid && finalAnswer.trim()) {
-          void appendMessage({
+          void saveMessage({
+            id: assistantId,
             threadId: tid,
             role: "assistant",
             content: finalAnswer,
@@ -692,7 +706,7 @@ export function AskShell({
             notes: latestNotes,
             usage: usage ?? null,
             model: modelId,
-          }).then(() => refreshThreads()).catch(() => {});
+          }).then(() => refreshThreads());
         }
 
         // Suggested follow-ups (non-blocking, fail-soft).
@@ -725,7 +739,8 @@ export function AskShell({
             ),
           );
           if (tid && partial.trim()) {
-            void appendMessage({
+            void saveMessage({
+              id: assistantId,
               threadId: tid,
               role: "assistant",
               content: partial,
@@ -735,9 +750,7 @@ export function AskShell({
               notes: latestNotes,
               usage: null,
               model: modelId,
-            })
-              .then(() => refreshThreads())
-              .catch(() => {});
+            }).then(() => refreshThreads());
           }
           return;
         }
@@ -820,7 +833,7 @@ export function AskShell({
       const history = messages.map((m) => ({ role: m.role, content: m.content }));
 
       const tid = await ensureThread(trimmed);
-      if (tid) void appendMessage({ threadId: tid, role: "user", content: trimmed }).catch(() => {});
+      if (tid) void saveMessage({ id: userMessage.id, threadId: tid, role: "user", content: trimmed });
 
       asking.current?.abort();
       const controller = new AbortController();
@@ -844,7 +857,7 @@ export function AskShell({
           signal: controller.signal,
         });
         if (!res.ok) {
-          setError((await res.text()) || `HTTP ${res.status}`);
+          setError(await saidIn(res));
           setMessages((prev) => prev.filter((m) => m.id !== assistantId));
           return;
         }
@@ -909,9 +922,7 @@ export function AskShell({
           ),
         );
         if (tid && text.trim()) {
-          void appendMessage({ threadId: tid, role: "assistant", content: text, sources, areas, usage: usage ?? null, model: modelId })
-            .then(() => refreshThreads())
-            .catch(() => {});
+          void saveMessage({ id: assistantId, threadId: tid, role: "assistant", content: text, sources, areas, usage: usage ?? null, model: modelId }).then(() => refreshThreads());
         }
       } catch (err) {
         if ((err as Error)?.name === "AbortError") return;
@@ -926,9 +937,7 @@ export function AskShell({
             ),
           );
           if (tid && text.trim()) {
-            void appendMessage({ threadId: tid, role: "assistant", content: text, sources, areas, usage: null, model: modelId })
-              .then(() => refreshThreads())
-              .catch(() => {});
+            void saveMessage({ id: assistantId, threadId: tid, role: "assistant", content: text, sources, areas, usage: null, model: modelId }).then(() => refreshThreads());
           }
           return;
         }

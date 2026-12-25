@@ -1,5 +1,6 @@
 import { Readability } from "@mozilla/readability";
 import { JSDOM } from "jsdom";
+import { fetchOutside } from "@/lib/net/outside";
 
 export type ExtractedArticle = {
   title?: string;
@@ -13,6 +14,7 @@ export type ExtractedArticle = {
 };
 
 const FETCH_TIMEOUT_MS = 15_000;
+const MOST_BYTES = 10_000_000;
 
 const SAFE_HEADERS: Record<string, string> = {
   "User-Agent":
@@ -22,19 +24,9 @@ const SAFE_HEADERS: Record<string, string> = {
 };
 
 async function fetchHtml(url: string): Promise<string> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(url, {
-      headers: SAFE_HEADERS,
-      redirect: "follow",
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.text();
-  } finally {
-    clearTimeout(timeout);
-  }
+  const page = await fetchOutside(url, { headers: SAFE_HEADERS, timeoutMs: FETCH_TIMEOUT_MS, maxBytes: MOST_BYTES });
+  if (!page.ok) throw new Error(`HTTP ${page.status}`);
+  return page.text;
 }
 
 export async function extractReadable(url: string): Promise<ExtractedArticle> {

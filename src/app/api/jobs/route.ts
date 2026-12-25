@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { aiRefusal } from "@/lib/ai/allowance";
 import { activeJobId, createAiJob } from "@/modules/mind/lib/ai-jobs/run";
 import type { AiJobKind } from "@/modules/mind/db/schema";
 import type { OrganizeScope } from "@/modules/mind/lib/directory/organize";
@@ -25,8 +25,8 @@ export async function POST(req: Request) {
   }
 
   // Same budget the old inline routes enforced, applied at job creation.
-  const rl = await checkRateLimit(user.id, "analyze", 20, 60);
-  if (!rl.allowed) return NextResponse.json({ error: "Rate limited" }, { status: 429 });
+  const refused = await aiRefusal(user.id, "analyze", 20);
+  if (refused) return NextResponse.json({ error: refused }, { status: 429 });
 
   let body: {
     kind?: string;

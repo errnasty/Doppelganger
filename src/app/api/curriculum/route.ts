@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { aiRefusal } from "@/lib/ai/allowance";
 import { buildCurriculumNote } from "@/modules/mind/lib/ai/research-notes";
 
 export const runtime = "nodejs";
@@ -23,8 +23,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const rl = await checkRateLimit(user.id, "analyze", 20, 60);
-  if (!rl.allowed) return NextResponse.json({ error: "Rate limited" }, { status: 429 });
+  const refused = await aiRefusal(user.id, "analyze", 20);
+  if (refused) return NextResponse.json({ error: refused }, { status: 429 });
 
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ error: "ANTHROPIC_API_KEY not configured" }, { status: 503 });

@@ -35,10 +35,10 @@ export async function inviteSignupAction(
   if (!expected) {
     return { ok: false, error: "Invite signup is not enabled on this server." };
   }
-  // Brute-force friction: invite codes are low-entropy, so cap attempts per
-  // IP (10 per 10 minutes) before even comparing.
+  // Invite codes are short, so attempts are counted before comparing: 10 in ten
+  // minutes from one address, and 50 in an hour from everywhere together.
   const ip = requestIp(await headers());
-  if (!checkIpRateLimit(`invite-signup:${ip}`, 10, 600).allowed) {
+  if (!checkIpRateLimit(`invite-signup:${ip}`, 10, 600).allowed || !checkIpRateLimit("invite-signup", 50, 3600).allowed) {
     return { ok: false, error: "Too many attempts — try again in a few minutes." };
   }
   if (!codeMatches(inviteCode.trim(), expected)) {

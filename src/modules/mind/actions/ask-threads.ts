@@ -1,7 +1,7 @@
 "use server";
 
 import type { Area } from "@/lib/about/areas";
-import { report } from "@/lib/problems/report";
+import { failed, report } from "@/lib/problems/report";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
@@ -109,11 +109,13 @@ export async function createThread(): Promise<{ ok: true; id: string } | { ok: f
       .returning({ id: askThreads.id });
     return { ok: true, id: row.id };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Couldn't start a conversation" };
+    return { ok: false, error: await failed("Ask: starting a conversation", err, "Couldn't start a conversation", user.id) };
   }
 }
 
 export type AppendMessageInput = {
+  /** Its own, so that sending it again keeps one copy. */
+  id: string;
   threadId: string;
   role: "user" | "assistant";
   content: string;
@@ -128,11 +130,11 @@ export type AppendMessageInput = {
 /**
  * Append a message to a thread (ownership-checked). The first user message also
  * names the thread; every append bumps the thread's updatedAt so the sidebar
- * re-sorts. Returns the new message id.
+ * re-sorts.
  */
 export async function appendMessage(
   input: AppendMessageInput,
-): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+): Promise<{ ok: true } | { ok: false; error: string; gone?: true }> {
   const { user } = await requireUser();
   try {
     const [thread] = await db
@@ -140,11 +142,12 @@ export async function appendMessage(
       .from(askThreads)
       .where(and(eq(askThreads.id, input.threadId), eq(askThreads.userId, user.id)))
       .limit(1);
-    if (!thread) return { ok: false, error: "Conversation not found" };
+    if (!thread) return { ok: false, error: "That conversation was deleted.", gone: true };
 
-    const [row] = await db
+    await db
       .insert(askMessages)
       .values({
+        id: input.id,
         threadId: input.threadId,
         userId: user.id,
         role: input.role,
@@ -156,7 +159,7 @@ export async function appendMessage(
         usage: input.usage ?? null,
         model: input.model ?? null,
       })
-      .returning({ id: askMessages.id });
+      .onConflictDoNothing();
 
     // First user message names an untitled thread; always bump updatedAt.
     const shouldTitle =
@@ -166,9 +169,9 @@ export async function appendMessage(
       .set({ updatedAt: new Date(), ...(shouldTitle ? { title: titleFrom(input.content) } : {}) })
       .where(eq(askThreads.id, input.threadId));
 
-    return { ok: true, id: row.id };
+    return { ok: true };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Couldn't save the message" };
+    return { ok: false, error: await failed("Ask: saving a message", err, "Couldn't save this message", user.id) };
   }
 }
 
@@ -182,7 +185,7 @@ export async function renameThread(threadId: string, title: string) {
       .where(and(eq(askThreads.id, threadId), eq(askThreads.userId, user.id)));
     return { ok: true as const };
   } catch (err) {
-    return { ok: false as const, error: err instanceof Error ? err.message : "Couldn't rename" };
+    return { ok: false as const, error: await failed("Ask: renaming a conversation", err, "Couldn't rename this conversation", user.id) };
   }
 }
 
@@ -194,6 +197,6 @@ export async function deleteThread(threadId: string) {
       .where(and(eq(askThreads.id, threadId), eq(askThreads.userId, user.id)));
     return { ok: true as const };
   } catch (err) {
-    return { ok: false as const, error: err instanceof Error ? err.message : "Couldn't delete" };
+    return { ok: false as const, error: await failed("Ask: deleting a conversation", err, "Couldn't delete this conversation", user.id) };
   }
 }

@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isEmailAllowed } from "@/lib/allowed-emails";
 import { isLooking, whoIsSignedIn } from "@/lib/supabase/verify";
+import { SIGNED_OUT } from "@/lib/ui/said";
 import { VERIFIED_USER_HEADER, vouchFor } from "@/lib/supabase/vouch";
 
 export async function updateSession(request: NextRequest) {
@@ -63,6 +64,11 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (!user && !isAuthRoute) {
+    // A screen that asks in the background can't use a sign-in page for an
+    // answer. A link to a download is opened like a page, and still gets one.
+    if (pathname.startsWith("/api/") && request.headers.get("sec-fetch-mode") !== "navigate") {
+      return NextResponse.json({ error: SIGNED_OUT }, { status: 401 });
+    }
     const url = request.nextUrl.clone();
     // With what followed it: a broker's page sends people back with a code there.
     const wanted = pathname + url.search;

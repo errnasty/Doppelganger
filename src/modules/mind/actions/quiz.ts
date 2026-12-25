@@ -13,6 +13,7 @@ import {
   type QuizQuestion,
   type QuizAnswer,
 } from "@/modules/mind/db/schema";
+import { aiRefusal } from "@/lib/ai/allowance";
 import { requireUser } from "@/lib/auth";
 import { generateQuizBatch, QUIZ_BATCH } from "@/modules/mind/lib/ai/quiz";
 import { aiAvailable } from "@/lib/ai/provider";
@@ -109,6 +110,8 @@ export async function generateQuizAction(itemIds: string[]): Promise<QuizStepRes
   const { user } = await requireUser();
 
   try {
+    const refused = await aiRefusal(user.id);
+    if (refused) return { ok: false as const, error: refused };
     const resolved = await Promise.all(ids.map((id) => getDirectoryItemStudyText(user.id, id)));
     const sources = resolved
       .map((r, i) => (r ? { title: r.title, text: r.text, itemId: ids[i] } : null))
@@ -181,6 +184,8 @@ export async function generateQuizAction(itemIds: string[]): Promise<QuizStepRes
 export async function continueQuizAction(quizId: string): Promise<QuizStepResult> {
   const { user } = await requireUser();
   try {
+    const refused = await aiRefusal(user.id);
+    if (refused) return { ok: false as const, error: refused };
     const [row] = await db
       .select({ id: quizzes.id, itemIds: quizzes.itemIds, questions: quizzes.questions })
       .from(quizzes)

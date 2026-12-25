@@ -1,10 +1,12 @@
 import { Parser } from "htmlparser2";
+import { fetchOutside } from "@/lib/net/outside";
 import { BROWSER_UA, fetchAndParseFeed } from "@/modules/mind/lib/rss/parser";
 
 const FEED_TYPES = ["application/rss+xml", "application/atom+xml"];
 /** Where sites usually keep one, for a page that doesn't say. */
 const USUAL = ["/feed", "/rss", "/rss.xml", "/feed.xml", "/atom.xml"];
 const PAGE_MS = 10_000;
+const PAGE_BYTES = 10_000_000;
 const MOST = 8;
 
 /** The feeds a web page says it has. */
@@ -22,8 +24,8 @@ export function feedLinks(html: string, base: string): string[] {
 
 async function linksOn(page: string): Promise<string[]> {
   try {
-    const res = await fetch(page, { headers: { "User-Agent": BROWSER_UA, Accept: "text/html" }, signal: AbortSignal.timeout(PAGE_MS) });
-    return res.ok ? feedLinks(await res.text(), res.url || page) : [];
+    const there = await fetchOutside(page, { headers: { "User-Agent": BROWSER_UA, Accept: "text/html" }, timeoutMs: PAGE_MS, maxBytes: PAGE_BYTES });
+    return there.ok ? feedLinks(there.text, there.url) : [];
   } catch {
     return [];
   }

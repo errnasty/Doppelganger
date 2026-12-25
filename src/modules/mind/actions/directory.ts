@@ -18,6 +18,7 @@ import {
   type OrganizeJobPayload,
 } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
+import { aiRefusal } from "@/lib/ai/allowance";
 import { generateTags, tagSlug } from "@/modules/mind/lib/ai/tagging";
 import { organizeItems, type OrganizeItem } from "@/modules/mind/lib/ai/organize";
 import { activeJobId } from "@/modules/mind/lib/ai-jobs/run";
@@ -131,7 +132,7 @@ async function autoTagDirectoryItem(userId: string, itemId: string) {
     .from(directoryItems)
     .where(and(eq(directoryItems.id, itemId), eq(directoryItems.userId, userId)))
     .limit(1);
-  if (!item) return [];
+  if (!item || (await aiRefusal(userId))) return [];
 
   // Already tagged?
   const existing = await db
@@ -628,22 +629,17 @@ export async function distillItemAction(
   const resolved = await getDirectoryItemStudyText(user.id, itemId);
   if (!resolved) return { ok: false, error: "Item not found" };
 
+  const refused = await aiRefusal(user.id);
+  if (refused) return { ok: false, error: refused };
   const out = await distill(resolved.title, resolved.text);
   if (!out) return { ok: false, error: "Couldn't distill (no text or AI unavailable)" };
 
   const summary: ItemSummary = { tldr: out.tldr, keyPoints: out.keyPoints, at: new Date().toISOString() };
 
-  // Merge into existing metadata so we don't clobber originalName/mimeType etc.
-  const [row] = await db
-    .select({ metadata: directoryItems.metadata })
-    .from(directoryItems)
-    .where(and(eq(directoryItems.id, itemId), eq(directoryItems.userId, user.id)))
-    .limit(1);
-  const nextMeta = { ...(row?.metadata ?? {}), summary };
-
+  // Added to what is there, such as the file's name and type.
   await db
     .update(directoryItems)
-    .set({ metadata: nextMeta, updatedAt: new Date() })
+    .set({ metadata: sql`coalesce(${directoryItems.metadata}, '{}'::jsonb) || ${JSON.stringify({ summary })}::jsonb`, updatedAt: new Date() })
     .where(and(eq(directoryItems.id, itemId), eq(directoryItems.userId, user.id)));
 
 
@@ -976,6 +972,8 @@ export async function previewAutoOrganizeAction(): Promise<
     kind: u.kind,
   }));
 
+  const refused = await aiRefusal(user.id);
+  if (refused) return { ok: false, error: refused };
   const commands = await organizeItems(aiItems, existingFolderNames);
 
   const proposals: OrganizeProposal[] = [];

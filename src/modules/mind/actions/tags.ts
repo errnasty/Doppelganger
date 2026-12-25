@@ -2,12 +2,13 @@
 
 import { isDuplicate } from "@/lib/db/errors";
 import { failed } from "@/lib/problems/report";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { itemTags, tags } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
+import { mergeTags } from "@/modules/mind/lib/tags/merge";
 import { tagSlug } from "@/modules/mind/lib/ai/tagging";
 
 const RenameSchema = z.object({
@@ -56,44 +57,25 @@ export async function deleteTagAction(tagId: string) {
   revalidatePath("/directory");
 }
 
-/**
- * Merge several tags into one. Re-points every item_tags link from the source
- * tags to the target (skipping links the item already has on the target), then
- * deletes the source tags. Fixes the auto-tagging near-duplicate problem
- * ("AI" / "ai" / "artificial-intelligence" → one tag).
- */
+const MergeSchema = z.object({ targetId: z.string().uuid(), sourceIds: z.array(z.string().uuid()).max(500) });
+
 export async function mergeTagsAction(input: { targetId: string; sourceIds: string[] }) {
+  const parsed = MergeSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "Invalid input" };
   const { user } = await requireUser();
-  const sources = input.sourceIds.filter((id) => id !== input.targetId);
+  const { targetId } = parsed.data;
+  const sources = parsed.data.sourceIds.filter((id) => id !== targetId);
   if (sources.length === 0) return { ok: false as const, error: "Pick at least one other tag to merge" };
 
-  // Repoint links to the target; ON CONFLICT keeps the existing (target) link.
-  await db.execute(sql`
-    update item_tags it
-    set tag_id = ${input.targetId}
-    where it.user_id = ${user.id}
-      and it.tag_id in ${sources}
-      and not exists (
-        select 1 from item_tags ex
-        where ex.user_id = ${user.id}
-          and ex.tag_id = ${input.targetId}
-          and ex.item_kind = it.item_kind
-          and ex.item_id = it.item_id
-      )
-  `);
-  // Drop any leftover source links (the item already had the target tag).
-  await db
-    .delete(itemTags)
-    .where(and(eq(itemTags.userId, user.id), inArray(itemTags.tagId, sources)));
-  // Delete the now-empty source tags.
-  const deleted = await db
-    .delete(tags)
-    .where(and(eq(tags.userId, user.id), inArray(tags.id, sources)))
-    .returning({ id: tags.id });
-
-  revalidatePath("/tags");
-  revalidatePath("/directory");
-  return { ok: true as const, merged: deleted.length };
+  try {
+    const merged = await mergeTags(user.id, targetId, sources);
+    if (merged === null) return { ok: false as const, error: "That tag was deleted. Reload the page and try again." };
+    revalidatePath("/tags");
+    revalidatePath("/directory");
+    return { ok: true as const, merged };
+  } catch (err) {
+    return { ok: false as const, error: await failed("Merge tags", err, "Couldn't merge the tags") };
+  }
 }
 
 export type DuplicateGroup = { ids: string[]; names: string[]; reason: string };

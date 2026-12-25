@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { retrieveFromDirectory } from "@/modules/mind/lib/ai/rag";
 import { classifyConnections } from "@/modules/mind/lib/ai/analysis";
 import { getDirectoryItemStudyText } from "@/modules/mind/lib/directory/item-text";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { aiRefusal } from "@/lib/ai/allowance";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -22,8 +22,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const rl = await checkRateLimit(user.id, "analyze", 20, 60);
-  if (!rl.allowed) return NextResponse.json({ error: "Rate limited" }, { status: 429 });
+  const refused = await aiRefusal(user.id, "analyze", 20);
+  if (refused) return NextResponse.json({ error: refused }, { status: 429 });
 
   let itemId: string | undefined;
   try {

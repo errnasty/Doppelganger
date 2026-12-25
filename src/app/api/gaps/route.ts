@@ -6,7 +6,7 @@ import { directoryFolders } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
 import { fetchDirectoryPage } from "@/modules/mind/lib/directory/query";
 import { detectGaps } from "@/modules/mind/lib/ai/analysis";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { aiRefusal } from "@/lib/ai/allowance";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -24,8 +24,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const rl = await checkRateLimit(user.id, "analyze", 20, 60);
-  if (!rl.allowed) return NextResponse.json({ error: "Rate limited" }, { status: 429 });
+  const refused = await aiRefusal(user.id, "analyze", 20);
+  if (refused) return NextResponse.json({ error: refused }, { status: 429 });
 
   let body: { folder?: string | null; tagIds?: string[] };
   try {

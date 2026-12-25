@@ -1,3 +1,4 @@
+import { replyShape } from "./reply-shape";
 import { generateObject, generateText } from "ai";
 import { z } from "zod";
 import { aiAvailable } from "@/lib/ai/provider";
@@ -286,10 +287,9 @@ Output ONLY a JSON object with this shape — no prose, no code fence:
       });
       flat = extractQuestions(reply);
       if (flat.length === 0) {
-        // Keep a short trace so the next failure is diagnosable instead of a
-        // mystery — the reply shape dictates whether it's truncation or a
-        // model that won't emit JSON at all.
-        console.warn("generateQuizBatch text fallback had no parseable JSON. reply:", reply.slice(0, 400));
+        // Its shape tells a cut-off reply from a model that won't write JSON.
+        // Never its words: they come from what the person keeps here.
+        console.warn(`generateQuizBatch text fallback had no parseable JSON: ${replyShape(reply)}`);
         return { questions: [], error: "The model returned no parseable JSON" };
       }
     } catch (err2) {

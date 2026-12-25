@@ -90,6 +90,7 @@ import {
 import { useBriefReading } from "@/modules/mind/components/today/use-brief-reading";
 import { BriefProgressBar } from "@/modules/mind/components/today/brief-progress-bar";
 import { markHomeStale } from "@/lib/home-stale";
+import { saidIn } from "@/lib/ui/said";
 import { toast } from "@/lib/toast";
 import { Blank } from "@/components/blank";
 import { DiscoverFeedsButton } from "@/modules/mind/components/feeds/discover-feeds-button";
@@ -687,11 +688,11 @@ export function DailyBrief({
           return { status: "empty", text: "" };
         }
         if (!res.ok || !res.body) {
-          const text = await res.text().catch(() => "");
+          const error = await saidIn(res);
           if (run === runRef.current) {
             patchBlock(section.key, {
               status: "error",
-              error: text || `Couldn't write this section. The server answered with error ${res.status}.`,
+              error,
             });
           }
           return { status: "ok", text: "" };
@@ -793,8 +794,7 @@ export function DailyBrief({
       try {
         const planRes = await fetch(`/api/brief?plan=1&level=${chosenLevel}`, { cache: "no-store" });
         if (!planRes.ok) {
-          const text = await planRes.text().catch(() => "");
-          setError(text || `HTTP ${planRes.status}`);
+          setError(await saidIn(planRes));
           return;
         }
         const plan = (await planRes.json()) as BriefPlanResponse;
