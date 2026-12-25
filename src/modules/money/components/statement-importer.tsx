@@ -84,7 +84,7 @@ export function StatementImporter({ accounts }: { accounts: Account[] }) {
       <div className="flex flex-col gap-3">
         <FileInput
           label="Bank files"
-          description="CSV files from DBS or POSB, or another bank's if money in and out have their own columns. Choose several at once if you like."
+          description="Its name ends in .csv. Choose several at once if you like. DBS, POSB and OCBC work, and so do most banks that list money in and out separately."
           mode="dropzone"
           accept=".csv,text/csv"
           isMultiple

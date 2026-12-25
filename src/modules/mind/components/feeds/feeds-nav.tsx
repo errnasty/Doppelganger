@@ -276,7 +276,7 @@ export function FeedsNav({
             variant="ghost"
             className="h-7 w-7"
             onClick={() => setImportOpen(true)}
-            title="Import OPML"
+            title="Bring in sites from another reader"
           >
             <Download className="h-3.5 w-3.5" />
           </Button>

@@ -10,6 +10,7 @@ import { useSave } from "@/components/use-save";
 import { cancelTiger, checkTiger, disconnectTiger, startTiger, syncTigerNow } from "@/modules/money/actions";
 import { BrokerRow, updated } from "@/modules/money/components/broker-row";
 import { Copyable } from "@/components/copyable";
+import { Do } from "@/components/guide";
 import type { Tiger } from "@/modules/money/store";
 
 export function TigerRow({ tiger, timezone }: { tiger: Tiger | null; timezone: string }) {
@@ -21,8 +22,9 @@ export function TigerRow({ tiger, timezone }: { tiger: Tiger | null; timezone: s
   const problem = error ?? tiger?.lastError;
   return (
     <BrokerRow
+      id="tiger"
       name="Tiger Brokers"
-      note={tiger?.lastSyncAt || connected ? updated(tiger?.lastSyncAt ?? null, timezone) : "You sign in on Tiger's own page, so your password never comes here."}
+      note={tiger?.lastSyncAt || connected ? updated(tiger?.lastSyncAt ?? null, timezone) : "About 2 minutes. You sign in on Tiger's own page, so your password never comes here."}
     >
       {problem && <Banner status={connected ? "error" : "warning"} title={problem} />}
       {!problem && tiger?.lastNote && <Banner status="info" title={tiger.lastNote} />}
@@ -91,22 +93,24 @@ function Waiting({ signin }: { signin: NonNullable<Tiger["waiting"]> }) {
 
   const said = problem ?? error;
   return (
-    <BrokerRow name="Tiger Brokers" note={state === "reading" ? "Signed in. Reading your account, which takes up to a minute." : "Two steps on Tiger's own page."}>
+    <BrokerRow id="tiger" name="Tiger Brokers" note={state === "reading" ? "Signed in. Reading your account, which takes up to a minute." : "Read this first, then open Tiger's page."}>
       {state === "waiting" && (
-        <ol className="flex list-decimal flex-col gap-3 pl-5 text-sm">
-          <li>
-            <div className="flex flex-col gap-2">
-              <Text>{signin.filledIn ? "Open Tiger's page and sign in. It should show this code:" : "Copy this code, then open Tiger's page and type it in:"}</Text>
-              <Copyable text={signin.code} />
-              <div>
-                <Button label="Open Tiger" variant="primary" size="sm" href={signin.link} target="_blank" rel="noopener noreferrer" />
-              </div>
-            </div>
-          </li>
-          <li>
-            <Text>Allow account and order access, and leave Trade execution off. If trading is on, this app turns the sign-in down.</Text>
-          </li>
-        </ol>
+        <div className="flex flex-col gap-3">
+          <Do>
+            {[
+              "Sign in the way you always do.",
+              signin.filledIn ? "Check that it shows the code below." : "Type in the code below when it asks for one.",
+              "Allow it to see your account and your orders.",
+              <>
+                Leave <b>Trade execution</b> off. That one would allow buying and selling, so this app says no to it.
+              </>,
+            ]}
+          </Do>
+          <Copyable text={signin.code} />
+          <div>
+            <Button label="Open Tiger" variant="primary" href={signin.link} target="_blank" rel="noopener noreferrer" />
+          </div>
+        </div>
       )}
       <div role="status">
         {state === "waiting" && !said && <Text color="secondary">Waiting for you to approve it. This page moves on by itself.</Text>}

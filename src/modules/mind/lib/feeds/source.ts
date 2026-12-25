@@ -20,12 +20,14 @@ export async function mindSources(userId: string): Promise<Source[]> {
       name: "Feeds",
       state: !row.all ? "off" : quiet || row.broken === row.all ? "problem" : "working",
       at: row.at,
-      says: quiet
-        ? "Nothing new has been fetched for a while."
-        : row.broken
-          ? `${row.broken} of ${plural(row.all, "feed")} couldn't be read last time.`
-          : null,
-      href: row.broken ? "/feeds?fix" : "/feeds",
+      says: !row.all
+        ? "News and blogs you like, collected for you. A minute to pick a few."
+        : quiet
+          ? "Nothing new has been fetched for a while."
+          : row.broken
+            ? `${row.broken} of ${plural(row.all, "feed")} couldn't be read last time.`
+            : null,
+      href: !row.all ? "/feeds?find=1" : row.broken ? "/feeds?fix" : "/feeds",
     },
   ];
 }

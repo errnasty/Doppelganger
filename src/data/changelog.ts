@@ -27,6 +27,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-25-b",
+    date: "December 25, 2026",
+    tag: "improvement",
+    title: "Connecting things is much easier",
+    summary: "Every connection now walks you through one small step at a time, in plain words, with buttons that open the right page.",
+    items: [
+      "Leave for your bank, Gmail or broker halfway and your place is kept.",
+      "Bank alerts: a button opens Gmail with the search already filled in.",
+      "Apple Health: a button fills in the iPhone app that sends your figures, so there is nothing to type.",
+      "Settings, Help, Connections says what each one brings in and how long it takes.",
+    ],
+  },
+  {
     id: "2026-12-25-a",
     date: "December 25, 2026",
     tag: "fix",

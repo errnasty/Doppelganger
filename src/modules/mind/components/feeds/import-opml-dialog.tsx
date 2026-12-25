@@ -33,8 +33,8 @@ export function ImportOpmlDialog({
     startTransition(async () => {
       const r = await importOpmlAction(fd);
       setResult(r);
-      if (r.ok) toast.success(`Imported ${r.feedsAdded} feeds (${r.feedsSkipped} duplicates)`);
-      else toast.error(r.error ?? "Import failed");
+      if (r.ok) toast.success(r.feedsAdded === 1 ? "Added 1 site" : `Added ${r.feedsAdded} sites`);
+      else toast.error(r.error ?? "That file couldn't be read");
     });
   }
 
@@ -51,46 +51,45 @@ export function ImportOpmlDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Import from Inoreader (or any OPML)</DialogTitle>
+          <DialogTitle>Bring in sites from another reader</DialogTitle>
           <DialogDescription>
-            In Inoreader: <span className="font-medium">Preferences → Import / Export → Export OPML</span>.
-            Drop the downloaded <code>.opml</code> file here. Folders and feeds will be re-created;
-            duplicates are skipped.
+            In Feedly, Inoreader or another news reader, look in its settings for <b>Export</b>. It gives you a file ending
+            in .opml. Choose that file here, and your sites and folders come across. Ones you already follow are skipped.
           </DialogDescription>
         </DialogHeader>
 
         {!result && (
-          <div
-            onClick={() => inputRef.current?.click()}
-            className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border bg-card/50 px-6 py-10 text-center transition-colors hover:bg-accent"
-          >
+          <>
             <input
               ref={inputRef}
               type="file"
+              aria-label="File from your other reader"
               accept=".opml,.xml,application/xml,text/xml"
               className="hidden"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
-            <Upload className="h-7 w-7 text-muted-foreground" />
-            <div className="text-sm font-medium">
-              {file ? file.name : "Click to pick an OPML file"}
-            </div>
-            <div className="text-xs text-muted-foreground">
-              Inoreader, Feedly, NetNewsWire, Reeder — all export this format
-            </div>
-          </div>
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="flex w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border bg-card/50 px-6 py-10 text-center transition-colors hover:bg-accent"
+            >
+              <Upload aria-hidden className="h-7 w-7 text-muted-foreground" />
+              <span className="max-w-full break-words text-sm font-medium">{file ? file.name : "Choose the file"}</span>
+              {file && <span className="text-xs text-muted-foreground">Choose a different one</span>}
+            </button>
+          </>
         )}
 
         {result && (
           <div className="space-y-1 rounded-md border border-border p-3 text-sm">
-            <div>Folders created: <span className="font-medium">{result.foldersCreated}</span></div>
-            <div>Feeds added: <span className="font-medium">{result.feedsAdded}</span></div>
-            <div>Duplicates skipped: <span className="font-medium">{result.feedsSkipped}</span></div>
+            <div>Folders added: <span className="font-medium">{result.foldersCreated}</span></div>
+            <div>Sites added: <span className="font-medium">{result.feedsAdded}</span></div>
+            <div>Already followed: <span className="font-medium">{result.feedsSkipped}</span></div>
             {result.feedsFailed > 0 && (
               <div className="text-destructive">
-                Failed first sync: <span className="font-medium">{result.feedsFailed}</span>
+                Couldn&apos;t be reached yet: <span className="font-medium">{result.feedsFailed}</span>
                 <div className="text-xs text-muted-foreground">
-                  You can retry each one from the feed row in the sidebar.
+                  They&apos;re in your list, and the app tries them again by itself.
                 </div>
               </div>
             )}
@@ -103,7 +102,7 @@ export function ImportOpmlDialog({
           </Button>
           {!result && (
             <Button disabled={!file || pending} onClick={submit}>
-              {pending ? "Importing…" : "Import"}
+              {pending ? "Adding…" : "Add these sites"}
             </Button>
           )}
         </DialogFooter>

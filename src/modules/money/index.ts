@@ -5,6 +5,7 @@ export { BudgetsScreen } from "./components/budgets-screen";
 export { HoldingScreen } from "./components/holding-screen";
 export { FiledScreen } from "./components/filed-screen";
 export { GoalForm } from "./components/goal-form";
+export { IbkrConnect } from "./components/ibkr-connect";
 export { InsightsScreen } from "./components/insights-screen";
 export { InvestmentsScreen } from "./components/investments-screen";
 export { MoomooReturn } from "./components/moomoo-return";

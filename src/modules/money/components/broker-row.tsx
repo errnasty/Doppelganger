@@ -3,9 +3,9 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 
 /** One broker in the list: its name, how it's doing, and what can be done. */
-export function BrokerRow({ name, note, children }: { name: string; note: string; children: ReactNode }) {
+export function BrokerRow({ id, name, note, children }: { id: string; name: string; note: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div id={id} className="flex scroll-mt-6 flex-col gap-3 p-4">
       <div className="flex flex-col">
         <Heading level={3}>{name}</Heading>
         <Text color="secondary">{note}</Text>

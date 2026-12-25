@@ -87,7 +87,7 @@ export function ownSteps(b: Begun): Step[] {
       title: "Put it on your home screen",
       text:
         b.phone === "iphone"
-          ? "In Safari, tap Share, then Add to Home Screen. The evening reminder needs this on an iPhone."
+          ? "In Safari, tap Share (the square with an arrow, or look behind the three dots), then Add to Home Screen. The evening reminder needs this on an iPhone."
           : "Open your browser’s menu and choose Install app or Add to Home screen.",
       action: "I’ve done this",
       go: { tick: "install" },

@@ -6,6 +6,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { useConfirm } from "@/components/ui/app-dialogs";
+import { Do } from "@/components/guide";
 import { useSave } from "@/components/use-save";
 import { cancelMoomoo, checkMoomoo, disconnectMoomoo, startMoomoo, syncMoomooNow } from "@/modules/money/actions";
 import { BrokerRow, updated } from "@/modules/money/components/broker-row";
@@ -23,8 +24,9 @@ export function MoomooRow({ moomoo, timezone }: { moomoo: Moomoo | null; timezon
   const problem = error ?? moomoo?.lastError;
   return (
     <BrokerRow
+      id="moomoo"
       name="moomoo"
-      note={moomoo?.lastSyncAt || connected ? updated(moomoo?.lastSyncAt ?? null, timezone) : "You sign in on moomoo's own page, so your password never comes here."}
+      note={moomoo?.lastSyncAt || connected ? updated(moomoo?.lastSyncAt ?? null, timezone) : "About 2 minutes. You sign in on moomoo's own page, so your password never comes here."}
     >
       {problem && <Banner status={connected ? "error" : "warning"} title={problem} />}
       {!problem && moomoo?.lastNote && <Banner status="info" title={moomoo.lastNote} />}
@@ -79,27 +81,25 @@ function Waiting({ signin }: { signin: NonNullable<Moomoo["waiting"]> }) {
   }, [expired, router]);
 
   return (
-    <BrokerRow name="moomoo" note="You approve it on moomoo's own page.">
+    <BrokerRow id="moomoo" name="moomoo" note="Read this first, then open moomoo's page.">
       {!expired && (
-        <ol className="flex list-decimal flex-col gap-3 pl-5 text-sm">
-          <li>
-            <div className="flex flex-col gap-2">
-              <Text>Open moomoo&apos;s page and sign in.</Text>
-              <div>
-                <Button label="Open moomoo" variant="primary" size="sm" href={signin.link} target="_blank" rel="noopener noreferrer" />
-              </div>
-            </div>
-          </li>
-          <li>
-            <Text>
-              Pick your account and allow trade:read, which shows your holdings and past orders. Leave trade:write off: with
-              trading on, this app turns the sign-in down.
-            </Text>
-          </li>
-          <li>
-            <Text>moomoo brings you back here. If this app asks you to sign in again, do that and it finishes by itself.</Text>
-          </li>
-        </ol>
+        <div className="flex flex-col gap-3">
+          <Do>
+            {[
+              "Sign in the way you always do, and pick your account.",
+              <>
+                Turn on <b>trade:read</b>. It lets this app see what you own.
+              </>,
+              <>
+                Leave <b>trade:write</b> off. That one would allow buying and selling, so this app says no to it.
+              </>,
+              "moomoo then brings you back here. If this app asks you to sign in, do that and it finishes by itself.",
+            ]}
+          </Do>
+          <div>
+            <Button label="Open moomoo" variant="primary" href={signin.link} target="_blank" rel="noopener noreferrer" />
+          </div>
+        </div>
       )}
       <div role="status">
         {expired ? (
@@ -131,7 +131,7 @@ function FirstUpdate() {
     };
   }, [router]);
   return (
-    <BrokerRow name="moomoo" note="Signed in.">
+    <BrokerRow id="moomoo" name="moomoo" note="Signed in.">
       <div role="status">
         <Text color="secondary">Reading your account. This can take a minute or two the first time.</Text>
       </div>

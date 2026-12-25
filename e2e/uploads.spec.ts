@@ -130,7 +130,13 @@ test("an iPhone sends by itself with a key, until it's disconnected", async ({ r
   await page.goto("/body/apple-health");
   await page.getByRole("button", { name: "Set up my iPhone" }).click();
   await expect(page.getByText("Waiting for your iPhone")).toBeVisible();
-  const [address, key] = await page.locator("code").allTextContents();
+  // On the iPhone, a button fills in the app that sends.
+  await page.getByRole("list", { name: "Setting up your iPhone" }).getByRole("button", { name: "Next step" }).click();
+  await expect(page.getByRole("link", { name: "Fill in daily figures" })).toHaveAttribute("href", /^com\.HealthExport:\/\/automation\?url=http.*Bearer%20/);
+  await page.getByRole("button", { name: "By hand, or with a Shortcut" }).click();
+  const byHand = page.getByRole("region", { name: "By hand" });
+  await expect(byHand.locator("code")).toHaveCount(2);
+  const [address, key] = await byHand.locator("code").allTextContents();
   const send = (data: unknown, headers = { Authorization: key! }) => request.post(address!, { data, headers });
 
   expect((await send({ steps: 9000 }, { Authorization: "Bearer not-a-real-key-at-all" })).status()).toBe(401);
@@ -141,7 +147,7 @@ test("an iPhone sends by itself with a key, until it's disconnected", async ({ r
 
   await page.reload();
   await expect(page.getByText(/^Last received /)).toBeVisible();
-  await expect(page.locator("code")).toHaveCount(0);
+  await expect(page.getByText(key!)).toHaveCount(0);
   await page.getByRole("button", { name: "Disconnect" }).click();
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Disconnect" }).click();
   await expect(page.getByRole("button", { name: "Set up my iPhone" })).toBeVisible();

@@ -26,15 +26,15 @@ export async function moneySources(userId: string): Promise<Source[]> {
       .limit(1),
     getBrokers(userId),
   ]);
-  const broker = (id: string, name: string, on: boolean, at: Date | null, error: string | null): Source => {
+  const broker = (id: string, name: string, on: boolean, at: Date | null, error: string | null, setup: string): Source => {
     const quiet = on && !error && quietFor(at, BROKER_HOURS);
     return {
       id,
       name,
       state: !on ? "off" : error || quiet ? "problem" : "working",
       at,
-      says: error ?? (quiet ? "The daily update hasn't worked for a while. Open Investments and tap Update now." : null),
-      href: "/money/investments",
+      says: !on ? setup : (error ?? (quiet ? "The daily update hasn't worked for a while. Open Investments and tap Update now." : null)),
+      href: id === "ibkr" && !on ? "/money/investments/ibkr" : `/money/investments#${id}`,
     };
   };
   /** A broker with a sign-in of its own, which can end. */
@@ -45,6 +45,7 @@ export async function moneySources(userId: string): Promise<Source[]> {
       Boolean(b?.signedIn || b?.lastSyncAt),
       b?.lastSyncAt ?? null,
       b && !b.signedIn && b.lastSyncAt ? `${short} signed you out. Sign in again.` : (b?.lastError ?? null),
+      "What you own there, updated daily. About 2 minutes.",
     );
   const at = alerts?.lastReceivedAt ?? null;
   return [
@@ -57,7 +58,9 @@ export async function moneySources(userId: string): Promise<Source[]> {
         ? `${plural(waiting.n, "email")} couldn't be added without you.`
         : alerts && !at
           ? "No alert has arrived yet."
-          : null,
+          : alerts
+            ? null
+            : "Payments add themselves from your bank's emails. About 10 minutes, with Gmail on a computer.",
       href: waiting.n ? "/money/transactions?review=1" : "/money/alerts",
     },
     {
@@ -65,10 +68,10 @@ export async function moneySources(userId: string): Promise<Source[]> {
       name: "Bank files",
       state: file ? "working" : "off",
       at: file?.at ?? null,
-      says: file ? `Into ${file.account}. You add these yourself.` : null,
+      says: file ? `Into ${file.account}. You add these yourself.` : "Past payments, from a file you download from your bank. About 5 minutes.",
       href: "/money/transactions/import",
     },
-    broker("ibkr", "Interactive Brokers", ibkr !== null, ibkr?.lastSyncAt ?? null, ibkr?.lastError ?? null),
+    broker("ibkr", "Interactive Brokers", ibkr !== null, ibkr?.lastSyncAt ?? null, ibkr?.lastError ?? null, "What you own there, updated daily. About 10 minutes, on a computer."),
     signedInTo("tiger", "Tiger Brokers", "Tiger", tiger),
     signedInTo("moomoo", "moomoo", "moomoo", moomoo),
   ];

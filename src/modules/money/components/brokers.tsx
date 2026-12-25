@@ -13,7 +13,7 @@ export function Brokers({ brokers, today, timezone }: { brokers: Connections; to
       <div className="flex flex-col gap-1">
         <Heading level={2}>Brokers</Heading>
         <Text color="secondary">
-          Updated once a day. This app can read your account and can never trade.
+          Connect the ones you use. They update once a day, and this app can only look: it can never buy, sell or move money.
         </Text>
       </div>
       <Card padding={0}>

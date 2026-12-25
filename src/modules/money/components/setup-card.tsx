@@ -13,8 +13,8 @@ export type SetupState = { accounts: Step; alerts: Step; broker: Step };
 
 const STEPS = [
   { id: "accounts", title: "Add your accounts", why: "With what each holds today. About 3 minutes.", href: "/money/accounts/new", go: "Add an account" },
-  { id: "alerts", title: "Forward your bank's alerts", why: "Card payments then arrive by themselves. About 2 minutes.", href: "/money/alerts", go: "Set up" },
-  { id: "broker", title: "Connect a broker", why: "IBKR, Tiger or moomoo: holdings and value, updated daily. Optional.", href: "/money/investments", go: "Connect" },
+  { id: "alerts", title: "Let payments add themselves", why: "Your bank's emails do the work. About 10 minutes, with Gmail on a computer.", href: "/money/alerts", go: "Set up" },
+  { id: "broker", title: "Connect your investments", why: "From IBKR, Tiger or moomoo, updated daily. Skip this if you have none.", href: "/money/investments", go: "Connect" },
 ] as const;
 
 /** First-open setup. Goes away once every step is done or skipped. */

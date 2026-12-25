@@ -70,7 +70,7 @@ export function ReminderSettings({ minutes, pushKey }: { minutes: number | null;
       <CardContent className="flex flex-col gap-4">
         {error && <Banner status="error" title={error} />}
         {device === "unsupported" && !on ? (
-          <Text>On an iPhone, add Doppelgänger to your home screen and open it from there to turn this on.</Text>
+          <Text>On an iPhone, this needs the app on your home screen. In Safari, tap Share (the square with an arrow, or look behind the three dots), then Add to Home Screen. Open the app from there and come back to this setting.</Text>
         ) : (
           <Switch
             label="Remind me"

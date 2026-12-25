@@ -23,7 +23,7 @@ export async function bodySources(userId: string): Promise<Source[]> {
       name: "Garmin",
       state: garmin.needs_login && !at ? "off" : garmin.needs_login || garmin.trouble || quiet ? "problem" : "working",
       at,
-      says: garmin.trouble ?? (garmin.needs_login && at ? "Garmin signed you out. Sign in again." : quiet ? "Nothing has come from Garmin for a while." : null),
+      says: garmin.needs_login && !at ? "Workouts, sleep and heart rate from a Garmin watch. About a minute." : garmin.trouble ?? (garmin.needs_login && at ? "Garmin signed you out. Sign in again." : quiet ? "Nothing has come from Garmin for a while." : null),
       href: "/body",
     },
     {
@@ -31,7 +31,7 @@ export async function bodySources(userId: string): Promise<Source[]> {
       name: "Apple Health",
       state: !appleAt && !phone?.problem ? "off" : phone?.problem || phoneQuiet ? "problem" : "working",
       at: appleAt,
-      says: phone?.problem ?? (phoneQuiet ? "Your phone hasn't sent anything for a while." : null),
+      says: phone?.problem ?? (phoneQuiet ? "Your phone hasn't sent anything for a while." : appleAt ? null : "Workouts, sleep and heart rate from an iPhone or Apple Watch. About 10 minutes."),
       href: "/body/apple-health",
     },
     {
@@ -39,7 +39,7 @@ export async function bodySources(userId: string): Promise<Source[]> {
       name: "Activity files",
       state: garmin.uploads ? "working" : "off",
       at: null,
-      says: garmin.uploads ? `${garmin.uploads.toLocaleString("en-GB")} ${garmin.uploads === 1 ? "activity" : "activities"} so far. You add these yourself.` : null,
+      says: garmin.uploads ? `${garmin.uploads.toLocaleString("en-GB")} ${garmin.uploads === 1 ? "activity" : "activities"} so far. You add these yourself.` : "Workouts from Strava or another app, from files you download. About 5 minutes, plus a wait for Strava's email.",
       href: "/body/activities/upload",
     },
   ];

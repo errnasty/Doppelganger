@@ -44,3 +44,15 @@ Everything else is read from their data each time: a skill, a note, a workout, a
 - **A number that can’t exist yet:** leave it out until something feeds it. Home shows the double, a sentence and their skills before it shows any tiles.
 
 `e2e/onboarding.spec.ts` walks both ways in, on a phone and on a computer.
+
+## Steps for connecting something
+
+`src/components/guide.tsx` draws every "how to connect this" list: one step open at a time, with the place kept in the
+browser for people who leave for another site halfway. When adding or changing one:
+
+- Write for someone who has never done it. Name the exact button to press, in bold, and leave out words like token,
+  header or CSV unless that word is on the page they are looking at.
+- Put what to do on the other page before the button that opens it, since the guide is out of sight after that.
+- Say up front how long it takes, what they need, and whether it has to be a computer or an iPhone (`on`).
+- Put what goes wrong under `stuck`, starting with what the person sees.
+- The names of other companies' buttons change. If one can't be checked, say what to look for as well.

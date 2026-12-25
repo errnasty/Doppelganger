@@ -5,6 +5,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { explainFailure } from "@/lib/problems/browser";
@@ -60,13 +61,14 @@ export function GarminConnect({
           <Text color="secondary">
             {again
               ? "Garmin ended the last session. Your history is safe; new data waits until you sign in."
-              : "Takes a minute. Your history then loads in the background, usually within a night."}
+              : "Sign in with the email and password you use in the Garmin Connect app. It takes a minute, and your history then loads by itself overnight."}
           </Text>
         </div>
         {message && <Banner status={message.ok ? "info" : "error"} title={message.text} />}
         {needsCode ? (
           <TextInput
             label="Code from Garmin"
+            description="Garmin has just sent it by email or text message. Look in your spam folder if it isn’t there."
             value={code}
             onChange={setCode}
             autoComplete="one-time-code"
@@ -83,8 +85,11 @@ export function GarminConnect({
               autoComplete="current-password"
             />
             <Text type="supporting" color="secondary">
-              This uses an unofficial connection to Garmin Connect. Your password is used once to sign
-              in; only the encrypted session is kept.
+              Garmin has no official way to connect an app like this one, so it signs in as you would. Your password is used once and never
+              stored. Not sure of it?{" "}
+              <Link hasUnderline href="https://connect.garmin.com/signin" isExternalLink>
+                Try it on Garmin&apos;s website
+              </Link>
             </Text>
           </>
         )}

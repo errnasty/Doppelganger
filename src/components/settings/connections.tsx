@@ -16,7 +16,7 @@ export function ConnectionsLink() {
 
 const STATES = {
   working: { Icon: CircleCheck, label: "Working", color: "text-success" },
-  waiting: { Icon: Clock, label: "Set up", color: "text-muted-foreground" },
+  waiting: { Icon: Clock, label: "Waiting", color: "text-muted-foreground" },
   problem: { Icon: CircleAlert, label: "Needs a look", color: "text-warning" },
   off: { Icon: CircleDashed, label: "Not set up", color: "text-muted-foreground" },
 } as const;

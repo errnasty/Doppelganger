@@ -60,6 +60,12 @@ test("setup asks for accounts first, then offers alerts", async () => {
   await page.waitForURL("**/money");
   await expect(account()).toContainText("$1,000.00");
   await page.getByRole("link", { name: "Set up", exact: true }).click();
+  // One step is open at a time, and the place is kept for someone who leaves for Gmail.
+  await expect(page.getByText("Turn on email for card payments")).toBeVisible();
+  await page.getByRole("button", { name: "Next step" }).click();
+  await expect(page.getByText(`hook+${FORWARD_TOKEN}@example.com`)).toBeVisible();
+  await expect(page.getByText("Turn on email for card payments")).toHaveCount(0);
+  await page.reload();
   await expect(page.getByText(`hook+${FORWARD_TOKEN}@example.com`)).toBeVisible();
 });
 
@@ -302,6 +308,27 @@ test("a holding opens with its price, trades and dividends", async () => {
   } finally {
     await sql.end();
   }
+});
+
+test("IBKR is set up one step at a time, and only the last one asks for the key", async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/money/investments");
+  await page.getByRole("link", { name: "Connect IBKR" }).click();
+  await page.waitForURL("**/money/investments/ibkr");
+  await expect(page.getByRole("heading", { level: 1, name: "Connect IBKR" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open IBKR" })).toHaveAttribute("target", "_blank");
+  const next = page.getByRole("button", { name: "Next step" });
+  for (let i = 0; i < 4; i++) await next.click();
+  await page.getByLabel("Query ID").fill("123456");
+  await next.click();
+  await expect(page.getByText("Generate New Token")).toBeVisible();
+  await next.click();
+  // The number typed two steps ago isn't asked for again.
+  await expect(page.getByLabel("Query ID")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeDisabled();
+  await page.getByLabel("Token", { exact: true }).fill("not-a-real-token");
+  await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeEnabled();
+  await page.goto("/money/investments");
 });
 
 test("Tiger connects by a code approved on its own page, and never by password", async () => {
