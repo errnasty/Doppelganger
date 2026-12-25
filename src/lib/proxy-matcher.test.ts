@@ -46,6 +46,32 @@ describe("middleware matcher", () => {
     expect(runsMiddleware("/offline.html")).toBe(false);
   });
 
+  it("skips the app's icons, and what the browser asks for on its own", () => {
+    for (const file of readdirSync(join(process.cwd(), "public/icons"))) expect(runsMiddleware(`/icons/${file}`), file).toBe(false);
+    for (const path of ["/favicon.ico", "/manifest-light.webmanifest", "/manifest-dark.webmanifest", "/_next/static/a.js", "/_next/image"]) {
+      expect(runsMiddleware(path), path).toBe(false);
+    }
+  });
+
+  it("guards every page and route, whatever its address ends in", () => {
+    const own = (url: string) => TOKEN_AUTHED.includes(url) || url === "/api/health";
+    const urls: string[] = [];
+    const walk = (dir: string, url: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) walk(join(dir, entry.name), entry.name.startsWith("(") ? url : `${url}/${entry.name}`);
+        else if (/^(page\.tsx|route\.ts)$/.test(entry.name) && !own(url)) urls.push(url);
+      }
+    };
+    walk(join(process.cwd(), "src/app"), "");
+    expect(urls.length).toBeGreaterThan(60);
+    for (const url of urls) {
+      for (const ending of ["", ".png", ".svg", ".ico", ".webp", "/x.jpg"]) {
+        const path = `${url.replace(/\[[^\]]+\]/g, "x") || "/x"}${ending}`;
+        expect(runsMiddleware(path), path).toBe(true);
+      }
+    }
+  });
+
   it("skips the health probe", () => {
     expect(runsMiddleware("/api/health")).toBe(false);
   });

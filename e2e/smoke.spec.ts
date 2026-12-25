@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { USER } from "./fixtures.mjs";
 
 /**
  * Unauthenticated smoke: catches the failure classes that unit tests and
@@ -33,6 +34,21 @@ test("unauthenticated /today redirects to /login", async ({ page }) => {
   await page.goto("/today");
   await page.waitForURL("**/login**");
   expect(new URL(page.url()).pathname).toBe("/login");
+});
+
+test("nobody gets in by saying who they are", async ({ request }) => {
+  const user = { ...USER, aud: "authenticated" };
+  const body = Buffer.from(JSON.stringify(user)).toString("base64url");
+  const claims = [encodeURIComponent(JSON.stringify(user)), body, `${body}.${"A".repeat(43)}`];
+  const paths = ["/", "/home", "/home/skills/x.png", "/money/investments/x.svg", "/body/gym/x.jpg", "/api/directory/x.png", "/api/jobs/x.ico", "/x.png", "/sw.js/x"];
+  for (const claim of claims) {
+    for (const path of paths) {
+      const answer = await request.get(path, { headers: { "x-sb-verified-user": claim }, maxRedirects: 0 });
+      const said = await answer.text();
+      expect(said, path).not.toContain(USER.id);
+      if (path.length > 1) expect([307, 401, 404], `${path} answered ${answer.status()}`).toContain(answer.status());
+    }
+  }
 });
 
 test("unauthenticated / shows the marketing landing page (no redirect)", async ({ page }) => {

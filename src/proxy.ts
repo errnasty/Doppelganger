@@ -6,6 +6,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // Static files are named one by one, or by a folder that holds nothing else.
+  // Never by an ending such as .png: a page's address can end in anything.
+  //
   // Excluded beyond static assets:
   // - the two manifests, sw.js and offline.html: public PWA files. Browsers fetch the
   //   manifest WITHOUT credentials, so the session check sees no user and
@@ -31,6 +34,6 @@ export const config = {
   //   the session check would answer a 307 to /login and the host would read
   //   a healthy deploy as failed.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest-(?:light|dark).webmanifest|sw.js|offline.html|api/cron|api/embeddings/cron-backfill|api/mcp|api/inbound|api/health|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static/|_next/image$|icons/|(?:favicon\\.ico|manifest-(?:light|dark)\\.webmanifest|sw\\.js|offline\\.html)$|api/cron/|api/embeddings/cron-backfill$|api/mcp$|api/inbound/|api/health$).*)",
   ],
 };

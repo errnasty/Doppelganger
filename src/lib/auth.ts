@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { VERIFIED_USER_HEADER } from "@/lib/supabase/middleware";
+import { vouchedUser } from "@/lib/supabase/vouch";
 import { isEmailAllowed } from "@/lib/allowed-emails";
 import { ensureProfile } from "@/lib/profile/ensure";
 import { NOT_IN_SAMPLE, openSampleOf, SampleError } from "@/lib/sample/account";
@@ -35,19 +35,15 @@ const getAuthOnce = cache(async () => withProfile(await resolveAuth()));
 
 async function resolveAuth() {
   const supabase = await createSupabaseServerClient();
-  // The middleware verified this request's token moments ago and
-  // forwarded the result (spoof-proof: it strips any incoming copy of the
-  // header). Reusing it skips a second Auth-server round-trip per render —
-  // previously every navigation paid the auth latency twice.
+  // The proxy verified this request's token moments ago and passed the result
+  // on, sealed (see vouch.ts). Reusing it skips a second Auth-server round-trip
+  // per render: previously every navigation paid the auth latency twice.
   try {
-    const verified = (await headers()).get(VERIFIED_USER_HEADER);
-    if (verified) {
-      const user = JSON.parse(decodeURIComponent(verified)) as User;
-      if (user?.id) return { user, supabase };
-    }
+    const user = vouchedUser(await headers());
+    if (user) return { user, supabase };
   } catch {
-    // headers() unavailable (unexpected caller) or malformed value — fall
-    // through to a direct verification.
+    // headers() unavailable (unexpected caller): fall through to a direct
+    // verification.
   }
   const {
     data: { user },

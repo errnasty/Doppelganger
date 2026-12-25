@@ -14,7 +14,7 @@ import { requireUser } from "@/lib/auth";
 import { hiddenTabs } from "@/lib/flags";
 import { parsePreferences, parseRecord } from "@/lib/preferences/schema";
 import { getUserSettings } from "@/lib/settings/store";
-import { VERIFIED_USER_HEADER } from "@/lib/supabase/middleware";
+import { vouchedUser } from "@/lib/supabase/vouch";
 import { Reveal } from "@/components/landing/reveal";
 import { LandingReveal } from "@/components/landing/landing-reveal";
 import { BrandMark } from "@/components/shell/brand-mark";
@@ -71,7 +71,7 @@ const COMPARE = [
 
 export default async function LandingPage() {
   // Opening the app lands here: go straight on to the screen they chose.
-  if ((await headers()).get(VERIFIED_USER_HEADER)) {
+  if (vouchedUser(await headers())) {
     const { user } = await requireUser();
     const settings = await getUserSettings(user.id).catch(() => null);
     redirect(startScreen(parsePreferences(parseRecord(settings?.preferences)?.preferences), hiddenTabs()));
