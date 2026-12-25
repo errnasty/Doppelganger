@@ -27,6 +27,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-25-a",
+    date: "December 25, 2026",
+    tag: "fix",
+    title: "Fewer bank alerts missed",
+    summary:
+      "The text for your Gmail filter now also catches contactless NETS payments. Copy it again from Money → Payments → Bank alerts and replace your old filter.",
+    items: [
+      "When the bank doesn't name the shop, the payment waits in Review with its amount and day.",
+      "Bank alerts now says which payments your bank may never email about, and how to fill them in.",
+    ],
+  },
+  {
     id: "2026-12-24-i",
     date: "December 24, 2026",
     tag: "fix",

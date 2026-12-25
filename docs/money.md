@@ -51,8 +51,8 @@ Then each person:
 3. In Gmail on a computer: Settings → Forwarding and POP/IMAP → Add a forwarding address, and paste the app's.
 4. Gmail writes to that address. Its link or code appears on the Bank alerts screen: open the link or type the code.
 5. Leave general forwarding off. Search Gmail for the text the screen shows, choose Create filter, and tick
-   **Forward it to** that address. The text lists the subjects DBS gives payments. The same sender mails one-time
-   passwords, so never forward everything it sends.
+   **Forward it to** that address. The text lists the subjects DBS gives payments. The same senders mail one-time
+   passwords, so never forward everything they send. If the text changes, delete the old filter and make a new one.
 
 ### Checking that it works
 
@@ -61,6 +61,11 @@ Bank alerts → **Is it working?** shows the two halves apart:
 - **Emails reach the app** is proven by anything that arrives: Gmail's confirmation, a test or an alert.
 - **Gmail forwards by itself** is proven only by an email whose sender is the bank. Gmail doesn't forward mail that
   was there before the filter, so it takes a new payment.
+
+One kind of alert arriving doesn't prove the others do: an old or shortened filter can pass card alerts and miss PayNow.
+
+DBS doesn't email about everything. Bus and train rides had no alert in the samples seen, and contactless NETS payments
+only had one from about S$10. Importing the bank's file fills these in.
 
 **Send a test** listens for 30 minutes. Forward any alert by hand to the address: the screen shows what was read and
 which account it would go into. A test is never booked (`ingestEmail` answers `test`), because anyone could type a
@@ -73,7 +78,8 @@ known bank, reads as an ordinary completed payment, and names exactly one open a
 waits in the review queue and is in no balance.
 
 **Adding a bank:** add a parser to `PARSERS` in `lib/email/parsers.ts` and a fixture test. The DBS one reads
-card, PayNow and NETS payments and transfers received, in the wording DBS used in December 2026.
+card, PayNow and NETS payments and transfers received, in the wording DBS used in December 2026. Contactless NETS payments come from `dbsalert@dbs.com`, sometimes with no shop: those wait
+in Review.
 
 ### The same payment twice
 

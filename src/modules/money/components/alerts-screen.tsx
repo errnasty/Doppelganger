@@ -14,12 +14,12 @@ import { AlertsTest } from "@/modules/money/components/alerts-test";
 import type { AlertCheck } from "@/modules/money/store";
 
 /**
- * What Gmail's filter should match: the subjects DBS gives payments. The same
- * sender also mails one-time passwords and statements, so this names what to
- * forward and never the reverse.
+ * What Gmail's filter should match: the subjects DBS gives payments. Contactless
+ * NETS payments come from a second address. Both also mail other things, such as
+ * one-time passwords, so this names what to forward and never the reverse.
  */
 const FILTER =
-  'from:(ibanking.alert@dbs.com) subject:("transaction alert" OR "transaction alerts" OR "ibanking alerts" OR "received a transfer" OR "scan & pay")';
+  'from:(ibanking.alert@dbs.com OR dbsalert@dbs.com) subject:("transaction alert" OR "transaction alerts" OR "ibanking alerts" OR "received a transfer" OR "scan & pay")';
 
 export function AlertsScreen({
   address,
@@ -104,9 +104,18 @@ export function AlertsScreen({
                       Use the whole text. It covers card, PayNow and NETS payments and money received, and leaves out
                       one-time passwords.
                     </Text>
+                    <Text color="secondary">
+                      Made a filter before? In Gmail → Settings → Filters and Blocked Addresses, delete the old one, then
+                      make a new one with this text.
+                    </Text>
                   </div>
                 </li>
               </ol>
+              <Text color="secondary">
+                Banks don&apos;t email about every payment. Bus and train rides and very small payments are often left
+                out. Import your bank&apos;s file from Payments now and then to fill those in; payments already here are
+                skipped.
+              </Text>
             </div>
           </Card>
         </>

@@ -122,11 +122,14 @@ export function readAlert(email: InboundEmail): Reading {
   return parser ? parser.read(email) : { kind: "unsure", alert: null };
 }
 
-/** The value after "Label:", up to the line's end or the next known label. */
+/**
+ * The value after "Label:", up to the line's end or the next known label. An
+ * alert can leave one empty, and what follows it is then no value.
+ */
 function field(text: string, label: string): string | undefined {
-  const end = "\\n|\\s+(?:Date & Time|Amount|From|To)\\s*:|\\s+(?:If (?:this|you|unauthori)|Thank you|To view|Please)|$";
+  const next = "(?:Date & Time|Amount|From|To)\\s*:|If (?:this|you|unauthori)|Thank you|To view|Please";
   const name = label.replace("&", "(?:&|and)");
-  const value = text.match(new RegExp(`(?:^|\\s)${name}\\s*:\\s*(.+?)(?=${end})`, "i"))?.[1];
+  const value = text.match(new RegExp(`(?:^|\\s)${name}\\s*:(?!\\s*(?:${next}))\\s*(.+?)(?=\\n|\\s+(?:${next})|$)`, "i"))?.[1];
   return value?.trim() || undefined;
 }
 

@@ -34,17 +34,21 @@ test.afterAll(async () => {
 const rows = (p: Page) => p.locator("[data-beside] li a");
 
 test("on a wide screen a payment opens beside the list, and a change shows in both", async () => {
+  // The sample's salary comes on the 25th, and has no "Paid to".
+  const paid = rows(wide).filter({ hasNotText: "salary" }).nth(1);
+  // Inside the page: while it streams in, a hidden copy waits outside.
+  const nothingOpen = wide.locator("#content").getByText("Pick a payment to open it here.");
   await wide.goto("/money/transactions");
-  await expect(wide.getByText("Pick a payment to open it here.")).toBeVisible();
-  await rows(wide).nth(1).click();
+  await expect(nothingOpen).toBeVisible();
+  await paid.click();
   const pane = wide.getByRole("complementary", { name: "Open payment" });
   await expect(pane.getByRole("heading", { level: 2, name: "Payment" })).toBeVisible();
   await expect(wide.getByRole("heading", { level: 1 })).toHaveCount(1);
-  await expect(rows(wide).nth(1)).toHaveAttribute("aria-current", "true");
+  await expect(paid).toHaveAttribute("aria-current", "true");
   await pane.getByLabel("Paid to").fill("Changed here");
   await pane.getByRole("button", { name: "Save" }).click();
-  await expect(wide.getByText("Pick a payment to open it here.")).toBeVisible();
-  await expect(rows(wide).nth(1)).toContainText("Changed here");
+  await expect(nothingOpen).toBeVisible();
+  await expect(paid).toContainText("Changed here");
 });
 
 test("the keyboard goes into what it opened, and back to the row", async () => {
@@ -76,7 +80,7 @@ test("the same address on a phone is the payment's own page", async () => {
 
 test("a payment slid aside is filed without opening it", async () => {
   await phone.goto("/money/transactions");
-  const row = phone.locator(".swipe-row").first();
+  const row = phone.locator(".swipe-row").filter({ hasNotText: "salary" }).first();
   const category = row.getByRole("button", { name: /^Category/ });
   // Out of reach until it's slid open.
   await expect(category).toHaveCount(0);

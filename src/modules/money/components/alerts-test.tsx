@@ -52,7 +52,7 @@ export function AlertsTest({ check, address, timezone }: { check: AlertCheck; ad
           </Step>
           <Step done={!!bankAt} title="Gmail forwards your bank's alerts by itself">
             {bankAt
-              ? `Working. Last alert ${at(bankAt)}.`
+              ? `Working. Last alert ${at(bankAt)}. If only some kinds of payment arrive, replace your Gmail filter with the text below.`
               : "Not seen yet. Gmail only forwards emails that arrive after you make the filter, so your next payment is the test. A small PayNow is enough."}
           </Step>
         </ul>

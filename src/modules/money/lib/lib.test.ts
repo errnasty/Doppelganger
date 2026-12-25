@@ -156,6 +156,22 @@ If unauthorised, please call our DBS hotline.`;
     });
   });
 
+  it("reads a contactless payment, and asks when no shop is named", () => {
+    const paid = (to: string) => `| We refer to your card transaction dated 10 May. We are pleased to confirm that the transaction was completed. |
+| Date & Time: | 10 May 18:33 (SGT) |
+| Amount: | SGD18.00 |
+| From: | DBS/POSB Card ending 1234 |
+| To: | ${to}|
+
+If unauthorised, call DBS hotline. To view transaction, please login to digibank.`;
+    const from = "dbsalert@dbs.com";
+    const alert = { ...booked, amount: -18 };
+    expect(readAlert(email(paid("HAPPY NOODLES "), { from }))).toEqual({ kind: "alert", alert: { ...alert, description: "HAPPY NOODLES" } });
+    const unnamed = { kind: "unsure", alert: { ...alert, description: "Transaction Alerts" } };
+    expect(readAlert(email(paid(""), { from }))).toEqual(unnamed);
+    expect(readAlert(email(paid("").replace(/\s+/g, " "), { from }))).toEqual(unnamed);
+  });
+
   it("reads a transfer received, dated in its sentence", () => {
     const text = `Dear Customer, You have received SGD 3.20 via PayNow on 09 May 2026 07:59 SGT. * From:* TAN AH KOW *To:* Your DBS/ POSB account ending 5678 Didn't expect these funds?`;
     const want = { ...booked, day: "2026-05-09", amount: 3.2, last4: "5678", description: "TAN AH KOW", paynow: true };
