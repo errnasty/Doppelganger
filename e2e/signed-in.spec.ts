@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test as base, type Page } from "@playwright/test";
 import postgres from "postgres";
-import { ANSWER, ARTICLE, CARD, NOTE, PASSWORD, USER, MOCK_PORT } from "./fixtures.mjs";
+import { ANSWER, ARTICLE, CARD, NOTE, PASSWORD, STRANGER, USER, MOCK_PORT } from "./fixtures.mjs";
 
 /**
  * The signed-in app against a real Postgres, with sign-in and the AI answered
@@ -76,6 +76,38 @@ base.describe("sign-in", () => {
     await page.getByLabel("Password").fill("wrong");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByText("That email and password don't match.")).toBeVisible();
+  });
+
+  const signUp = async (page: Page, email: string) => {
+    await page.goto("/signup");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await page.getByLabel("Confirm password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Create account" }).click();
+  };
+
+  base("someone let in goes from signing up to Home", async ({ page }) => {
+    await signUp(page, USER.email);
+    await page.waitForURL(/\/home/);
+  });
+
+  base("someone not let in yet is told so, however they arrive", async ({ page }) => {
+    const told = page.getByText("hasn't let your email in yet");
+    await signUp(page, STRANGER.email);
+    await expect(told).toBeVisible();
+    for (const path of ["/", "/today"]) {
+      await page.goto(path);
+      await expect(told).toBeVisible();
+    }
+    // From the front page, as a person would.
+    await page.context().clearCookies();
+    await page.goto("/");
+    await page.getByRole("link", { name: "Sign in" }).first().click();
+    await page.getByLabel("Email").fill(STRANGER.email);
+    await page.getByLabel("Password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(told).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
   });
 });
 

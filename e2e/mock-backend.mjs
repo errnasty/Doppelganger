@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { createMoomoo } from "./mock-moomoo.mjs";
 import { createTiger } from "./mock-tiger.mjs";
 import { mockVitals } from "./mock-vitals.mjs";
-import { ANSWER, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY } from "./fixtures.mjs";
+import { ANSWER, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, STRANGER, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
@@ -18,7 +18,7 @@ const token = (claims) => {
   const said = `${b64({ alg: "ES256", kid: KID, typ: "JWT" })}.${b64(claims)}`;
   return `${said}.${sign("sha256", Buffer.from(said), { key: privateKey, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
 };
-const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, TABS_USER, ...NEWCOMERS].map(({ id, email }) => ({
+const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, TABS_USER, STRANGER, ...NEWCOMERS].map(({ id, email }) => ({
   token: token({ sub: id, email, role: "authenticated", aud: "authenticated", exp: expiresAt() }),
   user: {
     id,
@@ -78,7 +78,8 @@ createServer(async (req, res) => {
     return res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>The Verge</title><link>https://example.com</link><description>Made up</description>${items.join("")}</channel></rss>`);
   }
 
-  if (url.pathname === "/auth/v1/token") {
+  // Signing up goes straight in, as it does when addresses needn't be confirmed.
+  if (url.pathname === "/auth/v1/token" || url.pathname === "/auth/v1/signup") {
     const { email, password } = await body(req);
     const account = accounts.find((a) => a.user.email === email);
     if (!account || password !== PASSWORD) {

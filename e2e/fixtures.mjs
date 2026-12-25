@@ -11,6 +11,8 @@ export const TABS_USER = { id: "e2e00000-0000-4000-8000-000000000005", email: "e
 export const UPLOAD_USER = { id: "e2e00000-0000-4000-8000-000000000003", email: "e2e-uploads@example.com" };
 /** People who have only just signed up: no profile, no settings, nothing connected. */
 export const NEWCOMERS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ id: `e2e00000-0000-4000-8000-00000000090${n}`, email: `new${n}@example.com` }));
+/** Has an account, but isn't on the app's list. */
+export const STRANGER = { id: "e2e00000-0000-4000-8000-000000000006", email: "stranger@example.com" };
 export const PASSWORD = "e2e-password";
 
 export const ARTICLE = {

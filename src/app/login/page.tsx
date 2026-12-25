@@ -67,6 +67,12 @@ function LoginForm() {
           </Link>
         </AuthAlert>
       )}
+      {searchParams.get("error") === "not_invited" && !problem && (
+        <AuthAlert>
+          Your account is ready, but the person who runs this app hasn&apos;t let your email in yet. Ask them to add the
+          exact address you signed up with, then sign in again.
+        </AuthAlert>
+      )}
       {problem && (
         <AuthAlert>
           {problem.text}

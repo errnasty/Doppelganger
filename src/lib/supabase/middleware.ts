@@ -51,6 +51,17 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/api/mcp");
 
+  // Their account works, but this app isn't open to them. Without being told,
+  // they would sign in and find the front page again, time after time.
+  if (verified && !user && (pathname === "/" || !isAuthRoute)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "?error=not_invited";
+    const response = NextResponse.redirect(url);
+    for (const cookie of supabaseResponse.cookies.getAll()) response.cookies.set(cookie);
+    return response;
+  }
+
   if (!user && !isAuthRoute) {
     const url = request.nextUrl.clone();
     // With what followed it: a broker's page sends people back with a code there.
