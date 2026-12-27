@@ -10,6 +10,8 @@ import { followsFeeds, getBriefForHome, getDueCards, getKnowledge, getLastRead, 
 import { loadDailyMoney, spentByDay } from "@/modules/money";
 import { progress } from "@/modules/home/lib/levels";
 import { daysToGo, PACE_DAYS } from "@/modules/home/lib/pace";
+import { nextWeek } from "@/modules/home/lib/messages";
+import { weekSkills } from "@/modules/home/lib/send";
 import { suggest } from "@/modules/home/lib/suggest";
 import { countHours, statValues, withBodySettings, without } from "@/modules/home/lib/sync";
 import { fillReading, fillSpending, findTogether } from "@/modules/home/lib/together";
@@ -208,8 +210,9 @@ export async function loadWeek(userId: string) {
   const end = weekEnd(today);
   const start = addDays(end, -6);
   await count(userId);
-  const [skills, now, before, levels, mind, stats, statsBefore, together] = await Promise.all([
+  const [skills, practice, now, before, levels, mind, stats, statsBefore, together] = await Promise.all([
     store.listSkills(userId),
+    store.practiceSince(userId, start),
     store.minutesBetween(userId, start, end),
     store.minutesBetween(userId, addDays(start, -7), addDays(end, -7)),
     store.levelsBetween(userId, start, end),
@@ -229,5 +232,6 @@ export async function loadWeek(userId: string) {
     stats: stats ?? statValues(null, null),
     statsBefore,
     together,
+    next: nextWeek(weekSkills(skills, now, practice, today)),
   };
 }

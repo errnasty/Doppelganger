@@ -126,6 +126,14 @@ export const trainingPlanSchema = z.object({
 });
 export type TrainingPlan = z.infer<typeof trainingPlanSchema>;
 
+/** What a morning message is written from. */
+export const morningSchema = z.object({
+  date: z.string(),
+  readiness: z.number().nullable(),
+  readiness_coming: z.boolean(),
+  planned: trainingPlanSchema.shape.workouts.element.nullable(),
+});
+
 /** Nights and training by day. A night is filed under the morning it ended on. */
 export const bodyDaysSchema = z.object({
   days: z.array(z.object({ date: z.string(), asleep_s: z.number().nullable(), trained_s: z.number().nullable() })),

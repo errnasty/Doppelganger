@@ -12,14 +12,19 @@ export function minutesInto(timezone: string, now: Date): number {
   return h * 60 + m;
 }
 
+/** How long after `at` it is where they are, in minutes. Null before it, or too late to bother. */
+export function lateBy(timezone: string, at: number, now: Date): number | null {
+  const late = minutesInto(timezone, now) - at;
+  return late >= 0 && late <= LATEST ? late : null;
+}
+
 /** The day to remind about, or null when it isn't time or was already done. */
 export function dueReminder(
   person: { timezone: string; reminderMinutes: number; lastRemindedOn: string | null },
   now: Date,
 ): string | null {
   const day = dayIn(person.timezone, now);
-  const late = minutesInto(person.timezone, now) - person.reminderMinutes;
-  return late >= 0 && late <= LATEST && person.lastRemindedOn !== day ? day : null;
+  return lateBy(person.timezone, person.reminderMinutes, now) !== null && person.lastRemindedOn !== day ? day : null;
 }
 
 const PUSH_HOSTS = [

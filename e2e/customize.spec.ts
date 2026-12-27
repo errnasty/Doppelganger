@@ -185,6 +185,36 @@ test("searching Settings finds one by another word for it", async () => {
   await expect(page.getByText("Nothing here matches")).toBeVisible();
 });
 
+test("messages to the phone are turned on one by one, with a time where there is one", async () => {
+  // A test browser has no push service to sign up with.
+  await page.addInitScript(() => {
+    let on = false;
+    const made = {
+      toJSON: () => ({ endpoint: "https://fcm.googleapis.com/fcm/send/e2e", keys: { p256dh: "key", auth: "auth" } }),
+      unsubscribe: async () => true,
+    };
+    PushManager.prototype.getSubscription = async () => (on ? (made as unknown as PushSubscription) : null);
+    PushManager.prototype.subscribe = async () => ((on = true), made as unknown as PushSubscription);
+    Notification.requestPermission = async () => "granted";
+  });
+  await page.goto("/settings?section=notifications");
+  const morning = page.getByRole("switch", { name: "Morning" });
+  await expect(morning).toBeEnabled();
+  await morning.click();
+  await expect(page.getByRole("combobox", { name: "Morning at" })).toContainText("8:30");
+  await page.getByRole("switch", { name: "Your week" }).click();
+  await expect(page.getByRole("switch", { name: "Your week" })).toBeChecked();
+  await expect(page.getByText("This device isn't set up for them.")).toHaveCount(0);
+  await page.reload();
+  await expect(morning).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Your week" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "After training" })).not.toBeChecked();
+  await morning.click();
+  await expect(page.getByRole("combobox", { name: "Morning at" })).toHaveCount(0);
+  await page.getByRole("switch", { name: "Your week" }).click();
+  await expect(page.getByRole("switch", { name: "Your week" })).not.toBeChecked();
+});
+
 test("settings go out as a file, back to the defaults and in again", async () => {
   await page.goto("/settings?section=backup");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export" }).click()]);

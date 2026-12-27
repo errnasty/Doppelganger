@@ -1,6 +1,6 @@
 import { boolean, date, pgTable, primaryKey, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
-// Mirrors db/migrations/0005_home.sql and 0008, which hold the constraints.
+// Mirrors db/migrations/0005_home.sql, 0008 and 0025, which hold the constraints.
 
 export const homeSettings = pgTable("home_settings", {
   userId: uuid("user_id").primaryKey(),
@@ -9,6 +9,10 @@ export const homeSettings = pgTable("home_settings", {
   reminderMinutes: smallint("reminder_minutes"),
   showAmounts: boolean("show_amounts").default(false).notNull(),
   lastRemindedOn: date("last_reminded_on", { mode: "string" }),
+  morningMinutes: smallint("morning_minutes"),
+  trainingResult: boolean("training_result").default(false).notNull(),
+  weekMessage: boolean("week_message").default(false).notNull(),
+  watchAskedAt: timestamp("watch_asked_at", { withTimezone: true }),
 });
 
 export const masterySkills = pgTable("mastery_skills", {
@@ -62,6 +66,19 @@ export const levelEvents = pgTable("level_events", {
   day: date("day", { mode: "string" }).notNull(),
   seen: boolean("seen").default(false).notNull(),
 });
+
+export const pushMessages = pgTable(
+  "push_messages",
+  {
+    userId: uuid("user_id").notNull(),
+    kind: text("kind").$type<"morning" | "activity" | "week" | "check-in">().notNull(),
+    key: text("key").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    sent: boolean("sent").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.userId, t.kind, t.key] }) }),
+);
 
 export const pushSubscriptions = pgTable("push_subscriptions", {
   endpoint: text("endpoint").primaryKey(),

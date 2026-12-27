@@ -61,7 +61,7 @@ export const SETTINGS = define({
   study: { section: "assistant", title: "Flashcards and quizzes", words: "difficulty length count questions cards" },
   usage: { section: "assistant", title: "AI usage today", words: "tokens budget" },
 
-  reminder: { section: "notifications", title: "Evening reminder", words: "notification push check in nudge" },
+  reminder: { section: "notifications", title: "Messages to your phone", words: "notification push check in nudge evening reminder morning workout result week sunday" },
 
   people: { section: "account", title: "People who can use the app", desc: "Everyone has their own account and sees only their own data.", words: "allow email invite add friend family user let in access share members" },
   profile: { section: "account", title: "Name and interests", words: "profile topics trending" },

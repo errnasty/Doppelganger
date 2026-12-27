@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { generateVAPIDKeys } from "web-push";
 import { INBOUND_EMAIL_SECRET, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY } from "./e2e/fixtures.mjs";
 
 /**
@@ -21,6 +22,9 @@ import { INBOUND_EMAIL_SECRET, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, TABS
  * `npx playwright install chromium` use the normal resolution.
  */
 const sandboxChromium = "/opt/pw-browsers/chromium";
+
+// Made fresh each time: the tests turn messages on, but never send one.
+const vapid = generateVAPIDKeys();
 
 export default defineConfig({
   testDir: "./e2e",
@@ -68,6 +72,9 @@ export default defineConfig({
         INBOUND_EMAIL_ADDRESS: "hook@example.com",
         INBOUND_EMAIL_SECRET,
         CRON_SECRET: "e2e",
+        VAPID_PUBLIC_KEY: vapid.publicKey,
+        VAPID_PRIVATE_KEY: vapid.privateKey,
+        VAPID_SUBJECT: "https://example.com",
         // The tests call the jobs they need.
         SCHEDULED_JOBS: "off",
       },

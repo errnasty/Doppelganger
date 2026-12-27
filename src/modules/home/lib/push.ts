@@ -4,8 +4,11 @@ import { and, eq, exists, isNotNull, isNull, ne, notExists, or, sql } from "driz
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { report } from "@/lib/problems/report";
-import { homeSettings, masterySkills, pushSubscriptions, skillCheckins } from "@/modules/home/db/schema";
+import { homeSettings, masterySkills, pushMessages, pushSubscriptions, skillCheckins } from "@/modules/home/db/schema";
+import type { Message } from "./messages";
 import { dueReminder } from "./reminder";
+
+type Kind = typeof pushMessages.$inferSelect.kind;
 
 function vapid() {
   const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey, VAPID_SUBJECT: subject } = process.env;
@@ -15,22 +18,28 @@ function vapid() {
 /** What a browser needs to subscribe; null when this server can't send. */
 export const pushPublicKey = () => vapid()?.publicKey ?? null;
 
-const PAYLOAD = JSON.stringify({
+/** `tag`: a newer message of the same kind takes the place of an older one. */
+export type Note = Message & { tag: string; hours: number };
+type Send = (userId: string, keys: NonNullable<ReturnType<typeof vapid>>, note: Note) => Promise<number>;
+
+const CHECK_IN: Note = {
   title: "How did today go?",
   body: "Confirm the hours you put in. It takes about 10 seconds.",
   url: "/home/check-in",
-});
+  tag: "check-in",
+  // Worth nothing the next morning.
+  hours: 3,
+};
 
-async function deliver(userId: string, keys: NonNullable<ReturnType<typeof vapid>>): Promise<number> {
+const deliver: Send = async (userId, keys, { hours, ...payload }) => {
   const devices = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
   const sent = await Promise.all(
     devices.map(async (d) => {
       try {
         await sendNotification(
           { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
-          PAYLOAD,
-          // Worth nothing the next morning.
-          { vapidDetails: keys, TTL: 3 * 3600, timeout: 10_000 },
+          JSON.stringify(payload),
+          { vapidDetails: keys, TTL: hours * 3600, timeout: 10_000 },
         );
         return 1;
       } catch (err) {
@@ -46,10 +55,48 @@ async function deliver(userId: string, keys: NonNullable<ReturnType<typeof vapid
     }),
   );
   return sent.reduce<number>((a, b) => a + b, 0);
+};
+
+/** The most messages anyone gets in a day, the evening reminder included. */
+export const MOST_A_DAY = 2;
+
+const row = (userId: string, kind: Kind, key: string) =>
+  and(eq(pushMessages.userId, userId), eq(pushMessages.kind, kind), eq(pushMessages.key, key));
+
+export async function dealtWith(userId: string, kind: Kind, key: string): Promise<boolean> {
+  return (await db.select({ key: pushMessages.key }).from(pushMessages).where(row(userId, kind, key))).length > 0;
+}
+
+async function dayIsFull(userId: string, day: string): Promise<boolean> {
+  const sent = await db
+    .select({ key: pushMessages.key })
+    .from(pushMessages)
+    .where(and(eq(pushMessages.userId, userId), eq(pushMessages.day, day), eq(pushMessages.sent, true)));
+  return sent.length >= MOST_A_DAY;
+}
+
+/**
+ * Says something once. It is claimed before sending, so two overlapping runs
+ * can't both send it, and let go when no device could be reached, to be tried
+ * again. Without a note, or on a full day, it only counts as dealt with.
+ */
+export async function sayOnce(
+  { userId, kind, key, day }: { userId: string; kind: Kind; key: string; day: string },
+  note: Note | null,
+  send: Send = deliver,
+): Promise<boolean> {
+  const keys = vapid();
+  if (!keys) return false;
+  const saying = note !== null && !(await dayIsFull(userId, day));
+  const claimed = await db.insert(pushMessages).values({ userId, kind, key, day, sent: saying }).onConflictDoNothing().returning({ key: pushMessages.key });
+  if (!claimed.length || !saying) return false;
+  if (await send(userId, keys, note)) return true;
+  await db.delete(pushMessages).where(row(userId, kind, key));
+  return false;
 }
 
 /** Reminds everyone whose time has come and whose day isn't confirmed yet. */
-export async function sendReminders(now = new Date(), send = deliver): Promise<{ due: number; reminded: number }> {
+export async function sendReminders(now = new Date(), send: Send = deliver): Promise<{ due: number; reminded: number }> {
   const keys = vapid();
   if (!keys) return { due: 0, reminded: 0 };
   const people = await db
@@ -88,7 +135,9 @@ export async function sendReminders(now = new Date(), send = deliver): Promise<{
       .returning({ userId: homeSettings.userId });
     if (!claimed.length) continue;
     due += 1;
-    if (await send(p.userId, keys)) reminded += 1;
+    // On a full day the reminder is the one that gives way: detected hours count without it.
+    if (await dayIsFull(p.userId, day)) continue;
+    if (await sayOnce({ userId: p.userId, kind: "check-in", key: day, day }, CHECK_IN, send)) reminded += 1;
     // Nothing got through: let the next run try again.
     else {
       await db

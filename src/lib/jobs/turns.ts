@@ -7,6 +7,7 @@ type When = { everyMinutes: number } | { at: string };
  */
 export const JOBS = [
   { path: "/api/cron/checkin", everyMinutes: 5 },
+  { path: "/api/cron/messages", everyMinutes: 5 },
   { path: "/api/cron/sync-feeds", everyMinutes: 120 },
   { path: "/api/cron/trending", everyMinutes: 60 },
   { path: "/api/embeddings/cron-backfill", everyMinutes: 360 },
@@ -20,12 +21,13 @@ export type Job = { path: JobPath } & When;
 
 /**
  * Jobs that wait for each other. The reminder shouldn't wait for a long feed
- * sync, and neither should the two that only come round once a day.
+ * sync or for Body's server to wake, and neither should the two that only come round once a day.
  */
 export const LANES: Job[][] = [
   JOBS.filter((j) => j.path === "/api/cron/checkin"),
+  JOBS.filter((j) => j.path === "/api/cron/messages"),
   JOBS.filter((j) => "at" in j),
-  JOBS.filter((j) => "everyMinutes" in j && j.path !== "/api/cron/checkin"),
+  JOBS.filter((j) => "everyMinutes" in j && j.everyMinutes > 5),
 ];
 
 /** A turn that failed or was cut off is tried again after 10 minutes, then 30, 90 and 270. */

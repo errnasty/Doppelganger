@@ -40,7 +40,7 @@ one place and is built around a few ideas:
 - **Next levels:** the time left to each skill's next level, at your recent pace.
 - **More, if you add it:** a short version of the Daily Brief, up to eight shortcuts, budgets, what you were reading, tasks from
   your notes and your latest activities. **Edit Home** chooses what shows and in which order.
-- **Check-in:** the day's hours, already filled in, with an optional evening reminder. You can correct the last seven days.
+- **Check-in:** the day's hours, already filled in, with an optional evening reminder. Messages to your phone can also say how the morning looks, how a workout went and how the week was, two a day at most. You can correct the last seven days.
 - **Your week:** a review on Sundays and Mondays. **What goes together** compares your own days, such as how long you sleep
   after training, and only says what holds up against chance.
 
@@ -181,6 +181,7 @@ The web app starts its own jobs. Garmin has its own schedule on Railway.
 | Job | When (UTC) |
 |---|---|
 | Evening reminder | Checks every 5 minutes for anyone whose chosen time has come |
+| Morning, after-training and Sunday messages | Checks every 5 minutes; looks at Garmin once an hour in the daytime for whoever wants training results |
 | Trending stories | Every hour |
 | RSS feeds | Every 2 hours |
 | Preparing new items for search | Every 6 hours |

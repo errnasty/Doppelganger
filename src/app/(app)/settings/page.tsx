@@ -11,7 +11,7 @@ import { PeopleSetting } from "@/components/settings/people-setting";
 import { listPeople, managesPeople, type Person } from "@/lib/people/list";
 import { ProblemsCard } from "@/components/settings/problems-card";
 import { SignOut } from "@/components/settings/sign-out";
-import { ReminderSettings, getSettings as getHomeSettings, pushPublicKey } from "@/modules/home";
+import { MessageSettings, getSettings as getHomeSettings, pushPublicKey, type MessageChoices } from "@/modules/home";
 import { StartAgain } from "@/modules/start";
 import { AiUsageCard } from "@/components/settings/ai-usage-card";
 import { ChangePassword } from "@/components/settings/change-password";
@@ -30,7 +30,7 @@ export default async function SettingsPage() {
   // both are free cache hits from the app layout's reads this request.
   let settings: UserSettingsData = {};
   let displayName: string | null = null;
-  let reminderMinutes: number | null = null;
+  let messages: MessageChoices = { reminderMinutes: null, morningMinutes: null, trainingResult: false, weekMessage: false };
   const [settingsResult, nameResult, homeResult] = await Promise.allSettled([
     getUserSettings(user.id),
     getDisplayName(user.id),
@@ -40,7 +40,10 @@ export default async function SettingsPage() {
   else report("Settings: preferences", settingsResult.reason, { userId: user.id });
   if (nameResult.status === "fulfilled") displayName = nameResult.value;
   else report("Settings: name", nameResult.reason, { userId: user.id });
-  if (homeResult.status === "fulfilled") reminderMinutes = homeResult.value.reminderMinutes;
+  if (homeResult.status === "fulfilled") {
+    const { reminderMinutes, morningMinutes, trainingResult, weekMessage } = homeResult.value;
+    messages = { reminderMinutes, morningMinutes, trainingResult, weekMessage };
+  }
   else report("Settings: reminder", homeResult.reason, { userId: user.id });
   let people: Person[] | null = null;
   if (managesPeople(user.email)) {
@@ -69,7 +72,7 @@ export default async function SettingsPage() {
           />
         ),
         usage: dailyTokenBudget() ? <AiUsageCard userId={user.id} /> : null,
-        reminder: pushKey ? <ReminderSettings minutes={reminderMinutes} pushKey={pushKey} /> : null,
+        reminder: pushKey ? <MessageSettings saved={messages} pushKey={pushKey} /> : null,
         password: <ChangePassword />,
         "sign-out": <SignOut />,
         delete: <DangerZone />,

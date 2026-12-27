@@ -13,7 +13,7 @@ import { forgetVitals, recall, WakingError } from "./memory";
  *
  * `vitals()` sends the signed-in user's own token, so Vitals decides whose data
  * it is and nothing here passes a user ID. `vitalsAsService()` is for when nobody
- * is signed in: scheduled jobs, which read stats and activities, and a phone
+ * is signed in: scheduled jobs, which read a few answers, and a phone
  * delivering Apple Health, whose own key has already said whose it is.
  *
  * What it answers is remembered for a minute (memory.ts), and longer for the
@@ -134,7 +134,7 @@ export async function vitals<S extends z.ZodTypeAny>(
 
 export async function vitalsAsService<S extends z.ZodTypeAny>(
   userId: string,
-  path: "/stats" | `/activities?${string}` | "/apple-health",
+  path: "/stats" | "/morning" | "/sync/today" | `/activities?${string}` | "/apple-health",
   schema: S,
   /** Sent, rather than read. */
   body?: unknown,

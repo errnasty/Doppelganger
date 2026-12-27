@@ -93,7 +93,7 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-// The evening check-in reminder (src/modules/home/lib/push.ts).
+// Messages from src/modules/home/lib/push.ts.
 self.addEventListener("push", (event) => {
   let note = {};
   try {
@@ -105,7 +105,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(note.title || "Doppelgänger", {
       body: note.body,
       icon: "/icons/app-192-mix-dark.png",
-      tag: "check-in",
+      tag: note.tag || "check-in",
       data: { url: note.url || "/home" },
     }),
   );

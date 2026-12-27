@@ -81,13 +81,20 @@ const device = z.object({
 });
 
 /** Sets or clears the reminder time, and remembers this device when it was allowed. */
-export async function saveReminder(minutes: number | null, on: z.input<typeof device> | null): Promise<Result> {
-  return run("save the reminder", async (userId) => {
-    const reminderMinutes = z.number().int().min(0).max(1439).nullable().parse(minutes);
+const minuteOfDay = z.number().int().min(0).max(1439).nullable();
+const choices = z
+  .object({ reminderMinutes: minuteOfDay, morningMinutes: minuteOfDay, trainingResult: z.boolean(), weekMessage: z.boolean() })
+  .partial()
+  .strict();
+
+/** Which messages this person gets, and the device to send them to when it's new. */
+export async function saveMessages(change: z.input<typeof choices>, on: z.input<typeof device> | null): Promise<Result> {
+  return run("save that", async (userId) => {
+    const wanted = choices.parse(change);
     // Otherwise the phone would go with the sample when it is deleted.
     if (on) await refuseInSample();
     if (on) await store.addDevice(userId, device.parse(on));
-    await store.saveSettings(userId, { reminderMinutes });
+    if (Object.keys(wanted).length) await store.saveSettings(userId, wanted);
     return null;
   });
 }

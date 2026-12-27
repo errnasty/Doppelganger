@@ -48,8 +48,8 @@ async function call(job: Job, turn: Date, address: string, secret: string) {
   const said = (await res.text()).slice(0, 300);
   // One with a reference is in the problems list already.
   if (!res.ok && !said.includes('"reference"')) throw new Error(`${job.path} answered ${res.status}: ${said}`);
-  // The reminder looks every five minutes and mostly finds nothing to do.
-  if (job.path !== "/api/cron/checkin") console.log(`[jobs] ${job.path} ${said}`);
+  // These look every five minutes and mostly find nothing to do.
+  if (job.path !== "/api/cron/checkin" && job.path !== "/api/cron/messages") console.log(`[jobs] ${job.path} ${said}`);
 }
 
 /** Looks once a minute for jobs whose turn has come. */

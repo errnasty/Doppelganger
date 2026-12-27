@@ -30,6 +30,7 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 ## Check these once, as they need real accounts
 
 - [ ] The evening reminder arrives on your phone.
+- [ ] The morning, after-training and Sunday messages arrive, once you turn them on in Settings → Notifications.
 - [ ] The nightly stats show a time under Connections the morning after.
 - [ ] Body → Activities → "check for today's session" finds a workout from the same day.
 - [ ] Tiger's sign-in works, and its first dividend shows the right amount.

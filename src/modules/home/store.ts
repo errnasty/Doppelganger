@@ -23,13 +23,13 @@ export const MAX_SKILLS = 12;
 export class HomeError extends Error {}
 
 export type Skill = { id: string; name: string; sources: Sources; minutes: number };
-export type Settings = Pick<typeof homeSettings.$inferSelect, "setUpAt" | "setupListHidden" | "reminderMinutes" | "showAmounts">;
+export type Settings = Pick<typeof homeSettings.$inferSelect, "setUpAt" | "setupListHidden" | "reminderMinutes" | "showAmounts" | "morningMinutes" | "trainingResult" | "weekMessage">;
 
 // ── settings ────────────────────────────────────────────────────────────────
 
 export async function getSettings(userId: string): Promise<Settings> {
   const [row] = await db.select().from(homeSettings).where(eq(homeSettings.userId, userId)).limit(1);
-  return row ?? { setUpAt: null, setupListHidden: false, reminderMinutes: null, showAmounts: false };
+  return row ?? { setUpAt: null, setupListHidden: false, reminderMinutes: null, showAmounts: false, morningMinutes: null, trainingResult: false, weekMessage: false };
 }
 
 export async function saveSettings(userId: string, change: Partial<Settings>) {

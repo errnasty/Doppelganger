@@ -27,6 +27,26 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-27-d",
+    date: "December 27, 2026",
+    tag: "fix",
+    title: "Study opens the tab you tapped",
+    summary: "On a slow connection, tapping a tab in Study while it was still loading could take you back to Overview. It now stays where you tapped.",
+  },
+  {
+    id: "2026-12-27-c",
+    date: "December 27, 2026",
+    tag: "feature",
+    title: "Messages worth opening the app for",
+    summary: "Your phone can now tell you how the morning looks, how a workout went and how your week was. Turn on the ones you want in Settings, under Notifications.",
+    items: [
+      "Morning: how ready you are to train, what's planned and what's due.",
+      "After training: how it went, and how close you are to the next level.",
+      "Your week: what changed and one thing to try, on Sundays at 6 pm.",
+      "You get two a day at most, and none when there's nothing to say. They never mention money.",
+    ],
+  },
+  {
     id: "2026-12-27-b",
     date: "December 27, 2026",
     tag: "feature",
