@@ -11,6 +11,7 @@ import {
 } from "@dnd-kit/core";
 import { GripVertical } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { explainFailure } from "@/lib/problems/browser";
 import { toast } from "@/lib/toast";
 import {
   bulkMoveDirectoryItemsAction,
@@ -95,7 +96,10 @@ export function DirectoryDndShell({ children }: { children: ReactNode }) {
       const folderId = activeId.slice(dragPrefix.length);
       if (folderId === folderTargetId) return;
       startTransition(async () => {
-        const r = await moveDirectoryFolderToParentAction(folderId, folderTargetId);
+        const r = await moveDirectoryFolderToParentAction(folderId, folderTargetId).catch((err) => ({
+          ok: false as const,
+          error: explainFailure("Moving the folder", err),
+        }));
         if (r.ok) {
           toast.success(folderTargetId ? "Folder nested" : "Folder moved to root");
           router.refresh();

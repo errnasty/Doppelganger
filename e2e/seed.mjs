@@ -1,10 +1,11 @@
 // Resets the e2e users in the test database: one feed, article, note and due
 // flashcard. Only ever runs against a database on this machine.
 import postgres from "postgres";
-import { ARTICLE, CARD, FORWARD_TOKEN, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, NOTE, SPARE_CARD, TABS_USER, TAG, UPLOAD_USER, USER } from "./fixtures.mjs";
+import { ARTICLE, CARD, FORWARD_TOKEN, LOOK_USER, MONEY_USER, NEWCOMERS, NOTE, SPARE_CARD, TABS_USER, TAG, UPLOAD_USER, USER } from "./fixtures.mjs";
 
 /** The stand-in for every website. */
-const SITE = `http://localhost:${MOCK_PORT}`;
+/** The app only reads public addresses, so this name is made up; redirect-apis.mjs sends it to the mock backend. */
+const SITE = "https://harbour-news.test";
 
 export async function seed(url) {
   const host = new URL(url).hostname;

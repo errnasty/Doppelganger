@@ -1024,7 +1024,7 @@ const Proposals = z
   .array(
     z.union([
       z.object({ action: z.literal("assign"), itemId: Id, folderId: Id }),
-      z.object({ action: z.literal("create_folder"), folderName: z.string().trim().min(1).max(60), itemIds: Ids }),
+      z.object({ action: z.literal("create_folder"), folderName: z.string().max(300), itemIds: Ids }),
     ]),
   )
   .max(200);

@@ -339,7 +339,12 @@ export function ArticleList({
   function setRead(id: string, read: boolean) {
     startTransition(async () => {
       applyOptimistic({ id, readStatus: read ? "read" : "unread" });
-      await setReadStatusAction({ articleIds: [id], status: read ? "read" : "unread" });
+      try {
+        await setReadStatusAction({ articleIds: [id], status: read ? "read" : "unread" });
+      } catch (err) {
+        applyOptimistic({ id, readStatus: read ? "unread" : "read" });
+        toast.failure(err, read ? "Couldn't mark it read" : "Couldn't mark it unread");
+      }
     });
   }
 
@@ -472,7 +477,8 @@ export function ArticleList({
       );
       startTransition(async () => {
         ids.forEach((articleId) => applyOptimistic({ id: articleId, readStatus: "read" }));
-        await setReadStatusAction({ articleIds: ids, status: "read" });
+        // Shown as unread again next time, which says enough.
+        await setReadStatusAction({ articleIds: ids, status: "read" }).catch(() => {});
       });
     }
   }

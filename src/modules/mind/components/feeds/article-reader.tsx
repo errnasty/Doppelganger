@@ -815,7 +815,8 @@ export function ArticleReader({
     if (!article || article.readStatus !== "unread") return;
     const handle = setTimeout(() => {
       startTransition(async () => {
-        await setReadStatusAction({ articleIds: [article.id], status: "read" });
+        const marked = await setReadStatusAction({ articleIds: [article.id], status: "read" }).catch(() => null);
+        if (!marked?.ok) return;
         setArticle((cur) => (cur && cur.id === article.id ? { ...cur, readStatus: "read" } : cur));
       });
     }, 500);
