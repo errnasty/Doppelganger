@@ -63,6 +63,7 @@ export const SETTINGS = define({
 
   reminder: { section: "notifications", title: "Evening reminder", words: "notification push check in nudge" },
 
+  people: { section: "account", title: "People who can use the app", desc: "Everyone has their own account and sees only their own data.", words: "allow email invite add friend family user let in access share members" },
   profile: { section: "account", title: "Name and interests", words: "profile topics trending" },
   password: { section: "account", title: "Password", words: "security change" },
   "sign-out": { section: "account", title: "Sign out", words: "log out session" },

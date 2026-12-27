@@ -91,8 +91,9 @@ base.describe("sign-in", () => {
     await page.waitForURL(/\/home/);
   });
 
-  base("someone not let in yet is told so, however they arrive", async ({ page }) => {
-    const told = page.getByText("hasn't let your email in yet");
+  base("someone not let in yet is told so, and the owner can let them in from Settings", async ({ page, browser }) => {
+    const told = page.getByText("hasn't let you in yet");
+    await sql`delete from app.people`;
     await signUp(page, STRANGER.email);
     await expect(told).toBeVisible();
     for (const path of ["/", "/today"]) {
@@ -108,6 +109,38 @@ base.describe("sign-in", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(told).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+
+    const owner = await browser.newPage();
+    await signIn(owner);
+    await owner.goto("/settings?section=account&setting=people");
+    await owner.getByRole("button", { name: `Let ${STRANGER.email} in` }).click();
+    await expect(owner.getByText(`${STRANGER.email} can use the app now`)).toBeVisible();
+    const row = owner.getByRole("list", { name: "People who can use the app" }).getByRole("listitem").filter({ hasText: STRANGER.email });
+    await expect(row).toContainText(/Hasn't signed in yet|Using the app/);
+
+    // In at once, without the owner's own settings to change.
+    await page.goto("/home");
+    await page.waitForURL("**/welcome");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.goto("/settings?section=account");
+    await expect(page.getByRole("heading", { name: "Password", exact: true }).or(page.getByText("Change password")).first()).toBeVisible();
+    await expect(page.getByText("People who can use the app")).toHaveCount(0);
+
+    // And out again at once.
+    await row.getByRole("button", { name: `Remove ${STRANGER.email}` }).click();
+    await expect(row).toHaveCount(0);
+    await page.goto("/home");
+    await expect(told).toBeVisible();
+
+    const box = owner.getByLabel("Their email address");
+    await box.fill("not an address");
+    await box.press("Enter");
+    await expect(owner.getByText("doesn't look like an email address")).toBeVisible();
+    await box.fill("Someone@Example.com");
+    await box.press("Enter");
+    await expect(owner.getByText("someone@example.com", { exact: true })).toBeVisible();
+    await owner.getByRole("button", { name: "Remove someone@example.com" }).click();
+    await owner.close();
   });
 });
 

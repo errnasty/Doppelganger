@@ -43,9 +43,7 @@ If one fails, copy it from Settings → Problems (`docs/problems.md`) and send i
 ## Before inviting the other two
 
 - [ ] Use all four tabs yourself for two weeks.
-- [ ] In Railway, add their emails to `ALLOWED_EMAILS` on `doppelganger`, and to `VITALS_ALLOWED_EMAILS` on `api` and `sync`
-      if it is set there. Separate them with commas, then deploy. Keep your own address first: the first one is the owner,
-      the only one who can change the AI model.
+- [ ] In the app, let them in under Settings → Account → People who can use the app
 - [ ] Tell them what is kept, and what goes to an AI: what Ask looks up for a question, their notes and articles, and of
       money only totals, budgets and percentages. It goes to DeepSeek V4.1 Flash through OpenRouter, or to Claude for web
       search and when DeepSeek refuses. They can't change that.

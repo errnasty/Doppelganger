@@ -41,7 +41,7 @@ it("reads them many at a time, and a broken one holds up no other", async () => 
   let [now, most] = [0, 0];
   vi.stubGlobal("fetch", async (address: string | URL) => {
     most = Math.max(most, ++now);
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await new Promise((resolve) => setTimeout(resolve, 40));
     now--;
     const n = Number(String(address).match(/site(\d+)/)![1]);
     if (n % 10 === 0) return new Response("Gone", { status: 404 });

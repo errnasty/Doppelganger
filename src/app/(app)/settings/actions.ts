@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { takePersonOut } from "@/lib/people/list";
 import { vitals, VitalsError, vitalsConfigured } from "@/lib/vitals/client";
 
 export type DeleteAccountResult = { ok: true } | { ok: false; error: string };
@@ -55,6 +56,7 @@ export async function deleteAccountAction(confirmation: string): Promise<DeleteA
 
   try {
     await db.delete(profiles).where(eq(profiles.id, user.id));
+    if (user.email) await takePersonOut(user.email);
   } catch (err) {
     return {
       ok: false,

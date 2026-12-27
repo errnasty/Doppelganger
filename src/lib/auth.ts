@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { vouchedUser } from "@/lib/supabase/vouch";
-import { isEmailAllowed } from "@/lib/allowed-emails";
+import { mayUseApp } from "@/lib/people/list";
 import { ensureProfile } from "@/lib/profile/ensure";
 import { NOT_IN_SAMPLE, openSampleOf, SampleError } from "@/lib/sample/account";
 
@@ -13,7 +13,7 @@ import { NOT_IN_SAMPLE, openSampleOf, SampleError } from "@/lib/sample/account";
  * server request. Layout + page + nested server actions all share the same
  * Supabase client + auth round-trip instead of running it 2-3 times.
  *
- * Every path ends in withProfile(): a user outside ALLOWED_EMAILS is treated
+ * Every path ends in withProfile(): someone who hasn't been let in is treated
  * as signed out, and an allowed user's `profiles` row is created on first
  * sight (there is no auth.users trigger in the app's database).
  *
@@ -25,7 +25,7 @@ import { NOT_IN_SAMPLE, openSampleOf, SampleError } from "@/lib/sample/account";
 async function withProfile<T extends { user: User | null }>(auth: T): Promise<T & { sampleOf: string | null }> {
   const { user } = auth;
   if (!user) return { ...auth, sampleOf: null };
-  if (!isEmailAllowed(user.email)) return { ...auth, user: null, sampleOf: null };
+  if (!(await mayUseApp(user.email))) return { ...auth, user: null, sampleOf: null };
   await ensureProfile(user.id, user.email ?? null);
   const sample = await openSampleOf(user.id);
   return sample ? { ...auth, user: { ...user, id: sample }, sampleOf: user.id } : { ...auth, sampleOf: null };

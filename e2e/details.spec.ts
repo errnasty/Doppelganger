@@ -43,6 +43,9 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => page?.close());
 
 const add = async (name: string, amount: string) => {
+  // A mouse left over a message keeps it there, on top of the button. A finger wouldn't.
+  await page.mouse.move(1, 1);
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
   await page.getByRole("button", { name: "Add a payment" }).click();
   await page.waitForURL("**/money/transactions/new");
   await page.getByLabel("Amount").fill(amount);

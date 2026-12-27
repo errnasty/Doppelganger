@@ -27,6 +27,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-27-b",
+    date: "December 27, 2026",
+    tag: "feature",
+    title: "Let people in from Settings",
+    summary:
+      "The owner of the app can now add and remove people under Settings, Account. Someone who signs up without being added first appears there, ready to let in with one tap.",
+  },
+  {
     id: "2026-12-27-a",
     date: "December 27, 2026",
     tag: "improvement",

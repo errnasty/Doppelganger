@@ -7,6 +7,8 @@ import { getDisplayName } from "@/lib/profile/store";
 import { StudyGenerationSettings } from "@/modules/mind/components/settings/study-generation-settings";
 import { DangerZone } from "@/components/settings/danger-zone";
 import { ConnectionsLink } from "@/components/settings/connections";
+import { PeopleSetting } from "@/components/settings/people-setting";
+import { listPeople, managesPeople, type Person } from "@/lib/people/list";
 import { ProblemsCard } from "@/components/settings/problems-card";
 import { SignOut } from "@/components/settings/sign-out";
 import { ReminderSettings, getSettings as getHomeSettings, pushPublicKey } from "@/modules/home";
@@ -40,6 +42,13 @@ export default async function SettingsPage() {
   else report("Settings: name", nameResult.reason, { userId: user.id });
   if (homeResult.status === "fulfilled") reminderMinutes = homeResult.value.reminderMinutes;
   else report("Settings: reminder", homeResult.reason, { userId: user.id });
+  let people: Person[] | null = null;
+  if (managesPeople(user.email)) {
+    people = await listPeople().catch((err) => {
+      report("Settings: people", err, { userId: user.id });
+      return null;
+    });
+  }
   const pushKey = pushPublicKey();
   return (
     <SettingsShell
@@ -47,6 +56,7 @@ export default async function SettingsPage() {
       unavailable={hiddenTabs()}
       parts={{
         profile: <ProfileSettings initialName={displayName} initialInterests={settings.interests ?? []} />,
+        people: people && <PeopleSetting people={people} needsCode={Boolean(process.env.SIGNUP_INVITE_CODE)} />,
         model: isOwner(user.email) ? <ModelSetting saved={settings.aiModel ?? null} /> : null,
         study: (
           <StudyGenerationSettings

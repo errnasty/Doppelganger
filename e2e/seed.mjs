@@ -16,6 +16,7 @@ export async function seed(url) {
   const u = USER.id;
   try {
     await sql.begin(async (tx) => {
+      await tx`delete from people`;
       await tx`delete from profiles where id = ${u}`;
       await tx`insert into profiles (id, email, display_name, timezone) values (${u}, ${USER.email}, 'Ada', 'UTC')`;
       await tx`insert into user_settings (user_id, settings)

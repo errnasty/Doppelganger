@@ -48,7 +48,7 @@ A free project is paused after a while without use, and sign-in stops with it.
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | from Supabase |
 | `NEXT_PUBLIC_APP_URL` | the app's https address |
-| `ALLOWED_EMAILS` | who may sign in, separated by commas. The first is the owner, the only one who can change their AI model |
+| `ALLOWED_EMAILS` | the owner, who can let others in under Settings → Account and change their AI model. Anyone after a comma may sign in too |
 | `SIGNUP_INVITE_CODE` | the code new people type to create an account |
 | `CRON_SECRET` | a random value; the timed jobs need it |
 | `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` | the AI services. OpenRouter is optional |
@@ -65,7 +65,7 @@ The `NEXT_PUBLIC_` values are built into the app, so changing one needs a new de
 
 **Vitals** (`api` and `sync`) needs the same `DATABASE_URL`, `VITALS_AUTH_ISSUER`
 (`https://<project-ref>.supabase.co/auth/v1`), `VITALS_AUTH_JWKS_URL` (the issuer followed by `/.well-known/jwks.json`) and
-`VITALS_ALLOWED_EMAILS`. `api` also needs `PORT=8000` and `VITALS_SERVICE_KEY`. Its own repository explains the rest.
+`VITALS_ALLOWED_EMAILS`, where your own address is enough: the app vouches for whoever you let in. `api` also needs `PORT=8000` and `VITALS_SERVICE_KEY`. Its own repository explains the rest.
 
 ### Going live
 

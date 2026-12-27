@@ -113,7 +113,9 @@ export async function vitals<S extends z.ZodTypeAny>(
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new VitalsError("refused", "Sign in again to see your body data.", 401);
-  const ask = () => request(path, { Authorization: `Bearer ${token}` }, options);
+  // The key says this person has been let in, so Vitals needs no list of its own.
+  const key = process.env.VITALS_SERVICE_KEY;
+  const ask = () => request(path, { Authorization: `Bearer ${token}`, ...(key && { "X-Service-Key": key }) }, options);
   if ((options.method ?? "GET") !== "GET") {
     // Before and after: something read while this was being saved may be from before it.
     forgetVitals(user.id);

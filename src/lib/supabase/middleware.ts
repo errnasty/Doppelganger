@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isEmailAllowed } from "@/lib/allowed-emails";
+import { askToBeLetIn, mayUseApp } from "@/lib/people/list";
+import { report } from "@/lib/problems/report";
 import { isLooking, whoIsSignedIn } from "@/lib/supabase/verify";
 import { SIGNED_OUT } from "@/lib/ui/said";
 import { VERIFIED_USER_HEADER, vouchFor } from "@/lib/supabase/vouch";
@@ -31,10 +32,10 @@ export async function updateSession(request: NextRequest) {
 
   // IMPORTANT: do not run code between createServerClient() and the auth call.
   const verified = await whoIsSignedIn(supabase, { looking: isLooking(request) });
-  // An authentic account that is not on ALLOWED_EMAILS is treated as signed
+  // An authentic account that hasn't been let in is treated as signed
   // out everywhere: Supabase's sign-up toggle is one dashboard click from
   // letting anyone in, so the app does not rely on it.
-  const user = verified && isEmailAllowed(verified.email) ? verified : null;
+  const user = verified && (await mayUseApp(verified.email)) ? verified : null;
 
   const pathname = request.nextUrl.pathname;
   const isAuthRoute =
@@ -55,6 +56,7 @@ export async function updateSession(request: NextRequest) {
   // Their account works, but this app isn't open to them. Without being told,
   // they would sign in and find the front page again, time after time.
   if (verified && !user && (pathname === "/" || !isAuthRoute)) {
+    await askToBeLetIn(verified.email).catch((err) => report("Sign-in: asking to be let in", err));
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "?error=not_invited";

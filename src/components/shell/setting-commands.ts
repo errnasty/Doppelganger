@@ -130,7 +130,7 @@ export function searchSettings(query: string, now: Preferences, unavailable: rea
   return {
     commands: commands.sort((a, b) => named(a) - named(b)).slice(0, MOST),
     places: findSettings(query)
-      .filter((id) => owner || id !== "model")
+      .filter((id) => owner || (id !== "model" && id !== "people"))
       .slice(0, 4)
       .map((id) => ({ id, label: SETTINGS[id].title, section: SECTIONS.find((s) => s.id === SETTINGS[id].section)!.label, href: hrefOf(id) })),
   };

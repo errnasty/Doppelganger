@@ -38,6 +38,13 @@ export const profiles = pgTable("profiles", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+/** Let in from Settings, or waiting to be. See src/lib/people/list.ts. */
+export const people = pgTable("people", {
+  email: text("email").primaryKey(),
+  letInAt: timestamp("let_in_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const rateLimits = pgTable(
   "rate_limits",
   {
