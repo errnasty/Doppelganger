@@ -84,9 +84,13 @@ export function StudyShell({
   const [inSession, setInSession] = useState(false);
   const strip = useKeepInView<HTMLDivElement>(tab);
 
-  useEffect(() => {
+  // Only when the address asks for another tab. Done on arrival too, it would
+  // undo a tap made while the page was still loading.
+  const [asked, setAsked] = useState(defaultTab);
+  if (asked !== defaultTab) {
+    setAsked(defaultTab);
     setTab(defaultTab);
-  }, [defaultTab]);
+  }
 
   // Resume: on a bare visit (no explicit ?tab), restore the last tab used so
   // "Study" lands where you left off instead of always on Overview.
