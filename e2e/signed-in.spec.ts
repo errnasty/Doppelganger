@@ -240,6 +240,33 @@ test("Ask answers about the person, and sends only what the question needs", asy
   await page.waitForURL("**/body");
 });
 
+test("Ask says when a message wasn't kept, and when the person is signed out", async ({ page }) => {
+  await page.goto("/ask");
+  const ask = async (question: string) => {
+    await page.getByRole("textbox").first().fill(question);
+    await page.keyboard.press("Enter");
+  };
+  const bold = page.locator("strong", { hasText: ANSWER.match(/\*\*(.+?)\*\*/)![1] });
+  await ask("What causes spring tides?");
+  await page.waitForURL(/thread=/);
+  await expect(bold).toHaveCount(1, { timeout: 20_000 });
+  const kept = () => sql`select 1 from app.ask_messages m join app.ask_threads t on t.id = m.thread_id where t.id = ${new URL(page.url()).searchParams.get("thread")}`;
+  await expect.poll(async () => (await kept()).length).toBe(2);
+
+  // Saving stops working while answers still come.
+  const saves = (url: URL) => url.pathname === "/ask";
+  await page.route(saves, (route) => (route.request().headers()["next-action"] ? route.abort() : route.continue()));
+  await ask("And neap tides?");
+  await expect(bold).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.getByText("Part of this conversation wasn't saved")).toBeVisible({ timeout: 15_000 });
+  expect((await kept()).length).toBe(2);
+  await page.unroute(saves);
+
+  await page.context().clearCookies();
+  await ask("Which is bigger?");
+  await expect(page.getByText("You're signed out. Reload the page to sign in again.").first()).toBeVisible({ timeout: 15_000 });
+});
+
 test("Study goes by the person's own day, not the server's", async ({ page, browser }) => {
   // Somewhere it is always a different date from the server's.
   const timezoneId = new Date().getUTCHours() >= 10 ? "Pacific/Kiritimati" : "Etc/GMT+12";

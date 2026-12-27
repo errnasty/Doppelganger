@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { explainFailure } from "@/lib/problems/browser";
 import { toast } from "@/lib/toast";
 import { isEnter } from "@/lib/ui/keys";
 import {
@@ -230,7 +231,7 @@ export function DirectoryNav({
     if (!name) return;
     setNewFolderName("");
     startTransition(async () => {
-      const r = await createDirectoryFolderAction(name);
+      const r = await createDirectoryFolderAction(name).catch((err) => ({ ok: false as const, error: explainFailure("Adding the folder", err) }));
       if (r.ok) toast.success(`Folder "${name}" created`);
       else toast.error(r.error);
     });
@@ -240,7 +241,7 @@ export function DirectoryNav({
     const name = (await promptText({ title: "New subfolder", placeholder: "Folder name" }))?.trim();
     if (!name) return;
     startTransition(async () => {
-      const r = await createDirectoryFolderAction(name, parentId);
+      const r = await createDirectoryFolderAction(name, parentId).catch((err) => ({ ok: false as const, error: explainFailure("Adding the folder", err) }));
       if (r.ok) {
         toast.success(`Folder "${name}" created`);
         setCollapsed((prev) => ({ ...prev, [parentId]: false })); // reveal the new child
@@ -824,7 +825,7 @@ function FolderRow({
     const next = value.trim();
     if (!next || next === folder.name) return;
     startTransition(async () => {
-      const r = await renameDirectoryFolderAction(folder.id, next);
+      const r = await renameDirectoryFolderAction(folder.id, next).catch((err) => ({ ok: false as const, error: explainFailure("Renaming the folder", err) }));
       if (!r.ok) toast.error(r.error);
     });
   }

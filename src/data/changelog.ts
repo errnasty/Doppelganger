@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-27-a",
+    date: "December 27, 2026",
+    tag: "improvement",
+    title: "Mind tells you when something didn't work",
+    summary:
+      "Changes in Mind that don't reach the app now say so, instead of looking as if they worked. Importing a long list of sites no longer keeps you waiting either.",
+    items: [
+      "Ask tells you if part of a conversation wasn't saved, so you can copy what you need.",
+      "If you've been signed out while a page was open, it says so and how to get back in.",
+      "Imported sites appear straight away, and their articles arrive in the background.",
+      "A flashcard answered twice by accident counts once.",
+      "Ticking tasks quickly, or on two devices at once, no longer undoes one of them.",
+    ],
+  },
+  {
     id: "2026-12-25-c",
     date: "December 25, 2026",
     tag: "fix",

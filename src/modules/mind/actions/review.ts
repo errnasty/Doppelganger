@@ -1,18 +1,20 @@
 "use server";
 
+import { Id } from "@/lib/ids";
 import { failed } from "@/lib/problems/report";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { directoryFlashcards, directoryItems, flashcardReviews } from "@/modules/mind/db/schema";
+import { directoryFlashcards, directoryItems } from "@/modules/mind/db/schema";
 import { aiRefusal } from "@/lib/ai/allowance";
 import { requireUser } from "@/lib/auth";
 import { generateFlashcards, rewriteFlashcard } from "@/modules/mind/lib/ai/flashcards";
 import { aiAvailable } from "@/lib/ai/provider";
 import { DEFAULT_FLASHCARD_COUNT, DEFAULT_STUDY_DIFFICULTY } from "@/modules/mind/lib/ai/study-options";
 import { getDirectoryItemStudyText } from "@/modules/mind/lib/directory/item-text";
-import { scheduleFsrs, qualityToRating, seedFromSm2, LEECH_LAPSES } from "@/modules/mind/lib/srs/fsrs";
+import { LEECH_LAPSES } from "@/modules/mind/lib/srs/fsrs";
+import { gradeCard } from "@/modules/mind/lib/srs/grade";
 import { getUserSettings } from "@/lib/settings/store";
 
 export type DueCard = {
@@ -74,6 +76,7 @@ export async function fetchCardStats(scope?: StudyScope): Promise<{ total: numbe
 
 /** Generate flashcards from a Directory item (manual trigger). */
 export async function generateFlashcardsAction(itemId: string) {
+  Id.parse(itemId);
   const { user } = await requireUser();
 
   try {
@@ -130,6 +133,8 @@ const GradeSchema = z.object({
   seconds: z.number().int().min(0).max(86_400).optional(),
   /** When a review saved offline was really answered. */
   reviewedAt: z.string().datetime().optional(),
+  /** The review's own, so that sending it again counts it once. */
+  reviewId: z.string().uuid().optional(),
 });
 
 /** Grade a card (0-5 quality, mapped to FSRS Again/Hard/Good/Easy) and
@@ -147,71 +152,7 @@ export async function gradeCardAction(input: z.input<typeof GradeSchema>) {
   // and the client's offline-queue catch block would mislabel it as "offline"
   // (the queued grade would then retry forever against the same bug).
   try {
-    const [card] = await db
-      .select({
-        ease: directoryFlashcards.ease,
-        intervalDays: directoryFlashcards.intervalDays,
-        repetitions: directoryFlashcards.repetitions,
-        stability: directoryFlashcards.stability,
-        difficulty: directoryFlashcards.difficulty,
-        lapses: directoryFlashcards.lapses,
-        lastReviewedAt: directoryFlashcards.lastReviewedAt,
-        dueDate: directoryFlashcards.dueDate,
-        itemId: directoryFlashcards.itemId,
-      })
-      .from(directoryFlashcards)
-      .where(and(eq(directoryFlashcards.id, parsed.data.id), eq(directoryFlashcards.userId, user.id)))
-      .limit(1);
-    if (!card) return { ok: false as const, error: "Card not found" };
-
-    const now = new Date();
-    const rating = qualityToRating(parsed.data.quality);
-    // Prior FSRS state, or a seed from SM-2 for repeat cards migrating over.
-    // A never-reviewed card (no lastReviewedAt, no repetitions) starts fresh.
-    const reviewedBefore = card.lastReviewedAt != null || card.repetitions > 0;
-    const state =
-      card.stability != null && card.difficulty != null
-        ? { stability: card.stability, difficulty: card.difficulty }
-        : reviewedBefore
-          ? seedFromSm2(card.ease, card.intervalDays)
-          : null;
-    // Days since the last review. Legacy rows have no lastReviewedAt; approximate
-    // it as dueDate - interval (when that review scheduled this due date).
-    const lastReview =
-      card.lastReviewedAt ??
-      (reviewedBefore ? new Date(card.dueDate.getTime() - card.intervalDays * 86_400_000) : now);
-    const elapsedDays = Math.max(0, (now.getTime() - lastReview.getTime()) / 86_400_000);
-
-    // The previous interval is passed so a correct answer can never reschedule
-    // the card sooner than last time — otherwise the same cards come back every
-    // single day no matter how often they're reviewed.
-    const next = scheduleFsrs(state, rating, elapsedDays, now, card.intervalDays);
-    // An offline review keeps its own time, unless the device clock is ahead.
-    const answeredAt = parsed.data.reviewedAt ? new Date(parsed.data.reviewedAt) : now;
-    await db.transaction(async (tx) => {
-      await tx
-        .update(directoryFlashcards)
-        .set({
-          stability: next.stability,
-          difficulty: next.difficulty,
-          lapses: card.lapses + (next.lapsed ? 1 : 0),
-          lastReviewedAt: now,
-          // Legacy columns kept current for stats + any un-migrated readers.
-          intervalDays: next.intervalDays,
-          repetitions: next.lapsed ? 0 : card.repetitions + 1,
-          dueDate: next.dueDate,
-          updatedAt: now,
-        })
-        .where(and(eq(directoryFlashcards.id, parsed.data.id), eq(directoryFlashcards.userId, user.id)));
-      await tx.insert(flashcardReviews).values({
-        userId: user.id,
-        cardId: parsed.data.id,
-        itemId: card.itemId,
-        rating,
-        durationSeconds: parsed.data.seconds ?? null,
-        reviewedAt: answeredAt < now ? answeredAt : now,
-      });
-    });
+    if (!(await gradeCard(user.id, parsed.data))) return { ok: false as const, error: "Card not found" };
 
     // A grade reschedules the card (changes "Due now" + "Reviewed this week" on the
     // Overview). Without this the dashboard stats stayed frozen at page-load values.
@@ -320,6 +261,7 @@ export async function fetchLeeches(limit = 10): Promise<LeechCard[]> {
 /** AI-rewrite a leech into a sharper card, reset its lapse count, and put it
  *  back in the queue as (effectively) a new card. */
 export async function rewriteLeechAction(cardId: string) {
+  Id.parse(cardId);
   const { user } = await requireUser();
 
   try {

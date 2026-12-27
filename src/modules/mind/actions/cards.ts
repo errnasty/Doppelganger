@@ -1,5 +1,6 @@
 "use server";
 
+import { Ids } from "@/lib/ids";
 import { failed } from "@/lib/problems/report";
 import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -104,6 +105,7 @@ export async function updateFlashcardAction(input: { id: string; question: strin
 }
 
 export async function deleteFlashcardsAction(ids: string[]) {
+  Ids.parse(ids);
   const { user } = await requireUser();
   if (ids.length === 0) return { ok: true as const, count: 0 };
 

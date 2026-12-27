@@ -1,5 +1,6 @@
 "use server";
 
+import { Id, Ids } from "@/lib/ids";
 import { failed } from "@/lib/problems/report";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
@@ -105,6 +106,7 @@ async function quizPrefs(userId: string) {
 /** Step 1: create the quiz from one or more Directory items and write its
  *  first batch of questions. */
 export async function generateQuizAction(itemIds: string[]): Promise<QuizStepResult> {
+  Ids.parse(itemIds);
   const ids = [...new Set(itemIds)].filter(Boolean).slice(0, MAX_ITEMS_PER_QUIZ);
   if (ids.length === 0) return { ok: false as const, error: "Select at least one document" };
   const { user } = await requireUser();
@@ -182,6 +184,7 @@ export async function generateQuizAction(itemIds: string[]): Promise<QuizStepRes
  * generating them a few at a time.
  */
 export async function continueQuizAction(quizId: string): Promise<QuizStepResult> {
+  Id.parse(quizId);
   const { user } = await requireUser();
   try {
     const refused = await aiRefusal(user.id);
@@ -388,6 +391,7 @@ export async function submitQuizAttemptAction(input: {
  *  miss set from the stored attempt server-side (not from client-supplied
  *  text) so the cards always match what was actually graded. */
 export async function addMissedToFlashcardsAction(quizId: string, attemptId: string) {
+  Ids.parse([quizId, attemptId]);
   const { user } = await requireUser();
 
   try {
@@ -443,6 +447,7 @@ export async function addMissedToFlashcardsAction(quizId: string, attemptId: str
 }
 
 export async function deleteQuizAction(quizId: string) {
+  Id.parse(quizId);
   const { user } = await requireUser();
   try {
     await db.delete(quizzes).where(and(eq(quizzes.id, quizId), eq(quizzes.userId, user.id)));

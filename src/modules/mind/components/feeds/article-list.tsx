@@ -50,6 +50,7 @@ import { resolveVirtualRows } from "@/lib/ui/virtual-rows";
 import { trendReason } from "@/modules/mind/lib/feeds/trend-reason";
 
 const FEED_PAGE_SIZE = 100;
+import { explainFailure } from "@/lib/problems/browser";
 import { toast } from "@/lib/toast";
 import { DiscoverFeedsButton } from "@/modules/mind/components/feeds/discover-feeds-button";
 import { usePreferences } from "@/lib/preferences/react";
@@ -231,9 +232,11 @@ export function ArticleList({
         prior.forEach((p) => applyOptimistic({ id: p.id, readStatus: p.status }));
         const byStatus = new Map<ArticleListItem["readStatus"], string[]>();
         prior.forEach((p) => byStatus.set(p.status, [...(byStatus.get(p.status) ?? []), p.id]));
-        await Promise.all(
-          [...byStatus].map(([status, ids]) => setReadStatusAction({ articleIds: ids, status })),
-        );
+        try {
+          await Promise.all([...byStatus].map(([status, ids]) => setReadStatusAction({ articleIds: ids, status })));
+        } catch (err) {
+          toast.failure(err, "Couldn't undo that");
+        }
         router.refresh();
       });
     },
@@ -249,7 +252,10 @@ export function ArticleList({
     }));
     startTransition(async () => {
       ids.forEach((id) => applyOptimistic({ id, readStatus: status }));
-      const res = await setReadStatusAction({ articleIds: ids, status });
+      const res = await setReadStatusAction({ articleIds: ids, status }).catch((err) => ({
+        ok: false as const,
+        error: explainFailure("Marking articles", err),
+      }));
       if (res.ok) {
         toast.success(`${verb} ${ids.length} article${ids.length === 1 ? "" : "s"}`, {
           action: { label: "Undo", onClick: () => restoreStatuses(prior) },
@@ -308,7 +314,12 @@ export function ArticleList({
   function toggleReadLater(id: string, current: boolean) {
     startTransition(async () => {
       applyOptimistic({ id, readLater: !current });
-      await setReadLaterAction({ articleIds: [id], readLater: !current });
+      try {
+        await setReadLaterAction({ articleIds: [id], readLater: !current });
+      } catch (err) {
+        applyOptimistic({ id, readLater: current });
+        toast.failure(err, "Couldn't update Read Later");
+      }
     });
   }
 

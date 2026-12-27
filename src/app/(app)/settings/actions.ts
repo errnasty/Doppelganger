@@ -1,5 +1,6 @@
 "use server";
 
+import { failed } from "@/lib/problems/report";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
@@ -57,7 +58,7 @@ export async function deleteAccountAction(confirmation: string): Promise<DeleteA
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Failed to delete account data.",
+      error: await failed("Settings: deleting the account", err, "Couldn't delete your data", user.id),
     };
   }
 

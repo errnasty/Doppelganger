@@ -1,10 +1,10 @@
-// Offline flashcard-grade queue. Grades are tiny and idempotent-ish (a replay
-// just reschedules the card from its then-current state), so localStorage is
+// Offline flashcard-grade queue. Grades are tiny, and each has its own id so
+// that one sent twice counts once, so localStorage is
 // enough — no Dexie schema bump needed. Flushed on reconnect / next mount.
 
 const KEY = "review.pendingGrades.v1";
 
-export type PendingGrade = { id: string; quality: number; at: string; seconds?: number };
+export type PendingGrade = { id: string; quality: number; at: string; seconds?: number; reviewId?: string };
 
 function read(): PendingGrade[] {
   try {
@@ -24,8 +24,8 @@ function write(grades: PendingGrade[]): void {
   }
 }
 
-export function enqueueGrade(id: string, quality: number, seconds?: number): void {
-  write([...read(), { id, quality, seconds, at: new Date().toISOString() }]);
+export function enqueueGrade(id: string, quality: number, reviewId: string, seconds?: number): void {
+  write([...read(), { id, quality, seconds, reviewId, at: new Date().toISOString() }]);
 }
 
 export function pendingGradeCount(): number {
@@ -44,6 +44,7 @@ export async function flushGrades(
     quality: number;
     seconds?: number;
     reviewedAt: string;
+    reviewId?: string;
   }) => Promise<{ ok: boolean }>,
 ): Promise<number> {
   let queue = read();
@@ -51,7 +52,7 @@ export async function flushGrades(
   while (queue.length > 0) {
     const g = queue[0];
     try {
-      await gradeFn({ id: g.id, quality: g.quality, seconds: g.seconds, reviewedAt: g.at });
+      await gradeFn({ id: g.id, quality: g.quality, seconds: g.seconds, reviewedAt: g.at, reviewId: g.reviewId });
       synced++;
     } catch {
       break; // network — retry on next flush

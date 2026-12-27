@@ -1,3 +1,4 @@
+import { report } from "@/lib/problems/report";
 import { z } from "zod";
 import { aiAvailable } from "@/lib/ai/provider";
 import { withLiteModel } from "@/lib/ai/lite";
@@ -42,7 +43,7 @@ Rules:
     );
     return (result?.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean);
   } catch (err) {
-    console.warn("generateTags failed:", err instanceof Error ? err.message : err);
+    report("Mind: tagging", err);
     return [];
   }
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { Id, Ids } from "@/lib/ids";
 import { isDuplicate } from "@/lib/db/errors";
 import { failed } from "@/lib/problems/report";
 import { and, eq, inArray } from "drizzle-orm";
@@ -44,6 +45,7 @@ export async function renameTagAction(input: { id: string; name: string }) {
  * untouched — they just lose their connection to this tag.
  */
 export async function deleteTagAction(tagId: string) {
+  Id.parse(tagId);
   const { user } = await requireUser();
   // Remove polymorphic links first (no FK cascade because item_tags.itemId is
   // polymorphic and references multiple tables).
@@ -161,6 +163,7 @@ export async function findDuplicateTagsAction(): Promise<DuplicateGroup[]> {
 }
 
 export async function bulkDeleteTagsAction(tagIds: string[]) {
+  Ids.parse(tagIds);
   if (tagIds.length === 0) return { ok: true as const, count: 0 };
   const { user } = await requireUser();
   await db

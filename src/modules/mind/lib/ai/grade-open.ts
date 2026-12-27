@@ -1,3 +1,4 @@
+import { report } from "@/lib/problems/report";
 import { z } from "zod";
 import { aiAvailable } from "@/lib/ai/provider";
 import { userFastModel } from "@/lib/ai/user-model";
@@ -71,7 +72,7 @@ Learner's answer: ${truncateText(userAnswer, MAX_USER_ANSWER_CHARS)}`,
       feedback: truncateText(object.feedback.trim(), MAX_FEEDBACK_CHARS),
     };
   } catch (err) {
-    console.warn("gradeOpenAnswer failed:", err instanceof Error ? err.message : err);
+    report("Mind: marking an answer", err);
     return null;
   }
 }

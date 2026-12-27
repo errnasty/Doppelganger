@@ -1,3 +1,5 @@
+import { describe } from "@/lib/problems/describe";
+import { report } from "@/lib/problems/report";
 import { replyShape } from "./reply-shape";
 import { generateObject, generateText } from "ai";
 import { z } from "zod";
@@ -293,7 +295,8 @@ Output ONLY a JSON object with this shape — no prose, no code fence:
         return { questions: [], error: "The model returned no parseable JSON" };
       }
     } catch (err2) {
-      return { questions: [], error: err2 instanceof Error ? err2.message : "Quiz generation failed" };
+      report("Mind: quiz", err2);
+      return { questions: [], error: describe(err2).reason };
     }
   }
 

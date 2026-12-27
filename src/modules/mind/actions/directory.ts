@@ -1,7 +1,8 @@
 "use server";
 
+import { Id, Ids } from "@/lib/ids";
 import { isDuplicate } from "@/lib/db/errors";
-import { failed } from "@/lib/problems/report";
+import { failed, report } from "@/lib/problems/report";
 import { and, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -220,6 +221,7 @@ async function autoTagDirectoryItem(userId: string, itemId: string) {
  * the item has tags, so calling this repeatedly on the same item is safe.
  */
 export async function autoTagItemAction(itemId: string) {
+  Id.parse(itemId);
   const { user } = await requireUser();
   try {
     const tagNames = await autoTagDirectoryItem(user.id, itemId);
@@ -270,6 +272,8 @@ export async function moveDirectoryFolderToParentAction(
   folderId: string,
   parentId: string | null,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  Id.parse(folderId);
+  Id.nullable().parse(parentId);
   if (folderId === parentId) return { ok: false, error: "Can't drop a folder onto itself" };
   const { user } = await requireUser();
 
@@ -334,6 +338,7 @@ export async function deleteDirectoryFolderAction(
   folderId: string,
   mode: "unassign" | "cascade" = "unassign",
 ) {
+  Id.parse(folderId);
   const { user } = await requireUser();
 
   const allFolders = await db
@@ -520,6 +525,7 @@ export async function updateNoteAction(input: {
 
 /** Throws away a note its owner opened and left blank. Leaves any other alone. */
 export async function discardEmptyNoteAction(itemId: string) {
+  Id.parse(itemId);
   const { user } = await requireUser();
   await db
     .delete(directoryItems)
@@ -536,6 +542,7 @@ export async function discardEmptyNoteAction(itemId: string) {
 }
 
 export async function deleteDirectoryItemAction(itemId: string) {
+  Id.parse(itemId);
   const { user } = await requireUser();
   // Clean up item_tags first (CASCADE doesn't apply for polymorphic FK)
   await db
@@ -556,6 +563,7 @@ export async function deleteDirectoryItemAction(itemId: string) {
 // ── Bulk actions on directory items ──────────────────────────────────
 
 export async function bulkDeleteDirectoryItemsAction(itemIds: string[]) {
+  Ids.parse(itemIds);
   const { user } = await requireUser();
   if (itemIds.length === 0) return { ok: true as const, count: 0 };
   await db
@@ -576,6 +584,8 @@ export async function bulkDeleteDirectoryItemsAction(itemIds: string[]) {
 }
 
 export async function bulkMoveDirectoryItemsAction(itemIds: string[], folderId: string | null) {
+  Ids.parse(itemIds);
+  Id.nullable().parse(folderId);
   const { user } = await requireUser();
   if (itemIds.length === 0) return { ok: true as const, count: 0 };
   const result = await db
@@ -622,6 +632,7 @@ export type ItemSummary = { tldr: string; keyPoints: string[]; at: string };
 export async function distillItemAction(
   itemId: string,
 ): Promise<{ ok: true; summary: ItemSummary } | { ok: false; error: string }> {
+  Id.parse(itemId);
   const { user } = await requireUser();
 
   // Resolve the authoritative text by kind (note content / doc full_text /
@@ -650,6 +661,8 @@ export async function distillItemAction(
 // ── Save an article to the Directory ────────────────────────────────
 
 export async function saveArticleToDirectoryAction(articleId: string, folderId?: string | null) {
+  Id.parse(articleId);
+  Id.nullish().parse(folderId);
   const { user } = await requireUser();
   try {
     const [article] = await db
@@ -691,7 +704,7 @@ export async function saveArticleToDirectoryAction(articleId: string, folderId?:
     try {
       await autoTagDirectoryItem(user.id, row.id);
     } catch (err) {
-      console.warn("autoTag after save failed:", err instanceof Error ? err.message : err);
+      report("Mind: tagging", err, { userId: user.id });
     }
 
 
@@ -744,7 +757,7 @@ export async function saveUrlToDirectoryAction(url: string, folderId?: string | 
     } catch (err) {
       return {
         ok: false as const,
-        error: `Couldn't read that page: ${err instanceof Error ? err.message : "extraction failed"}`,
+        error: await failed("Directory: saving a page", err, "Couldn't read that page", user.id),
       };
     }
     const text = extracted.textContent.trim();
@@ -777,7 +790,7 @@ export async function saveUrlToDirectoryAction(url: string, folderId?: string | 
     try {
       await autoTagDirectoryItem(user.id, row.id);
     } catch (err) {
-      console.warn("autoTag after URL save failed:", err instanceof Error ? err.message : err);
+      report("Mind: tagging", err, { userId: user.id });
     }
     // Embed inline (not just the background backfill): the notes-only backfill
     // phase wouldn't otherwise pick up a saved_article row with no articleId.
@@ -892,7 +905,7 @@ async function runDirectoryUpload(formData: FormData): Promise<DirectoryUploadRe
     // during tagging is an unhandled rejection, which Node terminates the
     // process over by default.
     void autoTagDirectoryItem(user.id, item.id).catch((err) => {
-      console.warn("autoTagDirectoryItem skipped:", err instanceof Error ? err.message : err);
+      report("Mind: tagging", err, { userId: user.id });
     });
     // Embed inline so the doc is answerable in Ask right away (no manual
     // Refresh Memory needed for typical-size uploads).
@@ -902,7 +915,7 @@ async function runDirectoryUpload(formData: FormData): Promise<DirectoryUploadRe
   revalidatePath("/directory");
     return { ok: true, itemId: item.id, chunkCount: chunks.length };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Upload failed" };
+    return { ok: false, error: await failed("Directory: adding a file", err, "Couldn't add this file", user.id) };
   }
 }
 
@@ -1007,6 +1020,15 @@ export async function previewAutoOrganizeAction(): Promise<
   return { ok: true, proposals };
 }
 
+const Proposals = z
+  .array(
+    z.union([
+      z.object({ action: z.literal("assign"), itemId: Id, folderId: Id }),
+      z.object({ action: z.literal("create_folder"), folderName: z.string().trim().min(1).max(60), itemIds: Ids }),
+    ]),
+  )
+  .max(200);
+
 export type ApplyOrganizeResult = { ok: true; routed: number; foldersCreated: string[]; skipped: number };
 
 /**
@@ -1015,6 +1037,7 @@ export type ApplyOrganizeResult = { ok: true; routed: number; foldersCreated: st
  * "New folder" / drag-to-move flows use, rather than writing raw SQL again.
  */
 export async function applyAutoOrganizeAction(proposals: OrganizeProposal[]): Promise<ApplyOrganizeResult> {
+  Proposals.parse(proposals);
   const { user } = await requireUser();
   if (proposals.length === 0) return { ok: true, routed: 0, foldersCreated: [], skipped: 0 };
 

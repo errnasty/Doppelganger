@@ -1,3 +1,4 @@
+import { report } from "@/lib/problems/report";
 import { replyShape } from "./reply-shape";
 import { generateText } from "ai";
 import { aiAvailable } from "@/lib/ai/provider";
@@ -110,7 +111,7 @@ export async function simplifyChunk(html: string): Promise<string | null> {
     }
     return out;
   } catch (err) {
-    console.warn("simplifyChunk failed:", err instanceof Error ? err.message : err);
+    report("Mind: simplifying", err);
     return null;
   }
 }
@@ -134,7 +135,7 @@ export async function simplifyTitle(title: string): Promise<string | null> {
     });
     return sanitizeRewrittenTitle(text, title);
   } catch (err) {
-    console.warn("simplifyTitle failed:", err instanceof Error ? err.message : err);
+    report("Mind: simplifying", err);
     return null;
   }
 }

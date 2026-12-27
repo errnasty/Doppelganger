@@ -1,3 +1,4 @@
+import { report } from "@/lib/problems/report";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { directoryItems, directoryLinks } from "@/modules/mind/db/schema";
@@ -47,7 +48,7 @@ export async function syncWikilinks(
       .onConflictDoNothing();
   } catch (err) {
     // Best-effort: never block a save on link indexing.
-    console.warn("syncWikilinks skipped:", err instanceof Error ? err.message : err);
+    report("Mind: links between notes", err);
   }
 }
 

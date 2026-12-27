@@ -23,7 +23,7 @@ export function ImportOpmlDialog({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [result, setResult] = useState<OpmlImportResult | null>(null);
+  const [result, setResult] = useState<Extract<OpmlImportResult, { ok: true }> | null>(null);
   const [pending, startTransition] = useTransition();
 
   function submit() {
@@ -31,10 +31,14 @@ export function ImportOpmlDialog({
     const fd = new FormData();
     fd.append("file", file);
     startTransition(async () => {
-      const r = await importOpmlAction(fd);
-      setResult(r);
-      if (r.ok) toast.success(r.feedsAdded === 1 ? "Added 1 site" : `Added ${r.feedsAdded} sites`);
-      else toast.error(r.error ?? "That file couldn't be read");
+      try {
+        const r = await importOpmlAction(fd);
+        if (!r.ok) return void toast.error(r.error);
+        setResult(r);
+        toast.success(r.feedsAdded === 1 ? "Added 1 site" : `Added ${r.feedsAdded} sites`);
+      } catch (err) {
+        toast.failure(err, "Couldn't add these sites");
+      }
     });
   }
 
@@ -85,13 +89,13 @@ export function ImportOpmlDialog({
             <div>Folders added: <span className="font-medium">{result.foldersCreated}</span></div>
             <div>Sites added: <span className="font-medium">{result.feedsAdded}</span></div>
             <div>Already followed: <span className="font-medium">{result.feedsSkipped}</span></div>
-            {result.feedsFailed > 0 && (
-              <div className="text-destructive">
-                Couldn&apos;t be reached yet: <span className="font-medium">{result.feedsFailed}</span>
-                <div className="text-xs text-muted-foreground">
-                  They&apos;re in your list, and the app tries them again by itself.
-                </div>
-              </div>
+            {result.unusable > 0 && (
+              <div>Without a usable address: <span className="font-medium">{result.unusable}</span></div>
+            )}
+            {result.feedsAdded > 0 && (
+              <p className="pt-1 text-muted-foreground">
+                Their articles are on the way. Look in Feeds in a minute or two; you can close this.
+              </p>
             )}
           </div>
         )}

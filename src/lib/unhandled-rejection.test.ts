@@ -20,7 +20,6 @@ const SRC = join(process.cwd(), "src");
 const SELF_HANDLING = new Set([
   "embedNote",
   "embedDocument",
-  "embedArticle",
   "syncWikilinks",
   "recordAiUsage",
   "report",

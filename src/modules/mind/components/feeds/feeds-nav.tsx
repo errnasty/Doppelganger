@@ -64,6 +64,7 @@ import {
   syncAllAction,
   syncFeedAction,
 } from "@/modules/mind/actions/feeds";
+import { explainFailure } from "@/lib/problems/browser";
 import { toast } from "@/lib/toast";
 import { isEnter } from "@/lib/ui/keys";
 import type { Feed as DbFeed, Folder } from "@/modules/mind/db/schema";
@@ -240,7 +241,7 @@ export function FeedsNav({
     if (!newFolderName.trim()) return;
     const name = newFolderName.trim();
     startTransition(async () => {
-      const r = await createFolderAction(name);
+      const r = await createFolderAction(name).catch((err) => ({ ok: false as const, error: explainFailure("Adding the folder", err) }));
       if (r.ok) toast.success(`Folder "${name}" created`);
       else toast.error(r.error);
     });
@@ -522,7 +523,7 @@ function FolderSection({
     if (renameValue.trim() && renameValue.trim() !== folder.name) {
       const name = renameValue.trim();
       startTransition(async () => {
-        const r = await renameFolderAction(folder.id, name);
+        const r = await renameFolderAction(folder.id, name).catch((err) => ({ ok: false as const, error: explainFailure("Renaming the folder", err) }));
         if (!r.ok) toast.error(r.error);
       });
     }
@@ -693,7 +694,7 @@ function FeedRow({
     if (renameValue.trim() && renameValue.trim() !== feed.title) {
       const title = renameValue.trim();
       startTransition(async () => {
-        const r = await renameFeedAction(feed.id, title);
+        const r = await renameFeedAction(feed.id, title).catch((err) => ({ ok: false as const, error: explainFailure("Renaming the site", err) }));
         if (!r.ok) toast.error(r.error);
       });
     }

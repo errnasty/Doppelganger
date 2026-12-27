@@ -138,6 +138,7 @@ export function ReviewView({
     sendOff(cardRef.current, lapse ? "left" : "right");
     buzz();
     const seconds = clockRef.current?.take(Date.now());
+    const reviewId = crypto.randomUUID();
     // Anki-style relearning: a failed card goes to the BACK of the session for
     // an immediate same-day retry (the server still schedules it for
     // tomorrow). Only successful grades count toward the session tally.
@@ -150,7 +151,7 @@ export function ReviewView({
     }
     startTransition(async () => {
       try {
-        const r = await gradeCardAction({ id: card.id, quality, seconds });
+        const r = await gradeCardAction({ id: card.id, quality, seconds, reviewId });
         if (!r.ok) {
           // Server rejected the grade — put the card back so it isn't silently
           // lost from the session, and undo the optimistic counters.
@@ -170,7 +171,7 @@ export function ReviewView({
         // connectivity; a real server-side error gets an honest message
         // instead, since reconnecting won't fix it and the "offline" label
         // would leave the user waiting on a sync that isn't coming.
-        enqueueGrade(card.id, quality, seconds);
+        enqueueGrade(card.id, quality, reviewId, seconds);
         if (typeof navigator !== "undefined" && !navigator.onLine) {
           toast.info("Offline — review saved, will sync when you're back online");
         } else {

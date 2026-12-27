@@ -228,8 +228,9 @@ export function ItemViewer({
     void updateNoteAction({ id, title: t, content })
       .then((r) => {
         if (r.ok) lastSavedRef.current = { title: t, content };
+        else toast.error(`"${t}" wasn't saved. ${r.error}`);
       })
-      .catch(() => {})
+      .catch((err) => toast.failure(err, `"${t}" wasn't saved`))
       .finally(() => setSaving(false));
   }, []);
 

@@ -1,3 +1,4 @@
+import { report } from "@/lib/problems/report";
 import { z } from "zod";
 import { aiAvailable } from "@/lib/ai/provider";
 import { withLiteModel } from "@/lib/ai/lite";
@@ -111,7 +112,7 @@ export async function organizeItems(
     );
     return result?.commands ?? [];
   } catch (err) {
-    console.warn("organizeItems failed:", err instanceof Error ? err.message : err);
+    report("Mind: sorting the library", err);
     return [];
   }
 }
@@ -232,7 +233,7 @@ export async function planLibraryFolders(
     }
     return out;
   } catch (err) {
-    console.warn("planLibraryFolders failed:", err instanceof Error ? err.message : err);
+    report("Mind: sorting the library", err);
     return [];
   }
 }
@@ -284,7 +285,7 @@ export async function assignToFolders(
     );
     return result?.placements ?? [];
   } catch (err) {
-    console.warn("assignToFolders failed:", err instanceof Error ? err.message : err);
+    report("Mind: sorting the library", err);
     return [];
   }
 }

@@ -1,3 +1,4 @@
+import { report } from "@/lib/problems/report";
 import { z } from "zod";
 import { aiAvailable } from "@/lib/ai/provider";
 import { userSmartModel } from "@/lib/ai/user-model";
@@ -105,7 +106,7 @@ Rules:
     }));
     return dedupeCards(cards).slice(0, count);
   } catch (err) {
-    console.warn("generateFlashcards failed:", err instanceof Error ? err.message : err);
+    report("Mind: flashcards", err);
     return [];
   }
 }
@@ -143,7 +144,7 @@ do not invent new facts.`,
       answer: truncateText(object.answer, MAX_CARD_ANSWER_CHARS),
     };
   } catch (err) {
-    console.warn("rewriteFlashcard failed:", err instanceof Error ? err.message : err);
+    report("Mind: flashcards", err);
     return null;
   }
 }

@@ -42,6 +42,7 @@ import {
 } from "./item-row-menu";
 import { DIRECTORY_PAGE_SIZE } from "@/modules/mind/lib/directory/constants";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/upload-limits";
+import { explainFailure } from "@/lib/problems/browser";
 import { toast } from "@/lib/toast";
 import { uploadFileWithProgress } from "@/modules/mind/lib/ui/upload-with-progress";
 import { usePromptText } from "@/components/ui/app-dialogs";
@@ -167,7 +168,7 @@ export function DirectoryShell({
     () => () => {
       pendingDeletes.current.forEach(({ ids, timer }) => {
         clearTimeout(timer);
-        void bulkDeleteDirectoryItemsAction(ids);
+        bulkDeleteDirectoryItemsAction(ids).catch((err) => toast.failure(err, "Couldn't delete those items"));
       });
       pendingDeletes.current.clear();
     },
@@ -394,10 +395,12 @@ export function DirectoryShell({
       };
       const commit = () => {
         pendingDeletes.current.delete(key);
-        void bulkDeleteDirectoryItemsAction(ids).then(() => {
-          router.refresh();
-          clearPending();
-        });
+        bulkDeleteDirectoryItemsAction(ids)
+          .catch((err) => toast.failure(err, "Couldn't delete those items"))
+          .finally(() => {
+            router.refresh();
+            clearPending();
+          });
       };
       const undo = () => {
         const p = pendingDeletes.current.get(key);
@@ -430,7 +433,8 @@ export function DirectoryShell({
         ids.forEach((id) => next.delete(id));
         return next;
       });
-      void bulkMoveDirectoryItemsAction(ids, folderId).then(() => router.refresh());
+      const notMoved = (err: unknown) => toast.failure(err, "Couldn't move those items");
+      bulkMoveDirectoryItemsAction(ids, folderId).catch(notMoved).finally(() => router.refresh());
       const undo = () => {
         const byFolder = new Map<string | null, string[]>();
         originals.forEach((f, id) => {
@@ -438,9 +442,9 @@ export function DirectoryShell({
           arr.push(id);
           byFolder.set(f, arr);
         });
-        Promise.all([...byFolder].map(([f, fids]) => bulkMoveDirectoryItemsAction(fids, f))).then(() =>
-          router.refresh(),
-        );
+        Promise.all([...byFolder].map(([f, fids]) => bulkMoveDirectoryItemsAction(fids, f)))
+          .catch(notMoved)
+          .finally(() => router.refresh());
       };
       toast(`Moved ${ids.length} item${ids.length === 1 ? "" : "s"} to ${folderName}`, {
         action: { label: "Undo", onClick: undo },
@@ -583,7 +587,7 @@ export function DirectoryShell({
     const name = (await promptText({ title: "New folder", placeholder: "Folder name" }))?.trim();
     if (!name) return;
     startTransition(async () => {
-      const r = await createDirectoryFolderAction(name, activeFolder);
+      const r = await createDirectoryFolderAction(name, activeFolder).catch((err) => ({ ok: false as const, error: explainFailure("Adding the folder", err) }));
       if (r.ok) {
         toast.success(`Folder "${name}" created`);
         router.refresh();
@@ -622,7 +626,7 @@ export function DirectoryShell({
     const name = renameValue.trim();
     if (!canRename || !activeFolder || !name || name === folderName) return;
     startTransition(async () => {
-      const r = await renameDirectoryFolderAction(activeFolder, name);
+      const r = await renameDirectoryFolderAction(activeFolder, name).catch((err) => ({ ok: false as const, error: explainFailure("Renaming the folder", err) }));
       if (r.ok) router.refresh();
       else toast.error(r.error);
     });

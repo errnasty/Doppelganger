@@ -1,3 +1,4 @@
+import { report } from "@/lib/problems/report";
 import { generateText } from "ai";
 import { aiAvailable } from "@/lib/ai/provider";
 import { userFastModel } from "@/lib/ai/user-model";
@@ -55,7 +56,7 @@ Return ONLY the replacement text — no preamble, no quotation marks, no explana
     const result = text.trim();
     return result.length > 0 ? result : null;
   } catch (err) {
-    console.warn("editAssist failed:", err instanceof Error ? err.message : err);
+    report("Mind: rewriting", err);
     return null;
   }
 }

@@ -1,16 +1,19 @@
 "use server";
 
+import { Id, Ids } from "@/lib/ids";
 import { isDuplicate } from "@/lib/db/errors";
-import { failed } from "@/lib/problems/report";
+import { failed, report } from "@/lib/problems/report";
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { articles, feeds, folders, storyClusters } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
 import { fetchAndParseFeed } from "@/modules/mind/lib/rss/parser";
-import { bustUnreadCounts, syncFeed, syncUserFeeds } from "@/modules/mind/lib/rss/sync";
+import { bustUnreadCounts, syncFeed, syncSomeFeeds, syncUserFeeds } from "@/modules/mind/lib/rss/sync";
+import { followAll, MOST_SITES } from "@/modules/mind/lib/opml/follow";
 import { parseOpml } from "@/modules/mind/lib/opml/import";
 import { feedAddress } from "@/modules/mind/lib/feeds/address";
 import { unfollow } from "@/modules/mind/lib/feeds/unfollow";
@@ -79,6 +82,7 @@ export async function addFeedAction(input: { url: string; folderId?: string | nu
 }
 
 export async function deleteFeedAction(feedId: string) {
+  Id.parse(feedId);
   const { user } = await requireUser();
   await unfollow(user.id, feedId);
   bustUnreadCounts(user.id);
@@ -86,6 +90,7 @@ export async function deleteFeedAction(feedId: string) {
 }
 
 export async function syncFeedAction(feedId: string) {
+  Id.parse(feedId);
   const { user } = await requireUser();
   const result = await syncFeed(feedId, user.id);
   bustUnreadCounts(user.id);
@@ -95,6 +100,7 @@ export async function syncFeedAction(feedId: string) {
 
 /** Looks on the site for where a feed that stopped working has gone. */
 export async function findFeedAddressAction(feedId: string) {
+  Id.parse(feedId);
   const { user } = await requireUser();
   const [feed] = await db
     .select({ url: feeds.url, siteUrl: feeds.siteUrl })
@@ -105,6 +111,7 @@ export async function findFeedAddressAction(feedId: string) {
 
 /** Points a feed somewhere else. What it already brought in stays. */
 export async function changeFeedAddressAction(feedId: string, address: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  Id.parse(feedId);
   const { user } = await requireUser();
   if (!/^https?:/.test(address) || !URL.canParse(address)) return { ok: false, error: "That isn't a web address." };
   const there = await fetchAndParseFeed(address).catch(() => null);
@@ -179,7 +186,7 @@ export async function syncAllAction(): Promise<SyncAllResult> {
       remaining: Math.max(0, summary.total - summary.processed),
     };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Sync failed" };
+    return { ok: false, error: await failed("Feeds: updating", err, "Couldn't update your feeds", user.id) };
   } finally {
     if (lockHeld) {
       try {
@@ -217,6 +224,7 @@ export async function setReadStatusAction(input: { articleIds: string[]; status:
 }
 
 export async function toggleStarredAction(articleId: string, starred: boolean) {
+  Id.parse(articleId);
   const { user } = await requireUser();
   await db
     .update(articles)
@@ -230,9 +238,8 @@ export async function toggleStarredAction(articleId: string, starred: boolean) {
  * Accepts a list so it works for a single Daily-Brief save or a bulk action.
  */
 export async function setReadLaterAction(input: { articleIds: string[]; readLater: boolean }) {
-  if (!Array.isArray(input.articleIds) || input.articleIds.length === 0) {
-    return { ok: false as const, error: "No articles" };
-  }
+  Ids.parse(input.articleIds);
+  if (input.articleIds.length === 0) return { ok: false as const, error: "No articles" };
   const { user } = await requireUser();
   await db
     .update(articles)
@@ -262,6 +269,8 @@ export async function createFolderAction(name: string) {
 }
 
 export async function moveFeedToFolderAction(feedId: string, folderId: string | null) {
+  Id.parse(feedId);
+  Id.nullable().parse(folderId);
   const { user } = await requireUser();
   await db
     .update(feeds)
@@ -279,7 +288,8 @@ export async function moveFeedToFolderAction(feedId: string, folderId: string | 
 }
 
 export async function renameFeedAction(feedId: string, title: string) {
-  const trimmed = title.trim();
+  Id.parse(feedId);
+  const trimmed = title.trim().slice(0, 300);
   if (!trimmed) return { ok: false as const, error: "Name required" };
   const { user } = await requireUser();
   await db
@@ -291,7 +301,8 @@ export async function renameFeedAction(feedId: string, title: string) {
 }
 
 export async function renameFolderAction(folderId: string, name: string) {
-  const trimmed = name.trim();
+  Id.parse(folderId);
+  const trimmed = name.trim().slice(0, 60);
   if (!trimmed) return { ok: false as const, error: "Name required" };
   const { user } = await requireUser();
   await db
@@ -303,6 +314,7 @@ export async function renameFolderAction(folderId: string, name: string) {
 }
 
 export async function deleteFolderAction(folderId: string) {
+  Id.parse(folderId);
   const { user } = await requireUser();
   await db
     .update(feeds)
@@ -315,6 +327,7 @@ export async function deleteFolderAction(folderId: string) {
 }
 
 export async function markFolderReadAction(folderId: string) {
+  Id.parse(folderId);
   const { user } = await requireUser();
   const folderFeedIds = (
     await db
@@ -584,106 +597,46 @@ export async function searchFeedsAction(query: string): Promise<FeedSearchResult
   return results;
 }
 
-export type OpmlImportResult = {
-  ok: boolean;
-  error?: string;
-  foldersCreated: number;
-  feedsAdded: number;
-  feedsSkipped: number;
-  feedsFailed: number;
-};
+export type OpmlImportResult =
+  | { ok: true; foldersCreated: number; feedsAdded: number; feedsSkipped: number; unusable: number }
+  | { ok: false; error: string };
+
+/** Lists are small: a thousand sites is a few hundred kilobytes. */
+const MAX_LIST_BYTES = 5 * 1024 * 1024;
 
 /**
- * Imports an OPML file (e.g. Inoreader > Preferences > Import/Export > Export OPML).
- *
- * For each folder in the OPML: create it if it doesn't exist already.
- * For each feed: insert it (deduped on user_id + url), then schedule a sync.
- * Syncs run serially in the background so the action returns quickly with a summary.
+ * Follows the sites in a list from another reader (OPML). They're in the list at
+ * once, and read afterwards, many at a time: some always take their time to
+ * answer, and nobody should wait for those.
  */
 export async function importOpmlAction(formData: FormData): Promise<OpmlImportResult> {
   const file = formData.get("file");
-  if (!file || !(file instanceof File)) {
-    return { ok: false, error: "No file provided", foldersCreated: 0, feedsAdded: 0, feedsSkipped: 0, feedsFailed: 0 };
-  }
-
+  if (!(file instanceof File)) return { ok: false, error: "Choose the file first." };
+  if (file.size > MAX_LIST_BYTES) return { ok: false, error: "That file is too large to be a list of sites. Look for the one ending in .opml." };
   const { user } = await requireUser();
-  const xml = await file.text();
 
-  let parsed;
+  let list;
   try {
-    parsed = parseOpml(xml);
+    list = parseOpml(await file.text());
+  } catch {
+    return { ok: false, error: "That file couldn't be read. Look for the one ending in .opml." };
+  }
+  const count = list.rootFeeds.length + list.folders.reduce((n, folder) => n + folder.feeds.length, 0);
+  if (count === 0) return { ok: false, error: "There are no sites in that file. Look for the one ending in .opml." };
+  if (count > MOST_SITES) return { ok: false, error: `That list has ${count.toLocaleString("en-GB")} sites. The most at once is ${MOST_SITES.toLocaleString("en-GB")}.` };
+
+  try {
+    const { added, foldersCreated, skipped, unusable } = await followAll(user.id, list);
+    after(async () => {
+      try {
+        await syncSomeFeeds(user.id, added);
+      } catch (err) {
+        report("Feeds: reading new sites", err, { userId: user.id });
+      }
+    });
+    revalidatePath("/feeds");
+    return { ok: true, foldersCreated, feedsAdded: added.length, feedsSkipped: skipped, unusable };
   } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "Failed to parse OPML",
-      foldersCreated: 0, feedsAdded: 0, feedsSkipped: 0, feedsFailed: 0,
-    };
+    return { ok: false, error: await failed("Feeds: bringing in a list", err, "Couldn't add these sites", user.id) };
   }
-
-  // 1) Upsert folders
-  const folderIds = new Map<string, string>();
-  let foldersCreated = 0;
-  for (const f of parsed.folders) {
-    const existing = await db
-      .select({ id: folders.id })
-      .from(folders)
-      .where(and(eq(folders.userId, user.id), eq(folders.name, f.name)))
-      .limit(1);
-    if (existing[0]) {
-      folderIds.set(f.name, existing[0].id);
-    } else {
-      const [row] = await db
-        .insert(folders)
-        .values({ userId: user.id, name: f.name })
-        .returning({ id: folders.id });
-      folderIds.set(f.name, row.id);
-      foldersCreated += 1;
-    }
-  }
-
-  // 2) Insert feeds, dedup on (user_id, url)
-  const insertList: { feedId: string; isNew: boolean }[] = [];
-  let feedsSkipped = 0;
-  const allFeeds = [
-    ...parsed.rootFeeds.map((feed) => ({ feed, folderId: null as string | null })),
-    ...parsed.folders.flatMap((f) =>
-      f.feeds.map((feed) => ({ feed, folderId: folderIds.get(f.name) ?? null })),
-    ),
-  ];
-
-  for (const { feed, folderId } of allFeeds) {
-    const inserted = await db
-      .insert(feeds)
-      .values({
-        userId: user.id,
-        url: feed.url,
-        title: feed.title,
-        siteUrl: feed.siteUrl,
-        folderId,
-      })
-      .onConflictDoNothing({ target: [feeds.userId, feeds.url] })
-      .returning({ id: feeds.id });
-
-    if (inserted[0]) {
-      insertList.push({ feedId: inserted[0].id, isNew: true });
-    } else {
-      feedsSkipped += 1;
-    }
-  }
-
-  // 3) Sync each new feed serially (fast first pass; cron will keep them fresh after)
-  let feedsFailed = 0;
-  for (const { feedId } of insertList) {
-    const res = await syncFeed(feedId, user.id);
-    if (res.errored) feedsFailed += 1;
-  }
-
-  revalidatePath("/feeds");
-  return {
-    ok: true,
-    foldersCreated,
-    feedsAdded: insertList.length,
-    feedsSkipped,
-    feedsFailed,
-  };
 }

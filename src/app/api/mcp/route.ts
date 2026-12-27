@@ -1,3 +1,4 @@
+import { failed } from "@/lib/problems/report";
 import { and, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
@@ -178,7 +179,7 @@ export async function POST(req: Request) {
         }
         return rpcError(id, -32601, `Unknown tool: ${toolName}`);
       } catch (err) {
-        return rpcError(id, -32603, err instanceof Error ? err.message : "Tool execution failed");
+        return rpcError(id, -32603, await failed(`Assistant link: ${toolName}`, err, "Couldn't answer", userId));
       }
     }
 

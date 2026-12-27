@@ -1,3 +1,4 @@
+import { report } from "@/lib/problems/report";
 import { z } from "zod";
 import { aiAvailable } from "@/lib/ai/provider";
 import { userFastModel } from "@/lib/ai/user-model";
@@ -52,7 +53,7 @@ Give a specific one-sentence reason naming the actual point of overlap or confli
     });
     return object?.results ?? [];
   } catch (err) {
-    console.warn("classifyConnections failed:", err instanceof Error ? err.message : err);
+    report("Mind: connections and gaps", err);
     return [];
   }
 }
@@ -100,7 +101,7 @@ Rules:
     });
     return object?.gaps ?? [];
   } catch (err) {
-    console.warn("detectGaps failed:", err instanceof Error ? err.message : err);
+    report("Mind: connections and gaps", err);
     return [];
   }
 }

@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { articles, feeds } from "@/modules/mind/db/schema";
@@ -190,6 +190,18 @@ export async function syncAllFeeds(): Promise<{ total: number; processed: number
     why: reasons(results),
     results,
   };
+}
+
+/** Reads some of one person's feeds, such as those they have just brought in. */
+export async function syncSomeFeeds(userId: string, feedIds: string[]): Promise<SyncResult[]> {
+  if (feedIds.length === 0) return [];
+  const some = await db
+    .select({ id: feeds.id, userId: feeds.userId, url: feeds.url })
+    .from(feeds)
+    .where(and(eq(feeds.userId, userId), inArray(feeds.id, feedIds)));
+  const results = await runSyncBatched(some);
+  bustUnreadCounts(userId);
+  return results;
 }
 
 /** Sync only one user's feeds (used by the in-app "Sync all" button). */

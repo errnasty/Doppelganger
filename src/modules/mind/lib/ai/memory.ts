@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { askMemory } from "@/modules/mind/db/schema";
 
@@ -33,15 +33,6 @@ export async function addMemory(userId: string, fact: string): Promise<{ ok: boo
     const existing = await getMemory(userId);
     if (existing.some((f) => f.fact.toLowerCase() === clean.toLowerCase())) return { ok: true };
     await db.insert(askMemory).values({ userId, fact: clean });
-    return { ok: true };
-  } catch {
-    return { ok: false };
-  }
-}
-
-export async function deleteMemory(userId: string, id: string): Promise<{ ok: boolean }> {
-  try {
-    await db.delete(askMemory).where(and(eq(askMemory.id, id), eq(askMemory.userId, userId)));
     return { ok: true };
   } catch {
     return { ok: false };

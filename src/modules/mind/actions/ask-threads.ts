@@ -1,8 +1,10 @@
 "use server";
 
+import { Id } from "@/lib/ids";
 import type { Area } from "@/lib/about/areas";
 import { failed, report } from "@/lib/problems/report";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/lib/db";
 import {
   askMessages,
@@ -127,6 +129,8 @@ export type AppendMessageInput = {
   model?: string | null;
 };
 
+const MessageBasics = z.object({ id: Id, threadId: Id, role: z.enum(["user", "assistant"]), content: z.string().max(200_000) });
+
 /**
  * Append a message to a thread (ownership-checked). The first user message also
  * names the thread; every append bumps the thread's updatedAt so the sidebar
@@ -135,6 +139,7 @@ export type AppendMessageInput = {
 export async function appendMessage(
   input: AppendMessageInput,
 ): Promise<{ ok: true } | { ok: false; error: string; gone?: true }> {
+  MessageBasics.parse(input);
   const { user } = await requireUser();
   try {
     const [thread] = await db
@@ -176,6 +181,7 @@ export async function appendMessage(
 }
 
 export async function renameThread(threadId: string, title: string) {
+  Id.parse(threadId);
   const { user } = await requireUser();
   const clean = title.trim().slice(0, 120) || "New conversation";
   try {
@@ -190,6 +196,7 @@ export async function renameThread(threadId: string, title: string) {
 }
 
 export async function deleteThread(threadId: string) {
+  Id.parse(threadId);
   const { user } = await requireUser();
   try {
     await db

@@ -50,6 +50,8 @@ export function FolderBulkActionBar({
       else toast.success(parentId ? "Folders nested" : "Folders moved to root");
       onClear();
       onChanged();
+    } catch (err) {
+      toast.failure(err, "Couldn't move those folders");
     } finally {
       setBusy(false);
     }
@@ -63,6 +65,8 @@ export function FolderBulkActionBar({
       toast.success(`Deleted ${count} folder${count === 1 ? "" : "s"}`);
       onClear();
       onChanged();
+    } catch (err) {
+      toast.failure(err, "Couldn't delete those folders");
     } finally {
       setBusy(false);
     }

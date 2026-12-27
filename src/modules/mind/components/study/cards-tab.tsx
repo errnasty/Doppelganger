@@ -37,7 +37,9 @@ export function CardsTab() {
   useEffect(
     () => () => {
       // Flush any still-pending deletes on unmount rather than silently drop them.
-      pendingDeletes.current.forEach((_timer, id) => void deleteFlashcardsAction([id]));
+      pendingDeletes.current.forEach((_timer, id) =>
+        deleteFlashcardsAction([id]).catch((err) => toast.failure(err, "Couldn't delete the card")),
+      );
       pendingDeletes.current.clear();
     },
     [],
@@ -79,19 +81,24 @@ export function CardsTab() {
   function deleteWithUndo(id: string) {
     setPendingRemovedIds((prev) => new Set(prev).add(id));
     setEditingId((e) => (e === id ? null : e));
-    const commit = () => {
-      pendingDeletes.current.delete(id);
-      void deleteFlashcardsAction([id]);
-    };
-    const undo = () => {
-      const timer = pendingDeletes.current.get(id);
-      if (timer) clearTimeout(timer);
-      pendingDeletes.current.delete(id);
+    const putBack = () =>
       setPendingRemovedIds((prev) => {
         const next = new Set(prev);
         next.delete(id);
         return next;
       });
+    const commit = () => {
+      pendingDeletes.current.delete(id);
+      deleteFlashcardsAction([id]).catch((err) => {
+        putBack();
+        toast.failure(err, "Couldn't delete the card");
+      });
+    };
+    const undo = () => {
+      const timer = pendingDeletes.current.get(id);
+      if (timer) clearTimeout(timer);
+      pendingDeletes.current.delete(id);
+      putBack();
     };
     const timer = window.setTimeout(commit, 6000);
     pendingDeletes.current.set(id, timer);

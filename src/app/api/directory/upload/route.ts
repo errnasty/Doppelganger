@@ -27,11 +27,11 @@ export async function POST(req: Request) {
   let form: FormData;
   try {
     form = await req.formData();
-  } catch (err) {
-    // Usually a body truncated by a proxy limit before it ever arrived, which
+  } catch {
+    // Usually a body cut off by a size limit before it ever arrived, which
     // reports as a malformed form and says nothing about size.
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : "Couldn't read the upload" },
+      { ok: false, error: "The file didn't arrive whole. It may be too large, or the connection dropped. Try again, or try a smaller file." },
       { status: 400 },
     );
   }

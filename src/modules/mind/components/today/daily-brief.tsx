@@ -91,6 +91,7 @@ import { useBriefReading } from "@/modules/mind/components/today/use-brief-readi
 import { BriefProgressBar } from "@/modules/mind/components/today/brief-progress-bar";
 import { markHomeStale } from "@/lib/home-stale";
 import { saidIn } from "@/lib/ui/said";
+import { explainFailure } from "@/lib/problems/browser";
 import { toast } from "@/lib/toast";
 import { Blank } from "@/components/blank";
 import { DiscoverFeedsButton } from "@/modules/mind/components/feeds/discover-feeds-button";
@@ -1102,7 +1103,7 @@ export function DailyBrief({
 
   const rateSection = useCallback((sectionKey: string, verdict: "more" | "less") => {
     setVerdicts((prev) => ({ ...prev, [sectionKey]: verdict }));
-    void recordBriefFeedbackAction({ sectionKey, verdict }).then((res) => {
+    void recordBriefFeedbackAction({ sectionKey, verdict }).catch(notSaved).then((res) => {
       if (res.ok) return;
       // Put the button back the way it was: a verdict that silently failed to
       // save is worse than one that visibly didn't take.
@@ -1455,7 +1456,7 @@ export function DailyBrief({
         }
         return next;
       });
-      void followStoryAction({ title, following }).then((res) => {
+      void followStoryAction({ title, following }).catch(notSaved).then((res) => {
         if (res.ok) return;
         toast.error(res.error ?? "Couldn't save that");
       });
@@ -1466,7 +1467,7 @@ export function DailyBrief({
 
   /** Tell the brief a story was written up under the wrong desk. */
   const reportMisfile = useCallback((title: string, deskId: string, deskLabel: string) => {
-    void reportMisfileAction({ title, deskId }).then((res) => {
+    void reportMisfileAction({ title, deskId }).catch(notSaved).then((res) => {
       if (res.ok) toast.success(`Noted — this won't go to ${deskLabel} again`);
       else toast.error(res.error ?? "Couldn't save that");
     });
@@ -2399,6 +2400,9 @@ export function DailyBrief({
     </article>
   );
 }
+
+/** For a small choice that never reached the server. */
+const notSaved = (err: unknown) => ({ ok: false as const, error: explainFailure("Saving that", err) });
 
 /** Grade buttons, mapped onto the quality scale `gradeCardAction` expects. */
 const RECALL_GRADES: { label: string; quality: number }[] = [

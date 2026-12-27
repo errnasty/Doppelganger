@@ -1,3 +1,4 @@
+import { report } from "@/lib/problems/report";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { documentChunks } from "@/modules/mind/db/schema";
@@ -339,7 +340,7 @@ export async function embedNote(
       where id = ${noteId} and user_id = ${userId}
     `);
   } catch (err) {
-    console.warn("embedNote skipped:", err instanceof Error ? err.message : err);
+    report("Mind: search index", err);
   }
 }
 
@@ -368,30 +369,7 @@ export async function embedDocument(documentId: string, userId: string, maxChunk
       }
     }
   } catch (err) {
-    console.warn("embedDocument skipped:", err instanceof Error ? err.message : err);
-  }
-}
-
-/** Embed a single article (used inline when a feed sync inserts new items). */
-export async function embedArticle(
-  articleId: string,
-  userId: string,
-  title: string,
-  excerpt: string | null,
-): Promise<void> {
-  try {
-    const provider = getEmbeddingsProvider();
-    const text = clampForEmbedding(`${title}\n\n${excerpt ?? ""}`.trim());
-    const [vector] = await provider.embed([text]);
-    const literal = embeddingParam(vector);
-    await db.execute(sql`
-      insert into article_embeddings (article_id, user_id, chunk_index, embedding)
-      values (${articleId}, ${userId}, 0, ${literal})
-      on conflict (article_id, chunk_index) do nothing
-    `);
-  } catch (err) {
-    // Don't fail the sync if embeddings are misconfigured. Backfill can pick these up later.
-    console.warn("embedArticle skipped:", err instanceof Error ? err.message : err);
+    report("Mind: search index", err);
   }
 }
 

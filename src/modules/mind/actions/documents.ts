@@ -1,5 +1,7 @@
 "use server";
 
+import { failed } from "@/lib/problems/report";
+import { Id } from "@/lib/ids";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -70,11 +72,12 @@ export async function uploadDocumentAction(formData: FormData): Promise<UploadRe
     revalidatePath("/documents");
     return { ok: true, documentId: doc.id, chunkCount: chunks.length };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Upload failed" };
+    return { ok: false, error: await failed("Documents: adding a file", err, "Couldn't read this file", user.id) };
   }
 }
 
 export async function deleteDocumentAction(id: string) {
+  Id.parse(id);
   const { user } = await requireUser();
   await db.delete(documents).where(and(eq(documents.id, id), eq(documents.userId, user.id)));
 

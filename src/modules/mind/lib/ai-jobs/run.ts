@@ -1,3 +1,4 @@
+import { failed } from "@/lib/problems/report";
 import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -120,7 +121,7 @@ export async function runAiJob(
         ? await runOrganizeJob(userId, jobId, job.payload as OrganizeJobPayload)
         : await runNoteJob(userId, job.kind, job.payload as ResearchJobPayload);
   } catch (err) {
-    result = { ok: false, error: err instanceof Error ? err.message : "Job failed" };
+    result = { ok: false, error: await failed(`Mind: ${job.kind} in the background`, err, "Couldn't finish this", userId) };
   }
 
   if (result.ok) {
