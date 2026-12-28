@@ -133,7 +133,7 @@ export default async function LandingPage() {
 
           {/* pitch, beside the logo in symbols */}
           <div className="mt-6 grid gap-6 sm:mt-14 md:grid-cols-2 [&>*]:min-w-0">
-            <SymbolArt art={{ kind: "logo" }} once="logo" className="h-44 md:order-last md:-mt-10 md:h-80" />
+            <SymbolArt art={{ kind: "logo" }} once="logo" className="h-44 md:order-last md:-mt-2 md:h-72" />
             <div className="max-w-xl">
               <Reveal>
                 <p className="text-lg leading-relaxed">
