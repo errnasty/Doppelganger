@@ -8,7 +8,7 @@
  */
 export const RAMP = "·:-=+*#%@";
 /** What stands in for a cell while it hasn't settled: faint, middling, dense. */
-const LOOSE = ["·.,:'~", "-=+~<>;/", "*#%@&?$="];
+export const LOOSE = ["·.,:'~", "-=+~<>;/", "*#%@&?$="];
 
 /** How big a cell is, in CSS pixels. */
 export const CELL = { width: 6, height: 10 } as const;

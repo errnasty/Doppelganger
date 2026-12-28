@@ -27,6 +27,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-28-b",
+    date: "December 28, 2026",
+    tag: "improvement",
+    title: "A new front page",
+    summary:
+      "The page people see before signing in now opens with small symbols streaming in from every side to form the logo, their colours melting from one tab's into the next. Below it are the four tabs, and real screens from the app with sample data.",
+  },
+  {
     id: "2026-12-28-a",
     date: "December 28, 2026",
     tag: "improvement",

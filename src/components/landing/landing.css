@@ -1,0 +1,25 @@
+/* The front page's boxes and buttons: two opposite corners are cut. */
+.cut {
+  border-radius: calc(var(--radius) * 1.4) calc(var(--radius) * 0.35);
+}
+.cut-sm {
+  border-radius: var(--radius) calc(var(--radius) * 0.3);
+}
+@supports (corner-shape: bevel) {
+  .cut {
+    border-radius: calc(var(--radius) * 1.8) calc(var(--radius) * 0.4);
+    corner-shape: bevel round;
+  }
+  .cut-sm {
+    corner-shape: bevel round;
+  }
+}
+/* Nothing moves, so there is nothing to pause. */
+html[data-reduce-motion="true"] .streams-pause {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .streams-pause {
+    display: none;
+  }
+}

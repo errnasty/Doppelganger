@@ -1,27 +1,29 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Image, { type StaticImageData } from "next/image";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BookOpen,
-  Brain,
-  Dumbbell,
-  House,
-  Wallet,
-} from "lucide-react";
+import { Brain, Dumbbell, House, type LucideIcon, Wallet } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { hiddenTabs } from "@/lib/flags";
 import { parsePreferences, parseRecord } from "@/lib/preferences/schema";
 import { getUserSettings } from "@/lib/settings/store";
 import { vouchedUser } from "@/lib/supabase/vouch";
-import { Reveal } from "@/components/landing/reveal";
-import { LandingReveal } from "@/components/landing/landing-reveal";
+import { cn } from "@/lib/utils";
+import { StreamsArt, StreamsMark } from "@/components/landing/streams-art";
 import { SymbolArt } from "@/components/symbols/symbol-art";
+import type { EmptyArt } from "@/components/symbols/pictures";
 import { BrandMark } from "@/components/shell/brand-mark";
 import { BrandName } from "@/components/shell/brand-name";
 import { startScreen } from "@/components/shell/menu";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
+import bodyDark from "@/components/landing/screens/body-dark.webp";
+import bodyLight from "@/components/landing/screens/body-light.webp";
+import homeDark from "@/components/landing/screens/home-dark.webp";
+import homeLight from "@/components/landing/screens/home-light.webp";
+import moneyDark from "@/components/landing/screens/money-dark.webp";
+import moneyLight from "@/components/landing/screens/money-light.webp";
+import "@/components/landing/landing.css";
 
 export const metadata: Metadata = {
   title: "Doppelgänger: your real life, levelled up",
@@ -35,40 +37,68 @@ export const metadata: Metadata = {
   },
 };
 
-const PILLARS = [
+const TABS: { art: EmptyArt; icon: LucideIcon; name: string; title: string; text: string }[] = [
   {
-    label: "Home",
+    art: "home",
     icon: House,
+    name: "Home",
     title: "Your double.",
-    blurb: "Strength, Stamina and Knowledge as three numbers, plus the skills you're working on. Every hour moves one up.",
+    text: "Strength, Stamina and Knowledge as three numbers, plus the skills you're working on.",
   },
   {
-    label: "Body",
+    art: "body",
     icon: Dumbbell,
+    name: "Body",
     title: "Trained, not guessed.",
-    blurb: "Your watch, or files from Strava, tell it how you ran and lifted. It tells you how ready you are and whether you're getting stronger.",
+    text: "Your watch says how you ran and lifted. Body says how ready you are.",
   },
   {
-    label: "Mind",
+    art: "mind",
     icon: Brain,
+    name: "Mind",
     title: "Read. Then remember.",
-    blurb: "Feeds, a daily brief and your own library, with flashcards that make it stick and answers footnoted to what you've read.",
+    text: "Feeds, a daily brief and your own library, with flashcards that make it stick.",
   },
   {
-    label: "Money",
+    art: "money",
     icon: Wallet,
+    name: "Money",
     title: "Where it went.",
-    blurb: "Net worth, budgets and investments. Forwarded bank alerts file themselves, and no AI ever sees a single payment.",
+    text: "Budgets, net worth and investments. No AI ever sees a single payment.",
   },
 ];
 
-const COMPARE = [
-  { feature: "RSS reader built in", notion: "—", readwise: "Partial", obsidian: "Plugin", sb: "✓ First-class" },
-  { feature: "Spaced repetition", notion: "—", readwise: "Highlights only", obsidian: "Plugin", sb: "✓ Built in" },
-  { feature: "Chat over your library, with citations", notion: "AI, not grounded", readwise: "—", obsidian: "Plugin, self-config", sb: "✓ With footnotes" },
-  { feature: "Runs on your machine / your Postgres", notion: "—", readwise: "—", obsidian: "✓ Local files", sb: "✓ Self-hostable" },
-  { feature: "Price", notion: "$10/mo", readwise: "$8/mo", obsidian: "Free / $8", sb: "Free · bring your own keys" },
+/** The app itself, showing its own sample data. */
+const SCREENS: { name: string; text: string; alt: string; light: StaticImageData; dark: StaticImageData }[] = [
+  {
+    name: "Home.",
+    text: "Who you are today, and one thing to do next.",
+    alt: "Home on a phone: three stats drawn as a triangle, a suggestion and today's list",
+    light: homeLight,
+    dark: homeDark,
+  },
+  {
+    name: "Body.",
+    text: "What you've trained, and whether to train again.",
+    alt: "Body on a phone: strength, stamina and the parts trained in the last two weeks",
+    light: bodyLight,
+    dark: bodyDark,
+  },
+  {
+    name: "Money.",
+    text: "What's left this month, by budget.",
+    alt: "Money on a phone: what was spent this month against each budget",
+    light: moneyLight,
+    dark: moneyDark,
+  },
 ];
+
+const WIDE = "mx-auto w-full max-w-6xl px-5 sm:px-8";
+const BUTTON = "cut-sm inline-flex min-h-12 items-center justify-center border border-foreground px-4 font-semibold transition-opacity hover:opacity-80 sm:px-6";
+const FILLED = cn(BUTTON, "bg-foreground text-background");
+const PLAIN = cn(BUTTON, "bg-background");
+const HEADING = "editorial-display text-balance text-3xl sm:text-5xl";
+const QUIET_LINK = "tap-area text-muted-foreground hover:text-foreground";
 
 export default async function LandingPage() {
   // Opening the app lands here: go straight on to the screen they chose.
@@ -78,428 +108,118 @@ export default async function LandingPage() {
     redirect(startScreen(parsePreferences(parseRecord(settings?.preferences)?.preferences), hiddenTabs()));
   }
 
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Singapore" });
-
   return (
-    <main className="min-h-dvh bg-background text-foreground">
-      {/* ── MASTHEAD BAR ────────────────────────────────────────────── */}
-      <header className="mx-auto w-full max-w-6xl border-b-4 border-double border-foreground px-5 pb-4 pt-5 sm:px-8">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <BrandMark className="h-5 w-auto sm:h-6" />
-            <BrandName className="sm:h-6" />
-          </div>
-          <nav className="flex items-center gap-3 text-sm sm:gap-5">
-            <Link href="/guide" className="hidden text-muted-foreground hover:text-foreground sm:inline">
+    <main className="min-h-dvh bg-background text-foreground [font-family:var(--app-font-ui)]">
+      {/* Fills the screen, but not so much of a tall one that nothing shows below it. */}
+      <section className="relative flex min-h-[min(100svh,54rem)] flex-col overflow-hidden border-b">
+        <StreamsArt />
+        <header className="relative border-b bg-background">
+          <div className={cn(WIDE, "flex min-h-14 items-center gap-3 sm:min-h-16 sm:gap-6")}>
+            <span className="mr-auto flex items-center gap-2">
+              <BrandMark className="h-6 w-auto" />
+              <BrandName className="h-6" />
+            </span>
+            <Link href="/guide" className="hidden font-medium hover:underline sm:inline">
               Guide
             </Link>
-            <Link href="/login" className="whitespace-nowrap text-muted-foreground hover:text-foreground">
+            <Link href="/login" className="tap-area whitespace-nowrap font-medium hover:underline">
               Sign in
             </Link>
-            {/* On a phone the button just below says the same, and there is no room for both. */}
-            <Link
-              href="/signup"
-              className="hidden font-semibold underline decoration-2 underline-offset-2 sm:inline"
-            >
-              Get started
-            </Link>
             <ThemeToggle />
-          </nav>
-        </div>
-      </header>
-
-      {/* ── HERO ────────────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden border-b border-foreground">
-        <div className="landing-hero-glow" aria-hidden />
-        <div className="relative mx-auto w-full max-w-5xl px-5 py-16 sm:px-8 sm:py-20">
-          {/* date / issue line */}
-          <LandingReveal className="mb-8 flex items-baseline gap-4" delay={0} as="self">
-            <span className="editorial-eyebrow font-medium text-foreground">{today}</span>
-            <span className="landing-rule h-px flex-1 bg-foreground" />
-            <span className="editorial-eyebrow">The Whole-Person Issue</span>
-          </LandingReveal>
-
-          {/* staggered headline */}
-          <LandingReveal>
-            <h1
-              className="lh-stagger editorial-display font-extrabold"
-              style={{ fontSize: "clamp(2.6rem, 11vw, 8.5rem)", lineHeight: 0.92, letterSpacing: "-0.04em" }}
-            >
-              <span className="lh-line">Your real life,</span>
-              <span className="lh-line">as a character</span>
-              <span className="lh-line font-medium italic">you level up.</span>
+          </div>
+        </header>
+        <div className={cn(WIDE, "pointer-events-none relative flex flex-1 flex-col pb-8 md:grid md:grid-cols-2 md:gap-8 md:pb-12")}>
+          <StreamsMark className="my-6 min-h-40 flex-1 basis-0 md:order-last md:my-16" />
+          <div className="max-w-xl md:self-end [&_a]:pointer-events-auto">
+            <h1 data-clear className="editorial-display text-balance text-[clamp(2.5rem,6vw,4.75rem)] font-bold">
+              Your real life, as a character you level up.
             </h1>
-          </LandingReveal>
-
-          {/* pitch, beside the logo in symbols */}
-          <div className="mt-6 grid gap-6 sm:mt-14 md:grid-cols-2 [&>*]:min-w-0">
-            <SymbolArt art={{ kind: "logo" }} once="logo" className="h-44 md:order-last md:-mt-2 md:h-72" />
-            <div className="max-w-xl">
-              <Reveal>
-                <p className="text-lg leading-relaxed">
-                  Your body, your mind and your money in one private place. Train, read and practise as you already do, and
-                  watch <em>your</em> double grow.
-                </p>
-              </Reveal>
-              <Reveal delay={120}>
-                <div className="mt-7 flex flex-wrap items-center gap-3">
-                  <Link
-                    href="/signup"
-                    className="landing-btn-primary inline-flex h-12 items-center gap-2 rounded-none px-6 text-sm font-semibold text-background"
-                    style={{ background: "hsl(var(--foreground))" }}
-                  >
-                    Create your double <ArrowRight className="landing-arr h-4 w-4" />
-                  </Link>
-                  <Link
-                    href="/guide"
-                    className="landing-btn-secondary inline-flex h-12 items-center gap-2 rounded-none border border-foreground px-5 text-sm font-medium"
-                  >
-                    <BookOpen className="h-4 w-4" /> See how it works
-                  </Link>
-                </div>
-              </Reveal>
-              <div className="mt-5 text-sm text-muted-foreground">
-                Free, and yours to host.
-              </div>
+            <p data-clear className="mt-4 max-w-md text-pretty text-lg sm:mt-5">
+              Your runs, your reading and your spending flow into one private place, and become someone you can watch grow.
+            </p>
+            <div data-clear className="mt-6 flex flex-wrap gap-2.5 sm:mt-7">
+              <Link href="/signup" className={FILLED}>
+                Create your double
+              </Link>
+              <a href="#how-it-works" className={PLAIN}>
+                How it works
+              </a>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── FOUR PILLARS ────────────────────────────────────────────── */}
-      <section className="mx-auto w-full max-w-6xl border-b border-foreground px-5 py-16 sm:px-8 sm:py-20">
-        <LandingReveal className="mb-10 flex flex-wrap items-baseline gap-3" delay={0} as="self">
-          <div className="editorial-display text-2xl font-semibold sm:text-[2rem]">
-            Four tabs, and one to ask about them all.
-          </div>
-          <span className="landing-rule h-px flex-1 bg-border" />
-        </LandingReveal>
-
-        <div className="grid grid-cols-1 border-y border-foreground sm:grid-cols-2 lg:grid-cols-4">
-          {PILLARS.map((p, i) => {
-            const Icon = p.icon;
-            return (
-              <Reveal as="div" key={p.label} delay={i * 90}>
-                <div
-                  className={
-                    "landing-pillar h-full border-border p-6 sm:p-8" +
-                    (i < PILLARS.length - 1 ? " border-b lg:border-b-0 lg:border-r" : "")
-                  }
-                >
-                  <div className="mb-6 flex items-baseline gap-2">
-                    <span className="landing-pillar-eyebrow text-sm font-semibold">{p.label}</span>
-                    <Icon className="landing-pillar-eyebrow ml-auto h-4 w-4" />
-                  </div>
-                  <div className="landing-pillar-title editorial-display text-2xl font-semibold leading-tight">
-                    {p.title}
-                  </div>
-                  <p className="landing-pillar-prose mt-3 text-sm leading-relaxed text-muted-foreground">
-                    {p.blurb}
-                  </p>
-                </div>
-              </Reveal>
-            );
-          })}
-        </div>
-        <p className="mt-6 max-w-xl text-base leading-relaxed">
-          <strong className="font-semibold">Ask</strong> is the fifth tab. Put a question about yourself in plain words, and
-          it answers from what the other four know.
-        </p>
-      </section>
-
-      {/* ── PRODUCT SCREENSHOTS (mocks) ────────────────────────────── */}
-      <section className="border-b border-foreground bg-muted/40">
-        <div className="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
-          <LandingReveal className="mb-10 flex flex-wrap items-baseline gap-3" delay={0} as="self">
-            <div className="editorial-display text-2xl font-semibold sm:text-[2rem]">
-              A closer look at Mind.
-            </div>
-            <span className="landing-rule h-px flex-1 bg-border" />
-          </LandingReveal>
-
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-            {/* Today mini */}
-            <Reveal as="div">
-              <figure className="m-0">
-                <div className="h-80 overflow-hidden border border-foreground bg-card">
-                  <div className="flex items-baseline gap-3 border-b border-border px-5 py-3">
-                    <span className="editorial-eyebrow font-medium text-foreground">Today</span>
-                    <span className="editorial-eyebrow">Saturday · July 18</span>
-                  </div>
-                  <div className="p-5">
-                    <div className="editorial-display text-2xl font-bold">Your morning brief.</div>
-                    <div className="mt-1 text-xs italic text-muted-foreground">
-                      4 sources · 37 unread · ≈ 12 min
-                    </div>
-                    <div className="mt-5 flex flex-col gap-4">
-                      {[
-                        { tag: "Macro", title: "Japan's yield curve is telling you something", body: "The 30y–10y spread is back to 2007 levels…" },
-                        { tag: "Strategy", title: "The aggregation theory of LLM distribution", body: "Why model providers capture the value…" },
-                        { tag: "Infrastructure", title: "Why megaprojects always run over" },
-                      ].map((item) => (
-                        <div key={item.title} className="border-l-2 border-foreground pl-3">
-                          <div className="editorial-eyebrow mb-1 text-2xs">{item.tag}</div>
-                          <div className="text-sm font-semibold leading-snug">{item.title}</div>
-                          {item.body && (
-                            <div className="mt-1 text-xs leading-snug text-muted-foreground">{item.body}</div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <figcaption className="mt-3 flex items-baseline gap-2">
-                  <span className="editorial-eyebrow font-medium text-foreground">Today</span>
-                  <span className="text-sm text-muted-foreground">A morning brief, drafted from your feeds.</span>
-                </figcaption>
-              </figure>
-            </Reveal>
-
-            {/* Feeds mini */}
-            <Reveal as="div" delay={90}>
-              <figure className="m-0">
-                <div className="flex h-80 overflow-hidden border border-foreground bg-card">
-                  <div className="w-1/3 shrink-0 border-r border-border bg-muted/40 p-4">
-                    <div className="editorial-eyebrow mb-3 font-medium text-foreground">Feeds</div>
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex justify-between bg-foreground px-2 py-1 text-xs text-background">
-                        <span>All</span><span className="font-mono text-2xs">37</span>
-                      </div>
-                      <div className="flex justify-between px-2 py-1 text-xs text-muted-foreground">
-                        <span>Starred</span><span className="font-mono text-2xs">11</span>
-                      </div>
-                      <div className="flex justify-between px-2 py-1 text-xs text-muted-foreground">
-                        <span>Read later</span><span className="font-mono text-2xs">18</span>
-                      </div>
-                      <div className="editorial-eyebrow mt-3 px-2 text-2xs">Folders</div>
-                      <div className="px-2 py-1 text-xs text-muted-foreground">Macroeconomics · 8</div>
-                      <div className="px-2 py-1 text-xs text-muted-foreground">AI &amp; Tooling · 14</div>
-                    </div>
-                  </div>
-                  <div className="flex-1 overflow-hidden p-4">
-                    <div className="mb-3 flex gap-1">
-                      <span className="bg-foreground px-2 py-1 text-2xs text-background">Unread</span>
-                      <span className="text-2xs text-muted-foreground">All</span>
-                      <span className="text-2xs text-muted-foreground">Starred</span>
-                    </div>
-                    <div className="border-l-2 border-foreground bg-muted/40 px-3 py-2.5">
-                      <div className="editorial-eyebrow mb-1 text-2xs">Stratechery · 2h · 9 min</div>
-                      <div className="text-sm font-semibold leading-snug">
-                        The aggregation theory of LLM distribution
-                      </div>
-                      <div className="mt-1 text-xs leading-snug text-muted-foreground">
-                        A rare full-throated argument for why model providers capture value.
-                      </div>
-                    </div>
-                    <div className="border-b border-border py-2.5">
-                      <div className="editorial-eyebrow mb-1 text-2xs">FT Alphaville · 3h · 7 min</div>
-                      <div className="text-sm font-semibold leading-snug">Japan&apos;s yield curve is telling you something</div>
-                    </div>
-                    <div className="py-2.5 opacity-55">
-                      <div className="editorial-eyebrow mb-1 text-2xs">Benedict Evans · yesterday</div>
-                      <div className="text-sm leading-snug">The compounding economics of compute</div>
-                    </div>
-                  </div>
-                </div>
-                <figcaption className="mt-3 flex items-baseline gap-2">
-                  <span className="editorial-eyebrow font-medium text-foreground">Feeds</span>
-                  <span className="text-sm text-muted-foreground">A three-pane reader that keeps up.</span>
-                </figcaption>
-              </figure>
-            </Reveal>
-
-            {/* Ask mini */}
-            <Reveal as="div">
-              <figure className="m-0">
-                <div className="h-80 overflow-hidden border border-foreground bg-card">
-                  <div className="flex items-baseline gap-3 border-b border-border px-5 py-3">
-                    <span className="editorial-eyebrow font-medium text-foreground">Ask</span>
-                    <span className="text-sm">AI safety this week</span>
-                    <span className="editorial-eyebrow ml-auto">· 4 sources</span>
-                  </div>
-                  <div className="p-5">
-                    <div className="mb-4 flex justify-end">
-                      <div className="max-w-[78%] bg-muted px-3 py-2 text-xs leading-relaxed">
-                        Summarize what I&apos;ve read about AI safety this week.
-                      </div>
-                    </div>
-                    <div className="editorial-eyebrow mb-2 font-medium text-foreground text-2xs">◆ Answer · grounded in 4 sources</div>
-                    <div className="text-xs leading-relaxed">
-                      <p className="m-0 mb-2">
-                        Across the four pieces you saved, the thread is a <em>shift away from capability benchmarks</em>{" "}
-                        toward elicitation-grounded evaluation. <span className="font-mono text-2xs font-bold">[01]</span>{" "}
-                        <span className="font-mono text-2xs font-bold">[02]</span>
-                      </p>
-                      <p className="m-0 mb-2">
-                        METR proposes a <em>task-time horizon</em> metric.{" "}
-                        <span className="font-mono text-2xs font-bold">[03]</span>
-                      </p>
-                    </div>
-                    <div className="mt-4 border-t border-border pt-3">
-                      <div className="editorial-eyebrow mb-1.5 text-2xs">Sources</div>
-                      <div className="text-xs leading-relaxed text-muted-foreground">
-                        <div><span className="font-mono text-2xs font-bold">[01]</span> METR&apos;s 2025 retrospective</div>
-                        <div><span className="font-mono text-2xs font-bold">[02]</span> AISI: Why capability evals fail</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <figcaption className="mt-3 flex items-baseline gap-2">
-                  <span className="editorial-eyebrow font-medium text-foreground">Ask</span>
-                  <span className="text-sm text-muted-foreground">Answers with footnotes to your own library.</span>
-                </figcaption>
-              </figure>
-            </Reveal>
-
-            {/* Study mini */}
-            <Reveal as="div" delay={90}>
-              <figure className="m-0">
-                <div className="h-80 overflow-hidden border border-foreground bg-card p-5">
-                  <div className="flex items-baseline gap-3">
-                    <span className="editorial-eyebrow font-medium text-foreground">Study</span>
-                    <span className="editorial-eyebrow">Today&apos;s queue · 12 cards</span>
-                    <span className="h-px flex-1 bg-border" />
-                    <span className="editorial-eyebrow">4 / 12</span>
-                  </div>
-                  <div className="mt-5 flex min-h-[200px] flex-col border border-foreground bg-muted/40 p-6">
-                    <div className="editorial-eyebrow mb-4 text-2xs">Prompt · from &ldquo;The Aggregation Theory&rdquo;</div>
-                    <div className="editorial-display text-xl font-semibold leading-snug">
-                      Which layer of the LLM stack does Thompson now argue captures the aggregation rents?
-                    </div>
-                    <div className="flex-1" />
-                    <div className="mt-5 flex flex-wrap gap-2">
-                      <span className="border border-foreground px-3 py-1.5 text-xs">Again</span>
-                      <span className="border border-foreground px-3 py-1.5 text-xs">Hard</span>
-                      <span className="bg-foreground px-3 py-1.5 text-xs text-background">Good</span>
-                      <span className="border border-foreground px-3 py-1.5 text-xs">Easy</span>
-                    </div>
-                  </div>
-                  <div className="mt-3 flex items-center gap-3">
-                    <div className="h-[3px] flex-1 bg-border">
-                      <div className="h-full w-1/3 bg-foreground" />
-                    </div>
-                    <span className="editorial-eyebrow text-2xs">Next in 3d</span>
-                  </div>
-                </div>
-                <figcaption className="mt-3 flex items-baseline gap-2">
-                  <span className="editorial-eyebrow font-medium text-foreground">Study</span>
-                  <span className="text-sm text-muted-foreground">Flashcards distilled from anything you saved.</span>
-                </figcaption>
-              </figure>
-            </Reveal>
-          </div>
-        </div>
-      </section>
-
-      {/* ── COMPARISON ─────────────────────────────────────────────── */}
-      <section className="mx-auto w-full max-w-6xl border-b border-foreground px-5 py-16 sm:px-8 sm:py-20">
-        <LandingReveal className="mb-9 flex flex-wrap items-baseline gap-3" delay={0} as="self">
-          <div className="editorial-display text-2xl font-semibold sm:text-[2rem]">
-            Why not just use … for reading?
-          </div>
-          <span className="landing-rule h-px flex-1 bg-border" />
-        </LandingReveal>
-
-        {/* Scrollable on small screens so the 5-col table doesn't overflow */}
-        <div className="overflow-x-auto">
-          <div className="min-w-[640px] border border-foreground">
-            {/* header */}
-            <div className="grid grid-cols-[200px_repeat(4,1fr)] border-b-2 border-foreground">
-              <div className="editorial-eyebrow p-4 font-medium text-foreground">Feature</div>
-              <div className="border-l border-border p-4 editorial-eyebrow">Notion</div>
-              <div className="border-l border-border p-4 editorial-eyebrow">Readwise</div>
-              <div className="border-l border-border p-4 editorial-eyebrow">Obsidian</div>
-              <div className="border-l border-border bg-foreground p-4 text-xs font-medium text-background">
-                Doppelgänger
-              </div>
-            </div>
-            {/* rows */}
-            {COMPARE.map((row, i) => (
-              <div
-                key={row.feature}
-                className={"landing-cmp-row grid grid-cols-[200px_repeat(4,1fr)]" + (i < COMPARE.length - 1 ? " border-b border-border" : "")}
-              >
-                <div className="p-4 font-semibold">{row.feature}</div>
-                <div className="border-l border-border p-4 text-sm text-muted-foreground">{row.notion}</div>
-                <div className="border-l border-border p-4 text-sm text-muted-foreground">{row.readwise}</div>
-                <div className="border-l border-border p-4 text-sm text-muted-foreground">{row.obsidian}</div>
-                <div className="border-l border-border p-4 font-semibold">{row.sb}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-        <p className="mt-5 text-sm italic text-muted-foreground">
-          Not a knock on any of them — they&apos;re wonderful tools. Doppelgänger is what happens when one person tries
-          to fold &ldquo;read&rdquo;, &ldquo;keep&rdquo;, and &ldquo;recall&rdquo; into one place.
-        </p>
-      </section>
-
-      {/* ── CLOSING CTA ────────────────────────────────────────────── */}
-      <section className="border-b-4 border-double border-foreground text-center">
-        <div className="mx-auto w-full max-w-3xl px-5 py-20 sm:px-8 sm:py-24">
-          <Reveal as="div">
-            <h2
-              className="editorial-display font-extrabold"
-              style={{ fontSize: "clamp(2.4rem, 9vw, 5.5rem)", lineHeight: 0.95, letterSpacing: "-0.035em" }}
-            >
-              Build your
-              <br />
-              double.
-            </h2>
-          </Reveal>
-          <p className="mx-auto mt-6 max-w-md text-lg text-muted-foreground">
-            Free. Yours. Under a minute to start. Bring your own API keys or use ours.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              href="/signup"
-              className="landing-btn-primary inline-flex h-12 items-center gap-2 rounded-none px-6 text-sm font-semibold text-background"
-              style={{ background: "hsl(var(--foreground))" }}
-            >
-              Create your double <ArrowRight className="landing-arr h-4 w-4" />
-            </Link>
-            <Link
-              href="/login"
-              className="text-base underline underline-offset-4"
-            >
-              I already have an account
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ── FOOTER ─────────────────────────────────────────────────── */}
-      <footer className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-12">
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
-          <div className="col-span-2 sm:col-span-1">
-            <div className="flex items-center gap-2">
-              <BrandMark className="h-5 w-auto" />
-              <BrandName />
-            </div>
-            <p className="mt-3.5 text-sm leading-relaxed text-muted-foreground">
-              A private home for the whole of you.
-              <br />
-              Built by one person. Open source. Yours.
+            <p data-clear className="mt-3.5 text-sm text-muted-foreground">
+              By invitation. Free, and your data stays yours.
             </p>
           </div>
-          <div>
-            <div className="editorial-eyebrow mb-2.5 font-medium text-foreground">Product</div>
-            <div className="flex flex-col gap-1.5 text-sm">
-              <Link href="/today" className="hover:text-foreground">Today</Link>
-              <Link href="/feeds" className="hover:text-foreground">Feeds</Link>
-              <Link href="/ask" className="hover:text-foreground">Ask</Link>
-              <Link href="/study" className="hover:text-foreground">Study</Link>
-              <Link href="/directory" className="hover:text-foreground">Directory</Link>
-              <Link href="/guide" className="hover:text-foreground">Guide</Link>
-            </div>
-          </div>
-          <div>
-            <div className="editorial-eyebrow mb-2.5 font-medium text-foreground">Account</div>
-            <div className="flex flex-col gap-1.5 text-sm">
-              <Link href="/login" className="hover:text-foreground">Sign in</Link>
-              <Link href="/signup" className="hover:text-foreground">Get started</Link>
-            </div>
-          </div>
+        </div>
+      </section>
+
+      <section id="how-it-works" className={cn(WIDE, "py-16 sm:py-24")}>
+        <h2 className={cn(HEADING, "max-w-2xl")}>Four tabs, and one to ask about them all.</h2>
+        <div className="cut mt-10 grid divide-y overflow-hidden border sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+          {TABS.map(({ art, icon: Icon, name, title, text }) => (
+            <article key={name} data-tab={art} className="grid grid-cols-[6rem_1fr] items-center gap-x-4 p-5 sm:block sm:p-6">
+              <SymbolArt art={{ kind: "empty", art }} className="h-24 sm:mb-4 sm:h-36">
+                <Icon aria-hidden className="mx-auto h-8 w-8 text-brand sm:mx-0 sm:mb-4" />
+              </SymbolArt>
+              <div>
+                <p className={cn("text-sm font-semibold", art !== "home" && "text-brand")}>{name}</p>
+                <h3 className="editorial-display mt-1 text-xl">{title}</h3>
+                <p className="mt-2 text-pretty text-sm text-muted-foreground">{text}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div data-tab="ask" className="cut mt-4 flex flex-col gap-2 border p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-6">
+          <p className="editorial-display text-xl">“Why was I so tired on Thursday?”</p>
+          <p className="text-sm font-semibold text-brand">Ask answers from what the other four know.</p>
+        </div>
+      </section>
+
+      <section className="border-y bg-muted/40 py-16 sm:py-24">
+        <div className={WIDE}>
+          <h2 className={HEADING}>One glance in the morning.</h2>
+          <p className="mt-3 text-lg text-muted-foreground">The app itself, with sample data.</p>
+        </div>
+        {/* On a phone these scroll sideways, past the edges of the page. */}
+        <div tabIndex={0} role="group" aria-label="Screens from the app" className="mx-auto mt-10 flex w-full max-w-6xl snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:justify-between sm:gap-8 sm:px-8">
+          {SCREENS.map(({ name, text, alt, light, dark }) => (
+            <figure key={name} className="w-[72%] max-w-72 shrink-0 snap-center sm:w-auto sm:shrink">
+              <Image src={light} alt={alt} unoptimized className="h-auto w-full rounded-3xl border dark:hidden" />
+              <Image src={dark} alt={alt} unoptimized className="hidden h-auto w-full rounded-3xl border dark:block" />
+              <figcaption className="mt-3.5 text-sm text-muted-foreground">
+                <span className="font-semibold text-foreground">{name}</span> {text}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
+      <section className={cn(WIDE, "py-16 text-center sm:py-24")}>
+        <h2 className="editorial-display text-balance text-4xl sm:text-6xl">Build your double.</h2>
+        <div className="mt-8 flex flex-wrap justify-center gap-2.5">
+          <Link href="/signup" className={FILLED}>
+            Create your double
+          </Link>
+          <Link href="/login" className={PLAIN}>
+            Sign in
+          </Link>
+        </div>
+      </section>
+
+      <footer className="border-t">
+        <div className={cn(WIDE, "flex flex-wrap items-center gap-x-6 gap-y-3 py-8 text-sm")}>
+          <span className="mr-auto flex items-center gap-2">
+            <BrandMark className="h-5 w-auto" />
+            <BrandName />
+          </span>
+          <Link href="/guide" className={QUIET_LINK}>
+            Guide
+          </Link>
+          <Link href="/login" className={QUIET_LINK}>
+            Sign in
+          </Link>
+          <Link href="/signup" className={QUIET_LINK}>
+            Create an account
+          </Link>
         </div>
       </footer>
     </main>

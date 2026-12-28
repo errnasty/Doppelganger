@@ -57,6 +57,47 @@ test("unauthenticated / shows the marketing landing page (no redirect)", async (
   expect(new URL(page.url()).pathname).toBe("/");
 });
 
+test("the front page draws its streams, clear of the words, and can be paused", async ({ page }) => {
+  const errors = collectErrors(page);
+  for (const [width, height] of [[1280, 800], [390, 844], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const art = page.locator("canvas[data-symbols=streams]");
+    /** How many of the canvas's pixels are drawn on, in the whole of it or behind an element. */
+    const drawn = (behind?: string) =>
+      art.evaluate((canvas: HTMLCanvasElement, selector) => {
+        const own = canvas.getBoundingClientRect();
+        const box = selector ? document.querySelector(selector)!.getBoundingClientRect() : own;
+        const scale = canvas.width / own.width;
+        const { data } = canvas.getContext("2d")!.getImageData((box.left - own.left) * scale, (box.top - own.top) * scale, box.width * scale, box.height * scale);
+        let count = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i]) count++;
+        return count;
+      }, behind);
+    await expect.poll(() => drawn("[data-mark]")).toBeGreaterThan(1000);
+    await expect.poll(() => drawn()).toBeGreaterThan(5000);
+    expect(await drawn("h1 + p"), `${width}px`).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+  // Words come in along the streams, on a computer and on a phone.
+  for (const [width, height] of [[1280, 800], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const word = page.locator("canvas[data-symbols=streams] + div span").filter({ hasText: "Ran 8.2 km" });
+    const across = () => word.evaluate((el) => (Number(getComputedStyle(el).opacity) > 0.3 ? el.getBoundingClientRect().left : null));
+    await expect.poll(across, { timeout: 15_000 }).not.toBeNull();
+    const before = await across();
+    await expect.poll(across).not.toBe(before);
+  }
+  await page.getByRole("button", { name: "Pause the animation" }).click();
+  await expect(page.getByRole("button", { name: "Play the animation" })).toBeVisible();
+  const picture = () => page.locator("canvas[data-symbols=streams]").evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  const before = await picture();
+  await page.waitForTimeout(400);
+  expect(await picture()).toBe(before);
+  expect(realErrors(errors)).toEqual([]);
+});
+
 test("/login hydrates and renders the form (no CSP/hydration errors)", async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto("/login");
