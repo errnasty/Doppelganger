@@ -141,7 +141,7 @@ export async function searchLibrary(
 ): Promise<{ found: Found[]; searchable: boolean }> {
   const { pieces, searchable } = await findPieces(userId, queries, opts.only);
   const passages = toPassages(pieces.slice(0, MOST_PIECES), queries.join(" "));
-  const kept = await judge(queries.join("\n"), passages, opts);
+  const kept = await judge(queries.join("\n"), passages, { ...opts, enough: MOST_KEPT });
   return { found: byItem(kept.slice(0, MOST_KEPT)), searchable };
 }
 

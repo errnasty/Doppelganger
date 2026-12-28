@@ -40,6 +40,14 @@ it("asks about the unsure ones only", async () => {
   expect(prompt).not.toContain("about no");
 });
 
+it("doesn't ask when there are enough sure ones", async () => {
+  scored(0.9, 0.85, 0.75);
+  expect(await ids("q", [p("a"), p("b"), p("c")], { enough: 2 })).toEqual(["a", "b", "c"]);
+  scored(0.9, 0.85, 0.68);
+  expect(await ids("q", [p("a"), p("b"), p("unsure")], { enough: 2 })).toEqual(["a", "b"]);
+  expect(generateJson).not.toHaveBeenCalled();
+});
+
 it("keeps only the clearer ones when no model answers", async () => {
   scored(0.65, 0.5);
   generateJson.mockResolvedValue(null);
