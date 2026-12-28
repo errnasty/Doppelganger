@@ -8,7 +8,7 @@ import {
   WEBSOURCES_SENTINEL,
   BRIEFSOURCES_SENTINEL,
   STATUS_SENTINEL,
-  THINKING_SENTINEL,
+  NOTE_SENTINEL,
   RAGSOURCES_SENTINEL,
   FRAME_END,
 } from "./stream-markers";
@@ -66,22 +66,22 @@ describe("extractFrames + decodeFramePayload", () => {
   });
 
   it("extracts multiple frames of the same type, interleaved with real text", () => {
-    const acc = `${encodeFrame(THINKING_SENTINEL, "step one. ")}visible${encodeFrame(THINKING_SENTINEL, "step two.")}`;
-    const { payloads, rest } = extractFrames(acc, THINKING_SENTINEL);
+    const acc = `${encodeFrame(NOTE_SENTINEL, "step one. ")}visible${encodeFrame(NOTE_SENTINEL, "step two.")}`;
+    const { payloads, rest } = extractFrames(acc, NOTE_SENTINEL);
     expect(payloads.map((p) => decodeFramePayload<string>(p))).toEqual(["step one. ", "step two."]);
     expect(rest).toBe("visible");
   });
 
   it("holds back an unclosed frame (opener arrived, closer hasn't) without flashing raw text", () => {
-    const opened = `answer${THINKING_SENTINEL}${Buffer.from('"partial').toString("base64")}`;
-    const { payloads, rest } = extractFrames(opened, THINKING_SENTINEL);
+    const opened = `answer${NOTE_SENTINEL}${Buffer.from('"partial').toString("base64")}`;
+    const { payloads, rest } = extractFrames(opened, NOTE_SENTINEL);
     expect(payloads).toEqual([]);
     expect(rest).toBe("answer");
   });
 
   it("holds back a partial sentinel opener split across chunk boundaries", () => {
-    const acc = "answer" + THINKING_SENTINEL.slice(0, 5);
-    const { payloads, rest } = extractFrames(acc, THINKING_SENTINEL);
+    const acc = "answer" + NOTE_SENTINEL.slice(0, 5);
+    const { payloads, rest } = extractFrames(acc, NOTE_SENTINEL);
     expect(payloads).toEqual([]);
     expect(rest).toBe("answer");
   });

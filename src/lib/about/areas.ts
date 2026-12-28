@@ -37,12 +37,20 @@ export const aboutLibrary = (question: string) => LIBRARY.test(question);
 /** Nothing to look up in "thanks!". */
 export const smallTalk = (question: string) =>
   /^(?:(?:hi|hello|hey|yo|thanks?|thank you|thx|ty|ok(?:ay)?|cool|great|nice|perfect|got it|good (?:morning|afternoon|evening|night)|bye|(?:so|very) much|a lot|there|again)[\s,.!]*)+$/i.test(question.trim());
+/** Asks for something to be done, which the library has no part in unless it's named. */
+const DO = /^(?:please |(?:can|could|would) you (?:please )?|i (?:want|need|would like|['’]d like) (?:you )?to )?(?:add(?! up)|create|remember|remind me|log|forget|delete|remove|move|tag|save(?! (?:up|money|more))|put|make (?:me |up )?(?:an? |some )?(?:\w+ )?(?:note|task|reminder|flash-?cards?|folder|study plan))\b/i;
+export const asksToDo = (question: string) => DO.test(question.trim());
+/** May want something in the library put elsewhere, tagged or deleted. */
+export const mayTidy = (question: string) => LIBRARY.test(question) || /\b(?:mov(?:e|ing)|delet(?:e|ing)|remove|tag\w*|organi[sz]\w+|tidy|sort)\b/i.test(question);
 /** Their own money, even in a question that also names the library. */
 const OWN_MONEY = has(
   "i (?:spen[dt]|earn\\w*|pay|paid|invest\\w*|own|owe)|(?:did|do|can|could|have) i (?:spen[dt]|earn\\w*|pay|paid|afford|invest\\w*)|my (?:money|spending|budgets?|savings?|income|salary|expenses|investments?|portfolio|net worth|finances|debts?|cash ?flow)",
 );
 /** "And last month?" only makes sense with the question before it. */
 const FOLLOWS_ON = /^(?:and|but|or|so|then|what about|how about|why)\b|\b(?:it|that|those|these|they|them|this|there|same|instead)\b/i;
+
+/** About the world rather than the person, however short it is. */
+const GENERAL = /^(?:what (?:causes|makes|is an?|are (?!the\b|my\b)|does)|who|where|explain|define|how (?:do|does|did) (?!that|this|it|i))\b/i;
 
 const everyday: Area[] = ["body", "skills", "study"];
 
@@ -56,6 +64,7 @@ function areasOf(question: string, before: Area[]): Area[] {
   );
   if (named.length) return FOLLOWS_ON.test(question.trim()) ? AREA_IDS.filter((a) => named.includes(a) || before.includes(a)) : named;
   if (library) return [];
+  if (!personal && GENERAL.test(question.trim()) && !FOLLOWS_ON.test(question)) return [];
   if (OVERALL.test(question) && (personal || !before.length)) return personal ? [...AREA_IDS] : before;
   const short = question.trim().split(/\s+/).length <= 8;
   if (before.length && (short || FOLLOWS_ON.test(question.trim()))) return before;
@@ -68,7 +77,12 @@ function areasOf(question: string, before: Area[]): Area[] {
  * Plain rules rather than a model: they decide what leaves the app, so what they
  * do should be the same every time and can be tested.
  */
-export const areasFor = (questions: string[]): Area[] => questions.reduce<Area[]>((before, q) => areasOf(q, before), []);
+export function areasFor(questions: string[]): Area[] {
+  const last = questions.at(-1);
+  // Its tools look up what it takes. The subject stays for the question after.
+  if (last && asksToDo(last)) return [];
+  return questions.filter((q) => !asksToDo(q)).reduce<Area[]>((before, q) => areasOf(q, before), []);
+}
 
 const plain = (text: string) => text.replace(/[<>]/g, " ");
 

@@ -237,7 +237,76 @@ test("Ask streams an answer and renders it", async ({ page }) => {
   await expect(page.locator("strong", { hasText: bold })).toBeVisible({ timeout: 20_000 });
   // The answer cites [1], so that is its one source.
   await expect(page.getByText("Sources", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: `Open: ${NOTE.title}` }).or(page.getByTitle(`Open: ${NOTE.title}`)).first()).toBeVisible();
+
+  // Its number opens the lines it went by, without leaving the answer.
+  const source = page.getByRole("button", { name: NOTE.title }).last();
+  await expect(source).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "[1]" }).click();
+  await expect(source).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("mark")).toContainText("sun and moon");
+  // And from there to the same lines in the note, marked.
+  await page.getByRole("button", { name: "Open the note here" }).click();
+  await page.waitForURL(new RegExp(`/directory\\?item=${NOTE.id}`));
+  await expect(page.locator(".prose-note strong", { hasText: "sun and moon" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => [...(CSS.highlights.get("sought-lines") ?? [])].join(""))).toContain("sun and moon");
+});
+
+test("Ask picks a tool by itself, and saves nothing until its card is tapped", async ({ page }) => {
+  const tasks = () => sql`select content from app.directory_items where user_id = ${USER.id} and title = 'Tasks'`;
+  await sql`delete from app.directory_items where user_id = ${USER.id} and title = 'Tasks'`;
+  await page.goto("/ask");
+  await expect(page.getByRole("button", { name: "Tools" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add a task to stretch tonight" }).click();
+  const card = page.getByRole("group", { name: "Add task: Stretch for ten minutes" });
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("It's ready to tap.")).toBeVisible();
+  expect(await tasks()).toHaveLength(0);
+
+  await card.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByText("Task added: Stretch for ten minutes")).toBeVisible();
+  expect((await tasks())[0].content).toBe("- [ ] Stretch for ten minutes");
+  // Still so when the chat is opened again.
+  await page.waitForURL(/thread=/);
+  await page.reload();
+  await expect(page.getByText("Task added: Stretch for ten minutes")).toBeVisible();
+  await page.getByRole("link", { name: "Open", exact: true }).click();
+  await page.waitForURL(/\/directory\?item=/);
+  await expect(page.getByText("Stretch for ten minutes").first()).toBeVisible();
+});
+
+test("Ask draws the person's own figures, and what it remembers can be changed", async ({ page }) => {
+  await sql`delete from app.ask_memory where user_id = ${USER.id}`;
+  await page.goto("/ask");
+  const ask = async (question: string) => {
+    await page.getByRole("textbox").first().fill(question);
+    await page.keyboard.press("Enter");
+  };
+  await ask("How has my sleep gone?");
+  const chart = page.getByRole("region", { name: "Sleep, last 3 months" });
+  await expect(chart).toBeVisible({ timeout: 20_000 });
+  await expect(chart.getByRole("link", { name: "Open Body" })).toBeVisible();
+  // The view follows an answer that a chart made longer, and the question after it.
+  const end = page.getByRole("button", { name: "Make flashcard" }).last();
+  await expect(end).toBeInViewport();
+
+  await ask("Remember that I train in the morning");
+  await expect(page.getByText("Remember that I train in the morning")).toBeInViewport();
+  const card = page.getByRole("group", { name: "Remember: Trains in the morning." });
+  await card.getByRole("button", { name: "Remember" }).click({ timeout: 20_000 });
+  await expect(page.getByText("Remembered: Trains in the morning.")).toBeVisible();
+
+  await page.getByRole("link", { name: "What Ask remembers about you" }).click();
+  const facts = page.getByRole("list", { name: "What Ask remembers" });
+  await facts.getByRole("button", { name: "Change: Trains in the morning." }).click();
+  await facts.getByRole("textbox").fill("Trains before breakfast.");
+  await facts.getByRole("button", { name: "Save" }).click();
+  await expect(facts.getByText("Trains before breakfast.")).toBeVisible();
+  await facts.getByRole("button", { name: "Forget: Trains before breakfast." }).click();
+  await expect(facts).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(facts.getByText("Trains before breakfast.")).toBeVisible();
+  await expect.poll(async () => (await sql`select fact from app.ask_memory where user_id = ${USER.id}`).map((f) => f.fact)).toEqual(["Trains before breakfast."]);
+  await sql`delete from app.ask_memory where user_id = ${USER.id}`;
 });
 
 test("Ask answers about the person, and sends only what the question needs", async ({ page }) => {

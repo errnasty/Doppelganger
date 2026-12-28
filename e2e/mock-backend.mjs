@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { createMoomoo } from "./mock-moomoo.mjs";
 import { createTiger } from "./mock-tiger.mjs";
 import { mockVitals } from "./mock-vitals.mjs";
-import { ANSWER, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, STRANGER, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY } from "./fixtures.mjs";
+import { ANSWER, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, STRANGER, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY, USES_TOOL } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
@@ -120,7 +120,7 @@ createServer(async (req, res) => {
   }
 
   if (url.pathname === "/api/v1/chat/completions") {
-    const { stream, model, messages } = await body(req);
+    const { stream, model, messages, tools } = await body(req);
     if (model !== DEFAULT_MODEL) return json(402, { error: { code: 402, message: "Insufficient credits" } });
     const said = { id: "gen_e2e", created: 1, model };
     const usage = { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 };
@@ -132,7 +132,15 @@ createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     const send = (delta, finish_reason = null, more = {}) =>
       res.write(`data: ${JSON.stringify({ ...said, object: "chat.completion.chunk", choices: [{ index: 0, delta, finish_reason }], ...more })}\n\n`);
-    for (const content of ANSWER.split(/(?<= )/)) send({ role: "assistant", content });
+    // A turn that needs a tool asks for it, and answers once it's told what came of it.
+    const asked = String(messages.findLast((m) => m.role === "user")?.content).split("QUESTION:\n").at(-1);
+    const use = tools && USES_TOOL[asked];
+    if (use && messages.at(-1).role !== "tool") {
+      send({ role: "assistant", tool_calls: [{ index: 0, id: "call_e2e", type: "function", function: { name: use.name, arguments: JSON.stringify(use.input) } }] });
+      send({}, "tool_calls", { usage });
+      return res.end("data: [DONE]\n\n");
+    }
+    for (const content of (use ? use.then : ANSWER).split(/(?<= )/)) send({ role: "assistant", content });
     send({}, "stop", { usage });
     return res.end("data: [DONE]\n\n");
   }

@@ -77,7 +77,11 @@ one place and is built around a few ideas:
 ### Ask
 
 One chat that answers from your training, sleep, skills, study, notes, articles and money totals. Each answer shows which
-of your data it used and links to its sources. It can also search the web, if you turn that on.
+of your data it used, and a source opens to the lines the answer went by.
+
+It picks its own tools (`src/app/api/ask/tools.ts`): looking further in the library, searching the web, drawing a small
+chart, or offering to do something. An offer is a card, such as "Add task". Nothing is saved until it's tapped, and
+tapping twice saves once. What it remembers can be read, corrected and deleted in Settings.
 
 How it finds things in the library (`src/modules/mind/lib/ai/retrieval`):
 
@@ -210,13 +214,15 @@ Settings → Help → Connections shows each person when their own sources last 
 - **A run:** watch → Garmin → sync → Vitals → Activities, Stamina and the hours of the linked skill.
 - **A card payment:** bank alert → Gmail filter → CloudMailin → the app reads it → a rule files it, or it waits in Review.
 - **A question in Ask:** fixed rules decide which areas it needs → the figures and matching notes are gathered → the
-  chosen AI model writes the answer with links to its sources.
+  chosen AI model writes the answer with links to its sources, reaching for more with its tools when it needs to → a
+  second, cheaper check says so if a cited source doesn't back what was written.
 
 ## Where AI is used, and where it isn't
 
 - **Used for:** the daily brief, Ask, summaries, simpler wording, tags, flashcards and quizzes. Everyone gets
   DeepSeek V4.1 Flash, through OpenRouter. Only the owner, the first address in `ALLOWED_EMAILS`, can pick another for
-  themselves in Settings. If a model refuses, Claude answers instead and the app says so. Web search always uses Claude.
+  themselves in Settings. If a model refuses, Claude answers instead and the app says so. Ask's web search uses a
+  plain search page first and Claude's own search when that finds nothing. A search never holds your own figures.
 - **Not used for:** scores, levels, Home's suggestion, sorting payments or any sum. Those are fixed formulas and rules.
 - **Money:** only Ask uses it, and only for a question that needs it. It sends monthly totals, budgets and percentages,
   never single payments, shops, account names or holdings.

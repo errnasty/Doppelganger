@@ -59,20 +59,22 @@ export async function webAnswerOnce({
   system,
   userContent,
   maxTokens,
+  maxSearches = MAX_WEB_SEARCHES,
 }: {
   model: string;
   system: string;
   userContent: string;
   /** Override the default answer budget (e.g. structured output needing more room). */
   maxTokens?: number;
-}): Promise<{ text: string; sources: WebSource[] }> {
+  maxSearches?: number;
+}): Promise<{ text: string; sources: WebSource[]; tokens: number }> {
   const client = getAnthropic(process.env.ANTHROPIC_API_KEY);
   const msg = await client.messages.create({
     model,
     max_tokens: maxTokens ?? MAX_TOKENS,
     system,
     messages: [{ role: "user", content: userContent }],
-    tools: [{ type: "web_search_20250305", name: "web_search", max_uses: MAX_WEB_SEARCHES }],
+    tools: [{ type: "web_search_20250305", name: "web_search", max_uses: maxSearches }],
   });
 
   let text = "";
@@ -89,7 +91,7 @@ export async function webAnswerOnce({
       }
     }
   }
-  return { text, sources };
+  return { text, sources, tokens: msg.usage.input_tokens + msg.usage.output_tokens };
 }
 
 /**

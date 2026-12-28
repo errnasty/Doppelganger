@@ -46,8 +46,9 @@ the **Vercel AI SDK** with Anthropic / OpenRouter providers. Ships as a web app
 **Think**
 - **Today** — a daily brief that ranks what matters, remembers which stories it
   already told you about, and tracks reading progress through the day.
-- **Ask** — chat over your library with threads and persistent memory, plus
-  document-scoped Q&A.
+- **Ask** — chat over your library and your own figures. It picks its own tools
+  (library, web, charts) and offers changes as cards that save only when tapped.
+  Threads, memory you can edit, and document-scoped Q&A.
 - **Related Knowledge** — cosine-similarity sidebar across articles and docs.
 - **Weekly synthesis**, **gaps** analysis, and **connections** surfacing.
 

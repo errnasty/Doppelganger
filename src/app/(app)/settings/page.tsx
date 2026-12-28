@@ -4,6 +4,8 @@ import { ModelSetting } from "@/components/settings/model-setting";
 import { SettingsShell } from "@/components/settings/settings-shell";
 import { ProfileSettings } from "@/components/settings/profile-settings";
 import { getDisplayName } from "@/lib/profile/store";
+import { MemorySetting, RereadSetting } from "@/modules/mind/components/settings/memory-setting";
+import { getMemory } from "@/modules/mind/lib/ai/memory";
 import { StudyGenerationSettings } from "@/modules/mind/components/settings/study-generation-settings";
 import { DangerZone } from "@/components/settings/danger-zone";
 import { ConnectionsLink } from "@/components/settings/connections";
@@ -52,6 +54,7 @@ export default async function SettingsPage() {
       return null;
     });
   }
+  const facts = await getMemory(user.id);
   const pushKey = pushPublicKey();
   return (
     <SettingsShell
@@ -61,6 +64,8 @@ export default async function SettingsPage() {
         profile: <ProfileSettings initialName={displayName} initialInterests={settings.interests ?? []} />,
         people: people && <PeopleSetting people={people} needsCode={Boolean(process.env.SIGNUP_INVITE_CODE)} />,
         model: isOwner(user.email) ? <ModelSetting saved={settings.aiModel ?? null} /> : null,
+        memory: <MemorySetting facts={facts} />,
+        reread: <RereadSetting />,
         study: (
           <StudyGenerationSettings
             initial={{

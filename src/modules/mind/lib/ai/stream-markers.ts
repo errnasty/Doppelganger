@@ -16,16 +16,21 @@ const ALL = [USAGE_SENTINEL, WEBSOURCES_SENTINEL, BRIEFSOURCES_SENTINEL, BRIEFER
 
 // Inline sentinels: self-terminated frames (sentinel + base64 payload + END)
 // that can appear multiple times, interleaved with real answer text — status
-// updates, the rag-source list, and streamed thinking deltas all arrive before
-// (or between) chunks of the actual answer, so they can't use the "cut to EOF"
-// model above. Use `extractFrames` to pull these out before calling `displayText`.
+// updates, sources and offers all arrive before (or between) chunks of the
+// actual answer, so they can't use the "cut to EOF" model above. Use `extractFrames` to pull these out before calling `displayText`.
 export const RAGSOURCES_SENTINEL = "<<<SB_RAGSOURCES:";
 /** The areas of someone's own data an answer looked at (lib/about/areas). */
 export const AREAS_SENTINEL = "<<<SB_AREAS:";
+/** Web pages it was given, each with the number it's cited by. */
+export const PAGES_SENTINEL = "<<<SB_PAGES:";
+/** What it's doing before it says anything: `{label, reading}`. */
 export const STATUS_SENTINEL = "<<<SB_STATUS:";
+/** Something Ask offers to do (lib/ai/ask/offers). */
+export const OFFER_SENTINEL = "<<<SB_OFFER:";
+/** A chart for under the answer (lib/ai/ask/charts). */
+export const CHART_SENTINEL = "<<<SB_CHART:";
 /** Something the reader should know about how it was answered, as a JSON string. */
 export const NOTE_SENTINEL = "<<<SB_NOTE:";
-export const THINKING_SENTINEL = "<<<SB_THINKING:";
 export const FRAME_END = ":SB_END>>>";
 
 function trailingPartialOf(s: string, sentinel: string): number {

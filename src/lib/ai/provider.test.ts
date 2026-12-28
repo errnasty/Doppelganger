@@ -1,8 +1,8 @@
 import { generateObject, generateText } from "ai";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { DEFAULT_CHAT_MODEL, thinkingOptions } from "./models";
-import { openrouterClient, openrouterReasoningClient } from "./provider";
+import { DEFAULT_CHAT_MODEL } from "./models";
+import { openrouterClient } from "./provider";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -40,16 +40,4 @@ it("asks for a shape without being strict about it, from a host that keeps to sh
     response_format: { type: "json_schema", json_schema: { strict: false } },
     provider: { require_parameters: true },
   });
-});
-
-it("thinks when asked to, as hard as the model knows how", async () => {
-  const sent = listen();
-  const providerOptions = thinkingOptions("openrouter", DEFAULT_CHAT_MODEL);
-  await generateText({ model: openrouterReasoningClient()(DEFAULT_CHAT_MODEL), prompt: "hi", providerOptions });
-  expect(sent[0]).toMatchObject({ max_tokens: 16_000, reasoning: { effort: "high" } });
-});
-
-it("lets newer Claude models decide how long to think, which is all they accept", () => {
-  expect(thinkingOptions("anthropic", "claude-opus-4-7")).toMatchObject({ anthropic: { thinking: { type: "adaptive" } } });
-  expect(thinkingOptions("anthropic", "claude-haiku-4-5-20251001")).toMatchObject({ anthropic: { thinking: { type: "enabled" } } });
 });

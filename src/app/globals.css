@@ -679,6 +679,8 @@
    the smaller base.
    ─────────────────────────────────────────────────────────────────── */
 .prose-answer {
+  /* In line with the question, the charts and the sources around it. */
+  @apply mx-0;
   font-size: calc(0.9375rem * var(--reading-scale));
   line-height: calc(1.7 * var(--reading-leading));
 }
@@ -1281,4 +1283,12 @@ pre:has(> code.hljs) {
   border-radius: inherit;
   background: hsl(var(--brand) / 0.14);
   opacity: 0;
+}
+
+/* The lines an answer went by, in the item it came from (components/directory/find-lines). */
+::highlight(sought-lines) {
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--brand) / 0.18);
+  text-decoration: underline;
+  text-decoration-color: hsl(var(--brand));
 }

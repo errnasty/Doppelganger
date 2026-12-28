@@ -15,6 +15,8 @@ import {
   type AskWebSource,
 } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
+import type { AnswerChart } from "@/modules/mind/lib/ai/ask/charts";
+import { SETTLED, type KeptOffer } from "@/modules/mind/lib/ai/ask/offers";
 
 export type ThreadSummary = {
   id: string;
@@ -30,6 +32,8 @@ export type ThreadMessage = {
   webSources: AskWebSource[];
   areas: Area[];
   notes: string[];
+  offers: KeptOffer[];
+  charts: AnswerChart[];
   usage: AskUsage | null;
   model: string | null;
 };
@@ -96,6 +100,8 @@ function toThreadMessage(m: AskMessage): ThreadMessage {
     webSources: m.webSources,
     areas: m.areas,
     notes: m.notes,
+    offers: m.offers,
+    charts: m.charts,
     usage: m.usage,
     model: m.model,
   };
@@ -125,6 +131,8 @@ export type AppendMessageInput = {
   webSources?: AskWebSource[];
   areas?: Area[];
   notes?: string[];
+  offers?: KeptOffer[];
+  charts?: AnswerChart[];
   usage?: AskUsage | null;
   model?: string | null;
 };
@@ -161,6 +169,8 @@ export async function appendMessage(
         webSources: input.webSources ?? [],
         areas: input.areas ?? [],
         notes: input.notes ?? [],
+        offers: input.offers ?? [],
+        charts: input.charts ?? [],
         usage: input.usage ?? null,
         model: input.model ?? null,
       })
@@ -178,6 +188,22 @@ export async function appendMessage(
   } catch (err) {
     return { ok: false, error: await failed("Ask: saving a message", err, "Couldn't save this message", user.id) };
   }
+}
+
+const Settling = z.object({ messageId: Id, offerId: Id, settled: z.enum(SETTLED), href: z.string().startsWith("/").max(300).optional() });
+
+/** Keeps what became of something Ask offered, so its card says so next time. */
+export async function settleOffer(input: z.infer<typeof Settling>) {
+  const { messageId, offerId, settled, href } = Settling.parse(input);
+  const { user } = await requireUser();
+  const change = JSON.stringify({ settled, ...(href && { href }) });
+  await db
+    .update(askMessages)
+    .set({
+      offers: sql`(select coalesce(jsonb_agg(case when o->>'id' = ${offerId} then o || ${change}::jsonb else o end order by i), '[]'::jsonb)
+        from jsonb_array_elements(${askMessages.offers}) with ordinality as x(o, i))`,
+    })
+    .where(and(eq(askMessages.id, messageId), eq(askMessages.userId, user.id)));
 }
 
 export async function renameThread(threadId: string, title: string) {

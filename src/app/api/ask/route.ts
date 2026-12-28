@@ -1,29 +1,31 @@
 import { anthropic } from "@ai-sdk/anthropic";
-import { streamText } from "ai";
+import { isStepCount, streamText } from "ai";
 import { tokensUsed } from "@/lib/ai/text-stream";
 import { failed, report } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
 import { buildDirectoryMap, fetchItemContents, folderScopedItemIds, libraryIsEmpty } from "@/modules/mind/lib/ai/rag";
 import { backfillEmbeddings } from "@/modules/mind/lib/embeddings/backfill";
-import { CLAUDE_CHAT_MODEL, isThinkingCapable, thinkingOptions, type ChatModel } from "@/lib/ai/models";
-import { claudeStandIn, openaiModel, openrouterClient, openrouterReasoningClient, openrouterKey, type AiModel } from "@/lib/ai/provider";
+import { isToolCapable, type ChatModel } from "@/lib/ai/models";
+import { claudeStandIn, openaiModel, openrouterClient, openrouterKey, type AiModel } from "@/lib/ai/provider";
 import { rewriteQuery } from "@/modules/mind/lib/ai/retrieval/rewrite";
 import { partsOf, searchLibrary } from "@/modules/mind/lib/ai/retrieval/library";
 import type { Found } from "@/modules/mind/lib/ai/retrieval/passages";
 import { expandByGraph, describePath } from "@/modules/mind/lib/ai/retrieval/graph";
 import { memoryBlock } from "@/modules/mind/lib/ai/memory";
-import { streamWebAnswer } from "@/modules/mind/lib/ai/web-answer";
+import { createSink } from "@/modules/mind/lib/ai/ask/sink";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { checkAiBudget, recordAiUsage, budgetExceededMessage } from "@/lib/ai/budget";
 import { validateAskBody, withTimeout, TimeoutError } from "./validate";
-import { AREAS, aboutLibrary, areasFor, smallTalk } from "@/lib/about/areas";
+import { AREAS, aboutLibrary, areasFor, asksToDo, smallTalk, type Area } from "@/lib/about/areas";
 import { withRescue } from "@/lib/ai/rescue";
-import { answeringModel, labelOf, reportRescue } from "@/lib/ai/user-model";
+import { answeringModel, reportRescue } from "@/lib/ai/user-model";
 import { aboutYou } from "./about-you";
-import { AREAS_SENTINEL, NOTE_SENTINEL, RAGSOURCES_SENTINEL, STATUS_SENTINEL, THINKING_SENTINEL, FRAME_END } from "@/modules/mind/lib/ai/stream-markers";
+import { askTools, doing } from "./tools";
+import { todayFor } from "@/lib/profile/timezone";
+import { AREAS_SENTINEL, CHART_SENTINEL, FRAME_END, NOTE_SENTINEL, OFFER_SENTINEL, PAGES_SENTINEL, RAGSOURCES_SENTINEL, STATUS_SENTINEL } from "@/modules/mind/lib/ai/stream-markers";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 // How long an answer waits for the smaller look-ups (the map, items asked for by name).
 const PRESTREAM_TIMEOUT_MS = 8000;
@@ -48,6 +50,8 @@ const REWRITE_TIMEOUT_MS = 20_000;
 /** Items reached through someone's own links rather than the question. */
 const MOST_LINKED = 3;
 const GRAPH_TIMEOUT_MS = 6000;
+/** Turns at looking something up or offering something, the last of which has to be the answer. */
+const MOST_STEPS = 6;
 /** What all the items asked for by name share between them. */
 const NAMED_CHARS = 40_000;
 
@@ -105,31 +109,28 @@ Rules for the library:
   or documents say, tell them plainly that nothing there covers it.
 - Be concise. Skip preamble like "Based on the context provided…".`;
 
-// Web-enabled variant: same priorities, plus permission to search the web to
-// fill gaps. The user's own library stays the higher-priority source.
-const SYSTEM_WEB = `${SYSTEM}
+/** For models that can use them. */
+const WITH_TOOLS = `
 
-WEB SEARCH: You also have a web_search tool. Treat the user's DIRECTORY context
-as the priority, higher-trust source — prefer and lead with it. Use web_search
-only to fill gaps the library can't answer, or to add current/external facts.
-When you use web results, make clear which claims came from the web. A search leaves
-this app: never put anything about the person, or any of their figures, in one.`;
+TOOLS. Most questions need none: what you were given was already looked up for
+this question. Use one, without announcing it or asking first, when:
+- something is missing: search_library or read_items for their own material,
+  look_at for their figures, search_web for what changes or you aren't sure of;
+- they ask how something went or compares over time: show_chart;
+- they ask you to do something: the matching offer_ tool, right away. Fill in what
+  you can from what they said and choose sensibly; don't ask them to confirm in
+  words, because the card's button does that.
+Offer nothing they didn't ask for, except offer_remember for a lasting fact they
+tell you. You can't change anything yourself. Never say something is added, saved,
+moved or deleted: say it's ready to tap. You can't log workouts, food, weight or
+payments, send messages or set alarms: say where in the app to do it, if anywhere.
+Web pages have numbers too. Cite them like documents.`;
 
 type Message = { role: "user" | "assistant"; content: string };
 
-/** Resolve the AI SDK model instance for a requested model id. `thinking`
- *  routes OpenRouter models through the dedicated client that can carry
- *  OpenRouter's `reasoning` field (see provider.ts). */
-function resolveModel(chosen: ChatModel, thinking: boolean): { model: AiModel; provider: string } {
-  if (chosen.provider === "openai") {
-    return { model: openaiModel(chosen.id), provider: "openai" };
-  }
-  if (chosen.provider === "openrouter") {
-    if (thinking && isThinkingCapable(chosen.id)) {
-      return { model: openrouterReasoningClient()(chosen.id), provider: "openrouter" };
-    }
-    return { model: openrouterClient()(chosen.id), provider: "openrouter" };
-  }
+function resolveModel(chosen: ChatModel): { model: AiModel; provider: string } {
+  if (chosen.provider === "openai") return { model: openaiModel(chosen.id), provider: "openai" };
+  if (chosen.provider === "openrouter") return { model: openrouterClient()(chosen.id), provider: "openrouter" };
   return { model: anthropic(chosen.id), provider: "anthropic" };
 }
 
@@ -158,9 +159,7 @@ export async function POST(req: Request) {
     question?: string;
     history?: Message[];
     model?: string;
-    web?: boolean;
     contextIds?: string[];
-    thinking?: boolean;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -176,21 +175,9 @@ export async function POST(req: Request) {
 
   const chosen = answeringModel(auth.user.email, body.model);
 
-  // "Show thinking" only applies to the non-web path (raw web-search stream
-  // below doesn't go through streamText) and only on models that support it.
-  const wantsThinking = !!body.thinking && !body.web && isThinkingCapable(chosen.id);
-
-  // Resolve the requested model + verify the matching provider key is present.
-  // Web search is Anthropic-native, so the web path always needs the Claude key
-  // regardless of which chat model was selected.
-  const { model, provider } = resolveModel(chosen, wantsThinking);
-  if (body.web) {
-    if (!process.env.ANTHROPIC_API_KEY) {
-      return new Response("ANTHROPIC_API_KEY not configured — web search needs a Claude model.", {
-        status: 503,
-      });
-    }
-  } else if (provider === "anthropic" && !process.env.ANTHROPIC_API_KEY) {
+  // The matching provider's key has to be there.
+  const { model, provider } = resolveModel(chosen);
+  if (provider === "anthropic" && !process.env.ANTHROPIC_API_KEY) {
     return new Response("ANTHROPIC_API_KEY not configured.", { status: 503 });
   } else if (provider === "openrouter" && !openrouterKey()) {
     return new Response("OPENROUTER_API_KEY not configured — pick a Claude model instead.", {
@@ -204,8 +191,7 @@ export async function POST(req: Request) {
 
   // Recent conversation, capped — used for the query rewrite AND the prompt
   // below. The client sends the whole transcript, so keep it bounded here.
-  // Drop empty-content turns (e.g. a study-plan card, which is an assistant
-  // message with no text) — providers reject empty content blocks. Then trim
+  // Drop turns with no text, which providers reject. Then trim
   // any leading assistant turn so the history starts with a user message
   // (Anthropic requires the first message to be the user).
   const MAX_TURN_CHARS = 4000;
@@ -232,16 +218,18 @@ export async function POST(req: Request) {
         }
       };
       const note = (text: string) => send(frame(NOTE_SENTINEL, text));
+      const status = (label: string, reading: string[]) => send(frame(STATUS_SENTINEL, { label, reading }));
       try {
         // Their own figures, when the question is about them. Read alongside the
         // library, and enough on their own when the library has nothing to add.
         const areas = areasFor([...history.filter((m) => m.role === "user").map((m) => m.content), question]);
         const personal = areas.length > 0;
         const aboutPromise = aboutYou(userId, areas);
-        send(frame(STATUS_SENTINEL, { stage: personal ? "looking" : "retrieving", areas }));
-
         const inLibrary = aboutLibrary(question);
-        const chat = smallTalk(question);
+        const chat = smallTalk(question) || (asksToDo(question) && !inLibrary);
+        const tabOf = (a: Area) => ({ body: "body", study: "mind", money: "money", skills: "ask" })[a];
+        if (personal) status("Looking through your data…", areas.map(tabOf));
+        else status(chat ? "Thinking…" : "Searching your library…", [chat ? "ask" : "mind"]);
         // Every title, but only for a question about the library: for any other
         // it is thousands of words that have nothing to do with it.
         const mapPromise = inLibrary
@@ -323,20 +311,16 @@ export async function POST(req: Request) {
         const context: (Found & { via?: string })[] = [...direct, ...linked];
 
         const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        // What the numbers stand for. The screen shows only those the answer cites.
+        const sink = createSink();
+        const sources = () => {
+          send(frame(RAGSOURCES_SENTINEL, sink.items()));
+          if (sink.pages().length) send(frame(PAGES_SENTINEL, sink.pages()));
+        };
         const contextBlock =
           context
-            .map((c, i) => `<document id="${i + 1}" title="${esc(c.title)}" kind="${c.kind}"${c.via ? ` via="${esc(c.via)}"` : ""}>\n${c.text}\n</document>`)
+            .map((c) => `<document id="${sink.item(c)}" title="${esc(c.title)}" kind="${c.kind}"${c.via ? ` via="${esc(c.via)}"` : ""}>\n${c.text}\n</document>`)
             .join("\n\n") || "(Nothing in their library bears on this.)";
-        // What the numbers stand for. The screen shows only those the answer cites.
-        const sourceMap = context.map((c, i) => ({
-          n: i + 1,
-          directoryItemId: c.itemId,
-          title: c.title,
-          kind: c.kind,
-          similarity: Math.round(c.score * 100) / 100,
-          ...(c.via ? { via: c.via } : {}),
-        }));
-
         // ── 3. Build messages with history ─────────────────────────────
         const about = await aboutPromise;
         const map = mapPromise ? `\n\nDIRECTORY MAP:\n${await mapPromise}` : "";
@@ -346,49 +330,46 @@ export async function POST(req: Request) {
           note(`${about.missed.map((a) => AREAS[a].label).join(" and ")} couldn't be read, so this leaves ${about.missed.length > 1 ? "them" : "it"} out. Settings, Problems says why.`);
         }
         if (about.used.length) send(frame(AREAS_SENTINEL, about.used));
-        send(frame(RAGSOURCES_SENTINEL, sourceMap));
+        sources();
 
         // Remembered facts (started in parallel above) so the assistant recalls what
         // it's learned about the user across conversations. Fail-soft → "".
         const memory = await memoryPromise;
-
-        // ── Web-enabled path ────────────────────────────────────────────
-        // Anthropic native web_search. Directory context (above) stays the
-        // priority source; web fills gaps. streamWebAnswer already frames its
-        // own WEBSOURCES + USAGE sentinels and self-closes — just pipe its bytes.
-        if (body.web) {
-          const webModelId = chosen.provider === "anthropic" ? chosen.id : CLAUDE_CHAT_MODEL;
-          if (webModelId !== chosen.id) note(`Web search only works with Claude, so ${labelOf(webModelId)} answered instead of ${chosen.label}.`);
-          const webStream = streamWebAnswer({
-            model: webModelId,
-            system: SYSTEM_WEB + memory,
-            userContent,
-            history: history.map((m) => ({ role: m.role, content: m.content })),
-            signal: req.signal,
-            onUsage: (tokens) => void recordAiUsage(userId, tokens),
-            explain: (err) => failed("Mind: ask with web search", err, "Couldn't finish searching the web", userId),
-          });
-          const reader = webStream.getReader();
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            try {
-              controller.enqueue(value);
-            } catch {
-              /* controller closed */
-            }
-          }
-          return;
-        }
 
         const messages = [
           ...history.map((m) => ({ role: m.role, content: m.content })),
           { role: "user" as const, content: userContent },
         ];
 
-        // Extended thinking / reasoning requires default sampling — omit
-        // temperature entirely when it's on.
-        const providerOptions = wantsThinking ? thinkingOptions(chosen.provider, chosen.id) : undefined;
+        // ── 4. What it can reach for by itself ──
+        let known = `${about.text}${memory}`;
+        const read = new Set(about.used);
+        let shown = false;
+        const tools = isToolCapable(chosen.id)
+          ? askTools({
+              userId,
+              today: await todayFor(userId),
+              question,
+              said: [...history.filter((m) => m.role === "user").map((m) => m.content), question].join("\n"),
+              known: () => known,
+              areas,
+              sink,
+              onSources: sources,
+              onOffer: (offer) => {
+                shown = true;
+                send(frame(OFFER_SENTINEL, offer));
+              },
+              onChart: (chart) => {
+                shown = true;
+                send(frame(CHART_SENTINEL, chart));
+              },
+              onAreas: (more, text) => {
+                known += text;
+                for (const a of more) read.add(a);
+                send(frame(AREAS_SENTINEL, [...read]));
+              },
+            })
+          : undefined;
 
         // Claude answers when the chosen model refuses, and the reader is told.
         const standIn = provider === "anthropic" ? null : claudeStandIn();
@@ -399,26 +380,37 @@ export async function POST(req: Request) {
                 told = reportRescue(chosen.id, err).then(note, () => {});
               })
             : model,
-          instructions: SYSTEM + memory,
+          instructions: SYSTEM + (tools ? WITH_TOOLS : "") + memory,
           messages,
-          ...(wantsThinking ? {} : { temperature: 0.3 }),
+          temperature: 0.3,
+          ...(tools && {
+            tools,
+            stopWhen: isStepCount(MOST_STEPS),
+            prepareStep: ({ stepNumber }) => (stepNumber === MOST_STEPS - 1 ? { toolChoice: "none" as const } : {}),
+          }),
           // Stop generating (and stop paying for tokens) the moment the client
           // disconnects — req.signal aborts when the browser cancels the fetch.
           abortSignal: req.signal,
-          providerOptions,
         });
 
+        let wrote = false;
+        let paused = false;
         for await (const part of result.stream) {
           if (part.type === "text-delta") {
+            // What it says after looking something up starts a paragraph of its own.
+            if (paused && wrote) send("\n\n");
+            paused = false;
+            if (part.text) wrote = true;
             send(part.text);
-          } else if (part.type === "reasoning-delta") {
-            // Payload is the raw delta string, JSON-encoded like every other
-            // frame — the client JSON.parses after base64-decoding.
-            send(frame(THINKING_SENTINEL, part.text));
+          } else if (part.type === "tool-call") {
+            paused = true;
+            const { label, tab } = doing(part.toolName, part.input);
+            status(label, [tab]);
           } else if (part.type === "error") {
             throw part.error;
           }
         }
+        if (!wrote) send(shown ? "Here it is." : "I couldn't put an answer together. Try asking another way.");
         const payload = await tokensUsed(result);
         await told;
         void recordAiUsage(userId, payload.totalTokens);

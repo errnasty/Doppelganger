@@ -30,3 +30,6 @@ export function saveMessage(message: AppendMessageInput): Promise<boolean> {
   last = job;
   return job;
 }
+
+/** Once everything said so far has been kept, or couldn't be. */
+export const afterSaving = () => last;

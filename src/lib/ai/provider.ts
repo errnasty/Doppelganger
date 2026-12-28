@@ -2,7 +2,7 @@ import { anthropic } from "@ai-sdk/anthropic";
 import { createOpenAI, openai } from "@ai-sdk/openai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import type { wrapLanguageModel } from "ai";
-import { DEFAULT_CHAT_MODEL } from "./models";
+import { DEFAULT_CHAT_MODEL, FAST_CLAUDE_MODEL } from "./models";
 
 /** A model that can be asked something. */
 export type AiModel = ReturnType<typeof wrapLanguageModel>;
@@ -22,7 +22,7 @@ export type AiModel = ReturnType<typeof wrapLanguageModel>;
  * hard-coded `anthropic(HAIKU)`.
  */
 
-const ANTHROPIC_FAST = "claude-haiku-4-5-20251001";
+const ANTHROPIC_FAST = FAST_CLAUDE_MODEL;
 const ANTHROPIC_SMART = "claude-sonnet-4-6";
 // Work done in the background uses the same model as everything else, unless
 // OPENROUTER_FAST_MODEL / OPENROUTER_SMART_MODEL say otherwise.
@@ -130,12 +130,9 @@ let openrouterReasoningClientSingleton: ReturnType<typeof createOpenRouter> | nu
  * OpenRouter's `reasoning` request field or parse the `delta.reasoning` chunks
  * it streams back — the OpenAI-compatible client silently drops both.
  *
- * That matters in BOTH directions, which is why this isn't named for thinking:
- *   - Ask/Agent use it to turn reasoning ON for a `THINKING_CAPABLE_OPENROUTER`
- *     model and stream the thinking to the user (see `models.ts`);
- *   - short, tightly-capped generations use it to turn reasoning OFF, so a
- *     thinking model doesn't spend the whole output budget before writing a
- *     word (see `quietReasoningOptions` in `models.ts`).
+ * Short, tightly-capped generations use it to turn reasoning off, so a thinking
+ * model doesn't spend the whole output budget before writing a word (see
+ * `quietReasoningOptions` in `models.ts`).
  */
 export function openrouterReasoningClient() {
   if (!openrouterReasoningClientSingleton) {

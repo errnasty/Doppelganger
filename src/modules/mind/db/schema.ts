@@ -1,5 +1,7 @@
 import type { Area } from "@/lib/about/areas";
 import { sql } from "drizzle-orm";
+import type { AnswerChart } from "@/modules/mind/lib/ai/ask/charts";
+import type { KeptOffer } from "@/modules/mind/lib/ai/ask/offers";
 import type { RememberedStory } from "@/modules/mind/lib/today/story-memory";
 import type {
   OrganizeProgress,
@@ -866,8 +868,12 @@ export type AskSourceRef = {
   title: string;
   kind: "saved_article" | "uploaded_document" | "user_note";
   similarity: number;
+  /** Set when it was reached through their own links rather than the question. */
+  via?: string;
+  /** What the answer was given of it. Missing from older answers. */
+  passage?: string;
 };
-export type AskWebSource = { title: string; url: string };
+export type AskWebSource = { title: string; url: string; /** What it's cited by. */ n?: number };
 export type AskUsage = { promptTokens: number; completionTokens: number; totalTokens: number };
 
 export const askThreads = pgTable(
@@ -903,6 +909,9 @@ export const askMessages = pgTable(
     areas: jsonb("areas").$type<Area[]>().notNull().default([]),
     /** What the reader was told about how it was answered. */
     notes: jsonb("notes").$type<string[]>().notNull().default([]),
+    /** What it offered to do, and what became of that. */
+    offers: jsonb("offers").$type<KeptOffer[]>().notNull().default([]),
+    charts: jsonb("charts").$type<AnswerChart[]>().notNull().default([]),
     usage: jsonb("usage").$type<AskUsage | null>(),
     model: text("model"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

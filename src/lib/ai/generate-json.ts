@@ -116,7 +116,8 @@ export async function generateJsonResult<S extends z.ZodType>(
     });
     const parsed = extractJsonBySchema<S>(reply, schema);
     if (parsed === null) {
-      console.warn("generateJson text fallback had no parseable JSON. reply:", reply.slice(0, 300));
+      // Its length only: a reply may repeat private text.
+      console.warn(`generateJson text fallback had no parseable JSON (${reply.length} characters)`);
     }
     return { object: parsed, usage };
   } catch (err2) {

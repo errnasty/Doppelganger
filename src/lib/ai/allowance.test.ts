@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 /** What makes the AI write something, by the names its callers use. */
 const ASKS =
-  /\b(generateFlashcards|rewriteFlashcard|generateQuizBatch|editAssist|distill|weeklySynthesis|simplifyChunk|detectGaps|classifyConnections|buildResearchNote|buildCurriculumNote|organizeItems|generateStudyPlan|createAiJob|gradeOpenAnswer|generateTags|streamText|generateText|generateObject|streamWebAnswer|webAnswerOnce|runAgent)\(/;
+  /\b(generateFlashcards|rewriteFlashcard|generateQuizBatch|editAssist|distill|weeklySynthesis|simplifyChunk|detectGaps|classifyConnections|buildResearchNote|buildCurriculumNote|organizeItems|generateStudyPlan|saveStudyPlan|createAiJob|gradeOpenAnswer|generateTags|streamText|generateText|generateObject|streamWebAnswer|webAnswerOnce|searchTheWeb)\(/;
 const CHECKS = /\b(aiRefusal|checkAiBudget)\(/;
 
 const files = (dir: string, wanted: RegExp): string[] =>
@@ -26,7 +26,7 @@ describe("AI allowance", () => {
 
   it("is asked for by every route that uses the AI", () => {
     const asking = files("src/app/api", /^route\.ts$/).filter((path) => ASKS.test(readFileSync(path, "utf8")));
-    expect(asking.length).toBeGreaterThan(9);
+    expect(asking.length).toBeGreaterThan(8);
     expect(asking.filter((path) => !CHECKS.test(readFileSync(path, "utf8")))).toEqual([]);
   });
 });

@@ -26,7 +26,7 @@ beforeAll(async () => {
   const [article] = await db.insert(articles).values({ userId: ADA, feedId: feed.id, guid: "1", title: "On water", url: "https://example.com/1", fullText: "<p>Spring tides come when the <b>moon</b> and sun line up.</p>" }).returning();
   const [manual, linux] = await db.insert(documents).values([
     { userId: ADA, title: "Coaching manual", kind: "pdf" },
-    { userId: ADA, title: "02_linux", kind: "pdf" },
+    { userId: ADA, title: "05_linux", kind: "pdf" },
   ]).returning();
   await db.insert(documentChunks).values([
     { userId: ADA, documentId: manual.id, chunkIndex: 0, content: "Contents and thanks.", embedding: vector("computers") },
@@ -35,7 +35,7 @@ beforeAll(async () => {
   ]);
   await db.insert(directoryItems).values([
     { id: DOC, userId: ADA, kind: "uploaded_document", title: "Coaching manual", documentId: manual.id },
-    { id: LINUX, userId: ADA, kind: "uploaded_document", title: "02_linux", documentId: linux.id },
+    { id: LINUX, userId: ADA, kind: "uploaded_document", title: "05_linux", documentId: linux.id },
     { id: SAVED, userId: ADA, kind: "saved_article", title: "On water", articleId: article.id },
     { id: NOTE, userId: ADA, kind: "user_note", title: "Error codes", content: "E1234 means the pump is blocked.", embedding: vector("computers") },
     { id: THEIRS, userId: BOB, kind: "user_note", title: "Stamina", content: "Slow running builds stamina.", embedding: vector("body") },

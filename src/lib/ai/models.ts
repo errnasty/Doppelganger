@@ -14,11 +14,13 @@ export type ChatModel = {
 export const DEFAULT_CHAT_MODEL = "deepseek/deepseek-v4.1-flash-1214";
 /** For what only works with Claude, such as its web search, whichever model was picked. */
 export const CLAUDE_CHAT_MODEL = "claude-sonnet-4-6";
+/** The cheap one, for small jobs. */
+export const FAST_CLAUDE_MODEL = "claude-haiku-4-5-20251001";
 
 export const CHAT_MODELS: ChatModel[] = [
   { id: DEFAULT_CHAT_MODEL, label: "DeepSeek V4.1 Flash", provider: "openrouter", hint: "Default · fast, best value" },
   { id: CLAUDE_CHAT_MODEL, label: "Claude Sonnet 4.6", provider: "anthropic", hint: "Balanced" },
-  { id: "claude-haiku-4-5-20251001", label: "Claude Haiku 4.5", provider: "anthropic", hint: "Fastest" },
+  { id: FAST_CLAUDE_MODEL, label: "Claude Haiku 4.5", provider: "anthropic", hint: "Fastest" },
   { id: "claude-opus-4-7", label: "Claude Opus 4.7", provider: "anthropic", hint: "Most capable" },
   { id: "gpt-5-mini", label: "GPT-5 mini", provider: "openai", hint: "OpenAI · value" },
   // OpenRouter: one key, many models, usually cheaper. Ids are OpenRouter
@@ -35,41 +37,14 @@ export function getChatModel(id: string | undefined): ChatModel {
   );
 }
 
-// OpenRouter slugs that support tool/function calling (needed for the Agent's
-// multi-step tool loop), by the `supported_parameters` in OpenRouter's list.
+// OpenRouter slugs that support tool calling, which Ask uses when it can, by the `supported_parameters` in OpenRouter's list.
 const TOOL_CAPABLE_OPENROUTER = new Set([DEFAULT_CHAT_MODEL, "anthropic/claude-sonnet-4.6", "openrouter/auto"]);
 
-/** Whether a model can drive the Agent tool loop. Anthropic + OpenAI always;
- *  OpenRouter only for the allowlisted slugs above. */
+/** Whether a model can use tools. Anthropic and OpenAI always; OpenRouter only the ones above. */
 export function isToolCapable(id: string | undefined): boolean {
   const m = getChatModel(id);
   if (m.provider === "anthropic" || m.provider === "openai") return true;
   return TOOL_CAPABLE_OPENROUTER.has(m.id);
-}
-
-// OpenRouter slugs known to support reasoning/thinking via OpenRouter's
-// unified `reasoning` request field. Left off deliberately: "Auto" (backend not
-// fixed, so support isn't guaranteed).
-const THINKING_CAPABLE_OPENROUTER = new Set([DEFAULT_CHAT_MODEL, "anthropic/claude-sonnet-4.6"]);
-
-/** Whether a model can stream extended-thinking/reasoning output. Anthropic
- *  models always; OpenRouter only for the allowlisted slugs above; OpenAI never. */
-export function isThinkingCapable(id: string | undefined): boolean {
-  const m = getChatModel(id);
-  if (m.provider === "anthropic") return true;
-  if (m.provider === "openrouter") return THINKING_CAPABLE_OPENROUTER.has(m.id);
-  return false;
-}
-
-/** Provider options that have a thinking-capable model think, and stream what it thought. */
-export function thinkingOptions(provider: ChatProvider, id: string): ProviderOptions {
-  if (provider === "anthropic") {
-    if (id.startsWith("claude-haiku-4-5")) return { anthropic: { thinking: { type: "enabled", budgetTokens: 2048 } } };
-    // Newer Claude models decide for themselves how long to think, and refuse a set amount.
-    return { anthropic: { thinking: { type: "adaptive", display: "summarized" } } };
-  }
-  // DeepSeek has no "medium".
-  return { openrouter: { reasoning: { effort: id === DEFAULT_CHAT_MODEL ? "high" : "medium" } } };
 }
 
 // ── Reasoning vs. a tight output budget ────────────────────────────────

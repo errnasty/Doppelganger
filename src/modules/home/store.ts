@@ -275,6 +275,38 @@ export async function practiceSince(userId: string, from: string): Promise<Map<s
 }
 
 /** Minutes per skill and month since `from`, newest month first. */
+/** Minutes in each of the last `weeks` weeks ending on `until`, the oldest first. For one skill, or all of them. */
+export async function minutesByWeek(userId: string, until: string, weeks: number, skillId?: string): Promise<number[]> {
+  const ago = sql<number>`((${until}::date - ${skillCheckins.day}) / 7)::int`;
+  const rows = await db
+    .select({ ago, minutes: sql<number>`sum(${skillCheckins.minutes})::int` })
+    .from(skillCheckins)
+    .where(
+      and(
+        eq(skillCheckins.userId, userId),
+        gte(skillCheckins.day, addDays(until, 1 - weeks * 7)),
+        lte(skillCheckins.day, until),
+        skillId ? eq(skillCheckins.skillId, skillId) : undefined,
+      ),
+    )
+    .groupBy(sql`1`);
+  const by = new Map(rows.map((r) => [r.ago, r.minutes]));
+  return Array.from({ length: weeks }, (_, i) => by.get(weeks - 1 - i) ?? 0);
+}
+
+/** Adds practice to a day, on top of what it has. The day still waits to be confirmed. */
+export async function addPractice(userId: string, skillId: string, day: string, today: string, minutes: number) {
+  if (day > today || day < addDays(today, -EDITABLE_DAYS)) throw new HomeError(`Only the last ${EDITABLE_DAYS} days can be changed.`);
+  if (!(await listSkills(userId)).some((s) => s.id === skillId)) throw new HomeError("That skill is no longer tracked.");
+  await db
+    .insert(skillCheckins)
+    .values({ userId, skillId, day, minutes: Math.min(DAILY_CAP, minutes), corrected: true })
+    .onConflictDoUpdate({
+      target: [skillCheckins.skillId, skillCheckins.day],
+      set: { minutes: sql`least(${DAILY_CAP}::int, ${skillCheckins.minutes} + ${minutes}::int)`, corrected: true, updatedAt: sql`now()` },
+    });
+}
+
 export const minutesByMonth = (userId: string, from: string) =>
   db
     .select({

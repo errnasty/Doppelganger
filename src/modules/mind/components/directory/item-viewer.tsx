@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { found, soughtIn } from "@/modules/mind/components/ask/passage";
+import { mark, rangeOf } from "@/modules/mind/components/directory/find-lines";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { ArrowRightCircle, Brain, ChevronDown, Tag, ChevronLeft, ChevronRight, CornerUpLeft, ExternalLink, Eye, GraduationCap, HelpCircle, Library, Lightbulb, List, Minimize2, MoreVertical, Pencil, Plus, Repeat, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -194,6 +196,36 @@ export function ItemViewer({
     return () => io.disconnect();
   }, [titleEl, viewportEl]);
 
+  // From a source in Ask: to the lines the answer went by, marked until the next item.
+  const drawn = !fullLoading && full?.id === item?.id && mode === "preview";
+  const itemId = item?.id;
+  useEffect(() => {
+    const lines = itemId && drawn ? soughtIn(itemId) : null;
+    const root = scrollRootRef.current;
+    if (!lines || !root) return;
+    let unmark = () => {};
+    // Markdown is drawn a moment after the rest of the screen.
+    const look = () => {
+      const body = [...root.querySelectorAll(".prose-note, .prose-reader")].find((el) => el.textContent?.trim());
+      const range = body && rangeOf(body, lines);
+      if (!range) return false;
+      found();
+      unmark = mark(range);
+      const start = range.startContainer.parentElement;
+      start?.scrollIntoView({ block: "center", behavior: "instant" });
+      return true;
+    };
+    if (look()) return () => unmark();
+    const drawing = new MutationObserver(() => look() && drawing.disconnect());
+    drawing.observe(root, { childList: true, subtree: true });
+    const enough = setTimeout(() => drawing.disconnect(), 5000);
+    return () => {
+      clearTimeout(enough);
+      drawing.disconnect();
+      unmark();
+    };
+  }, [itemId, drawn]);
+
   /** Backs the editor's `[[` autocomplete. */
   const searchTitles = useCallback(async (query: string) => {
     try {
@@ -247,7 +279,7 @@ export function ItemViewer({
     setDirty(false);
     editedRef.current = false;
     setQueryOpen(false);
-    setMode(item.kind === "user_note" ? "edit" : "preview");
+    setMode(item.kind === "user_note" && !soughtIn(item.id) ? "edit" : "preview");
     setArticleData(null);
     setFullLoading(true);
 

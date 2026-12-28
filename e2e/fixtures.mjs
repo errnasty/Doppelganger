@@ -33,6 +33,14 @@ export const CARD = {
 export const SPARE_CARD = { question: "What is a neap tide?", answer: "The smallest tide." };
 export const ANSWER = "Spring tides happen when the sun and moon **line up** [1].";
 
+/** Questions the stand-in AI answers by reaching for a tool first, and which. */
+export const USES_TOOL = {
+  "Add a task to stretch tonight": { name: "offer_task", input: { text: "Stretch for ten minutes" }, then: "It's ready to tap." },
+  "Remember that I train in the morning": { name: "offer_remember", input: { fact: "Trains in the morning." }, then: "I can keep that." },
+  "How has my sleep gone?": { name: "show_chart", input: { chart: "sleep" }, then: "A little less than in autumn." },
+  "Am I sleeping less than in autumn?": { name: "show_chart", input: { chart: "sleep" }, then: "Yes, by half an hour." },
+};
+
 export const INBOUND_EMAIL_SECRET = "e2e-inbound-secret";
 export const FORWARD_TOKEN = "e2etoken";
 export const SERVICE_KEY = "a-service-key-of-at-least-32-characters";

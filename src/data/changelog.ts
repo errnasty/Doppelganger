@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-28-e",
+    date: "December 28, 2026",
+    title: "Ask can do things, and picks its own tools",
+    tag: "feature",
+    summary: "Ask now decides by itself when to search your library, look on the web or draw a chart, so the Tools menu and Agent mode are gone. It can also do things for you, and nothing is saved until you tap the button on its card.",
+    items: [
+      "Ask it to add a task, a note or a flashcard, make a study plan, log practice, or remember something about you.",
+      "Tap a source to see the lines the answer used, then open the note or document at that spot.",
+      "Questions about your training, sleep, practice or spending can come with a small chart.",
+      "See, correct and delete what Ask remembers about you in Settings → Assistant.",
+      "The questions it suggests now come from your day.",
+      "It checks its answer against the sources it cites, and tells you if one doesn't match.",
+    ],
+  },
+  {
     id: "2026-12-28-d",
     date: "December 28, 2026",
     title: "Ask only uses sources that help",
