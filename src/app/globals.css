@@ -991,6 +991,35 @@ html:not([data-symbols="off"]) .symbol-line::before { inset-inline: 0; mask-imag
 @keyframes symbol-line { to { background: transparent; } }
 @keyframes symbol-rows { to { transform: translateY(calc(var(--row) * -9)); } }
 
+/* Waiting, with symbol art: a short run of symbols that pass from faint to
+   strong, in place of a turning ring. It's one tall text that moves up a row at
+   a time, so only `transform` changes. The height it's given sets its size. */
+.waiting { display: inline-flex; flex-shrink: 0; vertical-align: -0.125em; }
+html:not([data-symbols="off"]) :is(.waiting, .astryx-spinner) {
+  position: relative;
+  aspect-ratio: 1.8;
+  width: auto !important;
+  overflow: hidden;
+  container-type: size;
+}
+html:not([data-symbols="off"]) .waiting.absolute { position: absolute; }
+html:not([data-symbols="off"]) .waiting[data-wide] { aspect-ratio: 4.2; }
+html:not([data-symbols="off"]) :is(.waiting, .astryx-spinner) > * { display: none; }
+html:not([data-symbols="off"]) :is(.waiting, .astryx-spinner)::before {
+  position: absolute;
+  inset: 0 0 auto;
+  content: "+··\a %=·\a @%=\a %@#\a +@@\a :*@\a ·:*\a :·-" / "";
+  white-space: pre;
+  text-align: center;
+  color: currentColor;
+  font: 700 98cqh/100cqh ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+html:not([data-symbols="off"]) .waiting[data-wide]::before { content: "+··=%@#\a %=··=%@\a @%=··+@\a %@#-·:*\a +@@*:·:\a :*@@*:·\a ·:*@%+·\a :·-#@%=" / ""; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-symbols="off"]):not([data-reduce-motion="true"]) :is(.waiting, .astryx-spinner)::before { animation: waiting 1.1s steps(8) infinite; }
+}
+@keyframes waiting { to { transform: translateY(-100%); } }
+
 /* The one that's open beside its list. */
 [data-beside] a[aria-current="true"],
 [data-beside] .astryx-card:has(> a[aria-current="true"]) {

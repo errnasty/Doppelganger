@@ -5,8 +5,8 @@ import { getDisplayName } from "@/lib/profile/store";
 import type { HomeSectionId } from "@/lib/preferences/schema";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured, vitalsWasLate } from "@/lib/vitals/client";
-import { activityLogSchema, bodyDaysSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema } from "@/lib/vitals/types";
-import { followsFeeds, getBriefForHome, getDueCards, getKnowledge, getLastRead, getMindWeek, getOpenTasks, getReadingDays, listTags } from "@/modules/mind";
+import { activitiesSchema, activityLogSchema, bodyDaysSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema } from "@/lib/vitals/types";
+import { followsFeeds, getBriefForHome, getDueCards, getKnowledge, getLastRead, getMindWeek, getOpenTasks, getReadingDays, getStudyTime, listTags } from "@/modules/mind";
 import { loadDailyMoney, spentByDay } from "@/modules/money";
 import { progress } from "@/modules/home/lib/levels";
 import { daysToGo, PACE_DAYS } from "@/modules/home/lib/pace";
@@ -210,7 +210,7 @@ export async function loadWeek(userId: string) {
   const end = weekEnd(today);
   const start = addDays(end, -6);
   await count(userId);
-  const [skills, practice, now, before, levels, mind, stats, statsBefore, together] = await Promise.all([
+  const [skills, practice, now, before, levels, mind, stats, statsBefore, together, trained, studied] = await Promise.all([
     store.listSkills(userId),
     store.practiceSince(userId, start),
     store.minutesBetween(userId, start, end),
@@ -220,10 +220,22 @@ export async function loadWeek(userId: string) {
     store.snapshotAt(userId, end),
     store.snapshotAt(userId, addDays(end, -7)),
     loadTogether(userId, today),
+    vitalsConfigured()
+      ? vitals(`/activities?date=${start}&until=${end}`, { schema: activitiesSchema }).catch(without(userId, "reading the week's training"))
+      : null,
+    getStudyTime(userId, { from: start, to: end, timezone }),
   ]);
+  const minutes = (all: { seconds: number }[] | undefined) => Math.round((all ?? []).reduce((sum, x) => sum + x.seconds, 0) / 60);
+  const byHand = skills.filter((s) => !s.sources.activities.length && !s.sources.tagIds.length);
   return {
     start,
     end,
+    // Only what is timed: nobody counts the minutes in Money or Ask.
+    time: {
+      body: minutes(trained?.activities),
+      mind: minutes(studied),
+      other: byHand.reduce((sum, s) => sum + (now.get(s.id) ?? 0), 0),
+    },
     skills: skills
       .map((s) => ({ id: s.id, name: s.name, minutes: now.get(s.id) ?? 0, before: before.get(s.id) ?? 0 }))
       .sort((a, b) => b.minutes - a.minutes),

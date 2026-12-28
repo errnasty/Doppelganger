@@ -274,18 +274,69 @@ const FIGURES: Stroke[][] = [
   [arc(0, 0.3, 0.4, 0.4, 0, 360), [[-0.3, -0.7], [0.06, -0.5], [0.3, -0.14], [0.4, 0.3]]],
 ];
 
+const POINT: Stroke[] = [[[0, -0.68], [0, -0.67]]];
+const wideOf = (figure: string) => (figure === "." ? 0.85 : 1.14);
+
+/** Figures side by side as a shape, "62.5" for one, and how wide they are at full size. */
+function written(text: string): { wide: number; shape: (size: number) => Shape } {
+  let wide = 0;
+  const legs = [...text].flatMap((f) => {
+    const left = wide + wideOf(f) / 2;
+    wide += wideOf(f);
+    return (f === "." ? POINT : FIGURES[Number(f)]).flatMap((s) => s.slice(1).map(([x, y], k) => [s[k][0] + left, s[k][1], x + left, y] as const));
+  });
+  return {
+    wide,
+    shape: (size) => (x, y) => {
+      let best = Infinity;
+      for (const [a, b, c, d] of legs) best = min(best, line(x / size + wide / 2, y / size, a, b, c, d));
+      return (best - 0.13) * size;
+    },
+  };
+}
+
 /** A whole number as a shape, made to fit whether it has one figure or three. */
 export function numberShape(n: number): Shape {
-  const figures = String(Math.max(0, Math.round(n))).split("").map(Number);
-  const size = [1, 1, 0.92, 0.66][figures.length] ?? 0.5;
-  const legs = figures.flatMap((f, i) => {
-    const left = (i - (figures.length - 1) / 2) * 1.14;
-    return FIGURES[f].flatMap((s) => s.slice(1).map(([x, y], k) => [s[k][0] + left, s[k][1], x + left, y] as const));
+  const text = String(Math.max(0, Math.round(n)));
+  return written(text).shape([1, 1, 0.92, 0.66][text.length] ?? 0.5);
+}
+
+/** How far every cell is from a shape. That never changes, so it's worked out once. */
+function distances(field: Field, scale: number, shape: Shape): Float32Array {
+  const far = new Float32Array(field.columns * field.rows);
+  field.clear(scale);
+  field.each((x, y, i, j) => {
+    far[j * field.columns + i] = shape(x, y, 0);
+    return null;
   });
-  return (x, y) => {
-    let best = Infinity;
-    for (const [a, b, c, d] of legs) best = min(best, line(x / size, y / size, a, b, c, d));
-    return (best - 0.13) * size;
+  return far;
+}
+
+/** A best lift: the figure to beat turns into the new one, from left to right. */
+export function bestPicture(from: string, to: string): Picture {
+  const [before, after] = [written(from), written(to)];
+  let made: { field: Field; was: Float32Array; is: Float32Array } | null = null;
+  return {
+    rests: 2.4,
+    draw(field, t) {
+      if (made?.field !== field) {
+        // As large as fits, both at the same size.
+        const size = min(1.12, (1.86 * field.width) / min(field.width, field.height) / max(before.wide, after.wide));
+        made = { field, was: distances(field, 1, before.shape(size)), is: distances(field, 1, after.shape(size)) };
+      }
+      const { was, is } = made;
+      const [k, loose] = [ease((t - 0.45) / 1.1), 0.9 * hump(t, 1, 0.42) * (1 - ease((t - 1.6) / 0.7))];
+      field.clear();
+      across(field, (u, _v, i, j) => {
+        const q = j * field.columns + i;
+        const mine = ease(k * 1.7 - u * 0.7);
+        const d = lerp(was[q], is[q], mine);
+        const colour = scatter(i, j) < mine ? "accent" : "quiet";
+        if (d < 0) return [colour, 0.72 + 0.26 * noise(i * 0.4, j * 0.5)];
+        return d > 0.4 ? null : [colour, 0.42 * exp(-((d / (0.09 + 0.16 * loose)) ** 2))];
+      });
+      return loose;
+    },
   };
 }
 
@@ -298,16 +349,7 @@ export function levelPicture(level: number): Picture {
     draw(field, t) {
       const at = (i: number, j: number) => j * field.columns + i;
       const SCALE = 0.94;
-      if (made?.field !== field) {
-        const [was, is] = [new Float32Array(field.columns * field.rows), new Float32Array(field.columns * field.rows)];
-        field.clear(SCALE);
-        field.each((x, y, i, j) => {
-          was[at(i, j)] = before(x, y, 0);
-          is[at(i, j)] = after(x, y, 0);
-          return null;
-        });
-        made = { field, was, is };
-      }
+      if (made?.field !== field) made = { field, was: distances(field, SCALE, before), is: distances(field, SCALE, after) };
       const { was, is } = made;
       const [k, loose] = [ease((t - 0.7) / 1.4), hump(t, 1.4, 0.7)];
       field.clear(SCALE);
@@ -378,32 +420,42 @@ export const patchPicture: Picture = {
   },
 };
 
-/** The filling of Home's chart: three corners in a 0 to 1 box from the top left, each colouring its part. */
-export function radarPicture(corners: { colour: Colour; x: number; y: number }[], middle: { x: number; y: number }): Picture {
+/** The filling of Home's chart: three corners in a 0 to 1 box from the top left, each colouring its part. `opens` as the logo, which turns into it. */
+export function radarPicture(corners: { colour: Colour; x: number; y: number }[], middle: { x: number; y: number }, opens = false): Picture {
   return {
     rests: 2.6,
     draw(field, t) {
       const [w, h] = [field.width, field.height];
       const points = corners.map((c) => [c.x * w, c.y * h] as const);
       const [cx, cy] = [middle.x * w, middle.y * h];
+      // How much of the logo has become the stats.
+      const k = opens ? ease((t - 0.25) / 0.8) : 1;
+      const size = min(w, h) * 0.38;
       field.clear();
       across(field, (u, v, i, j) => {
         const [x, y] = [u * w, (1 - v) * h];
         // Clockwise, so outside is to the left of a side.
-        const d = max(...points.map(([ax, ay], k) => {
-          const [bx, by] = points[(k + 1) % points.length];
+        let d = max(...points.map(([ax, ay], n) => {
+          const [bx, by] = points[(n + 1) % points.length];
           return ((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / (hypot(bx - ax, by - ay) || 1);
         }));
+        const [a, b] = [(x - cx) / size, (cy - y) / size];
+        if (k < 1) {
+          const around = -outline(a, b, t) * size;
+          if (around > 0) return ["ink", (0.7 + 0.3 * clamp(around / 6)) * (1 - ease(k * 1.5))];
+          d = lerp(inner(a, b, t) * size, d, k);
+          if (d < 4 && scatter(i, j + 9) > k) return [logoColour(a, b), d < 0 ? 0.9 : 0.4 * exp(-((d / 6) ** 2))];
+        }
         const strength = d < 0 ? 0.5 + 0.36 * noise(x / 12 + t * 0.25, y / 12) + 0.16 * clamp(-d / 12) : 0.4 * exp(-((d / 6) ** 2));
         let [best, colour] = [-Infinity, corners[0].colour];
-        corners.forEach((c, k) => {
-          const a = Math.atan2(points[k][1] - cy, points[k][0] - cx);
-          const near = (x - cx) * Math.cos(a) + (y - cy) * sin(a) + 7 * (scatter(i, j + k) - 0.5);
+        corners.forEach((c, n) => {
+          const turn = Math.atan2(points[n][1] - cy, points[n][0] - cx);
+          const near = (x - cx) * Math.cos(turn) + (y - cy) * sin(turn) + 7 * (scatter(i, j + n) - 0.5);
           if (near > best) [best, colour] = [near, c.colour];
         });
-        return [colour, strength * (0.25 + 0.75 * ease(t / 0.7))];
+        return [colour, strength * (opens ? 1 : 0.25 + 0.75 * ease(t / 0.7))];
       });
-      return 1 - ease((t - 0.3) / 1.9);
+      return opens ? (0.15 + 0.65 * sin(k * Math.PI)) * (1 - ease((t - 1) / 1.2)) : 1 - ease((t - 0.3) / 1.9);
     },
   };
 }
@@ -430,6 +482,117 @@ export const pullPicture: Picture = {
     return loose;
   },
 };
+
+/* ── Streams ─────────────────────────────────────────────────────────────── */
+
+type Spot = [x: number, y: number];
+
+/**
+ * A stream of symbols between two spots, given as shares of the box from its
+ * top left. `go` is how far along it has come and `gone` how much of its tail
+ * has followed, both from 0 to 1. `wide` is half its width at each end, in pixels.
+ */
+function stream(field: Field, t: number, { from, to, wide, colour, seed }: { from: Spot; to: Spot; wide: Spot; colour: Colour; seed: number }, go: number, gone = 0) {
+  if (go <= 0 || gone >= 1) return;
+  const { width: w, height: h } = field;
+  const [ax, ay, bx, by] = [from[0] * w, from[1] * h, to[0] * w, to[1] * h];
+  const flat = abs(bx - ax) >= abs(by - ay);
+  across(field, (u, v) => {
+    const [x, y] = [u * w, (1 - v) * h];
+    const along = flat ? (x - ax) / (bx - ax) : (y - ay) / (by - ay);
+    if (along < gone || along > min(1, go * 1.12)) return null;
+    const d = (flat ? y - lerp(ay, by, ease(along)) : x - lerp(ax, bx, ease(along))) / lerp(wide[0], wide[1], along);
+    if (abs(d) > 2) return null;
+    const run = noise((flat ? x : y) * 0.055 - Math.sign(flat ? bx - ax : by - ay) * t * 2.6, seed * 9 + (flat ? y : x) * 0.03);
+    return [colour, exp(-d * d) * (0.48 + 0.62 * run) * ease((go * 1.12 - along) * 7 + 0.1) * ease((along - gone) * 7 + (gone ? 0 : 1))];
+  });
+}
+
+/** The logo at a spot, `size` pixels from its middle to about its tip. */
+function smallLogo(field: Field, [cx, cy]: Spot, size: number) {
+  across(field, (u, v) => {
+    const [x, y] = [(u * field.width - cx) / size, (cy - (1 - v) * field.height) / size];
+    if (abs(x) > 1.1 || abs(y) > 1.1) return null;
+    const d = logo(x, y, 0) * size;
+    if (d > 4) return null;
+    const colour = inner(x, y, 0) < outline(x, y, 0) ? logoColour(x, y) : "ink";
+    return [colour, d < 0 ? 0.95 : 0.8 - d / 7];
+  });
+}
+
+export type Flow = { colour: Colour; share: number };
+
+/** Up to three streams into the middle of Home's chart, between its axes. The more time, the wider. */
+export function pourPicture(flows: Flow[], middle: { x: number; y: number }): Picture {
+  const doors: Spot[] = [[0.02, 0.24], [0.98, 0.24], [0.5, 1]];
+  return {
+    rests: 1.9,
+    draw(field, t) {
+      field.clear();
+      flows.slice(0, doors.length).forEach(({ colour, share }, n) => {
+        const late = t - n * 0.12;
+        stream(field, t, { from: doors[n], to: [middle.x, middle.y], wide: [4 + 7 * share, 4], colour, seed: n + 2 }, ease(late / 0.75), ease((late - 0.75) / 0.8));
+      });
+      return 0.25;
+    },
+  };
+}
+
+/** A week: one stream for each kind of time, as wide as its share, running into the logo. */
+export function weekPicture(flows: Flow[]): Picture {
+  return {
+    rests: 2.6,
+    draw(field, t) {
+      const { width: w, height: h } = field;
+      const size = min(h * 0.46, w * 0.2);
+      const cx = w - size * 0.98;
+      const row = h / flows.length;
+      field.clear();
+      flows.forEach(({ colour, share }, n) => {
+        const to: Spot = [(cx - size * 0.35) / w, 0.5 + ((n - (flows.length - 1) / 2) * size * 0.42) / h];
+        const wide = 2.5 + (min(row, 48) * 0.36 - 2.5) * share;
+        stream(field, t, { from: [0, (n + 0.5) / flows.length], to, wide: [wide, 2.5 + wide * 0.4], colour, seed: n + 5 }, ease((t - n * 0.15) / 1.2 + 0.12));
+      });
+      smallLogo(field, [cx, h * 0.5], size);
+      return 1 - ease((t - 0.3) / 1.9);
+    },
+  };
+}
+
+/** A service being connected: a stream into the logo, which becomes a tick once it's `done`. */
+export function connectPicture(done: () => boolean): Picture {
+  const TICK = 0.6;
+  let since = Infinity;
+  let now = 0;
+  const pen: [Spot, Spot][] = [[[-0.62, 0], [-0.18, -0.46]], [[-0.18, -0.46], [0.66, 0.52]]];
+  return {
+    get rests() {
+      return since === Infinity ? Infinity : since + TICK;
+    },
+    get still() {
+      if (done() && since === Infinity) since = now;
+      return since === Infinity ? 1.2 : since + TICK;
+    },
+    draw(field, t) {
+      now = t;
+      if (done() && since === Infinity) since = t;
+      const k = ease((t - since) / (TICK * 0.75));
+      const { width: w, height: h } = field;
+      const size = min(h * 0.48, w * 0.2);
+      const [cx, cy] = [w - size * 1.05, h * 0.5];
+      field.clear();
+      if (k < 1) stream(field, t, { from: [0, 0.5], to: [(cx - size * 0.45) / w, 0.5], wide: [min(15, h * 0.17), 6], colour: "accent", seed: 3 }, ease(t / 0.8 + 0.1), k);
+      if (k < 0.5) smallLogo(field, [cx, cy], size * (1 - 0.25 * k));
+      if (k > 0.3)
+        across(field, (u, v) => {
+          const [x, y] = [(u * w - cx) / size, (cy - (1 - v) * h) / size];
+          const d = min(...pen.map(([a, b]) => line(x, y, ...a, ...b))) - 0.13;
+          return d > 0.12 ? null : ["accent", (d < 0 ? 0.95 : 0.3) * k];
+        });
+      return 0.75 * sin(k * Math.PI);
+    },
+  };
+}
 
 /* ── Body and Money ──────────────────────────────────────────────────────── */
 

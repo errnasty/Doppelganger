@@ -27,6 +27,22 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-28-c",
+    date: "December 28, 2026",
+    tag: "feature",
+    title: "More moments drawn in symbols",
+    summary: "Small moments across the app now show what just happened. They're short, and never keep you waiting.",
+    items: [
+      "Confirm your day and its hours stream into your triangle on Home.",
+      "Your week shows where your time went, with a wider stream the more there was.",
+      "Home opens with the logo turning into your three stats.",
+      "Connecting Garmin or a broker shows a stream into the logo, and a tick once it's in.",
+      "A new best lift turns last time's number into the new one.",
+      "Waiting shows a few changing symbols in place of a spinning ring.",
+      "Offline, the logo is scattered. It comes together when you're back online.",
+    ],
+  },
+  {
     id: "2026-12-28-b",
     date: "December 28, 2026",
     tag: "improvement",

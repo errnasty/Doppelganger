@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Loader2, Newspaper, NotebookPen, Search } from "lucide-react";
+import { FileText, Newspaper, NotebookPen, Search } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Spinner } from "@/components/ui/spinner";
 import { buildQuiz, quizReadyMessage } from "@/modules/mind/components/study/build-quiz";
 import { toast } from "@/lib/toast";
 import {
@@ -113,7 +114,7 @@ export function QuizPickerDialog({
         <ScrollArea className="min-h-0 flex-1 rounded-md border border-border">
           {items === null ? (
             <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading your library…
+              <Spinner className="mr-2 h-4 w-4" /> Loading your library…
             </div>
           ) : filtered.length === 0 ? (
             <p className="px-3 py-10 text-center text-sm text-muted-foreground">
@@ -143,7 +144,7 @@ export function QuizPickerDialog({
               Cancel
             </Button>
             <Button onClick={create} disabled={selected.size === 0 || creating} className="gap-1.5">
-              {creating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {creating && <Spinner className="h-3.5 w-3.5" />}
               Create quiz
             </Button>
           </div>

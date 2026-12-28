@@ -23,6 +23,7 @@ import { addDays, dayLabel } from "@/lib/days";
 import { confirmDay } from "@/modules/home/actions";
 import { duration } from "@/modules/home/format";
 import type { loadCheckin } from "@/modules/home/queries";
+import { flowsOf, pour } from "./pour";
 
 const QUICK = [0, 15, 30, 60, 120];
 const EDITABLE_DAYS = 7;
@@ -141,7 +142,16 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
         size="lg"
         pending={pending}
         saved={saved}
-        onClick={() => save(() => confirmDay(day, changed), "/home", { tick: true })}
+        onClick={() =>
+          save(
+            () => confirmDay(day, changed),
+            () => {
+              pour(flowsOf(rows.map((r) => ({ ...r, minutes: edits[r.skillId] ?? r.minutes }))));
+              return "/home";
+            },
+            { tick: true },
+          )
+        }
       />
       {canRemind && reminder === null && (
         <Text color="secondary">

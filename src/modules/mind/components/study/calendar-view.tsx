@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, CheckSquare, Brain, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, CheckSquare, Brain } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import {
   buildMonthGrid,
@@ -96,7 +97,7 @@ export function CalendarView({ initial }: { initial: CalendarEntry[] }) {
       <div className="mb-4 flex items-end justify-between gap-3 editorial-rule pb-3">
         <h1 className="editorial-display m-0 text-2xl leading-8 flex items-center gap-2">
           {MONTH_NAMES[month]} {year}
-          {loadingMonth && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+          {loadingMonth && <Spinner className="h-4 w-4 text-muted-foreground" />}
         </h1>
         <div className="flex items-center gap-1">
           <button onClick={() => go(-1)} className="rounded p-1 hover:bg-accent" title="Previous month">

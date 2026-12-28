@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useActiveClock } from "@/modules/mind/lib/activity/use-active-clock";
-import { Brain, Check, ChevronRight, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
+import { Brain, Check, ChevronRight, RotateCcw, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Spinner } from "@/components/ui/spinner";
 import type { OpenGrade } from "@/modules/mind/lib/ai/grade-open";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -204,7 +205,7 @@ export function QuizRunner({
             onClick={addMissedToFlashcards}
           >
             {addMissedState === "loading" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Spinner className="h-3.5 w-3.5" />
             ) : addMissedState === "done" ? (
               <Check className="h-3.5 w-3.5" />
             ) : (
@@ -236,7 +237,7 @@ export function QuizRunner({
             </Button>
           </>
         ) : (
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <Spinner wide className="h-6 w-6 text-muted-foreground" />
         )}
       </div>
     );
@@ -370,7 +371,7 @@ export function QuizRunner({
                 }}
               >
                 {grading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Spinner className="h-3.5 w-3.5" />
                 ) : (
                   <Sparkles className="h-3.5 w-3.5" />
                 )}

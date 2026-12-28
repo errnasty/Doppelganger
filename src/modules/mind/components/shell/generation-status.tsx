@@ -1,7 +1,7 @@
 "use client";
 
+import { Spinner } from "@/components/ui/spinner";
 import { useSyncExternalStore } from "react";
-import { Loader2 } from "lucide-react";
 import {
   getGenerationJobs,
   getServerGenerationJobs,
@@ -47,7 +47,7 @@ export function GenerationStatus() {
             className="pointer-events-auto w-full max-w-xs overflow-hidden rounded-xl border border-border bg-card/95 shadow-lg backdrop-blur"
           >
             <div className="flex items-center gap-2 px-3 py-2 text-sm">
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
+              <Spinner className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{job.label}</span>
               {determinate && (
                 <span className="shrink-0 tabular-nums text-xs text-muted-foreground">

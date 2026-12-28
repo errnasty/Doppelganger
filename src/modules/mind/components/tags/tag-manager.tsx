@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Archive, Check, Copy, GitMerge, Hash, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
+import { Archive, Check, Copy, GitMerge, Hash, Pencil, Search, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,6 +16,7 @@ import {
   type DuplicateGroup,
 } from "@/modules/mind/actions/tags";
 import { useConfirm } from "@/components/ui/app-dialogs";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/lib/toast";
 import { isEnter } from "@/lib/ui/keys";
 import type { Tag } from "@/modules/mind/db/schema";
@@ -251,7 +252,7 @@ export function TagManager({
             <Copy className="h-3 w-3" /> Likely duplicates
           </span>
           <Button size="sm" variant="outline" onClick={scanDuplicates} disabled={scanning} className="h-7 text-xs">
-            {scanning ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+            {scanning ? <Spinner className="mr-1.5 h-3.5 w-3.5" /> : null}
             {dupGroups ? "Re-scan" : "Scan"}
           </Button>
         </div>

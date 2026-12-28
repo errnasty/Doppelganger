@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
+import { Connecting } from "@/components/symbols/connecting";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { useSave } from "@/components/use-save";
 import { cancelTiger, checkTiger, disconnectTiger, startTiger, syncTigerNow } from "@/modules/money/actions";
@@ -58,7 +59,7 @@ export function TigerRow({ tiger, timezone }: { tiger: Tiger | null; timezone: s
 function Waiting({ signin }: { signin: NonNullable<Tiger["waiting"]> }) {
   const router = useRouter();
   const { error, pending, save } = useSave();
-  const [state, setState] = useState<"waiting" | "expired" | "reading">(signin.expired ? "expired" : "waiting");
+  const [state, setState] = useState<"waiting" | "expired" | "reading" | "read">(signin.expired ? "expired" : "waiting");
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
@@ -76,7 +77,10 @@ function Waiting({ signin }: { signin: NonNullable<Tiger["waiting"]> }) {
       if (now?.data.state === "in") {
         setState("reading");
         const read = await syncTigerNow().catch(() => null);
-        if (!gone && read && !read.ok) setProblem(read.error);
+        if (!gone && read) {
+          if (read.ok) setState("read");
+          else setProblem(read.error);
+        }
         return router.refresh();
       }
       if (now?.data.state === "expired") return setState("expired");
@@ -92,8 +96,9 @@ function Waiting({ signin }: { signin: NonNullable<Tiger["waiting"]> }) {
   }, [state, signin.every, router]);
 
   const said = problem ?? error;
+  const signedIn = state === "reading" || state === "read";
   return (
-    <BrokerRow id="tiger" name="Tiger Brokers" note={state === "reading" ? "Signed in. Reading your account, which takes up to a minute." : "Read this first, then open Tiger's page."}>
+    <BrokerRow id="tiger" name="Tiger Brokers" note={signedIn ? "Signed in. Reading your account, which takes up to a minute." : "Read this first, then open Tiger's page."}>
       {state === "waiting" && (
         <div className="flex flex-col gap-3">
           <Do>
@@ -112,12 +117,13 @@ function Waiting({ signin }: { signin: NonNullable<Tiger["waiting"]> }) {
           </div>
         </div>
       )}
+      {signedIn && !said && <Connecting service="Tiger" done={state === "read"} />}
       <div role="status">
         {state === "waiting" && !said && <Text color="secondary">Waiting for you to approve it. This page moves on by itself.</Text>}
         {state === "expired" && <Text>That code has run out.</Text>}
       </div>
       {said && <Banner status="error" title={said} />}
-      {state !== "reading" && (
+      {!signedIn && (
         <div className="flex flex-wrap items-center gap-2">
           {state === "expired" && <Button label="Get a new code" size="sm" isLoading={pending} onClick={() => save(startTiger, () => setState("waiting"))} />}
           <Button label="Cancel" size="sm" variant="ghost" onClick={() => save(cancelTiger)} />

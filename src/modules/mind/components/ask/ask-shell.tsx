@@ -19,8 +19,7 @@ import {
   Globe,
   GraduationCap,
   Info,
-  Loader2,
-  Menu,
+    Menu,
   Mic,
   Newspaper,
   NotebookPen,
@@ -83,6 +82,7 @@ import { saveMessage } from "@/modules/mind/components/ask/save-message";
 import { ThreadList } from "@/modules/mind/components/ask/thread-list";
 import { parseEvents, type AgentProposal } from "@/modules/mind/lib/ai/agent/stream";
 import { SourceRow, SourceBadge } from "@/components/ui/source-list";
+import { Spinner } from "@/components/ui/spinner";
 import { useDraft } from "@/components/use-draft";
 import { explainFailure } from "@/lib/problems/browser";
 import { toast } from "@/lib/toast";
@@ -1119,7 +1119,7 @@ export function AskShell({
               title="Re-read your notes, documents and articles so Ask knows the latest"
               aria-label="Refresh memory"
             >
-              {refreshing ? <Loader2 className="h-3.5 w-3.5 animate-spin sm:mr-1.5" /> : <RefreshCw className="h-3.5 w-3.5 sm:mr-1.5" />}
+              {refreshing ? <Spinner className="h-3.5 w-3.5 sm:mr-1.5" /> : <RefreshCw className="h-3.5 w-3.5 sm:mr-1.5" />}
               <span className="hidden sm:inline">Refresh memory</span>
             </Button>
             <Button size="sm" variant="ghost" onClick={newChat} disabled={streaming} title="New chat" className="lg:hidden">
@@ -1133,7 +1133,7 @@ export function AskShell({
           <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
             {switching ? (
               <div className="flex items-center justify-center py-20 text-muted-foreground">
-                <Loader2 className="h-5 w-5 animate-spin" />
+                <Spinner className="h-5 w-5" />
               </div>
             ) : messages.length === 0 ? (
               <Empty suggestions={suggestions} fresh={fresh} onPick={run} />
@@ -1502,7 +1502,7 @@ function AttachContextPanel({
       <div className="max-h-44 overflow-y-auto">
         {loading ? (
           <div className="flex items-center gap-2 px-2 py-3 text-xs text-muted-foreground">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Searching…
+            <Spinner className="h-3.5 w-3.5" /> Searching…
           </div>
         ) : items.length === 0 ? (
           <div className="px-2 py-3 text-xs text-muted-foreground">No items found.</div>
@@ -1593,7 +1593,7 @@ function VerificationBadge({ verification }: { verification: Verification }) {
   if (verification === "loading") {
     return (
       <span className={cn(base, "text-muted-foreground")}>
-        <Loader2 className="h-2.5 w-2.5 animate-spin" /> Verifying
+        <Spinner className="h-2.5 w-2.5" /> Verifying
       </span>
     );
   }
@@ -1695,7 +1695,7 @@ function MessageActions({ message, question }: { message: Message; question?: st
         {copied ? "Copied" : "Copy"}
       </button>
       <button onClick={saveAsNote} disabled={saving || saved} title="Save this answer as a note" className={ACTION_BTN}>
-        {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : saved ? <Check className="h-3 w-3" /> : <BookmarkPlus className="h-3 w-3" />}
+        {saving ? <Spinner className="h-3 w-3" /> : saved ? <Check className="h-3 w-3" /> : <BookmarkPlus className="h-3 w-3" />}
         {saved ? "Saved" : "Save as note"}
       </button>
       {question && (
@@ -1705,7 +1705,7 @@ function MessageActions({ message, question }: { message: Message; question?: st
           title="Turn this Q&A into a flashcard (your question = the front)"
           className={ACTION_BTN}
         >
-          {carding ? <Loader2 className="h-3 w-3 animate-spin" /> : carded ? <Check className="h-3 w-3" /> : <Brain className="h-3 w-3" />}
+          {carding ? <Spinner className="h-3 w-3" /> : carded ? <Check className="h-3 w-3" /> : <Brain className="h-3 w-3" />}
           {carded ? "Card added" : "Make flashcard"}
         </button>
       )}
@@ -1811,7 +1811,7 @@ const MessageBubble = memo(function MessageBubble({
               {s.done ? (
                 <Check className="h-3 w-3 shrink-0" style={{ color: "hsl(var(--brand))" }} />
               ) : (
-                <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+                <Spinner className="h-3 w-3 shrink-0" />
               )}
               <span className="truncate">{s.label}</span>
             </div>
@@ -1844,7 +1844,7 @@ const MessageBubble = memo(function MessageBubble({
           </div>
         ) : message.status ? (
           <span className="inline-flex items-center gap-2 text-muted-foreground">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" /> {message.status}
+            <Spinner className="h-3.5 w-3.5" /> {message.status}
           </span>
         ) : (
           <span className="text-muted-foreground">…</span>
@@ -2060,7 +2060,7 @@ function ProposalCard({
           disabled={proposal.status === "applying"}
         >
           {proposal.status === "applying" ? (
-            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            <Spinner className="mr-1.5 h-3.5 w-3.5" />
           ) : (
             <Check className="mr-1.5 h-3.5 w-3.5" />
           )}

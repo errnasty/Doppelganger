@@ -6,6 +6,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Blank } from "@/components/blank";
 import { Screen } from "@/components/screen";
+import { SymbolArt } from "@/components/symbols/symbol-art";
 import { dayLabel } from "@/lib/days";
 import { duration } from "@/modules/home/format";
 import { rankOf, startsRank } from "@/modules/home/lib/levels";
@@ -13,9 +14,49 @@ import type { Together } from "@/modules/home/lib/together";
 import type { loadWeek } from "@/modules/home/queries";
 import { change, STATS } from "./stats";
 
+const TIME = [
+  { id: "body", label: "Training", colour: "body" },
+  { id: "mind", label: "Reading and cards", colour: "mind" },
+  { id: "other", label: "Other practice", colour: "accent" },
+] as const;
+
+/** Where the week's time went: a stream for each kind, wider the more there was. */
+function TimeSpent({ time }: { time: Record<(typeof TIME)[number]["id"], number> }) {
+  const rows = TIME.filter((x) => time[x.id] > 0);
+  if (!rows.length) return null;
+  const most = Math.max(...rows.map((x) => time[x.id]));
+  return (
+    <section className="flex flex-col gap-3">
+      <Heading level={2}>Where your time went</Heading>
+      <Card padding={4}>
+        <div className="grid min-h-28 grid-cols-[auto_minmax(0,1fr)] gap-4">
+          <dl className="flex flex-col">
+            {rows.map((x) => (
+              <div key={x.id} className="flex min-h-12 flex-1 flex-col justify-center">
+                <dt>
+                  <Text color="secondary">{x.label}</Text>
+                </dt>
+                <dd>
+                  <Text weight="semibold" hasTabularNumbers>
+                    {duration(time[x.id])}
+                  </Text>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {/* Sized by the list beside it. */}
+          <div className="relative">
+            <SymbolArt art={{ kind: "week", flows: rows.map((x) => ({ colour: x.colour, share: time[x.id] / most })) }} className="absolute inset-0 h-full" />
+          </div>
+        </div>
+      </Card>
+    </section>
+  );
+}
+
 /** What the week added up to, from the snapshots and the hours. */
 export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>> }) {
-  const { start, end, skills, levels, mind, stats, statsBefore, together, next } = data;
+  const { start, end, time, skills, levels, mind, stats, statsBefore, together, next } = data;
   const total = skills.reduce((a, s) => a + s.minutes, 0);
   const before = skills.reduce((a, s) => a + s.before, 0);
   const most = Math.max(1, ...skills.map((s) => s.minutes));
@@ -28,7 +69,7 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
     </div>
   );
   const quiet =
-    !total && !before && !levels.length && !mind.readingMinutes && !mind.cardsReviewed && STATS.every((s) => stats[s.id] === null);
+    !total && !before && !time.body && !levels.length && !mind.readingMinutes && !mind.cardsReviewed && STATS.every((s) => stats[s.id] === null);
   if (quiet) {
     return (
       <Screen>
@@ -77,6 +118,8 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
           })}
         </dl>
       </Card>
+
+      <TimeSpent time={time} />
 
       {levels.length > 0 && (
         <section className="flex flex-col gap-3">

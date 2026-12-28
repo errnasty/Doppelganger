@@ -15,8 +15,7 @@ import {
   Highlighter,
   Languages,
   ListChecks,
-  Loader2,
-  MoreVertical,
+    MoreVertical,
   Pause,
   Play,
   Rss,
@@ -30,6 +29,7 @@ import { useReadingTime } from "@/modules/mind/lib/activity/use-reading-time";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -968,7 +968,7 @@ export function ArticleReader({
             )}
             <DropdownMenuItem onClick={loadTakeaways} disabled={takeawaysLoading}>
               {takeawaysLoading ? (
-                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                <Spinner className="mr-2 h-3.5 w-3.5" />
               ) : (
                 <ListChecks className="mr-2 h-3.5 w-3.5" />
               )}
@@ -1098,7 +1098,7 @@ export function ArticleReader({
                         className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-2xs font-medium transition-colors hover:bg-accent disabled:opacity-60"
                       >
                         {takeawayCards === "making" ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <Spinner className="h-3 w-3" />
                         ) : (
                           <ListChecks className="h-3 w-3" style={{ color: "hsl(var(--brand))" }} />
                         )}
@@ -1274,7 +1274,7 @@ function ReadingLevelBar({
           onClick={onSimplify}
           disabled={simplifying}
         >
-          {simplifying && <Loader2 className="h-3 w-3 animate-spin" />}
+          {simplifying && <Spinner className="h-3 w-3" />}
           {simplifying ? "Simplifying…" : "Explain more simply"}
         </Button>
       )}
@@ -1345,7 +1345,7 @@ function TranslationBar({
           onClick={onTranslate}
           disabled={translating}
         >
-          {translating && <Loader2 className="h-3 w-3 animate-spin" />}
+          {translating && <Spinner className="h-3 w-3" />}
           {translating ? "Translating…" : `Translate to ${languageName(target)}`}
         </Button>
       )}
@@ -1440,7 +1440,7 @@ function CardsFromArticle({ title, text }: { title: string; text: string }) {
           </p>
           <Button size="sm" variant="outline" onClick={draft} disabled={state === "drafting"}>
             {state === "drafting" ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              <Spinner className="mr-1.5 h-3.5 w-3.5" />
             ) : (
               <Brain className="mr-1.5 h-3.5 w-3.5" />
             )}
@@ -1471,7 +1471,7 @@ function CardsFromArticle({ title, text }: { title: string; text: string }) {
                     disabled={savingIdx !== null}
                   >
                     {savingIdx === i ? (
-                      <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                      <Spinner className="mr-1 h-3 w-3" />
                     ) : (
                       <Check className="mr-1 h-3 w-3" />
                     )}

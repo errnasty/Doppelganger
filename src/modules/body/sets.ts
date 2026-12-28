@@ -1,4 +1,4 @@
-import type { Exercise, Workout } from "@/lib/vitals/types";
+import type { Exercise, Workout, WorkoutDetail } from "@/lib/vitals/types";
 import type { WorkoutInput } from "@/modules/body/actions";
 
 /** One exercise and its sets, as the logger edits them. */
@@ -97,4 +97,15 @@ export function summarise(sets: Workout["sets"]): string {
   const weight = span(sets.map((s) => s.weight_kg));
   const count = reps ? `${sets.length} × ${reps}` : `${sets.length} ${sets.length === 1 ? "set" : "sets"}`;
   return weight ? `${count} · ${weight} kg` : count;
+}
+
+/** What went up in a best lift, as the figures to show for it. Null when it isn't one, or when no single figure says why. */
+export function newBest(e: Pick<WorkoutDetail["exercises"][number], "best" | "last" | "record">): { from: string; to: string; said: string } | null {
+  if (!e.record || !e.best || !e.last) return null;
+  const read = (said: string) => /^(?:([\d.]+) kg × )?(\d+)( reps| sec)?$/.exec(said);
+  const [now, last] = [read(e.best), read(e.last.best)];
+  if (!now || !last || now[3] !== last[3] || Boolean(now[1]) !== Boolean(last[1])) return null;
+  if (now[1] && now[1] !== last[1]) return Number(now[1]) > Number(last[1]) ? { from: last[1], to: now[1], said: `New best: ${now[1]} kg` } : null;
+  if (Number(now[2]) <= Number(last[2])) return null;
+  return { from: last[2], to: now[2], said: `New best: ${now[1] ? `${now[2]} reps at ${now[1]} kg` : e.best}` };
 }

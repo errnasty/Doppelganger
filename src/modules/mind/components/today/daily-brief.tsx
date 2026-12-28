@@ -19,8 +19,7 @@ import {
   ExternalLink,
   GraduationCap,
   History,
-  Loader2,
-  Newspaper,
+    Newspaper,
   RefreshCw,
   RotateCw,
   Pencil,
@@ -54,6 +53,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SourceRow, SourceBadge } from "@/components/ui/source-list";
+import { Spinner } from "@/components/ui/spinner";
 import { BRIEFERROR_SENTINEL, USAGE_SENTINEL, displayText } from "@/modules/mind/lib/ai/stream-markers";
 import { EMPTY_SECTION_HEADER } from "@/modules/mind/lib/today/brief-stream";
 import { MAX_BRIEF_INSTRUCTIONS } from "@/modules/mind/lib/today/brief-prompts";
@@ -1751,7 +1751,7 @@ export function DailyBrief({
               </span>
               {refreshing && (
                 <span className="inline-flex items-center gap-1 rounded bg-brand/10 px-1.5 py-0.5 text-xs text-brand">
-                  <Loader2 className="h-2.5 w-2.5 animate-spin" /> Refreshing
+                  <Spinner className="h-2.5 w-2.5" /> Refreshing
                 </span>
               )}
               {(isStale || newArticles) && !refreshing && (
@@ -2618,7 +2618,7 @@ function RecallCheck() {
                   onClick={() => grade(g.quality)}
                   disabled={grading}
                 >
-                  {grading ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+                  {grading ? <Spinner className="mr-1 h-3 w-3" /> : null}
                   {g.label}
                 </Button>
               ))}
@@ -2761,7 +2761,7 @@ function WeeklySynthesisSection() {
           </p>
           <Button size="sm" variant="outline" onClick={generate} disabled={loading}>
             {loading ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              <Spinner className="mr-1.5 h-3.5 w-3.5" />
             ) : (
               <Sparkles className="mr-1.5 h-3.5 w-3.5" />
             )}

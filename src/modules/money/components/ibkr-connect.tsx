@@ -9,6 +9,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Do, Guide, type GuideStep } from "@/components/guide";
 import { Screen } from "@/components/screen";
+import { Connecting } from "@/components/symbols/connecting";
 import { useDraft } from "@/components/use-draft";
 import { useSave } from "@/components/use-save";
 import { addDays, fullDay } from "@/lib/days";
@@ -24,7 +25,7 @@ const IBKR = "https://www.interactivebrokers.com/sso/Login";
 /** Setting up IBKR's report and its token. Someone who has the report only makes a new token. */
 export function IbkrConnect({ queryId: held, today }: { queryId: string | null; today: string }) {
   const guide = held ? "ibkr-token" : "ibkr";
-  const { error, pending, save } = useSave();
+  const { error, pending, saved, save } = useSave();
   const [token, setToken] = useState("");
   const [queryId, setQueryId] = useState(held ?? "");
   const [expiresOn, setExpiresOn] = useState(addDays(today, 365));
@@ -149,6 +150,7 @@ export function IbkrConnect({ queryId: held, today }: { queryId: string | null; 
                 dropDraft("ibkr-query");
                 return "/money/investments";
               },
+              { tick: true },
             );
           }}
         >
@@ -164,6 +166,7 @@ export function IbkrConnect({ queryId: held, today }: { queryId: string | null; 
           />
           {error && <Banner status="error" title={error} />}
           <Button type="submit" label="Connect" variant="primary" isLoading={pending} isDisabled={!token.trim() || !queryId.trim()} />
+          {(pending || saved) && <Connecting service="IBKR" done={saved} />}
           <Text type="supporting" color="secondary">
             {pending ? "Asking IBKR for your report. This can take a minute, so keep this page open." : "The token is stored locked. It can read your reports and can never trade."}
           </Text>

@@ -418,6 +418,9 @@ test("a gym session opens with the watch's recording, and back again after an ed
   await expect(page.getByRole("heading", { name: "Bench press" })).toBeVisible();
   await expect(page.getByText("62.5 kg × 5", { exact: true })).toBeVisible();
   await expect(page.getByText("Best so far")).toBeVisible();
+  // The figure that went up is drawn, and said in words.
+  await expect(page.locator("canvas[data-symbols=best]")).toBeVisible();
+  await expect(page.getByText("New best: 62.5 kg")).toBeVisible();
   const muscles = page.locator("section").filter({ has: page.getByRole("heading", { name: "Muscles worked" }) }).last();
   await expect(muscles).toContainText("Main musclesChestHelpedTriceps and shoulders");
   await expect(page.getByText("Chest, helped by triceps and shoulders")).toBeVisible();

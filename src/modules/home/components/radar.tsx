@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 import { STATS, hasOutline, type StatRow } from "./stats";
 import { SymbolArt } from "@/components/symbols/symbol-art";
 import { CX, CY, HEIGHT, MIDDLE, RADIUS, SHADE, VIEW, WIDTH, angle, at, colourOf, corners, round } from "./radar-geometry";
+import { Pour } from "./pour";
 import { RadarShape } from "./radar-shape";
 import "./radar.css";
 
@@ -80,15 +81,16 @@ export function Radar({ rows, then }: { rows: StatRow[]; then: string }) {
             );
           })}
         </svg>
+        <Pour />
         {rows.every((r) => r.value !== null) && (
           <SymbolArt
             art={{ kind: "radar", corners: corners(rows), middle: MIDDLE }}
             once="double"
-            className="radar-symbols opening-shape h-full min-h-0"
+            className="radar-symbols h-full min-h-0"
             style={{ transformOrigin: `50% ${(CY / HEIGHT) * 100}%` }}
           />
         )}
-        <svg viewBox={VIEW} className="opening-shape h-auto w-full" style={{ transformOrigin: `50% ${(CY / HEIGHT) * 100}%` }}>
+        <svg viewBox={VIEW} className="radar-shape opening-shape h-auto w-full" style={{ transformOrigin: `50% ${(CY / HEIGHT) * 100}%` }}>
           <RadarShape rows={rows} />
         </svg>
         <svg

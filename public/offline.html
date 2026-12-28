@@ -6,7 +6,11 @@
     <title>Offline · Doppelgänger</title>
     <!-- Kept on the device by sw.js. It can count on nothing else being there, so it uses the device's own font and colours. -->
     <style>
-      :root { color-scheme: light dark; }
+      /* The logo's own colours, as in globals.css. */
+      :root { color-scheme: light dark; --body: 16 77% 50%; --mind: 244 73% 63%; --money: 146 67% 37%; --ask: 319 44% 48%; }
+      @media (prefers-color-scheme: dark) { :root { --body: 18 82% 62%; --mind: 233 85% 75%; --money: 144 51% 52%; --ask: 320 60% 67%; } }
+      canvas { display: block; width: 100%; height: 11rem; margin: 0 0 1rem; }
+      canvas[hidden] { display: none; }
       body { margin: 0; min-height: 100dvh; display: grid; place-items: center; font: 1rem/1.5 system-ui, sans-serif; background: Canvas; color: CanvasText; }
       main { max-width: 22rem; padding: 1.5rem; text-align: center; }
       h1 { font-size: 1.25rem; margin: 0 0 0.5rem; }
@@ -18,13 +22,16 @@
   </head>
   <body>
     <main>
-      <h1>You're offline</h1>
+      <canvas id="art" aria-hidden="true" hidden></canvas>
+      <h1 id="title">You're offline</h1>
       <p id="text">This screen needs a connection. It opens by itself once you're back online.</p>
       <ul id="kept"></ul>
       <button type="button" id="again">Try again</button>
     </main>
     <script>
       const again = () => location.reload();
+      // Set below: the scattered logo comes together, for as long as it says.
+      let gather = () => 0;
       document.getElementById("again").addEventListener("click", again);
       // "online" comes once, often before the connection carries anything, or
       // before this page is here to hear it. So it keeps asking, and opens the
@@ -36,7 +43,8 @@
         if (navigator.onLine) {
           try {
             await fetch("/offline.html", { method: "HEAD", cache: "no-store" });
-            return again();
+            const gathers = gather();
+            return gathers ? setTimeout(again, gathers) : again();
           } catch {}
         }
         next = setTimeout(ask, wait);
@@ -54,6 +62,82 @@
           list.lastChild.append(link);
         }
         if (list.children.length) document.getElementById("text").textContent = "This screen needs a connection. These were kept on this device, as you last saw them:";
+      })();
+    </script>
+    <script>
+      // The logo in symbols, scattered while there's no connection. A copy in
+      // small of the app's own symbol art (src/components/symbols), which isn't
+      // here to be asked. It follows the same two settings.
+      (() => {
+        let look = {};
+        try {
+          const hash = localStorage.getItem("app.activeUser.v1") || "";
+          const record = JSON.parse(localStorage.getItem("app.preferences.v1" + (hash && ".u_" + hash)) || "null");
+          look = (record && record.look && record.look.attributes) || {};
+        } catch {}
+        const canvas = document.getElementById("art");
+        const pen = canvas.getContext("2d");
+        if (look["data-symbols"] === "off" || !pen) return;
+        const still = look["data-reduce-motion"] === "true" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const [CELL_W, CELL_H, GATHERS, DRIFTS] = [6, 10, 650, 20000];
+        const [RAMP, LOOSE] = ["·:-=+*#%@", "·.,:~-=+<>;/*#%&?$="];
+        const clamp = (x) => Math.max(0, Math.min(1, x));
+        const ease = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
+        const scatter = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+        const triangle = (x, y, r) => Math.max(Math.abs(x) * 0.866 + y * 0.5, -y) - r;
+        canvas.hidden = false;
+        const [w, h] = [canvas.clientWidth, canvas.clientHeight];
+        const sharp = Math.min(3, devicePixelRatio || 1);
+        canvas.width = w * sharp;
+        canvas.height = h * sharp;
+        pen.scale(sharp, sharp);
+        pen.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+        pen.textAlign = "center";
+        pen.textBaseline = "middle";
+        const cells = [];
+        for (let j = 0; j < Math.floor(h / CELL_H); j++)
+          for (let i = 0; i < Math.floor(w / CELL_W); i++) {
+            const [px, py] = [(i + 0.5) * CELL_W, (j + 0.5) * CELL_H];
+            const [x, y] = [(px - w / 2) / (h * 0.46), (h / 2 - py) / (h * 0.46) + 0.17];
+            const around = Math.abs(triangle(x, y, 0.5)) - 0.055;
+            const within = triangle(x, y, 0.19) - 0.05;
+            if (Math.min(around, within) > 0.02) continue;
+            const near = [["--body", Math.exp(-(x * x + (y - 0.49) ** 2) / 0.05)], ["--mind", Math.exp(-((x + 0.33) ** 2 + (y + 0.13) ** 2) / 0.06)], ["--money", Math.exp(-((x - 0.33) ** 2 + (y + 0.13) ** 2) / 0.06)], ["--ask", 0.15]];
+            let left = scatter(i, j + 3) * near.reduce((sum, [, k]) => sum + k, 0);
+            const colour = near.find(([, k]) => (left -= k) <= 0) || near[3];
+            cells.push({ px, py, i, j, colour: around <= within ? null : colour[0], turn: scatter(i, j) * 7, far: 22 + 80 * scatter(j, i) });
+          }
+        let [began, gathering] = [performance.now(), 0];
+        const draw = (now) => {
+          const t = (now - began) / 1000;
+          const k = gathering ? (now - gathering) / GATHERS : 0;
+          const style = getComputedStyle(document.documentElement);
+          pen.clearRect(0, 0, w, h);
+          for (const c of cells) {
+            const mine = ease(k * 1.5 - scatter(c.i + 4, c.j) * 0.5);
+            const away = c.far * (1 - mine);
+            const x = c.px + Math.cos(c.turn + t * 0.12) * away * 1.4;
+            const y = Math.max(5, Math.min(h - 5, c.py + Math.sin(c.turn + t * 0.12) * away * 0.6));
+            const coloured = c.colour && k > 0.2 + 0.4 * scatter(c.j, c.i + 7);
+            pen.globalAlpha = 0.4 + 0.5 * mine;
+            pen.fillStyle = coloured ? "hsl(" + style.getPropertyValue(c.colour) + ")" : style.getPropertyValue("color");
+            pen.fillText(mine > 0.9 ? RAMP[5 + Math.floor(scatter(c.i, c.j) * 4)] : LOOSE[Math.floor(scatter(c.i + Math.floor(t * 4 + scatter(c.i, c.j) * 9) * 31, c.j) * LOOSE.length)], x, y);
+          }
+        };
+        let last = 0;
+        const step = (now) => {
+          // It rests after a while: someone can be offline for hours.
+          if (now - last > 40) draw((last = now));
+          if (gathering ? now - gathering < GATHERS : now - began < DRIFTS) requestAnimationFrame(step);
+        };
+        if (still) return draw(began);
+        requestAnimationFrame(step);
+        gather = () => {
+          document.getElementById("title").textContent = "Back online";
+          gathering = performance.now();
+          requestAnimationFrame(step);
+          return GATHERS + 80;
+        };
       })();
     </script>
   </body>

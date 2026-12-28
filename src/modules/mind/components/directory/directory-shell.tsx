@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { ArrowDownUp, Brain, Loader2, ChevronLeft, Check, FileText, FolderClosed, FolderPlus, GraduationCap, GripVertical, LayoutGrid, Lightbulb, Link2, List, MoreVertical, Newspaper, NotebookPen, Pencil, Plus, SlidersHorizontal, Upload, X } from "lucide-react";
+import { ArrowDownUp, Brain, ChevronLeft, Check, FileText, FolderClosed, FolderPlus, GraduationCap, GripVertical, LayoutGrid, Lightbulb, Link2, List, MoreVertical, Newspaper, NotebookPen, Pencil, Plus, SlidersHorizontal, Upload, X } from "lucide-react";
 import { Blank } from "@/components/blank";
 import { Hint } from "@/components/start/hint";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,7 @@ import { explainFailure } from "@/lib/problems/browser";
 import { toast } from "@/lib/toast";
 import { uploadFileWithProgress } from "@/modules/mind/lib/ui/upload-with-progress";
 import { usePromptText } from "@/components/ui/app-dialogs";
+import { Spinner } from "@/components/ui/spinner";
 import { pushRecent } from "@/modules/mind/lib/directory/recently-viewed";
 import { replaceUrl } from "@/lib/ui/replace-url";
 import { lastResolvedIndex, resolveVirtualRows } from "@/lib/ui/virtual-rows";
@@ -67,7 +68,7 @@ const ItemViewer = dynamic(() => import("./item-viewer").then((m) => m.ItemViewe
   // screen until the chunk arrived. Same fix as /feeds' article reader.
   loading: () => (
     <section className="flex flex-1 items-center justify-center" aria-busy="true">
-      <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      <Spinner wide className="h-5 w-5 text-muted-foreground" />
       <span className="sr-only">Loading item</span>
     </section>
   ),

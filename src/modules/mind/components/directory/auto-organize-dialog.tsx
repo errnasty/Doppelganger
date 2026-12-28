@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { FolderTree, Loader2, Sparkles, Undo2, Wand2 } from "lucide-react";
+import { FolderTree, Sparkles, Undo2, Wand2 } from "lucide-react";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -238,7 +239,7 @@ function SortMenu({
               </Button>
             )}
             <Button size="sm" variant="outline" className="h-7 shrink-0" onClick={onUndo} disabled={busy}>
-              {undoing && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
+              {undoing && <Spinner className="mr-1.5 h-3 w-3" />}
               Undo it
             </Button>
           </div>
@@ -280,7 +281,7 @@ function SortOption({
         bare ? "rounded-t-lg" : "rounded-lg border border-border",
       )}
     >
-      <span className="mt-0.5 text-muted-foreground">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}</span>
+      <span className="mt-0.5 text-muted-foreground">{busy ? <Spinner className="h-4 w-4" /> : icon}</span>
       <span className="min-w-0">
         <span className="block text-sm font-medium">{title}</span>
         <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{description}</span>
@@ -363,7 +364,7 @@ function ReviewPanel({ onBack, onDone }: { onBack: () => void; onDone: () => voi
 
       {loading ? (
         <div className="flex flex-1 items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Thinking…
+          <Spinner className="h-4 w-4" /> Thinking…
         </div>
       ) : proposals.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
@@ -400,7 +401,7 @@ function ReviewPanel({ onBack, onDone }: { onBack: () => void; onDone: () => voi
           Back
         </Button>
         <Button variant="brand" onClick={apply} disabled={applying || loading || checked.size === 0}>
-          {applying && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+          {applying && <Spinner className="mr-1.5 h-3.5 w-3.5" />}
           Apply{checked.size > 0 ? ` (${checked.size})` : ""}
         </Button>
       </div>

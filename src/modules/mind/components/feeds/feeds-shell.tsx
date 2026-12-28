@@ -1,10 +1,10 @@
 "use client";
 
+import { Spinner } from "@/components/ui/spinner";
 import { KeyHint } from "@/components/shell/key-caps";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import { Loader2 } from "lucide-react";
 import { ArticleList, type ArticleListItem } from "./article-list";
 import { useListCollapse } from "@/components/shell/use-list-collapse";
 import { lastLocation } from "@/modules/mind/lib/last-location";
@@ -26,7 +26,7 @@ const ArticleReader = dynamic(
     // exact moment the user asked it to do something.
     loading: () => (
       <section className="flex flex-1 items-center justify-center" aria-busy="true">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <Spinner wide className="h-5 w-5 text-muted-foreground" />
         <span className="sr-only">Loading article</span>
       </section>
     ),

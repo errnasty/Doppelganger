@@ -22,8 +22,7 @@ import {
   House,
   ListChecks,
   MessageCircle,
-  Loader2,
-  Newspaper,
+    Newspaper,
   NotebookPen,
   Plus,
   Rss,
@@ -36,6 +35,7 @@ import {
   Watch,
 } from "lucide-react";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
+import { Spinner } from "@/components/ui/spinner";
 import { searchSettings } from "@/components/shell/setting-commands";
 import { useAllPreferences } from "@/lib/preferences/react";
 import { setPreferences } from "@/lib/preferences/store";
@@ -278,7 +278,7 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE, owner }
               placeholder="Go to a screen, change a setting or search"
               className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
-            {searching && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />}
+            {searching && <Spinner className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
           </div>
 
           <div className="max-h-[60vh] overflow-y-auto p-1.5">

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Download, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
+import { Check, Download, Pencil, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NoCards } from "./no-cards";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Spinner } from "@/components/ui/spinner";
 import { useDraft } from "@/components/use-draft";
 import { toast } from "@/lib/toast";
 import {
@@ -172,7 +173,7 @@ export function CardsTab() {
 
       {visible === null ? (
         <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading your deck…
+          <Spinner className="mr-2 h-4 w-4" /> Loading your deck…
         </div>
       ) : visible.length === 0 ? (
         query ? (
@@ -207,7 +208,7 @@ export function CardsTab() {
                       </Button>
                       <Button size="sm" onClick={() => saveEdit(c.id)} disabled={savingEdit}>
                         {savingEdit ? (
-                          <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                          <Spinner className="mr-1 h-3.5 w-3.5" />
                         ) : (
                           <Check className="mr-1 h-3.5 w-3.5" />
                         )}
@@ -249,7 +250,7 @@ export function CardsTab() {
       {hasMore && (
         <div className="mt-4 flex justify-center">
           <Button variant="outline" onClick={loadMore} disabled={loadingMore} className="gap-1.5">
-            {loadingMore && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {loadingMore && <Spinner className="h-3.5 w-3.5" />}
             Load more
           </Button>
         </div>

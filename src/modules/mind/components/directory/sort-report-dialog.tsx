@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { FolderPlus, FolderMinus, Loader2, Undo2 } from "lucide-react";
+import { FolderPlus, FolderMinus, Undo2 } from "lucide-react";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { sortReportAction, type SortReport } from "@/modules/mind/actions/directory";
 import { undoSort } from "@/modules/mind/lib/ui/organize-job";
 
@@ -95,7 +96,7 @@ export function SortReportDialog({
 
           {loading ? (
             <div className="flex flex-1 items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Looking it up…
+              <Spinner className="h-4 w-4" /> Looking it up…
             </div>
           ) : !report ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
@@ -168,7 +169,7 @@ export function SortReportDialog({
             {report?.canUndo ? (
               <Button variant="outline" onClick={runUndo} disabled={undoing}>
                 {undoing ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  <Spinner className="mr-1.5 h-3.5 w-3.5" />
                 ) : (
                   <Undo2 className="mr-1.5 h-3.5 w-3.5" />
                 )}

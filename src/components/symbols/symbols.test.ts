@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ACTIVE_USER_KEY, RECORD_KEY } from "@/lib/preferences/keys";
 import { type Colour, Field, looseTail, RAMP, standIn, standIns } from "./field";
-import { areaPicture, emptyPicture, fillPicture, globePicture, heartPicture, levelPicture, logoPicture, numberShape, patchPicture, type Picture, pullPicture, radarPicture, routePicture, routeStops, thinkingPicture } from "./pictures";
+import { areaPicture, bestPicture, connectPicture, emptyPicture, fillPicture, globePicture, heartPicture, levelPicture, logoPicture, numberShape, patchPicture, type Picture, pourPicture, pullPicture, radarPicture, routePicture, routeStops, thinkingPicture, weekPicture } from "./pictures";
 
 const ROUTE = "M20 280L20 20L360 20";
 const TRIANGLE = [
@@ -29,6 +31,9 @@ const ALL: Record<string, () => Picture> = {
   area: () => areaPicture([0.2, 0.9, 0.5]),
   patch: () => patchPicture,
   radar: () => radarPicture(TRIANGLE, { x: 0.5, y: 0.5 }),
+  opening: () => radarPicture(TRIANGLE, { x: 0.5, y: 0.5 }, true),
+  week: () => weekPicture([{ colour: "body", share: 1 }, { colour: "mind", share: 0.3 }]),
+  best: () => bestPicture("60", "62.5"),
 };
 
 describe("pictures", () => {
@@ -93,6 +98,72 @@ describe("symbols in something exact", () => {
   it("gathers as far as a page is pulled, and leaves the colours to the logo itself", () => {
     expect(picture(pullPicture, 0.2).rows).not.toEqual(picture(pullPicture, 1).rows);
     expect(picture(pullPicture, 1).field.colour.some((c) => c.startsWith("logo-"))).toBe(false);
+  });
+});
+
+describe("symbols that say something happened", () => {
+  const count = (field: Field, colour: Colour) => field.colour.filter((c, q) => c === colour && field.strength[q] > 0.1).length;
+  it("opens as the logo and becomes the three stats", () => {
+    const made = radarPicture(TRIANGLE, { x: 0.5, y: 0.5 }, true);
+    const start = picture(made, 0).field;
+    expect(count(start, "ink")).toBeGreaterThan(20);
+    expect(count(start, "logo-mind")).toBeGreaterThan(3);
+    const end = picture(made, made.rests);
+    expect(end.rows).toEqual(picture(radarPicture(TRIANGLE, { x: 0.5, y: 0.5 }), made.rests).rows);
+  });
+  it("runs hours into the chart and leaves nothing behind", () => {
+    const made = pourPicture([{ colour: "stamina", share: 0.8 }, { colour: "accent", share: 0.2 }], { x: 0.5, y: 0.57 });
+    const during = picture(made, 0.8).field;
+    expect(count(during, "stamina")).toBeGreaterThan(count(during, "accent"));
+    expect(picture(made, made.rests).rows.join("").trim()).toBe("");
+  });
+  it("draws the week's streams as wide as their share", () => {
+    const { field } = picture(weekPicture([{ colour: "body", share: 1 }, { colour: "mind", share: 0.2 }]), 3);
+    expect(count(field, "body")).toBeGreaterThan(count(field, "mind") * 1.5);
+    expect(count(field, "mind")).toBeGreaterThan(10);
+  });
+  it("keeps a connection moving until it's made, and then rests on a tick", () => {
+    let done = false;
+    const made = connectPicture(() => done);
+    expect(made.rests).toBe(Infinity);
+    expect(count(picture(made, 5).field, "ink")).toBeGreaterThan(10);
+    done = true;
+    picture(made, 6);
+    expect(made.rests).toBeCloseTo(6.6);
+    const end = picture(made, made.rests);
+    expect(count(end.field, "ink")).toBe(0);
+    expect(count(end.field, "accent")).toBeGreaterThan(8);
+    expect(end.loose).toBeLessThan(0.01);
+  });
+  it("shows the tick at once to someone who wants no motion", () => {
+    let done = false;
+    const made = connectPicture(() => done);
+    picture(made, made.still!);
+    done = true;
+    const end = picture(made, made.still!).field;
+    expect(count(end, "ink")).toBe(0);
+    expect(count(end, "accent")).toBeGreaterThan(8);
+  });
+  it("turns the lift to beat into the new one", () => {
+    const made = bestPicture("60", "62.5");
+    expect(count(picture(made, 0).field, "accent")).toBe(0);
+    expect(count(picture(made, 2.4).field, "quiet")).toBe(0);
+  });
+});
+
+describe("the offline page", () => {
+  // It can't load anything of the app's, so what it copies has to stay the same.
+  const page = readFileSync("public/offline.html", "utf8");
+  it("reads the settings where the app keeps them", () => {
+    expect(page).toContain(`"${ACTIVE_USER_KEY}"`);
+    expect(page).toContain(`"${RECORD_KEY}"`);
+  });
+  it("has the logo's colours, light and dark", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    for (const tab of ["body", "mind", "money", "ask"]) {
+      const [light, dark] = [...css.matchAll(new RegExp(`--logo-${tab}: ([^;]+);`, "g"))].map((m) => m[1]);
+      expect([...page.matchAll(new RegExp(`--${tab}: ([^;]+);`, "g"))].map((m) => m[1])).toEqual([light, dark]);
+    }
   });
 });
 

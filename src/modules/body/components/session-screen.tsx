@@ -77,7 +77,7 @@ export function SessionScreen({ activity, workout, close }: Props & { close?: st
       </Card>
 
       {workout && <Muscles muscles={workout.muscles} />}
-      {workout && workout.exercises.length > 0 && <ExerciseCards exercises={workout.exercises} />}
+      {workout && workout.exercises.length > 0 && <ExerciseCards id={workout.id} exercises={workout.exercises} />}
       {activity && <Recording activity={activity} />}
     </Screen>
   );

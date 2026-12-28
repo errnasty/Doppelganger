@@ -2,20 +2,25 @@ import { isStill } from "@/lib/ui/motion";
 import { CELL, type Colour, Field } from "./field";
 import {
   areaPicture,
+  bestPicture,
+  connectPicture,
   type EmptyArt,
   emptyPicture,
   fillPicture,
+  type Flow,
   globePicture,
   heartPicture,
   levelPicture,
   logoPicture,
   patchPicture,
   type Picture,
+  pourPicture,
   pullPicture,
   radarPicture,
   routePicture,
   routeStops,
   thinkingPicture,
+  weekPicture,
 } from "./pictures";
 
 /** Which picture, and what it's made from. Plain values, so a server component can ask for one. */
@@ -32,6 +37,12 @@ export type Art =
   | { kind: "fill" }
   | { kind: "patch" }
   | { kind: "radar"; corners: { colour: Colour; x: number; y: number }[]; middle: { x: number; y: number } }
+  /** Hours into Home's chart. */
+  | { kind: "pour"; flows: Flow[]; middle: { x: number; y: number } }
+  | { kind: "week"; flows: Flow[] }
+  | { kind: "connect"; done: boolean }
+  /** Figures as they're written, "62.5" for one. */
+  | { kind: "best"; from: string; to: string }
   /** Follows `--pull` on the box it's in, in place of the time. */
   | { kind: "pull" };
 
@@ -52,7 +63,7 @@ const TOKENS: Record<Exclude<Colour, "given">, string> = {
   "logo-ask": "--logo-ask",
 };
 /** Smaller symbols where there is little room. */
-const ZOOM: Partial<Record<Art["kind"], number>> = { radar: 0.82, pull: 0.55, fill: 0.9 };
+const ZOOM: Partial<Record<Art["kind"], number>> = { radar: 0.82, pour: 0.82, week: 0.85, connect: 0.7, best: 0.7, pull: 0.55, fill: 0.9 };
 const FRAME_MS = 30;
 const EACH_TAB_S = 1.8;
 
@@ -96,10 +107,24 @@ export function play(canvas: HTMLCanvasElement, first: Art, once?: string) {
       case "patch":
         return patchPicture;
       case "radar":
-        return radarPicture(art.corners, art.middle);
+        return radarPicture(art.corners, art.middle, opening());
+      case "pour":
+        return pourPicture(art.flows, art.middle);
+      case "week":
+        return weekPicture(art.flows);
+      case "connect":
+        return connectPicture(() => art.kind === "connect" && art.done);
+      case "best":
+        return bestPicture(art.from, art.to);
       case "pull":
         return pullPicture;
     }
+  }
+
+  /** Home's chart is still to come, so the logo can turn into it (opening.css). Too late for that, and it just fills. */
+  function opening() {
+    const chart = canvas.nextElementSibling;
+    return !(once && played.has(once)) && !isStill() && !!chart && Number(getComputedStyle(chart).opacity) < 0.1;
   }
 
   function draw() {
@@ -191,9 +216,9 @@ export function play(canvas: HTMLCanvasElement, first: Art, once?: string) {
   return {
     /** The same picture made from something else, going on from where it is. */
     change(next: Art) {
-      const same = art.kind === "thinking" && next.kind === "thinking";
+      const same = art.kind === next.kind && (next.kind === "thinking" || next.kind === "connect");
       art = next;
-      if (same) return;
+      if (same) return go();
       picture = make();
       t = 0;
       go();

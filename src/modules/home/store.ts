@@ -173,7 +173,18 @@ export async function storeDetected(
   });
 }
 
-export type CheckinRow = { skillId: string; name: string; hasSource: boolean; minutes: number; detected: number };
+export type CheckinRow = {
+  skillId: string;
+  name: string;
+  hasSource: boolean;
+  /** The stat this kind of practice belongs with. Null for one that's only entered by hand. */
+  feeds: "strength" | "stamina" | "knowledge" | null;
+  minutes: number;
+  detected: number;
+};
+
+const feeds = ({ activities, tagIds }: Sources): CheckinRow["feeds"] =>
+  activities.includes("strength") ? "strength" : activities.length ? "stamina" : tagIds.length ? "knowledge" : null;
 
 export async function getDay(userId: string, day: string): Promise<{ rows: CheckinRow[]; confirmed: boolean }> {
   const [skills, rows] = await Promise.all([
@@ -188,6 +199,7 @@ export async function getDay(userId: string, day: string): Promise<{ rows: Check
         skillId: s.id,
         name: s.name,
         hasSource: s.sources.activities.length + s.sources.tagIds.length > 0,
+        feeds: feeds(s.sources),
         minutes: row?.minutes ?? 0,
         detected: row?.detectedMinutes ?? 0,
       };

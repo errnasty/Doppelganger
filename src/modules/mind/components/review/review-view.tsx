@@ -3,9 +3,10 @@
 import { count } from "@/lib/ui/count";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Brain, Check, Loader2, RotateCcw, Wand2 } from "lucide-react";
+import { Brain, Check, RotateCcw, Wand2 } from "lucide-react";
 import { Hint } from "@/components/start/hint";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { NoCards } from "@/modules/mind/components/study/no-cards";
 import { buzz, sendOff } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils";
@@ -352,7 +353,7 @@ function LeechPanel({ leeches }: { leeches: LeechCard[] }) {
               onClick={() => rewrite(l.id)}
             >
               {busyId === l.id ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
+                <Spinner className="h-3 w-3" />
               ) : (
                 <Wand2 className="h-3 w-3" />
               )}

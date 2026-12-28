@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { ArrowRightCircle, Brain, ChevronDown, Tag, ChevronLeft, ChevronRight, CornerUpLeft, ExternalLink, Eye, GraduationCap, HelpCircle, Library, Lightbulb, List, Loader2, Minimize2, MoreVertical, Pencil, Plus, Repeat, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { ArrowRightCircle, Brain, ChevronDown, Tag, ChevronLeft, ChevronRight, CornerUpLeft, ExternalLink, Eye, GraduationCap, HelpCircle, Library, Lightbulb, List, Minimize2, MoreVertical, Pencil, Plus, Repeat, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Markdown } from "@/components/ui/markdown";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,7 @@ import type { EditAssistMode } from "@/modules/mind/lib/ai/edit-assist";
 import { buildFlashcards } from "@/modules/mind/components/study/build-flashcards";
 import { buildQuiz, quizReadyMessage } from "@/modules/mind/components/study/build-quiz";
 import { useConfirm } from "@/components/ui/app-dialogs";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/lib/toast";
 import type { DirectoryListItem } from "./directory-shell";
 import { DocQueryPanel } from "@/modules/mind/components/reader/doc-query-panel";
@@ -778,7 +779,7 @@ export function ItemViewer({
             </DropdownMenuItem>
             <DropdownMenuItem onClick={runDistill} disabled={distilling}>
               {distilling ? (
-                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                <Spinner className="mr-2 h-3.5 w-3.5" />
               ) : (
                 <Wand2 className="mr-2 h-3.5 w-3.5" />
               )}
@@ -786,7 +787,7 @@ export function ItemViewer({
             </DropdownMenuItem>
             <DropdownMenuItem onClick={runAutoTag} disabled={tagging}>
               {tagging ? (
-                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                <Spinner className="mr-2 h-3.5 w-3.5" />
               ) : (
                 <Tag className="mr-2 h-3.5 w-3.5" />
               )}
@@ -795,7 +796,7 @@ export function ItemViewer({
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={runMakeFlashcards} disabled={makingCards}>
               {makingCards ? (
-                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                <Spinner className="mr-2 h-3.5 w-3.5" />
               ) : (
                 <Brain className="mr-2 h-3.5 w-3.5" />
               )}
@@ -803,7 +804,7 @@ export function ItemViewer({
             </DropdownMenuItem>
             <DropdownMenuItem onClick={runMakeQuiz} disabled={makingQuiz}>
               {makingQuiz ? (
-                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                <Spinner className="mr-2 h-3.5 w-3.5" />
               ) : (
                 <HelpCircle className="mr-2 h-3.5 w-3.5" />
               )}
@@ -881,7 +882,7 @@ export function ItemViewer({
                   title="Re-distill"
                   className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
-                  {distilling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                  {distilling ? <Spinner className="h-3.5 w-3.5" /> : <Wand2 className="h-3.5 w-3.5" />}
                 </button>
               </div>
               {essenceOpen && (
@@ -900,7 +901,7 @@ export function ItemViewer({
                     className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-60"
                   >
                     {makingCards ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Spinner className="h-3.5 w-3.5" />
                     ) : (
                       <Brain className="h-3.5 w-3.5" />
                     )}
@@ -963,7 +964,7 @@ export function ItemViewer({
                   title="Rewrite the selected text"
                 >
                   {assistBusy === "rewrite" ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <Spinner className="h-3 w-3" />
                   ) : (
                     <Repeat className="h-3 w-3" />
                   )}
@@ -978,7 +979,7 @@ export function ItemViewer({
                   title="Summarize the selected text"
                 >
                   {assistBusy === "summarize" ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <Spinner className="h-3 w-3" />
                   ) : (
                     <Minimize2 className="h-3 w-3" />
                   )}
@@ -993,7 +994,7 @@ export function ItemViewer({
                   title="Continue writing from the cursor"
                 >
                   {assistBusy === "continue" ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <Spinner className="h-3 w-3" />
                   ) : (
                     <ArrowRightCircle className="h-3 w-3" />
                   )}

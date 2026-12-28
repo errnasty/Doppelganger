@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { saidIn } from "@/lib/ui/said";
 import { toast } from "@/lib/toast";
 
@@ -41,7 +42,7 @@ export function ExportMemoryButton() {
   return (
     <Button size="sm" variant="outline" onClick={exportMemory} disabled={busy}>
       {busy ? (
-        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+        <Spinner className="mr-1.5 h-3.5 w-3.5" />
       ) : (
         <Download className="mr-1.5 h-3.5 w-3.5" />
       )}

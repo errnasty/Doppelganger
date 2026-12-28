@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { Brain, Highlighter, Loader2 } from "lucide-react";
+import { Brain, Highlighter } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/lib/toast";
 import { createCardsFromTextAction } from "@/modules/mind/actions/review";
 import { addHighlight } from "@/modules/mind/lib/reader/highlights";
@@ -101,7 +102,7 @@ export function SelectionToCard({
             className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent"
           >
             {making ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Spinner className="h-3.5 w-3.5" />
             ) : (
               <Brain className="h-3.5 w-3.5" style={{ color: "hsl(var(--brand))" }} />
             )}

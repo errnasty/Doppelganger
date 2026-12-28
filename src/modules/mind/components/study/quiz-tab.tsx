@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Brain, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Brain, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Blank } from "@/components/blank";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/lib/toast";
 import { useConfirm } from "@/components/ui/app-dialogs";
+import { Spinner } from "@/components/ui/spinner";
 import {
   deleteQuizAction,
   fetchQuizAction,
@@ -138,7 +139,7 @@ export function QuizTab({
                   className="gap-1.5"
                 >
                   {loadingId === q.id ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Spinner className="h-3.5 w-3.5" />
                   ) : q.attemptCount > 0 ? (
                     <RotateCcw className="h-3.5 w-3.5" />
                   ) : null}
@@ -152,7 +153,7 @@ export function QuizTab({
                   title="Delete quiz"
                 >
                   {deletingId === q.id ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Spinner className="h-4 w-4" />
                   ) : (
                     <Trash2 className="h-4 w-4" />
                   )}

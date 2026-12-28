@@ -8,6 +8,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { Connecting } from "@/components/symbols/connecting";
 import { explainFailure } from "@/lib/problems/browser";
 import { connectGarmin, submitGarminCode } from "@/modules/body/actions";
 
@@ -28,6 +29,8 @@ export function GarminConnect({
   const [needsCode, setNeedsCode] = useState(awaitingCode);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
+
+  const connected = message?.ok === true && !needsCode;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -101,6 +104,7 @@ export function GarminConnect({
           isLoading={pending}
           isDisabled={needsCode ? code.trim().length < 4 : !email.trim() || !password}
         />
+        {(pending || connected) && <Connecting service="Garmin" done={connected} />}
         {onBack && !needsCode && <Button label="Choose another way" variant="ghost" isDisabled={pending} onClick={onBack} />}
       </form>
     </Card>

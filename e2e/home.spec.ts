@@ -149,6 +149,14 @@ test("the check-in is filled in, and a confirmed hour levels up", async () => {
   await page.goto("/home/check-in");
   await expect(row("Running")).toContainText("50m");
   await expect(row("Running")).toContainText("Counted 45m");
+  // The day's hours run into the chart on Home, which can be used meanwhile.
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const streams = page.locator("canvas[data-symbols=pour]");
+  await expect(streams).toBeVisible();
+  await expect(streams).toHaveCount(0);
+  await page.goto("/home");
+  await expect(page.getByRole("img", { name: /^Your double/ })).toBeVisible();
+  await expect(streams).toHaveCount(0);
 });
 
 test("another skill can be added", async () => {

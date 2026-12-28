@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Download } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useSidebarData } from "@/modules/mind/lib/offline/use-sidebar-data";
 import { saidIn } from "@/lib/ui/said";
@@ -151,7 +152,7 @@ export function ExportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             Cancel
           </Button>
           <Button onClick={runExport} disabled={busy || !canExport}>
-            {busy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
+            {busy ? <Spinner className="mr-1.5 h-3.5 w-3.5" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
             Export
           </Button>
         </DialogFooter>

@@ -64,7 +64,7 @@ The four tab colours, Stamina's and the body's blues are in `globals.css`, one s
 
 The logo and the app icon mix the same four colours, a little brighter (`--logo-*` in `globals.css`), in every palette. After changing them or the shapes in `brand-shape.ts`, run `node scripts/make-icons.mjs`.
 
-**Symbol art** (`src/components/symbols/`) is the one place that draws. `<SymbolArt art={…} className="h-44">` plays a picture, and its children stand there instead when the setting is off. Each picture is a function in `pictures.ts` with the second it comes to rest. It takes its colours from the tokens above, stops when it has settled or is off screen, and is still when motion is reduced. Never put it behind text, and always say in words what it shows. A new empty screen gets its tab's picture from `Blank`.
+**Symbol art** (`src/components/symbols/`) is the one place that draws. `<SymbolArt art={…} className="h-44">` plays a picture, and its children stand there instead when the setting is off. Each picture is a function in `pictures.ts` with the second it comes to rest. It takes its colours from the tokens above, stops when it has settled or is off screen, and is still when motion is reduced. Never put it behind text, and always say in words what it shows. A new empty screen gets its tab's picture from `Blank`. For anything that keeps someone waiting use `Spinner` (`src/components/ui/spinner.tsx`), and for a service being connected `Connecting`; both know the setting.
 
 Where someone reads a value off it, the shape itself stays solid and exact: bars (`Meter`), charts and Home's triangle keep their edges and lines, and symbols only fill them or pass through. CSS that draws symbols looks at `html:not([data-symbols="off"])`.
 

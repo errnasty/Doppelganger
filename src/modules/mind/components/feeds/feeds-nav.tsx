@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -261,7 +262,7 @@ export function FeedsNav({
             onClick={syncAll}
             title="Sync all"
           >
-            <RefreshCw className={cn("h-3.5 w-3.5", syncing && "animate-spin")} />
+            {syncing ? <Spinner className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}
           </Button>
           <Button
             size="icon"
@@ -807,7 +808,7 @@ function FeedRow({
             })
           }
         >
-          <RefreshCw className={cn("mr-2 h-3.5 w-3.5", pending && "animate-spin")} />
+          {pending ? <Spinner className="mr-2 h-3.5 w-3.5" /> : <RefreshCw className="mr-2 h-3.5 w-3.5" />}
           Sync feed
         </ContextMenuItem>
         <ContextMenuSeparator />

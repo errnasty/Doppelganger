@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Image from "next/image";
-import { Loader2, Plus, Search, Users } from "lucide-react";
+import { Plus, Search, Users } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Spinner } from "@/components/ui/spinner";
 import { count } from "@/lib/ui/count";
 import { cn } from "@/lib/utils";
 import { FEED_DIRECTORY } from "@/modules/mind/data/feed-directory";
@@ -133,7 +134,7 @@ export function FeedDiscoveryDialog({
               autoFocus
             />
             {searching && (
-              <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+              <Spinner className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             )}
           </div>
           <DialogDescription className="mt-1.5 text-xs">
@@ -226,7 +227,7 @@ export function FeedDiscoveryDialog({
                     onClick={() => handleAdd(feed.url)}
                   >
                     {adding.has(feed.url) ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Spinner className="h-3.5 w-3.5" />
                     ) : added.has(feed.url) ? (
                       "Added"
                     ) : (

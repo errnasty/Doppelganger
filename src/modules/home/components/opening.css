@@ -1,5 +1,6 @@
 /* Home's opening, about 1.3 seconds: the scale draws outward, the double grows
-   into it as its numbers count up, and the rest follows from the top down.
+   into it as its numbers count up, and the rest follows from the top down. With
+   symbol art the logo turns into the double instead (radarPicture).
    Everything can be tapped from the first frame. Opacity, transforms and one
    short line are all that move, so nothing is laid out again. */
 
@@ -97,6 +98,14 @@
   /* A little past its size and back, like something settling into place. */
   [data-opening] .opening-shape {
     animation: opening-shape 0.75s 0.4s cubic-bezier(0.34, 1.45, 0.5, 1) backwards;
+  }
+  /* Its lines come once the symbols have the shape, or by then if those are late. */
+  [data-opening] .radar-symbols ~ .opening-shape {
+    animation: opening-fade 0.35s 0.95s ease-out backwards;
+  }
+  /* The words and numbers of the scale wait for the logo to be gone. */
+  [data-opening] .radar:has(> .radar-symbols) text {
+    animation: opening-fade 0.3s 0.95s ease-out backwards !important;
   }
   [data-opening] .opening-rise {
     animation: opening-rise 0.5s cubic-bezier(0.24, 1, 0.4, 1) backwards;

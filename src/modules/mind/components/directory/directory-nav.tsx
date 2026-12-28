@@ -15,8 +15,7 @@ import {
   FolderClosed,
   Inbox,
   Library,
-  Loader2,
-  MoreHorizontal,
+    MoreHorizontal,
   Newspaper,
   NotebookPen,
   Pencil,
@@ -51,6 +50,7 @@ import type { DirectoryFolder } from "@/modules/mind/db/schema";
 import { buildFolderTree, type FolderTreeNode } from "@/modules/mind/lib/directory/folder-tree";
 import type { FolderTreeItem } from "@/modules/mind/lib/directory/query";
 import { usePromptText } from "@/components/ui/app-dialogs";
+import { Spinner } from "@/components/ui/spinner";
 // Dialogs are rare, one-off actions — deferred so the folder tree isn't paying
 // for them on every Directory visit. Each mounts on first open.
 const DeleteFolderDialog = dynamic(
@@ -711,7 +711,7 @@ function FolderTreeNode({
                 className="flex items-center gap-1.5 py-1 text-xs text-muted-foreground"
                 style={{ paddingLeft: (depth + 1) * 12 + 20 }}
               >
-                <Loader2 className="h-3 w-3 animate-spin" /> Loading…
+                <Spinner className="h-3 w-3" /> Loading…
               </div>
             ) : (
               items.map((item) => (

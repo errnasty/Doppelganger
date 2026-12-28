@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlignJustify, ArrowDownUp, Bookmark, Check, CheckCheck, ChevronLeft, Copy, Inbox, Loader2, MoreVertical, Search, Star, X } from "lucide-react";
+import { AlignJustify, ArrowDownUp, Bookmark, Check, CheckCheck, ChevronLeft, Copy, Inbox, MoreVertical, Search, Star, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FeedsBulkBar } from "@/modules/mind/components/feeds/feeds-bulk-bar";
 import {
@@ -29,6 +29,7 @@ import { Blank } from "@/components/blank";
 import { Hint } from "@/components/start/hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import {
   loadMoreArticlesAction,
   markAllReadAction,
@@ -566,7 +567,7 @@ export function ArticleList({
               className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
               title="Clear"
             >
-              {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
+              {searching ? <Spinner className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
             </button>
           )}
         </div>
@@ -1028,7 +1029,7 @@ function VirtualizedArticleList({
       </div>
       {canLoadMore && (
         <div ref={sentinelRef} className="flex items-center justify-center py-4 text-xs text-muted-foreground">
-          {loadingMore && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+          {loadingMore && <Spinner className="mr-1.5 h-3.5 w-3.5" />}
           {loadingMore ? "Loading more…" : ""}
         </div>
       )}

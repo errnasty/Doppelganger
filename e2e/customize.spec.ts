@@ -130,6 +130,15 @@ test("symbol art draws itself, comes to rest and can be turned off", async () =>
   await expect(page.getByRole("heading", { name: "Your payments go here" })).toBeVisible();
   await expect(picture).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-symbols", "off");
+  // Waiting is a turning ring again.
+  const ring = () =>
+    page.evaluate(() => {
+      const at = document.body.appendChild(Object.assign(document.createElement("span"), { className: "waiting h-4 w-4", innerHTML: "<svg></svg>" }));
+      const shown = getComputedStyle(at.firstElementChild!).display !== "none";
+      at.remove();
+      return shown;
+    });
+  expect(await ring()).toBe(true);
   await page.goto("/settings?section=appearance");
   await saved(() => page.getByRole("switch", { name: "Symbol art" }).click());
 });

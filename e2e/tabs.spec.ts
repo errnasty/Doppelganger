@@ -169,6 +169,7 @@ test("without a connection, open tabs still open and a new screen says what's wr
   await page.goto("/money/insights");
   await expect(page.getByRole("heading", { level: 1, name: "You're offline" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
+  await expect(page.locator("#art")).toBeVisible();
   await page.context().setOffline(false);
   // By itself, now that there is one.
   await expect(page.getByRole("heading", { name: "You're offline" })).toHaveCount(0, { timeout: 10_000 });

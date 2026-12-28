@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Brain, Check, CheckSquare, HelpCircle, Loader2, PartyPopper, Square } from "lucide-react";
+import { Brain, Check, CheckSquare, HelpCircle, PartyPopper, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { ReviewView } from "@/modules/mind/components/review/review-view";
@@ -189,7 +190,7 @@ function SessionTasks({
                 >
                   <span className="mt-0.5 shrink-0 text-muted-foreground">
                     {busy === t.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Spinner className="h-4 w-4" />
                     ) : checked ? (
                       <CheckSquare className="h-4 w-4 text-brand" />
                     ) : (

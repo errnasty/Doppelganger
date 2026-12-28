@@ -3,13 +3,16 @@ import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
+import { SymbolArt } from "@/components/symbols/symbol-art";
 import { fullDay } from "@/lib/days";
 import type { WorkoutDetail } from "@/lib/vitals/types";
-import { describeSet } from "@/modules/body/sets";
+import { describeSet, newBest } from "@/modules/body/sets";
 import { sentence } from "./muscles";
 
 /** Each exercise of a session: its sets, and how the best one compares with last time. */
-export function ExerciseCards({ exercises }: { exercises: WorkoutDetail["exercises"] }) {
+export function ExerciseCards({ id, exercises }: { id: string; exercises: WorkoutDetail["exercises"] }) {
+  // One moment for the session. The other bests have their badge.
+  const moment = exercises.findIndex(newBest);
   return (
     <section className="flex flex-col gap-3">
       <Heading level={2}>Exercises</Heading>
@@ -33,6 +36,7 @@ export function ExerciseCards({ exercises }: { exercises: WorkoutDetail["exercis
                   </span>
                 )}
               </div>
+              {i === moment && <Best lift={newBest(e)!} once={`best:${id}`} />}
               <ol className="flex flex-col divide-y divide-border">
                 {e.sets.map((s, n) => (
                   <li key={n} className="flex justify-between gap-3 py-1.5 first:pt-0 last:pb-0">
@@ -66,5 +70,15 @@ export function ExerciseCards({ exercises }: { exercises: WorkoutDetail["exercis
         ))}
       </div>
     </section>
+  );
+}
+
+/** The figure that went up, turning from last time's into the new one. */
+function Best({ lift: { from, to, said }, once }: { lift: NonNullable<ReturnType<typeof newBest>>; once: string }) {
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <SymbolArt art={{ kind: "best", from, to }} once={once} className="h-28 max-w-xs" />
+      <Text weight="semibold">{said}</Text>
+    </div>
   );
 }
