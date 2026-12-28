@@ -1,0 +1,5 @@
+/* With symbol art a bar is a little thicker, and what is left to go is a row of dots. */
+html:not([data-symbols="off"]) .meter {
+  height: 0.625rem;
+  background: radial-gradient(circle, hsl(var(--muted-foreground) / 0.75) 0.0625rem, transparent 0.09375rem) right center / 0.5rem 100% repeat-x;
+}

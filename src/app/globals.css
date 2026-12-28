@@ -1117,6 +1117,30 @@ html { scroll-behavior: smooth; }
 }
 @keyframes placeholder { from { opacity: 0.8; } to { opacity: 0.45; } }
 
+/* With symbol art, what's still on its way is rows of changing symbols: one for
+   a line of text, a few in the middle of a box. The rows are one tall text that
+   moves up three at a time, so only `transform` changes. They come in only
+   after a moment, so that a fast page never shows them. */
+html:not([data-symbols="off"]) :is(.symbol-line, .astryx-skeleton) {
+  --row: 2rem;
+  position: relative;
+  overflow: hidden;
+}
+html:not([data-symbols="off"]) .symbol-line { --row: 1rem; animation: symbol-line 0.3s 0.3s forwards; }
+html:not([data-symbols="off"]) :is(.symbol-line, .astryx-skeleton)::before {
+  position: absolute;
+  inset: 0 0.75rem auto;
+  content: "=+*#%*+=-+*#%#*=+-=*#%@%#*+=-=+*#%*+=+*#%*+=-+*#%#*=+-=*#%@%#*+=-=+*#%*+\a -+=*%#+=*#%-=+*#%=*+#%*-+=#*%#*+=%#*-+=*%#+=*#%-=+*#%=*+#%*-+=#*%#*+=%#*\a *=%#*+-=#%*=+#*%-+=*#%%=+*-#%*+=#%-+*=%#*+-=#%*=+#*%-+=*#%%=+*-#%*+=#%-+\a =%#-*=+#%*+-=%#*#-+=%*#+=-%#*=+%-#*+=%#-*=+#%*+-=%#*#-+=%*#+=-%#*=+%-#*+\a -=+*#%*+=+*#%*+=-+*#%#*=+-=*#%@%#*+=-=+*#%*+=+*#%*+=-+*#%#*=+-=*#%@%#*+=\a #*-+=*%#+=*#%-=+*#%=*+#%*-+=#*%#*+=%#*-+=*%#+=*#%-=+*#%=*+#%*-+=#*%#*+=%\a -+*=%#*+-=#%*=+#*%-+=*#%%=+*-#%*+=#%-+*=%#*+-=#%*=+#*%-+=*#%%=+*-#%*+=#%\a *+=%#-*=+#%*+-=%#*#-+=%*#+=-%#*=+%-#*+=%#-*=+#%*+-=%#*#-+=%*#+=-%#*=+%-#\a +=-=+*#%*+=+*#%*+=-+*#%#*=+-=*#%@%#*+=-=+*#%*+=+*#%*+=-+*#%#*=+-=*#%@%#*\a =%#*-+=*%#+=*#%-=+*#%=*+#%*-+=#*%#*+=%#*-+=*%#+=*#%-=+*#%=*+#%*-+=#*%#*+\a #%-+*=%#*+-=#%*=+#*%-+=*#%%=+*-#%*+=#%-+*=%#*+-=#%*=+#*%-+=*#%%=+*-#%*+=\a -#*+=%#-*=+#%*+-=%#*#-+=%*#+=-%#*=+%-#*+=%#-*=+#%*+-=%#*#-+=%*#+=-%#*=+%" / "";
+  white-space: pre;
+  color: hsl(var(--muted-foreground) / 0.45);
+  mask-image: linear-gradient(to right, #000 25%, transparent 85%);
+  font: 600 0.75rem/var(--row) ui-monospace, SFMono-Regular, Menlo, monospace;
+  animation: content-in 0.3s 0.3s backwards, symbol-rows 0.9s steps(3) infinite;
+}
+html:not([data-symbols="off"]) .symbol-line::before { inset-inline: 0; mask-image: none; }
+@keyframes symbol-line { to { background: transparent; } }
+@keyframes symbol-rows { to { transform: translateY(calc(var(--row) * -9)); } }
+
 /* The one that's open beside its list. */
 [data-beside] a[aria-current="true"],
 [data-beside] .astryx-card:has(> a[aria-current="true"]) {

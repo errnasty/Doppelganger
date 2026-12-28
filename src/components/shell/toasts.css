@@ -119,3 +119,30 @@ html [data-sonner-toast]:has([data-description]) [data-button] {
 html [data-sonner-toast]:has([data-description]):has([data-button]) [data-content] {
   flex-basis: 60%;
 }
+
+/* A row of symbols under it runs down while its Undo is there. Like the time
+   itself, it waits while someone is on it. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html:not([data-symbols="off"]):not([data-reduce-motion="true"]) .runs-down [data-content]::after {
+    display: block;
+    width: 0;
+    min-width: 100%;
+    overflow: hidden;
+    content: "%###%%*##***#%%####%%*####%@%#*#%%**##%#*%%##*###%%*#%*##%%#*##" / "";
+    white-space: nowrap;
+    font: 600 0.625rem/0.8125rem ui-monospace, SFMono-Regular, Menlo, monospace;
+    opacity: 0.75;
+    animation: toast-runs-down var(--toast-ms) steps(40) forwards;
+  }
+  html [data-sonner-toaster]:hover .runs-down [data-content]::after {
+    animation-play-state: paused;
+  }
+}
+@keyframes toast-runs-down {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 100% 0 0);
+  }
+}

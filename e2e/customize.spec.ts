@@ -129,6 +129,7 @@ test("symbol art draws itself, comes to rest and can be turned off", async () =>
   await page.goto("/money/transactions");
   await expect(page.getByRole("heading", { name: "Your payments go here" })).toBeVisible();
   await expect(picture).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-symbols", "off");
   await page.goto("/settings?section=appearance");
   await saved(() => page.getByRole("switch", { name: "Symbol art" }).click());
 });

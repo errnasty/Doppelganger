@@ -5,7 +5,7 @@ import { usePreferences } from "@/lib/preferences/react";
 import { cn } from "@/lib/utils";
 import type { Art, play } from "./stage";
 
-type Drawn = { art: Art; once?: string; label?: string; className: string };
+type Drawn = { art: Art; once?: string; label?: string; className: string; style?: React.CSSProperties };
 
 /** Whether someone wants symbol art at all (Settings, Appearance). */
 export const useSymbolArt = () => usePreferences("appearance").symbolArt;
@@ -23,7 +23,7 @@ export function SymbolArt({ children, ...picture }: Drawn & { children?: React.R
   return on ? <Canvas {...picture} /> : children;
 }
 
-function Canvas({ art, once, label, className }: Drawn) {
+function Canvas({ art, once, label, className, style }: Drawn) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const playing = useRef<ReturnType<typeof play> | null>(null);
   // Compared by what's in it: a server component sends a new object every time.
@@ -48,5 +48,5 @@ function Canvas({ art, once, label, className }: Drawn) {
     playing.current?.change(JSON.parse(made) as Art);
   }, [made]);
   const said = label ? ({ role: "img", "aria-label": label } as const) : { "aria-hidden": true };
-  return <canvas ref={canvas} {...said} data-symbols={art.kind} className={cn("block w-full", className)} />;
+  return <canvas ref={canvas} {...said} data-symbols={art.kind} style={style} className={cn("block w-full", className)} />;
 }

@@ -49,6 +49,30 @@
   }
 }
 
+@keyframes opening-turns {
+  to {
+    transform: translateY(-9em);
+  }
+}
+@keyframes opening-hidden {
+  0%,
+  99% {
+    opacity: 0;
+  }
+}
+@keyframes opening-gone {
+  0%,
+  99% {
+    visibility: visible;
+  }
+  to {
+    visibility: hidden;
+  }
+}
+.opening-turns {
+  display: none;
+}
+
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   /* Bars wait for the section they are in. */
   [data-opening] .opening-rise {
@@ -78,19 +102,47 @@
     animation: opening-rise 0.5s cubic-bezier(0.24, 1, 0.4, 1) backwards;
   }
 
+  /* With symbol art, rows of symbols pass by where the figure will be. It
+     needs no script, so a figure is never held up by one that is late. */
+  html:not([data-symbols="off"]) [data-opening] .opening-settles {
+    position: relative;
+    display: inline-block;
+  }
+  html:not([data-symbols="off"]) [data-opening] .opening-settles > :first-child {
+    animation: opening-hidden 0.9s backwards;
+  }
+  html:not([data-symbols="off"]) [data-opening] .opening-turns {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    animation: opening-gone 0.9s forwards;
+  }
+  html:not([data-symbols="off"]) [data-opening] .opening-turns::before {
+    display: block;
+    content: attr(data-turns) / "";
+    white-space: pre;
+    color: hsl(var(--muted-foreground));
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.82em;
+    font-weight: 600;
+    line-height: 1.5em;
+    animation: opening-turns 0.9s steps(6) forwards;
+  }
+
   /* The real number stays in the page for screen readers and for copying; what
      counts is drawn over it. Without @property it simply appears. */
   @supports (content: counter(n) / "") {
-    [data-opening] .opening-count {
+    html[data-symbols="off"] [data-opening] .opening-count {
       --count: var(--count-to);
       position: relative;
       counter-reset: count var(--count);
       animation: opening-count 0.75s 0.4s cubic-bezier(0.24, 1, 0.4, 1) backwards;
     }
-    [data-opening] .opening-count > span {
+    html[data-symbols="off"] [data-opening] .opening-count > span {
       color: transparent;
     }
-    [data-opening] .opening-count::after {
+    html[data-symbols="off"] [data-opening] .opening-count::after {
       position: absolute;
       left: 0;
       content: counter(count) / "";

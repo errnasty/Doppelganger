@@ -21,7 +21,7 @@ export function RadarShape({ rows }: { rows: StatRow[] }) {
       {rows.some((r) => r.value !== null) && (
         <>
           {rows.map((r, i) => (
-            <polygon key={r.id} points={share(now, i)} fill={colourOf(r.id)} fillOpacity={SHADE} />
+            <polygon key={r.id} points={share(now, i)} fill={colourOf(r.id)} fillOpacity={SHADE} className="radar-shade" />
           ))}
           <polygon points={points(now)} fill="none" stroke="var(--color-accent)" strokeWidth={2.25} strokeLinejoin="round" />
         </>

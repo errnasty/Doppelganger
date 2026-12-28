@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BrandMark } from "@/components/shell/brand-mark";
+import { SymbolArt, useSymbolArt } from "@/components/symbols/symbol-art";
 import { OUTER } from "@/components/shell/brand-shape";
 import { toast } from "@/lib/toast";
 import { buzz } from "@/lib/ui/motion";
@@ -33,12 +34,16 @@ function boxAtTop(target: EventTarget | null): Element | null {
 /**
  * On a touch screen, pulling a page down from its top asks for its latest. The
  * logo's outline is drawn as far as it's pulled, and its inner triangle is there
- * once that's far enough. Everyone else has the browser's own button.
+ * once that's far enough. With symbol art it gathers out of loose symbols
+ * instead. Everyone else has the browser's own button.
  */
 export function PullToRefresh() {
   const router = useRouter();
   const badge = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);
+  const symbols = useSymbolArt();
+  // The drawing isn't fetched before someone touches the page.
+  const [touched, setTouched] = useState(false);
   const [drawing, startDrawing] = useTransition();
   const busy = asking || drawing;
   const isBusy = useRef(false);
@@ -65,6 +70,7 @@ export function PullToRefresh() {
       }
     };
     const start = (e: TouchEvent) => {
+      setTouched(true);
       const box = e.touches.length === 1 && !isBusy.current ? boxAtTop(e.target) : null;
       from = box && { x: e.touches[0].clientX, y: e.touches[0].clientY, box };
       meant = false;
@@ -111,10 +117,16 @@ export function PullToRefresh() {
       <span role="status" className="sr-only">
         {busy ? "Refreshing" : ""}
       </span>
-      <svg aria-hidden viewBox="4 7 92 83" fill="none" strokeLinejoin="round" className="col-start-1 row-start-1 h-5 w-auto">
-        <path d={OUTER} pathLength={1} stroke="currentColor" strokeWidth={7} className="pull-outline" />
-      </svg>
-      <BrandMark className="pull-inner col-start-1 row-start-1 h-5 w-auto" />
+      {symbols ? (
+        touched && <SymbolArt art={{ kind: "pull" }} className="h-16 !w-[4.5rem]" />
+      ) : (
+        <>
+          <svg aria-hidden viewBox="4 7 92 83" fill="none" strokeLinejoin="round" className="col-start-1 row-start-1 h-5 w-auto">
+            <path d={OUTER} pathLength={1} stroke="currentColor" strokeWidth={7} className="pull-outline" />
+          </svg>
+          <BrandMark className="pull-inner col-start-1 row-start-1 h-5 w-auto" />
+        </>
+      )}
     </div>
   );
 }

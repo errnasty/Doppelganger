@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { niceTicks, paceTicks } from "@/components/charts/scale";
+import { SymbolArt, useSymbolArt } from "@/components/symbols/symbol-art";
 import { useTween } from "@/components/use-tween";
 import { clock } from "@/lib/clock";
 
@@ -63,6 +64,7 @@ export function LineChart({
   return (
     <Plot
       {...rest}
+      soft={!rest.band}
       title={title}
       hint="Use the arrow keys to read each day."
       along="Date"
@@ -123,6 +125,7 @@ function Plot({
   pace = false,
   hideValues = false,
   filled = false,
+  soft = false,
 }: {
   title: string;
   hint: string;
@@ -138,7 +141,10 @@ function Plot({
   pace?: boolean;
   hideValues?: boolean;
   filled?: boolean;
+  /** With symbol art, shades what's under the line with symbols that thin out. */
+  soft?: boolean;
 }) {
+  const symbols = useSymbolArt() && soft;
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<number | null>(null);
@@ -212,8 +218,16 @@ function Plot({
         onBlur={() => setActive(null)}
         onKeyDown={onKeyDown}
       >
+        {width > 0 && symbols && spots.length > 1 && (
+          <SymbolArt
+            art={{ kind: "area", heights: heights(spots, y).map((h) => Math.round((1 - (h - PAD.top) / (HEIGHT - PAD.top - PAD.bottom)) * 1000) / 1000) }}
+            once={`chart-${title}`}
+            className="absolute"
+            style={{ color: colour, left: PAD.left, top: PAD.top, width: inner, height: HEIGHT - PAD.top - PAD.bottom }}
+          />
+        )}
         {width > 0 && (
-          <svg width={width} height={HEIGHT} aria-hidden className="block overflow-visible motion-safe:animate-appear">
+          <svg width={width} height={HEIGHT} aria-hidden className="relative block overflow-visible motion-safe:animate-appear">
             {band && (
               <rect
                 x={PAD.left}
@@ -261,7 +275,7 @@ function Plot({
             {shown && (
               <line x1={x(shown)} x2={x(shown)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke="var(--color-border-emphasized)" />
             )}
-            {filled && (
+            {filled && !symbols && (
               <path d={`${path}L${x(spots[last]).toFixed(1)},${HEIGHT - PAD.bottom}L${PAD.left},${HEIGHT - PAD.bottom}Z`} fill={colour} fillOpacity={0.2} />
             )}
             <path d={path} fill="none" stroke={colour} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />

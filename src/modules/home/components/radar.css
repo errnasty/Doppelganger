@@ -29,3 +29,7 @@
     font-size: 1.5rem;
   }
 }
+/* The shape is filled with symbols instead: only a hint of the colour stays under them. */
+.radar-symbols ~ svg .radar-shade {
+  fill-opacity: 0.1;
+}

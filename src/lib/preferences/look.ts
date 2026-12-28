@@ -39,6 +39,7 @@ export function lookOf({ appearance, reading }: Preferences): Look {
       "data-corners": appearance.corners,
       "data-surface": appearance.surface,
       "data-reduce-motion": String(appearance.reduceMotion),
+      "data-symbols": appearance.symbolArt ? "on" : "off",
       "data-heading-font": appearance.headingFont,
       "data-paper": reading.paper,
     },

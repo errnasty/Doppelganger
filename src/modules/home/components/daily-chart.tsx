@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Link } from "@astryxdesign/core/Link";
+import { SymbolArt } from "@/components/symbols/symbol-art";
 import { cn } from "@/lib/utils";
 import { Amount, useAmounts } from "./amounts";
 
@@ -55,7 +56,7 @@ export function DailyChart({ title, href, bars, line }: { title: string; href: s
                   className={cn(
                     "absolute inset-x-0 mx-auto max-w-6 transition-colors motion-safe:animate-grow-y",
                     b.value < 0 ? "origin-top rounded-b" : "origin-bottom rounded-t",
-                    i === at ? "bg-brand" : "bg-foreground/40",
+                    i === at ? "bg-brand" : "bg-foreground/60",
                   )}
                   style={{
                     top: share(top - Math.max(b.value, 0)),
@@ -69,6 +70,7 @@ export function DailyChart({ title, href, bars, line }: { title: string; href: s
             </li>
           ))}
         </ul>
+        <SymbolArt art={{ kind: "fill" }} once={`daily-${title}`} className="pointer-events-none absolute inset-0 h-full text-card" />
         <span aria-hidden className="pointer-events-none absolute inset-x-0 h-px bg-border" style={{ top: share(top) }} />
         {line !== undefined && line > 0 && (
           <span

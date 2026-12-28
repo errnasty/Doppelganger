@@ -4,10 +4,12 @@ import { useRef, useState } from "react";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Collapse } from "@/components/collapse";
+import { Settling } from "@/components/symbols/settling";
+import { useSymbolArt } from "@/components/symbols/symbol-art";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useSave } from "@/components/use-save";
 import { dayLabel } from "@/lib/days";
-import { buzz } from "@/lib/ui/motion";
+import { buzz, isStill } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils";
 import type { HomeTask } from "@/modules/mind";
 
@@ -16,11 +18,16 @@ type Toggle = (input: { id: string; done: boolean }) => Promise<{ ok: true } | {
 /** How long one that's done stays, crossed out, so a slip can be put right. */
 const STAY_MS = 4000;
 
+/** How long its words then take to come apart, before it folds away. */
+const APART_MS = 450;
+
 /** Tasks to tick off. One that's done is crossed out, and folds away a little later. */
 export function TaskList({ tasks: latest, today, toggle }: { tasks: HomeTask[]; today: string; toggle: Toggle }) {
   const [tasks] = useState(latest);
   const [done, setDone] = useState<string[]>([]);
+  const [apart, setApart] = useState<string[]>([]);
   const [gone, setGone] = useState<string[]>([]);
+  const symbols = useSymbolArt();
   const list = useRef<HTMLUListElement>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const { save, error } = useSave();
@@ -28,10 +35,14 @@ export function TaskList({ tasks: latest, today, toggle }: { tasks: HomeTask[]; 
   function mark(id: string, on: boolean) {
     setDone((now) => (on ? [...now, id] : now.filter((x) => x !== id)));
     clearTimeout(timers.current.get(id));
-    if (!on) return setGone((now) => now.filter((x) => x !== id));
+    if (!on) {
+      setApart((now) => now.filter((x) => x !== id));
+      return setGone((now) => now.filter((x) => x !== id));
+    }
     const fold = () => {
       // Not from under someone who is on it with the keyboard.
       if (list.current?.querySelector(`[data-task="${CSS.escape(id)}"] :focus-visible`)) wait();
+      else if (symbols && !isStill()) setApart((now) => [...now, id]);
       else setGone((now) => [...now, id]);
     };
     const wait = () => void timers.current.set(id, setTimeout(fold, STAY_MS));
@@ -70,7 +81,13 @@ export function TaskList({ tasks: latest, today, toggle }: { tasks: HomeTask[]; 
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="line-clamp-2">
                       <span data-done={isDone} className={cn("struck", isDone && "text-muted-foreground")}>
-                        {t.text}
+                        {apart.includes(t.id) ? (
+                          <Settling back wraps ms={APART_MS} onDone={() => setGone((now) => [...now, t.id])}>
+                            {t.text}
+                          </Settling>
+                        ) : (
+                          t.text
+                        )}
                       </span>
                     </span>
                     <span className="truncate text-xs text-muted-foreground">

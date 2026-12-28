@@ -13,13 +13,25 @@ const withCode = (title: string, reason: string | null, code: string | null, opt
     ...options,
   });
 
+/** Sonner's own. */
+const USUAL = 4000;
+/** One with an Undo shows how long that's there for (components/shell/toasts.css). */
+const timed = (options?: ExternalToast): ExternalToast | undefined => {
+  const { action, duration = USUAL } = options ?? {};
+  const undoes = action && typeof action === "object" && "label" in action && action.label === "Undo";
+  return undoes && Number.isFinite(duration)
+    ? { ...options, className: "runs-down", style: { "--toast-ms": `${duration}ms` } as React.CSSProperties }
+    : options;
+};
+
 /**
  * Sonner's toast. What needs acting on has a close button; the rest leaves by
  * itself. `failure` says what couldn't be done and why, and keeps it in
  * Settings > Problems under the code it shows. Use `error` for a message the
  * server worded, and `warning` for something to fill in.
  */
-export const toast = Object.assign((...args: Parameters<typeof sonner>) => sonner(...args), sonner, {
+export const toast = Object.assign((message: Message, options?: ExternalToast) => sonner(message, timed(options)), sonner, {
+  success: (message: Message, options?: ExternalToast) => sonner.success(message, timed(options)),
   error(message: Message, options?: ExternalToast) {
     if (typeof message !== "string") return sonner.error(message, { closeButton: true, ...options });
     // "Couldn't …" with no code: nobody has written this one down yet.

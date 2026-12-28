@@ -15,6 +15,14 @@ export const at = (i: number, value: number) => [
 ];
 export const points = (values: (number | null)[]) => values.map((v, i) => at(i, v ?? 0).join(",")).join(" ");
 
+/** The shape's corners and middle as shares of the drawing, for the symbols that fill it. */
+export const corners = (rows: StatRow[]) =>
+  rows.map((r, i) => {
+    const [x, y] = at(i, r.value ?? 0);
+    return { colour: r.id, x: round((x / WIDTH) * 1000) / 1000, y: round((y / HEIGHT) * 1000) / 1000 };
+  });
+export const MIDDLE = { x: CX / WIDTH, y: CY / HEIGHT };
+
 /** A stat's own part of the shape: from the middle to its point, and half-way along the sides to the other two. */
 export function share(values: (number | null)[], i: number) {
   const own = at(i, values[i] ?? 0);

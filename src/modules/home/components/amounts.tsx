@@ -6,6 +6,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Hideable } from "@/components/hideable";
 import { useSave } from "@/components/use-save";
 import { saveShowAmounts } from "@/modules/home/actions";
+import { Settles } from "./opening";
 
 // What was picked since the app opened. Home itself may be shown again from
 // the copy Next keeps for a few minutes, which still holds the older choice.
@@ -30,11 +31,12 @@ export const useAmounts = () => useContext(Amounts);
 /** An amount, or symbols in its place. With a `name` it rolls over when it has changed. */
 export function Amount({ name, children }: { name?: string; children: string }) {
   const { shown } = useAmounts();
-  return (
+  const amount = (
     <Hideable shown={shown} name={name}>
       {children}
     </Hideable>
   );
+  return shown ? <Settles text={children}>{amount}</Settles> : amount;
 }
 
 export function AmountsToggle() {

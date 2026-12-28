@@ -325,6 +325,112 @@ export function levelPicture(level: number): Picture {
   };
 }
 
+/* ── Charts and small pieces ─────────────────────────────────────────────── */
+
+/** Goes over every cell with how far along and how far up it is, from 0 to 1, whatever the box's shape. */
+const across = (field: Field, at: (u: number, v: number, i: number, j: number) => [Colour, number] | null) =>
+  field.each((_x, _y, i, j) => at((i + 0.5) / field.columns, 1 - (j + 0.5) / field.rows, i, j));
+
+/** The shading under a line, from the line's height at even steps along it. Densest just below the line. */
+export function areaPicture(heights: number[]): Picture {
+  return {
+    rests: 1.9,
+    draw(field, t) {
+      field.clear();
+      across(field, (u, v, i, j) => {
+        const at = u * (heights.length - 1);
+        const k = min(heights.length - 2, Math.floor(at));
+        const top = heights.length > 1 ? lerp(heights[k], heights[k + 1], at - k) : (heights[0] ?? 0);
+        // Not over the line itself.
+        if (v > top - 0.4 / field.rows) return null;
+        const deep = clamp((top - v) / max(top, 0.25));
+        const there = 0.4 + 0.6 * ease((t - u * 0.6) / 0.7);
+        return ["given", (0.62 * (1 - 0.95 * deep) ** 1.4 + 0.14 * noise(i * 0.4, j * 0.5) + 0.05) * there];
+      });
+      return 1 - ease((t - 0.2) / 1.4);
+    },
+  };
+}
+
+/**
+ * Symbols cut into a solid bar while it fills, in the colour of what's behind
+ * it. They melt from the left, and what stays is the plain bar.
+ */
+export const fillPicture: Picture = {
+  rests: 2.1,
+  draw(field, t) {
+    field.clear();
+    across(field, (u, _v, i, j) => ["given", (0.55 + 0.4 * noise(i * 0.5, j * 0.7)) * (1 - ease((t - 0.85 - u * 0.6) / 0.5))]);
+    return 0.72;
+  },
+};
+
+/** A soft patch in the bottom right corner of a card. */
+export const patchPicture: Picture = {
+  rests: 4,
+  draw(field, t) {
+    field.clear();
+    across(field, (u, v, i, j) => {
+      const n = noise(i * 0.31 - t * 0.4, j * 0.62 + t * 0.2);
+      return ["accent", clamp(u * 0.75 + (1 - v) * 0.5 - 0.42) * (0.35 + 0.95 * n + 0.12 * scatter(i, j)) * 0.8 * ease(t / 0.8 + 0.35)];
+    });
+    return 0.8 * (1 - ease(t / 2.6));
+  },
+};
+
+/** The filling of Home's chart: three corners in a 0 to 1 box from the top left, each colouring its part. */
+export function radarPicture(corners: { colour: Colour; x: number; y: number }[], middle: { x: number; y: number }): Picture {
+  return {
+    rests: 2.6,
+    draw(field, t) {
+      const [w, h] = [field.width, field.height];
+      const points = corners.map((c) => [c.x * w, c.y * h] as const);
+      const [cx, cy] = [middle.x * w, middle.y * h];
+      field.clear();
+      across(field, (u, v, i, j) => {
+        const [x, y] = [u * w, (1 - v) * h];
+        // Clockwise, so outside is to the left of a side.
+        const d = max(...points.map(([ax, ay], k) => {
+          const [bx, by] = points[(k + 1) % points.length];
+          return ((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / (hypot(bx - ax, by - ay) || 1);
+        }));
+        const strength = d < 0 ? 0.5 + 0.36 * noise(x / 12 + t * 0.25, y / 12) + 0.16 * clamp(-d / 12) : 0.4 * exp(-((d / 6) ** 2));
+        let [best, colour] = [-Infinity, corners[0].colour];
+        corners.forEach((c, k) => {
+          const a = Math.atan2(points[k][1] - cy, points[k][0] - cx);
+          const near = (x - cx) * Math.cos(a) + (y - cy) * sin(a) + 7 * (scatter(i, j + k) - 0.5);
+          if (near > best) [best, colour] = [near, c.colour];
+        });
+        return [colour, strength * (0.25 + 0.75 * ease(t / 0.7))];
+      });
+      return 1 - ease((t - 0.3) / 1.9);
+    },
+  };
+}
+
+/**
+ * The logo gathering out of a loose ball as a page is pulled down. `t` isn't
+ * time here: up to 1 it's how far, and after that the seconds since it was enough.
+ */
+export const pullPicture: Picture = {
+  rests: Infinity,
+  still: 1,
+  draw(field, t) {
+    const [k, loose] = [ease(t), t < 1 ? 1 - 0.85 * ease(t) : 0.15];
+    field.clear(1.12);
+    field.soft(
+      blend(ball, logo, k),
+      (x, y, d, i, j) => {
+        const [colour, m] = logoPaint(x, y, d, i, j);
+        return [t >= 1 && reached(y, (t - 0.8) / 0.6, i, j) ? colour : colour === "ink" ? "ink" : "quiet", m];
+      },
+      t,
+      loose,
+    );
+    return loose;
+  },
+};
+
 /* ── Body and Money ──────────────────────────────────────────────────────── */
 
 /** A heart beating at `rate` a minute, for some beats. The more rested, from 0 to 1, the stronger. */

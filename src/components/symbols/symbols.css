@@ -1,7 +1,7 @@
 /* A letter that hasn't settled yet: its symbol stands exactly where it will be. */
 .loose-letter {
   position: relative;
-  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 .loose-letter::before {
   content: attr(data-symbol);
@@ -9,7 +9,8 @@
   inset: 0;
   display: grid;
   place-items: center;
-  color: hsl(var(--muted-foreground));
+  color: var(--loose-letter, hsl(var(--muted-foreground)));
+  -webkit-text-fill-color: currentColor;
   font: 600 0.82em ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .stand-ins {

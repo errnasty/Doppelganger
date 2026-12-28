@@ -66,6 +66,8 @@ The logo and the app icon mix the same four colours, a little brighter (`--logo-
 
 **Symbol art** (`src/components/symbols/`) is the one place that draws. `<SymbolArt art={…} className="h-44">` plays a picture, and its children stand there instead when the setting is off. Each picture is a function in `pictures.ts` with the second it comes to rest. It takes its colours from the tokens above, stops when it has settled or is off screen, and is still when motion is reduced. Never put it behind text, and always say in words what it shows. A new empty screen gets its tab's picture from `Blank`.
 
+Where someone reads a value off it, the shape itself stays solid and exact: bars (`Meter`), charts and Home's triangle keep their edges and lines, and symbols only fill them or pass through. CSS that draws symbols looks at `html:not([data-symbols="off"])`.
+
 The parts of the body are never a tab's colour, and they were picked by measuring how far apart they look, for people who are colour-blind too. Always write the part's name or number of sets beside its colour.
 
 ## Adding things

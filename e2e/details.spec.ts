@@ -96,6 +96,8 @@ test("a deleted payment comes back with Undo, and so does its category", async (
   expect(Math.abs(box!.x + box!.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(1);
   expect(box!.x + box!.width).toBeLessThan(add!.x);
   expect(undo!.height).toBeGreaterThanOrEqual(44);
+  // Under it, a row that runs down for as long as the Undo is there.
+  expect(await pill.locator("[data-content]").evaluate((el) => el.getAnimations({ subtree: true }).map((a) => a.effect?.getTiming().duration))).toContain(8000);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(row).toBeVisible();
   await expect.poll(() => seen("glow")).toBe(1);

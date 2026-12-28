@@ -1,6 +1,22 @@
 import { isStill } from "@/lib/ui/motion";
 import { CELL, type Colour, Field } from "./field";
-import { type EmptyArt, emptyPicture, globePicture, heartPicture, levelPicture, logoPicture, type Picture, routePicture, routeStops, thinkingPicture } from "./pictures";
+import {
+  areaPicture,
+  type EmptyArt,
+  emptyPicture,
+  fillPicture,
+  globePicture,
+  heartPicture,
+  levelPicture,
+  logoPicture,
+  patchPicture,
+  type Picture,
+  pullPicture,
+  radarPicture,
+  routePicture,
+  routeStops,
+  thinkingPicture,
+} from "./pictures";
 
 /** Which picture, and what it's made from. Plain values, so a server component can ask for one. */
 export type Art =
@@ -11,12 +27,21 @@ export type Art =
   | { kind: "route"; path: string; heart: { at: number; value: number }[] }
   | { kind: "level"; level: number }
   | { kind: "heart"; rate: number; rested: number }
-  | { kind: "globe"; from: number; to: number };
+  | { kind: "globe"; from: number; to: number }
+  | { kind: "area"; heights: number[] }
+  | { kind: "fill" }
+  | { kind: "patch" }
+  | { kind: "radar"; corners: { colour: Colour; x: number; y: number }[]; middle: { x: number; y: number } }
+  /** Follows `--pull` on the box it's in, in place of the time. */
+  | { kind: "pull" };
 
-const TOKENS: Record<Colour, string> = {
+const TOKENS: Record<Exclude<Colour, "given">, string> = {
   ink: "--foreground",
   quiet: "--muted-foreground",
   accent: "--brand",
+  strength: "--stat-strength",
+  stamina: "--stat-stamina",
+  knowledge: "--stat-knowledge",
   body: "--tab-body",
   mind: "--tab-mind",
   money: "--tab-money",
@@ -26,6 +51,8 @@ const TOKENS: Record<Colour, string> = {
   "logo-money": "--logo-money",
   "logo-ask": "--logo-ask",
 };
+/** Smaller symbols where there is little room. */
+const ZOOM: Partial<Record<Art["kind"], number>> = { radar: 0.82, pull: 0.65, fill: 0.9 };
 const FRAME_MS = 30;
 const EACH_TAB_S = 1.8;
 
@@ -62,14 +89,25 @@ export function play(canvas: HTMLCanvasElement, first: Art, once?: string) {
         return heartPicture(art.rate, art.rested);
       case "globe":
         return globePicture(art.from, art.to);
+      case "area":
+        return areaPicture(art.heights);
+      case "fill":
+        return fillPicture;
+      case "patch":
+        return patchPicture;
+      case "radar":
+        return radarPicture(art.corners, art.middle);
+      case "pull":
+        return pullPicture;
     }
   }
 
   function draw() {
     if (!field || !pen) return;
     const at = isStill() ? (picture.still ?? picture.rests) : Math.min(t, picture.rests);
-    const loose = picture.draw(field, at);
     pen.clearRect(0, 0, field.width, field.height);
+    if (art.kind === "pull" && !t && !isStill()) return;
+    const loose = picture.draw(field, at);
     for (let j = 0; j < field.rows; j++)
       for (let i = 0; i < field.columns; i++) {
         const symbol = field.symbol(i, j, at, loose);
@@ -85,8 +123,13 @@ export function play(canvas: HTMLCanvasElement, first: Art, once?: string) {
     frame = requestAnimationFrame(step);
     if (now - last < FRAME_MS) return;
     // Time only passes while it's on screen, so nothing is missed in between.
-    t += Math.min(100, now - last) / 1000;
+    const passed = Math.min(100, now - last) / 1000;
     last = now;
+    if (art.kind === "pull") {
+      const pulled = Number(getComputedStyle(canvas).getPropertyValue("--pull")) || 0;
+      t = pulled < 1 ? pulled : Math.max(1, t + passed);
+      if (!pulled) stop();
+    } else t += passed;
     draw();
     if (t >= picture.rests) stop();
     if (once && t > 1) played.add(once);
@@ -106,18 +149,19 @@ export function play(canvas: HTMLCanvasElement, first: Art, once?: string) {
   function look() {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!pen || !width || !height) return;
-    if (field?.width !== width || field.height !== height) {
+    const zoom = ZOOM[art.kind] ?? 1;
+    if (field?.width !== width / zoom || field.height !== height / zoom) {
       const sharp = Math.min(3, devicePixelRatio || 1);
       canvas.width = width * sharp;
       canvas.height = height * sharp;
-      pen.scale(sharp, sharp);
+      pen.scale(sharp * zoom, sharp * zoom);
       pen.font = '600 10px ui-monospace, SFMono-Regular, Menlo, "DejaVu Sans Mono", monospace';
       pen.textAlign = "center";
       pen.textBaseline = "middle";
-      field = new Field(width, height);
+      field = new Field(width / zoom, height / zoom);
     }
     const style = getComputedStyle(canvas);
-    colours = Object.fromEntries(Object.entries(TOKENS).map(([name, token]) => [name, `hsl(${style.getPropertyValue(token)})`])) as typeof colours;
+    colours = Object.fromEntries([...Object.entries(TOKENS).map(([name, token]) => [name, `hsl(${style.getPropertyValue(token)})`]), ["given", style.color]]) as typeof colours;
     if (isStill()) stop();
     draw();
     go();
@@ -136,10 +180,12 @@ export function play(canvas: HTMLCanvasElement, first: Art, once?: string) {
   // Another palette, light or dark, or motion turned off, here or on the device.
   const page = new MutationObserver(look);
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const pull = new MutationObserver(go);
   size.observe(canvas);
   view.observe(canvas);
   page.observe(document.documentElement, { attributes: true });
   calm.addEventListener("change", look);
+  if (first.kind === "pull" && canvas.parentElement) pull.observe(canvas.parentElement, { attributeFilter: ["style"] });
 
   return {
     /** The same picture made from something else, going on from where it is. */
@@ -156,6 +202,7 @@ export function play(canvas: HTMLCanvasElement, first: Art, once?: string) {
       size.disconnect();
       view.disconnect();
       page.disconnect();
+      pull.disconnect();
       calm.removeEventListener("change", look);
     },
   };

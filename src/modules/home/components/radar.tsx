@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { STATS, hasOutline, type StatRow } from "./stats";
-import { CX, CY, HEIGHT, RADIUS, SHADE, VIEW, WIDTH, angle, at, colourOf, round } from "./radar-geometry";
+import { SymbolArt } from "@/components/symbols/symbol-art";
+import { CX, CY, HEIGHT, MIDDLE, RADIUS, SHADE, VIEW, WIDTH, angle, at, colourOf, corners, round } from "./radar-geometry";
 import { RadarShape } from "./radar-shape";
 import "./radar.css";
 
@@ -37,9 +38,9 @@ export function Radar({ rows, then }: { rows: StatRow[]; then: string }) {
   ].join(" ");
   return (
     <figure className="m-0 flex flex-col items-center gap-3">
-      {/* Three drawings on top of each other. The shape has its own so that the
+      {/* Drawings on top of each other. The shape has its own so that the
           browser can keep it growing smoothly while the app is still starting. */}
-      <div role="img" aria-label={label} className="radar grid w-full max-w-[27rem] [&>svg]:[grid-area:1/1]">
+      <div role="img" aria-label={label} className="radar grid w-full max-w-[27rem] [&>*]:[grid-area:1/1]">
         <svg viewBox={VIEW} className="h-auto w-full">
           {SCALE.map((v, i) => (
             <circle
@@ -78,13 +79,15 @@ export function Radar({ rows, then }: { rows: StatRow[]; then: string }) {
               </g>
             );
           })}
-          <g className="opening-fade" style={{ animationDelay: "560ms" }} stroke="hsl(var(--muted-foreground))" strokeWidth={1.75}>
-            {was.length > 1 && (
-              <polygon points={was.map((p) => p.join(",")).join(" ")} fill="none" strokeDasharray="5 5" strokeLinejoin="round" />
-            )}
-            {was.length < 3 && was.map(([x, y]) => <circle key={`${x},${y}`} cx={x} cy={y} r={4} fill="var(--color-background-body)" />)}
-          </g>
         </svg>
+        {rows.every((r) => r.value !== null) && (
+          <SymbolArt
+            art={{ kind: "radar", corners: corners(rows), middle: MIDDLE }}
+            once="double"
+            className="radar-symbols opening-shape h-full min-h-0"
+            style={{ transformOrigin: `50% ${(CY / HEIGHT) * 100}%` }}
+          />
+        )}
         <svg viewBox={VIEW} className="opening-shape h-auto w-full" style={{ transformOrigin: `50% ${(CY / HEIGHT) * 100}%` }}>
           <RadarShape rows={rows} />
         </svg>
@@ -94,6 +97,13 @@ export function Radar({ rows, then }: { rows: StatRow[]; then: string }) {
           style={{ animationDelay: "300ms" }}
           fill="var(--color-text-primary)"
         >
+          {/* Over the symbols, which would hide it. */}
+          <g className="opening-fade" style={{ animationDelay: "560ms" }} stroke="hsl(var(--muted-foreground))" strokeWidth={1.75}>
+            {was.length > 1 && (
+              <polygon points={was.map((p) => p.join(",")).join(" ")} fill="none" strokeDasharray="5 5" strokeLinejoin="round" />
+            )}
+            {was.length < 3 && was.map(([x, y]) => <circle key={`${x},${y}`} cx={x} cy={y} r={4} fill="var(--color-background-body)" />)}
+          </g>
           {SCALE.map((v) => (
             <g key={v}>
               <path d={`M${CX - 3} ${at(0, v)[1]}h6`} stroke="hsl(var(--muted-foreground) / 0.75)" strokeWidth={1.5} />

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { Field, looseTail, RAMP, standIn, standIns } from "./field";
-import { emptyPicture, globePicture, heartPicture, levelPicture, logoPicture, numberShape, type Picture, routePicture, routeStops, thinkingPicture } from "./pictures";
+import { type Colour, Field, looseTail, RAMP, standIn, standIns } from "./field";
+import { areaPicture, emptyPicture, fillPicture, globePicture, heartPicture, levelPicture, logoPicture, numberShape, patchPicture, type Picture, pullPicture, radarPicture, routePicture, routeStops, thinkingPicture } from "./pictures";
 
 const ROUTE = "M20 280L20 20L360 20";
+const TRIANGLE = [
+  { colour: "strength", x: 0.5, y: 0.1 },
+  { colour: "stamina", x: 0.9, y: 0.8 },
+  { colour: "knowledge", x: 0.1, y: 0.8 },
+] as const satisfies { colour: Colour; x: number; y: number }[];
 const picture = (p: Picture, t: number) => {
   const field = new Field(300, 200);
   const loose = p.draw(field, t);
@@ -21,6 +26,9 @@ const ALL: Record<string, () => Picture> = {
   level: () => levelPicture(7),
   heart: () => heartPicture(52, 0.8),
   globe: () => globePicture(0.2, 0.5),
+  area: () => areaPicture([0.2, 0.9, 0.5]),
+  patch: () => patchPicture,
+  radar: () => radarPicture(TRIANGLE, { x: 0.5, y: 0.5 }),
 };
 
 describe("pictures", () => {
@@ -62,6 +70,29 @@ describe("pictures", () => {
     };
     expect(share(0)).toBeLessThan(share(0.5));
     expect(share(0.5)).toBeLessThan(share(1));
+  });
+});
+
+describe("symbols in something exact", () => {
+  it("keeps under the line of a chart", () => {
+    const { field } = picture(areaPicture([0, 1]), 5);
+    for (let j = 0; j < field.rows; j++)
+      for (let i = 0; i < field.columns; i++)
+        if (field.strength[j * field.columns + i] > 0) expect(1 - (j + 0.5) / field.rows).toBeLessThan((i + 0.5) / field.columns + 1e-6);
+  });
+  it("leaves nothing in a bar once it has filled", () => {
+    expect(picture(fillPicture, 0.3).rows.join("").trim()).not.toBe("");
+    expect(picture(fillPicture, fillPicture.rests).rows.join("").trim()).toBe("");
+  });
+  it("colours each corner of the triangle as its own stat, and nothing far outside", () => {
+    const { field } = picture(radarPicture(TRIANGLE, { x: 0.5, y: 0.5 }), 3);
+    const at = (x: number, y: number) => Math.floor(y * field.rows) * field.columns + Math.floor(x * field.columns);
+    expect([at(0.5, 0.25), at(0.8, 0.75), at(0.2, 0.75)].map((q) => field.colour[q])).toEqual(["strength", "stamina", "knowledge"]);
+    expect(field.strength[at(0.05, 0.1)]).toBeLessThan(0.05);
+  });
+  it("gathers the logo as far as a page is pulled, and colours it only then", () => {
+    expect(picture(pullPicture, 0.9).field.colour.some((c) => c.startsWith("logo-"))).toBe(false);
+    expect(picture(pullPicture, 1.6).field.colour.some((c) => c.startsWith("logo-"))).toBe(true);
   });
 });
 

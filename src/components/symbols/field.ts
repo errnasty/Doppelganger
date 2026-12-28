@@ -13,7 +13,8 @@ const LOOSE = ["·.,:'~", "-=+~<>;/", "*#%@&?$="];
 /** How big a cell is, in CSS pixels. */
 export const CELL = { width: 6, height: 10 } as const;
 
-export type Colour = "ink" | "quiet" | "accent" | "body" | "mind" | "money" | "ask" | "logo-body" | "logo-mind" | "logo-money" | "logo-ask";
+/** "given" is the canvas's own `color`. */
+export type Colour = "ink" | "quiet" | "accent" | "given" | "strength" | "stamina" | "knowledge" | "body" | "mind" | "money" | "ask" | "logo-body" | "logo-mind" | "logo-money" | "logo-ask";
 export type Shape = (x: number, y: number, t: number) => number;
 /** The colour of a spot in a shape, and how strong it is there. */
 export type Paint = (x: number, y: number, d: number, i: number, j: number) => [Colour, number];

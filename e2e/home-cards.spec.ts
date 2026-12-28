@@ -75,6 +75,12 @@ test("amounts in a card stay hidden like the others, and a task can be ticked an
     await expect(task).toBeChecked({ checked: on });
   }
   await expect(card("Tasks").getByRole("alert")).toHaveCount(0);
+  // Left ticked, its words come apart and it folds away.
+  const row = card("Tasks").locator("[data-task]").first();
+  await task.click();
+  await expect(row.locator(".loose-letter").first()).toBeAttached({ timeout: 8000 });
+  await expect(row.locator(".collapse-rows")).toHaveAttribute("data-open", "false");
+  await page.reload();
   await expect(card("Pick up reading").getByRole("link").first()).toBeVisible();
   await expect(card("Latest activities").getByRole("link").nth(1)).toBeVisible();
 });

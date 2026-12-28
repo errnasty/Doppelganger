@@ -19,6 +19,14 @@
   opacity: min(1, var(--pull) * 4);
   transform: translateY(calc(-3rem + var(--pull) * 4rem));
 }
+/* The logo in symbols needs more room. */
+html:not([data-symbols="off"]) .pull-badge {
+  width: 5.5rem;
+  height: 5rem;
+  margin-left: -2.75rem;
+  border-radius: calc(var(--radius) * 2);
+  transform: translateY(calc(-5.5rem + var(--pull) * 6.25rem));
+}
 .pull-badge:not([data-held]) {
   transition:
     transform 0.25s cubic-bezier(0.24, 1, 0.4, 1),
