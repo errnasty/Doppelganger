@@ -581,4 +581,52 @@ test("what comes back every month is found, with its price rise", async () => {
   }
 });
 
+test("a budget starts from the past months, and one month can have more", async () => {
+  const sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1 });
+  try {
+    await page.goto("/money/budgets");
+    await page.getByLabel("Name", { exact: true }).fill("Climbing");
+    await page.getByRole("button", { name: "Add category" }).click();
+    const name = page.getByRole("button", { name: /^Climbing/ });
+    await expect(name).toBeVisible();
+    const [card] = await sql`select a.id, a.user_id from app.accounts a join app.profiles p on p.id = a.user_id where a.name = 'DBS card' and p.sample_of is null`;
+    const [climbing] = await sql`select id from app.categories where user_id = ${card.user_id} and name = 'Climbing'`;
+    const [y, m] = now.toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" }).split("-").map(Number);
+    const past = (n: number) => new Date(Date.UTC(y, m - 1 - n, 3)).toISOString().slice(0, 10);
+    await sql`insert into app.transactions ${sql(
+      [[3, 82], [2, 300], [1, 83.5]].map(([n, amount]) => ({ user_id: card.user_id, account_id: card.id, day: past(n), amount: -amount, merchant: "Boulder Barn", description: "BOULDER BARN", source: "manual", category_id: climbing.id })),
+    )}`;
+    await page.reload();
+    await page.getByRole("button", { name: "Set Climbing to $85 a month" }).click();
+    await expect(page.getByText("Budget set")).toBeVisible();
+
+    // Three quick taps are saved as one, for this month only.
+    const more = page.getByRole("button", { name: "More for Climbing" });
+    const box = page.getByRole("group", { name: /^Climbing in / });
+    const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.ok());
+    for (let i = 0; i < 3; i++) await more.click();
+    await expect(box).toContainText("+$15");
+    await saved;
+    await page.reload();
+    await expect(box).toContainText("$100");
+    await page.getByRole("radio").nth(1).click();
+    await expect(box).toContainText("$85");
+    await expect(box).not.toContainText("+");
+
+    // An exact amount, saved even when the page is left right after.
+    await name.click();
+    await expect(page.getByText("You usually spend $84 a month.")).toBeVisible();
+    await page.getByLabel(/^[A-Z][a-z]+ only/).fill("61");
+    await page.keyboard.press("Tab");
+    await expect(box).toContainText("−$24");
+    await page.getByRole("link", { name: "Money", exact: true }).first().click();
+    await page.waitForURL(/\/money$/);
+    await expect.poll(async () => (await sql`select amount::float8 from app.budget_changes where category_id = ${climbing.id} order by month`).map((r) => r.amount)).toEqual([15, -24]);
+  } finally {
+    await sql`delete from app.transactions where merchant = 'Boulder Barn'`;
+    await sql`delete from app.categories where name = 'Climbing'`;
+    await sql.end();
+  }
+});
+
 test("no screen here started with an error", () => expect(errors).toEqual([]));

@@ -7,6 +7,7 @@ import {
   accountBalances,
   accounts,
   brokerConnections,
+  budgetChanges,
   moomooConnections,
   tigerConnections,
   categories,
@@ -34,6 +35,7 @@ import { waitingSignin } from "@/modules/money/lib/tiger/sync";
 import { convert, loadRates } from "@/modules/money/lib/fx";
 import { costFromTrades, heldSince, isAbout, priceHistory } from "@/modules/money/lib/holding";
 import { TEST_MINUTES } from "@/modules/money/lib/email/message";
+import { PAST_MONTHS, roundUp, usualOf } from "@/modules/money/lib/baseline";
 import { BILL_DAYS, findBills } from "@/modules/money/lib/bills";
 import { insightsFor, periodOf, type Payment, type Period } from "@/modules/money/lib/insights";
 import { groupReview, type Review } from "@/modules/money/lib/review";
@@ -210,28 +212,142 @@ export async function listCategories(userId: string): Promise<Category[]> {
     .orderBy(asc(categories.kind), asc(categories.name));
 }
 
-export async function saveCategory(
-  userId: string,
-  id: string | null,
-  input: { name: string; kind: CategoryKind; monthlyLimit: number | null },
-) {
+/** The same, with this month's limits: the usual one and what was added to it or taken off. */
+async function categoriesNow(userId: string, today: string): Promise<Category[]> {
+  const [cats, changes] = await Promise.all([
+    listCategories(userId),
+    db
+      .select({ id: budgetChanges.categoryId, amount: budgetChanges.amount })
+      .from(budgetChanges)
+      .where(and(eq(budgetChanges.userId, userId), eq(budgetChanges.month, monthStart(today)))),
+  ]);
+  const change = new Map(changes.map((c) => [c.id, c.amount]));
+  return cats.map((c) => (c.monthlyLimit === null ? c : { ...c, monthlyLimit: limitWith(c.monthlyLimit, change.get(c.id)) }));
+}
+const limitWith = (usual: number, change = 0) => Math.max(0, Math.round((usual + change) * 100) / 100);
+
+export async function addCategory(userId: string, input: { name: string; kind: CategoryKind }) {
   const [taken] = await db
     .select({ id: categories.id })
     .from(categories)
     .where(and(eq(categories.userId, userId), sql`lower(${categories.name}) = lower(${input.name})`));
-  if (taken && taken.id !== id) throw new MoneyError(`You already have a category called ${input.name}.`);
-  if (!id) await db.insert(categories).values({ userId, ...input });
-  else {
-    await db
-      .update(categories)
-      .set(input)
-      .where(and(eq(categories.userId, userId), eq(categories.id, id)));
-  }
+  if (taken) throw new MoneyError(`You already have a category called ${input.name}.`);
+  await db.insert(categories).values({ userId, ...input });
 }
 
 /** Its transactions stay, without a category; its rules go. */
 export async function deleteCategory(userId: string, id: string) {
   await db.delete(categories).where(and(eq(categories.userId, userId), eq(categories.id, id)));
+}
+
+// ----------------------------------------------------------------- budgets
+
+export type BudgetRow = {
+  id: string;
+  name: string;
+  /** What it gets every month. */
+  usual: number | null;
+  /** Added to that this month, and next. */
+  changes: [now: number, next: number];
+  spent: number;
+  /** Spent in each of the past months. */
+  past: number[];
+  /** What a month usually costs, from those. */
+  costs: { amount: number; occasional: boolean; budget: number } | null;
+};
+
+/** This month's budgets and next month's, beside what each category usually costs. */
+export async function loadBudgets(userId: string, today: string) {
+  const [now, next] = [monthStart(today), monthStart(today, 1)];
+  const [settings, rates, cats, moved, changes, [first]] = await Promise.all([
+    getSettings(userId),
+    loadRates(),
+    listCategories(userId),
+    movedByMonth(userId, monthStart(today, -PAST_MONTHS), today),
+    db.select().from(budgetChanges).where(and(eq(budgetChanges.userId, userId), inArray(budgetChanges.month, [now, next]))),
+    db.select({ day: sql<string | null>`min(${transactions.day})::text` }).from(transactions).where(eq(transactions.userId, userId)),
+  ]);
+  // A month without a single payment wasn't recorded, and the first may have been only in part.
+  const partial = first.day && Number(first.day.slice(8)) > FULL_MONTH_FROM ? monthOf(first.day) : null;
+  const known = new Set(moved.map((r) => r.month));
+  const past = Array.from({ length: PAST_MONTHS }, (_, i) => monthOf(monthStart(today, i - PAST_MONTHS))).filter((m) => known.has(m) && m !== partial);
+
+  const kinds = new Map(cats.map((c) => [c.id, c.kind]));
+  const sums = new Map<string, number>();
+  const add = (key: string, amount: number) => sums.set(key, (sums.get(key) ?? 0) + amount);
+  for (const r of moved) {
+    const [into, out] = [r.into, r.out].map((n) => convert(n, r.currency, settings.currency, rates) ?? 0);
+    const kind = r.categoryId ? kinds.get(r.categoryId) : undefined;
+    if (kind === "income") add(`${r.month}:income`, into - out);
+    else add(`${r.month}:${r.categoryId}`, netSpent({ into, out }, kind));
+  }
+  const inMonths = (key: string) => past.map((m) => Math.max(0, sums.get(`${m}:${key}`) ?? 0));
+  const changed = new Map(changes.map((c) => [`${c.categoryId}:${c.month}`, c.amount]));
+
+  const rows: BudgetRow[] = cats
+    .filter((c) => c.kind === "expense")
+    .map((c) => {
+      const months = inMonths(c.id);
+      // What friends owe comes back, so there's nothing to plan for.
+      const costs = c.name === FRIENDS ? null : usualOf(months);
+      return {
+        id: c.id,
+        name: c.name,
+        usual: c.monthlyLimit,
+        changes: [now, next].map((m) => changed.get(`${c.id}:${m}`) ?? 0) as [number, number],
+        spent: Math.max(0, sums.get(`${monthOf(today)}:${c.id}`) ?? 0),
+        past: months,
+        costs: costs && { ...costs, budget: roundUp(costs.amount) },
+      };
+    })
+    .sort((a, b) => (b.costs?.amount ?? 0) - (a.costs?.amount ?? 0) || a.name.localeCompare(b.name));
+  const unsorted = inMonths("null").reduce((a, b) => a + b, 0);
+  return {
+    currency: settings.currency,
+    months: [monthOf(now), monthOf(next)] as [now: string, next: string],
+    past,
+    rows,
+    others: cats.filter((c) => c.kind !== "expense"),
+    income: usualOf(inMonths("income"))?.amount ?? null,
+    /** Spent in the past months without anyone saying on what. */
+    unsorted,
+  };
+}
+export type Budgets = Awaited<ReturnType<typeof loadBudgets>>;
+/** Payments that begin later than this in a month don't show a whole one. */
+const FULL_MONTH_FROM = 5;
+
+/** What categories get every month. Without a budget there is nothing to add to, so its changes go too. */
+export async function setBudgets(userId: string, budgets: { id: string; usual: number | null }[]) {
+  await db.transaction(async (tx) => {
+    for (const { id, usual } of budgets) {
+      await tx
+        .update(categories)
+        .set({ monthlyLimit: usual })
+        .where(and(eq(categories.userId, userId), eq(categories.id, id), eq(categories.kind, "expense")));
+      if (usual === null) await tx.delete(budgetChanges).where(and(eq(budgetChanges.userId, userId), eq(budgetChanges.categoryId, id)));
+    }
+  });
+}
+
+/** Adds to a budget for one month, or takes off it. Nought goes back to the usual. */
+export async function changeBudget(userId: string, id: string, month: string, amount: number) {
+  const [mine] = await db
+    .select({ usual: categories.monthlyLimit })
+    .from(categories)
+    .where(and(eq(categories.userId, userId), eq(categories.id, id), eq(categories.kind, "expense")));
+  if (!mine) throw new MoneyError("That category no longer exists.");
+  if (mine.usual === null) throw new MoneyError("Give it a monthly budget first.");
+  const change = limitWith(mine.usual, amount) - mine.usual;
+  const day = monthStart(month);
+  if (Math.abs(change) < 0.005) {
+    await db.delete(budgetChanges).where(and(eq(budgetChanges.userId, userId), eq(budgetChanges.categoryId, id), eq(budgetChanges.month, day)));
+    return;
+  }
+  await db
+    .insert(budgetChanges)
+    .values({ userId, categoryId: id, month: day, amount: change })
+    .onConflictDoUpdate({ target: [budgetChanges.userId, budgetChanges.categoryId, budgetChanges.month], set: { amount: change } });
 }
 
 // ------------------------------------------------------------------- rules
@@ -729,7 +845,7 @@ export async function loadOverview(userId: string, today: string, days: number) 
     listAccounts(userId),
     balanceHistory(userId, from, today),
     loadRates(),
-    listCategories(userId),
+    categoriesNow(userId, today),
     countToReview(userId),
   ]);
   const open = list.filter((a) => !a.closed);
@@ -772,6 +888,21 @@ async function firstKnownDay(userId: string): Promise<string | null> {
 
 export type Giving = { categoryId: string; name: string; month: number; year: number };
 
+/** What went in and out of each category in each month, by currency. */
+const movedByMonth = (userId: string, from: string, to: string) =>
+  db
+    .select({
+      month: sql<string>`to_char(${paymentParts.day}, 'YYYY-MM')`,
+      currency: accounts.currency,
+      categoryId: paymentParts.categoryId,
+      into: sql<number>`coalesce(sum(${paymentParts.amount}) filter (where ${paymentParts.amount} > 0), 0)::float8`,
+      out: sql<number>`coalesce(-sum(${paymentParts.amount}) filter (where ${paymentParts.amount} < 0), 0)::float8`,
+    })
+    .from(paymentParts)
+    .innerJoin(accounts, eq(accounts.id, paymentParts.accountId))
+    .where(and(eq(paymentParts.userId, userId), gte(paymentParts.day, from), lte(paymentParts.day, to)))
+    .groupBy(sql`1`, accounts.currency, paymentParts.categoryId);
+
 /**
  * Six months of money in and out, and this month's spending by category. Tithes
  * are in neither "out" nor the spending: they have a total of their own, for each
@@ -783,24 +914,7 @@ async function cashFlow(
   inBase: (amount: number, currency: string) => number,
   cats: Category[],
 ) {
-  const rows = await db
-    .select({
-      month: sql<string>`to_char(${paymentParts.day}, 'YYYY-MM')`,
-      currency: accounts.currency,
-      categoryId: paymentParts.categoryId,
-      into: sql<number>`coalesce(sum(${paymentParts.amount}) filter (where ${paymentParts.amount} > 0), 0)::float8`,
-      out: sql<number>`coalesce(-sum(${paymentParts.amount}) filter (where ${paymentParts.amount} < 0), 0)::float8`,
-    })
-    .from(paymentParts)
-    .innerJoin(accounts, eq(accounts.id, paymentParts.accountId))
-    .where(
-      and(
-        eq(paymentParts.userId, userId),
-        gte(paymentParts.day, [monthStart(today, -5), `${today.slice(0, 4)}-01-01`].sort()[0]),
-        lte(paymentParts.day, today),
-      ),
-    )
-    .groupBy(sql`1`, accounts.currency, paymentParts.categoryId);
+  const rows = await movedByMonth(userId, [monthStart(today, -5), `${today.slice(0, 4)}-01-01`].sort()[0], today);
 
   const byId = new Map(cats.map((c) => [c.id, c]));
   const months = Array.from({ length: 6 }, (_, i) => ({
@@ -863,7 +977,7 @@ async function cashFlow(
 
 /** Six months of totals, by category as well. No accounts, payments or shops. */
 export async function loadTotals(userId: string, today: string) {
-  const [settings, rates, cats] = await Promise.all([getSettings(userId), loadRates(), listCategories(userId)]);
+  const [settings, rates, cats] = await Promise.all([getSettings(userId), loadRates(), categoriesNow(userId, today)]);
   const { months, spending, past } = await cashFlow(
     userId,
     today,
@@ -1306,7 +1420,7 @@ export async function loadDailyMoney(userId: string, today: string) {
   const [settings, list, cats, rates, moved, marks, deposits, toSort, brokers] = await Promise.all([
     getSettings(userId),
     listAccounts(userId),
-    listCategories(userId),
+    categoriesNow(userId, today),
     loadRates(),
     db
       .select({

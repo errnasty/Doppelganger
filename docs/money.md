@@ -15,9 +15,18 @@ Ideas only, from using and reading about it. No Sure code is in this repository.
 | Categories and rules edited where you use them | A category picker on each review row, plus "always use this" |
 | IBKR through a Flex token and query ID | `lib/ibkr` |
 
-Simpler than the plan: merchants are a name on the transaction (rules rename them), a budget is a monthly
-limit on a category, and each holding carries its own price, so there are no separate tables for merchants,
+Simpler than the plan: merchants are a name on the transaction (rules rename them), a budget is a base
+amount on a category plus an optional change for one month, and each holding carries its own price, so there are no separate tables for merchants,
 budgets, securities or security prices.
+
+## How budgets work
+
+- **Base:** `categories.monthly_limit`, the same every month.
+- **One month's change:** `budget_changes`, one row for a category and a month. That month's budget is the base plus the
+  change, never below nothing. Everything that compares spending with a budget goes through `categoriesNow` in `store.ts`.
+- **Suggested base:** `lib/baseline.ts`, from up to six full months before this one. It takes the middle month, or the
+  average for something paid for in half the months or fewer, and rounds up. A month without payments, a first month that
+  began part-way and "Split with friends" are left out. No AI is involved.
 
 ## How amounts work
 

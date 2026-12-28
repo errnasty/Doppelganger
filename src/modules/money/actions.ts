@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { refuseInSample } from "@/lib/auth";
-import { addDays, isDay } from "@/lib/days";
+import { addDays, isDay, monthStart } from "@/lib/days";
 import { runAction, type Result } from "@/lib/problems/action";
 import { todayFor } from "@/lib/profile/timezone";
 import { canSeal } from "@/lib/secrets";
@@ -251,19 +251,31 @@ export async function dismissEmail(emailId: string) {
   });
 }
 
-export async function saveCategory(
-  categoryId: string | null,
-  input: { name: string; kind: store.Category["kind"]; monthlyLimit: number | null },
-) {
-  return run("save the category", async (userId) => {
-    const values = z
-      .object({
-        name,
-        kind: z.enum(["expense", "income", "transfer", "giving"]),
-        monthlyLimit: z.number().positive("A budget has to be more than zero.").max(1e12).nullable(),
-      })
-      .parse(input);
-    await store.saveCategory(userId, id.nullable().parse(categoryId), values);
+export async function addCategory(input: { name: string; kind: store.Category["kind"] }) {
+  return run("add the category", async (userId) => {
+    await store.addCategory(userId, z.object({ name, kind: z.enum(["expense", "income", "transfer", "giving"]) }).parse(input));
+    return null;
+  });
+}
+
+const limit = z.number().min(0, "A budget can't be less than nothing.").max(1e12).transform((n) => Math.round(n * 100) / 100);
+
+/** What categories get every month. Null takes a budget away. */
+export async function setBudgets(input: { id: string; usual: number | null }[]) {
+  return run("save the budgets", async (userId) => {
+    await store.setBudgets(userId, z.array(z.object({ id, usual: limit.nullable() })).min(1).max(200).parse(input));
+    return null;
+  });
+}
+
+/** The budget for `month`, "2026-12", as so much more or less than its base. */
+export async function changeBudget(categoryId: string, month: string, change: number) {
+  return run("change the budget", async (userId) => {
+    const today = await todayFor(userId);
+    const day = [monthStart(today), monthStart(today, 1)].find((d) => d.startsWith(`${month}-`));
+    // Left open since last month: what it shows as this month is over.
+    if (!day) throw new store.MoneyError("A new month has started. Reload the page to see its budgets.");
+    await store.changeBudget(userId, id.parse(categoryId), day, amount.parse(change));
     return null;
   });
 }

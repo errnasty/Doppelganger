@@ -35,6 +35,9 @@ export const monthLabel = (month: string) =>
     timeZone: "UTC",
   });
 
+/** "2026-12" → "December" */
+export const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+
 /** Endings typed as "1234, 5678". */
 export const splitEndings = (text: string) => text.split(/[\s,]+/).filter(Boolean);
 

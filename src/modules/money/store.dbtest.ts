@@ -860,6 +860,82 @@ describe("moomoo", () => {
   });
 });
 
+describe("budgets", () => {
+  const PAM = randomUUID();
+  // Late in a month, so that what is "this month" doesn't hang on when this runs.
+  const NOW = "2026-11-20";
+  const cat = async (name: string) => (await store.listCategories(PAM)).find((c) => c.name === name)!;
+  const row = async (name: string) => (await store.loadBudgets(PAM, NOW)).rows.find((r) => r.name === name)!;
+  beforeAll(async () => {
+    await db.insert(profiles).values({ id: PAM });
+    const accountId = await store.createAccount(PAM, { name: "Bank", kind: "cash", currency: "SGD", last4: [] }, 0, NOW);
+    const [food, travel, friends, pay] = await Promise.all(["Food & drink", "Travel", "Split with friends", "Salary"].map(async (n) => (await cat(n)).id));
+    const paid = (day: string, amount: number, categoryId: string | null) => ({ userId: PAM, accountId, source: "manual" as const, day, amount, merchant: "Shop", description: "", categoryId });
+    await db.insert(transactions).values([
+      // Begins halfway July, so July isn't a whole month.
+      paid("2026-07-19", -90, food),
+      ...["2026-08", "2026-09", "2026-10"].flatMap((m) => [paid(`${m}-03`, -300, food), paid(`${m}-25`, 4000, pay), paid(`${m}-09`, -50, friends)]),
+      paid("2026-08-12", -80, food),
+      paid("2026-09-12", -1900, food),
+      paid("2026-10-12", -115, food),
+      paid("2026-10-13", 20, food),
+      paid("2026-09-02", -600, travel),
+      paid("2026-10-14", -45, null),
+      paid("2026-11-04", -120, food),
+    ]);
+  });
+  afterAll(async () => {
+    await db.delete(profiles).where(eq(profiles.id, PAM));
+  });
+
+  it("are suggested from the full months before this one", async () => {
+    const all = await store.loadBudgets(PAM, NOW);
+    expect(all).toMatchObject({ past: ["2026-08", "2026-09", "2026-10"], months: ["2026-11", "2026-12"], income: 4000, unsorted: 45 });
+    // The middle month: September's one big payment doesn't count for more.
+    expect(await row("Food & drink")).toMatchObject({ usual: null, spent: 120, past: [380, 2200, 395], costs: { amount: 395, occasional: false, budget: 400 } });
+    expect((await row("Travel")).costs).toEqual({ amount: 200, occasional: true, budget: 200 });
+    // What friends owe comes back.
+    expect((await row("Split with friends")).costs).toBeNull();
+    expect((await row("Fun")).costs).toBeNull();
+  });
+
+  it("can have more or less for one month, everywhere they count", async () => {
+    const food = await cat("Food & drink");
+    await expect(store.changeBudget(PAM, food.id, "2026-11-01", 50)).rejects.toThrow("monthly budget first");
+    await store.setBudgets(PAM, [{ id: food.id, usual: 400 }]);
+    await store.changeBudget(PAM, food.id, "2026-11-01", 50);
+    await store.changeBudget(PAM, food.id, "2026-12-01", -30);
+    expect((await row("Food & drink")).changes).toEqual([50, -30]);
+    const limitOn = async (day: string) => [
+      (await store.loadDailyMoney(PAM, day)).spending.budgets.map((b) => b.limit),
+      (await store.loadOverview(PAM, day, 30)).spending.find((s) => s.name === "Food & drink")?.limit,
+      (await store.loadTotals(PAM, day)).budgets.map((b) => b.limit),
+    ];
+    expect(await limitOn(NOW)).toEqual([[450], 450, [450]]);
+    expect(await limitOn("2026-12-05")).toEqual([[370], 370, [370]]);
+    // And back to usual after that.
+    expect(await limitOn("2027-01-05")).toEqual([[400], 400, [400]]);
+
+    // The usual one can move under it, and nothing goes below nought.
+    await store.setBudgets(PAM, [{ id: food.id, usual: 420 }]);
+    expect((await limitOn(NOW))[1]).toBe(470);
+    await store.changeBudget(PAM, food.id, "2026-11-01", -9999);
+    expect((await row("Food & drink")).changes[0]).toBe(-420);
+    expect((await limitOn(NOW))[1]).toBe(0);
+    await store.changeBudget(PAM, food.id, "2026-11-01", 0);
+    expect((await row("Food & drink")).changes).toEqual([0, -30]);
+  });
+
+  it("lose their changes with the budget, and belong to one person", async () => {
+    const food = await cat("Food & drink");
+    await store.setBudgets(BOB, [{ id: food.id, usual: 1 }]);
+    await expect(store.changeBudget(BOB, food.id, "2026-11-01", 5)).rejects.toThrow("no longer exists");
+    expect((await row("Food & drink")).usual).toBe(420);
+    await store.setBudgets(PAM, [{ id: food.id, usual: null }]);
+    expect(await row("Food & drink")).toMatchObject({ usual: null, changes: [0, 0] });
+  });
+});
+
 describe("insights", () => {
   const GIL = randomUUID();
   beforeAll(() => db.insert(profiles).values({ id: GIL }));

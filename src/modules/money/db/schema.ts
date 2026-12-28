@@ -65,6 +65,18 @@ export const categories = pgTable("categories", {
   monthlyLimit: money("monthly_limit"),
 });
 
+/** More or less than a category's usual limit, in the month that starts on `month`. */
+export const budgetChanges = pgTable(
+  "budget_changes",
+  {
+    userId: owner(),
+    categoryId: uuid("category_id").notNull(),
+    month: date("month").notNull(),
+    amount: money("amount").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.categoryId, t.month] })],
+);
+
 /** With an account, its balance is what's saved; without one, `saved` is, kept by hand. */
 export const savingsGoals = pgTable("savings_goals", {
   id: id(),

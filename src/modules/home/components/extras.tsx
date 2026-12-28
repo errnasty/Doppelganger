@@ -122,7 +122,7 @@ export function Budgets({ data: m }: { data: Data["money"] }) {
     return (
       <Part title={title}>
         {m.hasAccounts ? (
-          <Nothing text="Give a few categories a monthly limit to see how much of it is used." action="Set budgets" href="/money/budgets" />
+          <Nothing text="Start from what you usually spend, and see how much of each budget is used." action="Set budgets" href="/money/budgets" />
         ) : (
           <Nothing text="Add an account and a few monthly limits to see how much of them is used." action="Add an account" href="/money/accounts/new" />
         )}

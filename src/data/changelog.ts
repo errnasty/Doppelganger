@@ -27,6 +27,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-28-f",
+    date: "December 28, 2026",
+    tag: "feature",
+    title: "Budgets that start from what you usually spend",
+    summary:
+      "Money → Budgets now works out a base budget for each category from your past months. Then add or take off a little for one month at a time.",
+    items: [
+      "The base comes from your last full months, up to six. One unusual month hardly counts.",
+      "Tap + or − to change this month or next month only. The month after goes back to the base.",
+      "Tap a category to see its past months, type an exact amount or change its base.",
+      "What's left to spend on Home, and what Ask knows, follow the month's own budget.",
+    ],
+  },
+  {
     id: "2026-12-28-e",
     date: "December 28, 2026",
     title: "Ask can do things, and picks its own tools",

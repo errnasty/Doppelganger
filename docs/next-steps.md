@@ -11,7 +11,7 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 - [ ] **Download your own copy** now and then, as the weekly backup is in the same Railway account as the app: Settings → Backup and reset → Download
       everything.
 - [ ] **Review:** Money → Payments → Review → **File … for me**, then check **Filed for you**.
-- [ ] **Budgets:** Money → Budgets. "Left to spend today" on Home needs them.
+- [ ] **Budgets:** Money → Budgets. Sort the past months first, then start from what you usually spend. "Left to spend today" on Home needs them.
 
 ## Soon
 

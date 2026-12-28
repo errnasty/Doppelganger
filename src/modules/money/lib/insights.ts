@@ -101,7 +101,7 @@ function flowIn(payments: Payment[]): Flow | null {
 
 const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
 
-function median(numbers: number[]): number {
+export function median(numbers: number[]): number {
   const sorted = [...numbers].sort((a, b) => a - b);
   const mid = sorted.length >> 1;
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;

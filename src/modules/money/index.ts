@@ -42,6 +42,7 @@ export {
   listDaySpending,
   listTransactions,
   listWaitingEmails,
+  loadBudgets,
   loadDailyMoney,
   spentByDay,
   loadHolding,
