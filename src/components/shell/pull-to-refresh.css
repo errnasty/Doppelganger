@@ -9,23 +9,15 @@
   z-index: 30;
   display: grid;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin-left: -1.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: -1.375rem;
   border: 1px solid hsl(var(--border));
   border-radius: 9999px;
   background: hsl(var(--card));
   box-shadow: 0 2px 8px hsl(0 0% 0% / 0.12);
   opacity: min(1, var(--pull) * 4);
-  transform: translateY(calc(-3rem + var(--pull) * 4rem));
-}
-/* The logo in symbols needs more room. */
-html:not([data-symbols="off"]) .pull-badge {
-  width: 5.5rem;
-  height: 5rem;
-  margin-left: -2.75rem;
-  border-radius: calc(var(--radius) * 2);
-  transform: translateY(calc(-5.5rem + var(--pull) * 6.25rem));
+  transform: translateY(calc(-3.25rem + var(--pull) * 4rem));
 }
 .pull-badge:not([data-held]) {
   transition:
@@ -36,7 +28,14 @@ html:not([data-symbols="off"]) .pull-badge {
   stroke-dasharray: 1;
   stroke-dashoffset: calc(1 - min(1, var(--pull)));
 }
-/* The whole logo, over the outline that was drawn. */
+/* The symbols give way to the logo itself. */
+.pull-symbols {
+  transition: opacity 0.15s;
+}
+.pull-badge:is([data-enough], [data-busy]) .pull-symbols {
+  opacity: 0;
+}
+/* The whole logo, over the outline or the symbols. */
 .pull-inner {
   opacity: 0;
   transform: scale(0.8);

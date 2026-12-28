@@ -409,20 +409,20 @@ export function radarPicture(corners: { colour: Colour; x: number; y: number }[]
 }
 
 /**
- * The logo gathering out of a loose ball as a page is pulled down. `t` isn't
- * time here: up to 1 it's how far, and after that the seconds since it was enough.
+ * Loose symbols gathering towards the logo as a page is pulled down, which the
+ * logo itself then takes over from. `t` isn't time here: it's how far, up to 1.
  */
 export const pullPicture: Picture = {
   rests: Infinity,
   still: 1,
   draw(field, t) {
-    const [k, loose] = [ease(t), t < 1 ? 1 - 0.85 * ease(t) : 0.15];
+    const [k, loose] = [ease(t), 1 - 0.85 * ease(t)];
     field.clear(1.12);
     field.soft(
       blend(ball, logo, k),
       (x, y, d, i, j) => {
         const [colour, m] = logoPaint(x, y, d, i, j);
-        return [t >= 1 && reached(y, (t - 0.8) / 0.6, i, j) ? colour : colour === "ink" ? "ink" : "quiet", m];
+        return [colour === "ink" ? "ink" : "quiet", m];
       },
       t,
       loose,

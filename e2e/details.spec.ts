@@ -190,6 +190,8 @@ test("pulling a page down from its top asks for its latest", async () => {
 
   await pull(400);
   await expect(badge).toHaveAttribute("data-enough");
+  // Small, so it covers little of the page.
+  expect((await badge.boundingBox())!.width).toBeLessThanOrEqual(48);
   await expect(badge).toHaveCSS("opacity", "1");
   await finger("touchEnd");
   await expect.poll(() => asked).toBe(1);

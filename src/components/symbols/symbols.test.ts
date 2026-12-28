@@ -90,9 +90,9 @@ describe("symbols in something exact", () => {
     expect([at(0.5, 0.25), at(0.8, 0.75), at(0.2, 0.75)].map((q) => field.colour[q])).toEqual(["strength", "stamina", "knowledge"]);
     expect(field.strength[at(0.05, 0.1)]).toBeLessThan(0.05);
   });
-  it("gathers the logo as far as a page is pulled, and colours it only then", () => {
-    expect(picture(pullPicture, 0.9).field.colour.some((c) => c.startsWith("logo-"))).toBe(false);
-    expect(picture(pullPicture, 1.6).field.colour.some((c) => c.startsWith("logo-"))).toBe(true);
+  it("gathers as far as a page is pulled, and leaves the colours to the logo itself", () => {
+    expect(picture(pullPicture, 0.2).rows).not.toEqual(picture(pullPicture, 1).rows);
+    expect(picture(pullPicture, 1).field.colour.some((c) => c.startsWith("logo-"))).toBe(false);
   });
 });
 

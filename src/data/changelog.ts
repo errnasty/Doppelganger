@@ -27,6 +27,13 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-28-a",
+    date: "December 28, 2026",
+    tag: "improvement",
+    title: "A smaller refresh badge",
+    summary: "Pulling a page down now shows a small round badge that covers less of the page. Loose symbols gather in it and turn into the logo.",
+  },
+  {
     id: "2026-12-28",
     date: "December 28, 2026",
     tag: "feature",

@@ -34,8 +34,8 @@ function boxAtTop(target: EventTarget | null): Element | null {
 /**
  * On a touch screen, pulling a page down from its top asks for its latest. The
  * logo's outline is drawn as far as it's pulled, and its inner triangle is there
- * once that's far enough. With symbol art it gathers out of loose symbols
- * instead. Everyone else has the browser's own button.
+ * once that's far enough. With symbol art, loose symbols gather and become the
+ * logo. Everyone else has the browser's own button.
  */
 export function PullToRefresh() {
   const router = useRouter();
@@ -118,15 +118,13 @@ export function PullToRefresh() {
         {busy ? "Refreshing" : ""}
       </span>
       {symbols ? (
-        touched && <SymbolArt art={{ kind: "pull" }} className="h-16 !w-[4.5rem]" />
+        touched && <SymbolArt art={{ kind: "pull" }} className="pull-symbols col-start-1 row-start-1 h-8 !w-8" />
       ) : (
-        <>
-          <svg aria-hidden viewBox="4 7 92 83" fill="none" strokeLinejoin="round" className="col-start-1 row-start-1 h-5 w-auto">
-            <path d={OUTER} pathLength={1} stroke="currentColor" strokeWidth={7} className="pull-outline" />
-          </svg>
-          <BrandMark className="pull-inner col-start-1 row-start-1 h-5 w-auto" />
-        </>
+        <svg aria-hidden viewBox="4 7 92 83" fill="none" strokeLinejoin="round" className="col-start-1 row-start-1 h-5 w-auto">
+          <path d={OUTER} pathLength={1} stroke="currentColor" strokeWidth={7} className="pull-outline" />
+        </svg>
       )}
+      <BrandMark className="pull-inner col-start-1 row-start-1 h-5 w-auto" />
     </div>
   );
 }

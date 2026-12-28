@@ -52,7 +52,7 @@ const TOKENS: Record<Exclude<Colour, "given">, string> = {
   "logo-ask": "--logo-ask",
 };
 /** Smaller symbols where there is little room. */
-const ZOOM: Partial<Record<Art["kind"], number>> = { radar: 0.82, pull: 0.65, fill: 0.9 };
+const ZOOM: Partial<Record<Art["kind"], number>> = { radar: 0.82, pull: 0.55, fill: 0.9 };
 const FRAME_MS = 30;
 const EACH_TAB_S = 1.8;
 
@@ -127,8 +127,9 @@ export function play(canvas: HTMLCanvasElement, first: Art, once?: string) {
     last = now;
     if (art.kind === "pull") {
       const pulled = Number(getComputedStyle(canvas).getPropertyValue("--pull")) || 0;
-      t = pulled < 1 ? pulled : Math.max(1, t + passed);
-      if (!pulled) stop();
+      t = Math.min(1, pulled);
+      // Until it's pulled further, or let go.
+      if (!t || t === 1) stop();
     } else t += passed;
     draw();
     if (t >= picture.rests) stop();
