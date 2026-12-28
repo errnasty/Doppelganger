@@ -92,6 +92,7 @@ export function settingCommands(now: Preferences, unavailable: readonly TabId[])
     flip("appearance", "tabColours", "tab-colours"),
     flip("appearance", "highContrast", "contrast"),
     flip("appearance", "reduceMotion", "motion"),
+    flip("appearance", "symbolArt", "symbol-art"),
     ...pick("reading", "font", "reading-font", READING_FONT_CHOICES),
     ...step("reading", "size", 1, "reading-size"),
     ...step("reading", "size", -1, "reading-size"),

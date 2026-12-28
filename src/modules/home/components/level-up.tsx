@@ -5,6 +5,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Dialog } from "@astryxdesign/core/Dialog";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
+import { SymbolArt } from "@/components/symbols/symbol-art";
 import { buzz } from "@/lib/ui/motion";
 import { seeLevels } from "@/modules/home/actions";
 import { minutesFor, rankOf, startsRank } from "@/modules/home/lib/levels";
@@ -45,30 +46,39 @@ export function LevelUpMoment({ levels }: { levels: LevelUp[] }) {
   return (
     <Moment label={`${now.name} reached level ${now.level}`} onClose={close}>
         <Text color="secondary">{now.name}</Text>
-        <div className="relative flex h-44 w-44 flex-col items-center justify-center">
-          <Ring />
-          <Text color="secondary">Level</Text>
-          {/* The old level rolls away as the ring closes. */}
-          <span className="relative block overflow-hidden px-2">
-            <span className="block level-new">
-              <Text type="display-1" hasTabularNumbers>
-                {now.level}
-              </Text>
-            </span>
-            <span aria-hidden className="absolute inset-0 hidden text-center level-old">
-              <Text type="display-1" hasTabularNumbers>
-                {now.level - 1}
-              </Text>
-            </span>
-          </span>
-        </div>
+        <SymbolArt art={{ kind: "level", level: now.level }} className="h-64 max-w-sm">
+          <RingedLevel level={now.level} />
+        </SymbolArt>
         <div className="flex flex-col gap-1">
-          <Heading level={2}>{rank ? `You're now ${/^[AEIOU]/.test(rankOf(now.level)) ? "an" : "a"} ${rankOf(now.level)}` : "Level up"}</Heading>
+          <Heading level={2}>{rank ? `You're now ${/^[AEIOU]/.test(rankOf(now.level)) ? "an" : "a"} ${rankOf(now.level)}` : `Level ${now.level}`}</Heading>
           <Text color="secondary">
+            {rank && `Level ${now.level}. `}
             {minutesFor(now.level) / 60} {now.level === 1 ? "hour" : "hours"} of practice behind you.
           </Text>
         </div>
     </Moment>
+  );
+}
+
+/** Without symbol art: the old level rolls away as the ring closes. */
+function RingedLevel({ level }: { level: number }) {
+  return (
+    <div aria-hidden className="relative flex h-44 w-44 flex-col items-center justify-center">
+      <Ring />
+      <Text color="secondary">Level</Text>
+      <span className="relative block overflow-hidden px-2">
+        <span className="block level-new">
+          <Text type="display-1" hasTabularNumbers>
+            {level}
+          </Text>
+        </span>
+        <span className="absolute inset-0 hidden text-center level-old">
+          <Text type="display-1" hasTabularNumbers>
+            {level - 1}
+          </Text>
+        </span>
+      </span>
+    </div>
   );
 }
 

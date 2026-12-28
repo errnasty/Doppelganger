@@ -17,6 +17,7 @@ import { getUserSettings } from "@/lib/settings/store";
 import { vouchedUser } from "@/lib/supabase/vouch";
 import { Reveal } from "@/components/landing/reveal";
 import { LandingReveal } from "@/components/landing/landing-reveal";
+import { SymbolArt } from "@/components/symbols/symbol-art";
 import { BrandMark } from "@/components/shell/brand-mark";
 import { BrandName } from "@/components/shell/brand-name";
 import { startScreen } from "@/components/shell/menu";
@@ -130,33 +131,36 @@ export default async function LandingPage() {
             </h1>
           </LandingReveal>
 
-          {/* pitch */}
-          <div className="mt-12 max-w-xl sm:mt-14">
-            <Reveal>
-              <p className="text-lg leading-relaxed">
-                Your body, your mind and your money in one private place. Train, read and practise as you already do, and
-                watch <em>your</em> double grow.
-              </p>
-            </Reveal>
-            <Reveal delay={120}>
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Link
-                  href="/signup"
-                  className="landing-btn-primary inline-flex h-12 items-center gap-2 rounded-none px-6 text-sm font-semibold text-background"
-                  style={{ background: "hsl(var(--foreground))" }}
-                >
-                  Create your double <ArrowRight className="landing-arr h-4 w-4" />
-                </Link>
-                <Link
-                  href="/guide"
-                  className="landing-btn-secondary inline-flex h-12 items-center gap-2 rounded-none border border-foreground px-5 text-sm font-medium"
-                >
-                  <BookOpen className="h-4 w-4" /> See how it works
-                </Link>
+          {/* pitch, beside the logo in symbols */}
+          <div className="mt-6 grid gap-6 sm:mt-14 md:grid-cols-2 [&>*]:min-w-0">
+            <SymbolArt art={{ kind: "logo" }} once="logo" className="h-44 md:order-last md:-mt-10 md:h-80" />
+            <div className="max-w-xl">
+              <Reveal>
+                <p className="text-lg leading-relaxed">
+                  Your body, your mind and your money in one private place. Train, read and practise as you already do, and
+                  watch <em>your</em> double grow.
+                </p>
+              </Reveal>
+              <Reveal delay={120}>
+                <div className="mt-7 flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/signup"
+                    className="landing-btn-primary inline-flex h-12 items-center gap-2 rounded-none px-6 text-sm font-semibold text-background"
+                    style={{ background: "hsl(var(--foreground))" }}
+                  >
+                    Create your double <ArrowRight className="landing-arr h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/guide"
+                    className="landing-btn-secondary inline-flex h-12 items-center gap-2 rounded-none border border-foreground px-5 text-sm font-medium"
+                  >
+                    <BookOpen className="h-4 w-4" /> See how it works
+                  </Link>
+                </div>
+              </Reveal>
+              <div className="mt-5 text-sm text-muted-foreground">
+                Free, and yours to host.
               </div>
-            </Reveal>
-            <div className="mt-5 text-sm text-muted-foreground">
-              Free, and yours to host.
             </div>
           </div>
         </div>

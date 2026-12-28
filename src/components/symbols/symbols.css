@@ -1,0 +1,18 @@
+/* A letter that hasn't settled yet: its symbol stands exactly where it will be. */
+.loose-letter {
+  position: relative;
+  color: transparent;
+}
+.loose-letter::before {
+  content: attr(data-symbol);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: hsl(var(--muted-foreground));
+  font: 600 0.82em ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.stand-ins {
+  color: hsl(var(--muted-foreground));
+  font: 600 0.82em ui-monospace, SFMono-Regular, Menlo, monospace;
+}

@@ -4,6 +4,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
+import { SymbolArt } from "@/components/symbols/symbol-art";
 import { TraceChart } from "@/components/charts/line-chart";
 import { Figures, type FigureItem } from "@/components/figures";
 import { Meter } from "@/components/meter";
@@ -15,7 +16,7 @@ import { ActivityFill } from "@/modules/body/components/activity-fill";
 import { DeleteUpload } from "@/modules/body/components/delete-upload";
 import { ExerciseCards } from "@/modules/body/components/exercise-cards";
 import { Muscles } from "@/modules/body/components/muscles";
-import { RouteMap } from "@/modules/body/components/route-map";
+import { RouteMap, RouteNote } from "@/modules/body/components/route-map";
 
 type Props =
   | { activity: ActivityDetail; workout: WorkoutDetail | null }
@@ -108,10 +109,10 @@ function Recording({ activity }: { activity: ActivityDetail }) {
                 <Heading level={3} accessibilityLevel={2}>
                   Route
                 </Heading>
-                <RouteMap path={route} label={`The shape of your route${activity.distance ? `, ${activity.distance}` : ""}`} />
-                <Text type="supporting" color="secondary">
-                  North is up. It starts at the open circle.
-                </Text>
+                <SymbolArt art={{ kind: "route", path: route, heart: heartAlong(activity) }} once={`route-${activity.id}`} className="h-64 md:h-56">
+                  <RouteMap path={route} label={`The shape of your route${activity.distance ? `, ${activity.distance}` : ""}`} />
+                </SymbolArt>
+                <RouteNote heart={heartAlong(activity).length > 0} />
               </div>
             </Card>
           )}
@@ -158,6 +159,9 @@ function Recording({ activity }: { activity: ActivityDetail }) {
     </>
   );
 }
+
+const heartAlong = (activity: ActivityDetail) =>
+  (activity.traces.find((t) => t.metric === "heart_rate")?.points ?? []).map(({ at, value }) => ({ at, value }));
 
 /** Pace reads as minutes and says so in its axis. */
 const UNIT: Record<string, string> = { heart_rate: "bpm", speed: "km/h", elevation: "m", power: "W" };

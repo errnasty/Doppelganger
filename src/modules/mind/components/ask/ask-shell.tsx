@@ -66,6 +66,9 @@ import {
 import { isSeveredResponse } from "@/lib/ui/severed";
 import { generateFlashcardsAction, createFlashcardAction } from "@/modules/mind/actions/review";
 import { AREAS, type Area } from "@/lib/about/areas";
+import { isStill } from "@/lib/ui/motion";
+import { looseTail } from "@/components/symbols/field";
+import { SymbolArt, useSymbolArt } from "@/components/symbols/symbol-art";
 import { searchAttachableItemsAction, type AttachableItem } from "@/modules/mind/actions/ask";
 import { fetchDirectoryItemByIdAction } from "@/modules/mind/actions/directory";
 import {
@@ -102,7 +105,7 @@ type Source = {
 type Usage = { promptTokens: number; completionTokens: number; totalTokens: number };
 type WebSource = { title: string; url: string };
 /** What a stream carries besides the answer's text. */
-type Frames = { rest: string; statusLabel?: string; sources?: Source[]; areas?: Area[]; thinking?: string; notes?: string[] };
+type Frames = { rest: string; statusLabel?: string; reading?: Tab[]; sources?: Source[]; areas?: Area[]; thinking?: string; notes?: string[] };
 type StudyPlanResult = {
   itemId: string;
   title: string;
@@ -128,6 +131,8 @@ type Message = {
   webSources?: WebSource[];
   /** Which of the person's own figures the answer looked at. */
   areas?: Area[];
+  /** The tabs it's looking in while it works on the answer. */
+  reading?: Tab[];
   /** How it was answered, when that differs from what was asked for. */
   notes?: string[];
   usage?: Usage;
@@ -144,6 +149,20 @@ type Message = {
   proposals?: ProposalItem[];
 };
 
+/** The tabs whose colours the logo takes on while Ask works. Skills are Home's, which has no colour of its own. */
+type Tab = "body" | "mind" | "money" | "ask";
+const TAB_OF: Partial<Record<Area, Tab>> = { body: "body", study: "mind", money: "money" };
+const tabsOf = (areas: Area[]) => areas.flatMap((area) => TAB_OF[area] ?? []);
+
+/** What's being read right now, as far as is known: from the answer's own notes, or the agent's last step. */
+function tabsRead({ reading, steps }: Message): Tab[] {
+  if (reading?.length) return reading;
+  const step = steps?.findLast((s) => !s.done)?.label;
+  if (step?.startsWith("Searching your library")) return ["mind"];
+  const named = step ? tabsOf((Object.keys(AREAS) as Area[]).filter((area) => step.includes(area))) : [];
+  return named.length ? named : ["ask"];
+}
+
 /** Strip every inline frame (status/rag-sources/thinking) out of a raw ask
  *  stream chunk, returning the plain-text remainder plus whatever each frame
  *  carried. Safe to call repeatedly over the same growing buffer — see
@@ -156,10 +175,12 @@ function stripInlineFrames(raw: string): Frames {
   const { payloads: notePayloads, rest: r5 } = extractFrames(r4, NOTE_SENTINEL);
 
   let statusLabel: string | undefined;
+  let reading: Tab[] | undefined;
   if (statusPayloads.length) {
     try {
-      const s = decodeFramePayload<{ stage?: string }>(statusPayloads[statusPayloads.length - 1]);
+      const s = decodeFramePayload<{ stage?: string; areas?: Area[] }>(statusPayloads[statusPayloads.length - 1]);
       statusLabel = s.stage === "retrieving" ? "Searching your library…" : s.stage === "looking" ? "Looking through your data…" : undefined;
+      reading = s.stage === "retrieving" ? ["mind"] : tabsOf(s.areas ?? []);
     } catch {
       // ignore
     }
@@ -199,7 +220,7 @@ function stripInlineFrames(raw: string): Frames {
       return [];
     }
   });
-  return { rest: r5, statusLabel, sources, areas, thinking, notes };
+  return { rest: r5, statusLabel, reading, sources, areas, thinking, notes };
 }
 
 
@@ -301,6 +322,7 @@ export function AskShell({
 
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useKept(owner, "streaming", false);
+  const symbols = useSymbolArt();
   const [error, setError] = useKept<string | null>(owner, "error", null);
   const [modelId, setModelId] = useState<string>(accountModel ?? DEFAULT_CHAT_MODEL);
   const [web, setWeb] = useState(false);
@@ -327,7 +349,8 @@ export function AskShell({
     const found = keptValue(owner, "threadId") as string | null;
     if (found && !location.search) replaceUrl(`/ask?thread=${found}`);
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    // The first screen starts at its top. Only a conversation opens at its end.
+    if (el && !el.querySelector("[data-ask-start]")) el.scrollTop = el.scrollHeight;
   }, [owner]);
 
   // Refresh the sidebar list from the server (after create/rename/delete).
@@ -527,7 +550,7 @@ export function AskShell({
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el) return;
+    if (!el || !messages.length) return;
     // Only auto-scroll when the user is already near the bottom, so streaming
     // updates don't yank the view while they read earlier text. Instant, not
     // smooth — animating a smooth scroll on every streamed frame is janky.
@@ -614,7 +637,7 @@ export function AskShell({
         let frameQueued = false;
         const flush = () => {
           frameQueued = false;
-          const { rest, statusLabel, sources, areas, thinking, notes } = stripInlineFrames(acc);
+          const { rest, statusLabel, reading, sources, areas, thinking, notes } = stripInlineFrames(acc);
           if (sources) latestSources = sources;
           if (areas) latestAreas = areas;
           if (notes) latestNotes = notes;
@@ -623,7 +646,7 @@ export function AskShell({
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
-                ? { ...m, content: display, thinking: latestThinking || undefined, notes: latestNotes, status: display ? undefined : statusLabel }
+                ? { ...m, content: display, thinking: latestThinking || undefined, notes: latestNotes, status: display ? undefined : statusLabel, reading }
                 : m,
             ),
           );
@@ -1120,6 +1143,7 @@ export function AskShell({
                   <MessageBubble
                     key={m.id}
                     message={m}
+                    writing={streaming && i === messages.length - 1}
                     question={
                       m.role === "assistant" && messages[i - 1]?.role === "user"
                         ? messages[i - 1].content
@@ -1132,7 +1156,7 @@ export function AskShell({
                     onDiscardProposal={discardProposal}
                   />
                 ))}
-                {streaming && (
+                {streaming && !(symbols && !messages.at(-1)?.content) && (
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: "hsl(var(--brand))" }} />
                     Thinking…
@@ -1405,7 +1429,8 @@ export function AskShell({
 
 function Empty({ suggestions, fresh, onPick }: { suggestions: string[]; fresh: boolean; onPick: (s: string) => void }) {
   return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-5 px-4 text-center">
+    <div data-ask-start className="flex min-h-[50vh] flex-col items-center justify-center gap-5 px-4 text-center">
+      <SymbolArt art={{ kind: "empty", art: "ask" }} once="empty-ask" className="h-28 max-w-72 sm:h-40" />
       <h2 className="editorial-display text-2xl">Ask about yourself</h2>
       <p className="max-w-md text-sm text-muted-foreground">
         {fresh
@@ -1708,6 +1733,7 @@ function MessageActions({ message, question }: { message: Message; question?: st
 
 const MessageBubble = memo(function MessageBubble({
   message,
+  writing,
   question,
   onOpenSource,
   onOpenPath,
@@ -1716,6 +1742,8 @@ const MessageBubble = memo(function MessageBubble({
   onDiscardProposal,
 }: {
   message: Message;
+  /** This answer is still on its way. */
+  writing: boolean;
   question?: string;
   onOpenSource: (directoryItemId: string) => void;
   onOpenPath: (path: string) => void;
@@ -1723,6 +1751,7 @@ const MessageBubble = memo(function MessageBubble({
   onApproveProposal: (messageId: string, proposal: ProposalItem) => void;
   onDiscardProposal: (messageId: string, proposalId: string) => void;
 }) {
+  const symbols = useSymbolArt();
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
@@ -1806,8 +1835,13 @@ const MessageBubble = memo(function MessageBubble({
             }))}
             onNavigate={onOpenPath}
           >
-            {message.content}
+            {writing && symbols && !isStill() ? looseTail(message.content) : message.content}
           </CitedMarkdown>
+        ) : writing && symbols ? (
+          <div className="flex flex-col items-center gap-2 text-center">
+            <SymbolArt art={{ kind: "thinking", tabs: tabsRead(message) }} className="h-44 max-w-72" />
+            <span className="text-muted-foreground">{message.status ?? "Thinking…"}</span>
+          </div>
         ) : message.status ? (
           <span className="inline-flex items-center gap-2 text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" /> {message.status}

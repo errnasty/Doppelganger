@@ -14,6 +14,7 @@ import { SaveButton } from "@/components/save-button";
 import { useSave } from "@/components/use-save";
 import { fullDay } from "@/lib/days";
 import { deleteGoal, saveGoal } from "@/modules/money/actions";
+import { GoalGlobe } from "@/modules/money/components/goal-globe";
 import { isOwed } from "@/modules/money/format";
 import type { Account, Goal } from "@/modules/money/store";
 
@@ -56,6 +57,7 @@ export function GoalForm({ goal, accounts, currency, today }: { goal: Goal | nul
   return (
     <Screen>
       <Heading level={1}>{goal ? goal.name : "Add a savings goal"}</Heading>
+      {goal && <GoalGlobe goal={goal} today={today} />}
       <form onSubmit={submit} className="flex flex-col gap-4">
         <TextInput label="Name" placeholder="Trip to Japan" value={name} onChange={setName} />
         <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">

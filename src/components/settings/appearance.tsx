@@ -274,6 +274,15 @@ export function MotionSetting() {
   );
 }
 
+export function SymbolArtSetting() {
+  const { symbolArt } = usePreferences("appearance");
+  return (
+    <Setting id="symbol-art">
+      <Switch label={SETTINGS["symbol-art"].title} isLabelHidden value={symbolArt} onChange={(symbolArt) => set({ symbolArt })} />
+    </Setting>
+  );
+}
+
 export function ReadingFontSetting() {
   const { font } = usePreferences("reading");
   return (

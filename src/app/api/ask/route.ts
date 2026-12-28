@@ -267,7 +267,7 @@ export async function POST(req: Request) {
         const areas = areasFor([...history.filter((m) => m.role === "user").map((m) => m.content), question]);
         const personal = areas.length > 0;
         const aboutPromise = aboutYou(userId, areas);
-        send(frame(STATUS_SENTINEL, { stage: personal ? "looking" : "retrieving" }));
+        send(frame(STATUS_SENTINEL, { stage: personal ? "looking" : "retrieving", areas }));
 
         // Kick off query-INDEPENDENT work (directory map + remembered facts) now, so
         // it overlaps the rewrite's model call and the vector queries below instead

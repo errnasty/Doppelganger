@@ -810,6 +810,7 @@ export function DirectoryShell({
                 <p className="text-sm text-muted-foreground">No items have these tags.</p>
               ) : (
                 <Blank
+                  art="mind"
                   icon={FileText}
                   title="Your notes go here"
                   text="Write one, or save a web page or a file. You can search, ask about and learn from everything you keep."

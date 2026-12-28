@@ -33,7 +33,7 @@ export function NetWorth({ points, currency }: { points: ChartPoint[]; currency:
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-wrap items-baseline gap-x-3">
             <Text type="display-2" hasTabularNumbers>
-              <Hideable shown={shown} dots="••••••">
+              <Hideable shown={shown} dots={6}>
                 {money(total, currency, true)}
               </Hideable>
             </Text>

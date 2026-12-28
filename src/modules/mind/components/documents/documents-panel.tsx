@@ -60,6 +60,7 @@ export function DocumentsPanel({
           {documents.length === 0 ? (
             <div className="p-6">
               <Blank
+                art="mind"
                 icon={FileText}
                 title="Books and papers go here"
                 text="Choose a PDF, ePub or text file above. You can then read it, ask about it and make flashcards from it."

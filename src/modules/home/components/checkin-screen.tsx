@@ -45,6 +45,7 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
       <Screen>
         <Heading level={1}>Check in</Heading>
         <Blank
+          art="home"
           icon={ListChecks}
           title="Your day’s practice goes here"
           text="Add something you put time into. Each evening you confirm the hours with one tap, and they add up to levels."

@@ -618,6 +618,7 @@ export function ArticleList({
             </>
           ) : !hasFeeds ? (
             <Blank
+              art="mind"
               icon={Inbox}
               title="Follow the sites you like"
               text="Their new articles arrive here, and your daily brief is written from them."

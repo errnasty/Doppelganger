@@ -30,6 +30,7 @@ export function GymScreen({ workouts, more, next }: { workouts: Workout[]; more:
       </div>
       {workouts.length === 0 && (
         <Blank
+          art="body"
           icon={Dumbbell}
           title="Your gym sessions go here"
           text="Log the sets you did, and the app keeps track of your best lifts. Sessions from a watch appear by themselves."

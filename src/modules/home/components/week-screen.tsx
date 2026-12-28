@@ -34,6 +34,7 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
       <Screen>
         {heading}
         <Blank
+          art="home"
           icon={CalendarDays}
           title="Nothing from this week yet"
           text="Every Sunday, this adds up your practice, your reading and how your three stats moved."

@@ -292,7 +292,10 @@ export function mockVitals(method, path, body, query, noWatch = null) {
         {
           date: day(),
           score: { value: 72, trusted: true, caption: "Good to train" },
-          headlines: [{ key: "sleep", label: "Sleep", value: "7h 20m", meta: "91% efficiency" }],
+          headlines: [
+            { key: "sleep", label: "Sleep", value: "7h 20m", meta: "91% efficiency" },
+            { key: "resting_hr", label: "Resting HR", value: "52 bpm", meta: null },
+          ],
           brief: { body: "You slept well and your resting heart rate is back to normal." },
           sync_warning: null,
           empty_reason: null,

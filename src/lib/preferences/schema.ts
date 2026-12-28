@@ -105,6 +105,8 @@ const SCHEMA = {
     corners: oneOf(CORNERS, "rounded"),
     surface: oneOf(SURFACES, "outlined"),
     reduceMotion: flag(false),
+    /** Pictures and hidden amounts made of symbols (components/symbols). */
+    symbolArt: flag(true),
     textSize: within(RANGES.textSize, 100),
     uiFont: oneOf(UI_FONTS, "dm-sans"),
     headingFont: oneOf(HEADING_FONTS, "source-serif"),

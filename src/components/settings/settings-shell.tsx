@@ -37,6 +37,7 @@ const OWN: Record<OwnPart, React.ComponentType<{ unavailable: readonly TabId[] }
   "ui-font": look.UiFontSetting,
   "heading-font": look.HeadingFontSetting,
   motion: look.MotionSetting,
+  "symbol-art": look.SymbolArtSetting,
   "reading-font": look.ReadingFontSetting,
   "reading-size": look.ReadingSizeSetting,
   "reading-leading": look.LeadingSetting,

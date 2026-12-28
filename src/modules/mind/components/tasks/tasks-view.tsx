@@ -134,6 +134,7 @@ export function TasksView({ tasks }: { tasks: TaskRow[] }) {
         {visible.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
             <Blank
+              art="mind"
               icon={ListTodo}
               title="Things to do go here"
               text="Write a line like this in any note, and it becomes a task with a date."

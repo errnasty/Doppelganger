@@ -534,7 +534,7 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
           score: { value: readinessOn(today, today), trusted: true, caption: "Good to train" },
           headlines: [
             { key: "sleep", label: "Sleep", value: "7h 24m", meta: "92% efficiency" },
-            { key: "rhr", label: "Resting heart rate", value: "51 bpm", meta: "Your usual" },
+            { key: "resting_hr", label: "Resting heart rate", value: "51 bpm", meta: "Your usual" },
           ],
           brief: { body: "You slept well and your resting heart rate is where it usually is. A harder session would be fine today." },
           sync_warning: null,

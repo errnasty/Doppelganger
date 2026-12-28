@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-28",
+    date: "December 28, 2026",
+    tag: "feature",
+    title: "Pictures made of symbols",
+    summary: "Small drawings made of characters now show up around the app. They change from one symbol to another until they settle, and then stay still.",
+    items: [
+      "Ask: the logo loads while it thinks, in the colour of the tab it's reading.",
+      "Runs: your route fills in from start to finish, denser where your heart rate was higher.",
+      "New levels: your old level turns into the new one.",
+      "Body: a heart beats at your own resting rate, and is stronger when you're rested.",
+      "Money: a globe fills as you save, and hidden amounts turn into the figures when you show them.",
+      "You can turn them off in Settings, under Appearance.",
+    ],
+  },
+  {
     id: "2026-12-27-d",
     date: "December 27, 2026",
     tag: "fix",

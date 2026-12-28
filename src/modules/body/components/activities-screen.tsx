@@ -29,6 +29,7 @@ export function ActivitiesScreen({ activities, more, types, type }: ActivityLog 
       </div>
       {activities.length === 0 && (
         <Blank
+          art="body"
           icon={Footprints}
           title={type ? "None of this kind yet" : "Your runs, rides and walks go here"}
           text={

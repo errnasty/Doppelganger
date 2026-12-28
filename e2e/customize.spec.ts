@@ -109,6 +109,30 @@ test("each tab has its own colour, unless that's turned off", async () => {
   expect(await accent("/money")).toBe(each[3]);
 });
 
+test("symbol art draws itself, comes to rest and can be turned off", async () => {
+  const picture = page.locator("canvas[data-symbols]");
+  const drawn = () => picture.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const marks = () =>
+    picture.evaluate((c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v > 0).length);
+  await page.goto("/money/transactions");
+  await expect.poll(marks).toBeGreaterThan(500);
+  const early = await drawn();
+  await page.waitForTimeout(6000);
+  const late = await drawn();
+  expect(late).not.toBe(early);
+  // Finished: it doesn't go on using the phone's battery.
+  await page.waitForTimeout(400);
+  expect(await drawn()).toBe(late);
+
+  await page.goto("/settings?section=appearance");
+  await saved(() => page.getByRole("switch", { name: "Symbol art" }).click());
+  await page.goto("/money/transactions");
+  await expect(page.getByRole("heading", { name: "Your payments go here" })).toBeVisible();
+  await expect(picture).toHaveCount(0);
+  await page.goto("/settings?section=appearance");
+  await saved(() => page.getByRole("switch", { name: "Symbol art" }).click());
+});
+
 test("tabs can be moved and left out, with the keyboard too", async () => {
   await page.goto("/settings?section=layout");
   await page.getByRole("switch", { name: "Show Money" }).click();

@@ -106,6 +106,7 @@ export function QuizTab({
 
       {quizzes.length === 0 ? (
         <Blank
+          art="mind"
           icon={Brain}
           title="Test yourself on what you read"
           text="Pick some of your notes or documents, and the app writes a quiz about them."

@@ -39,6 +39,7 @@ export function InsightsScreen({ data, today, hasAccounts }: { data: LoadedInsig
       <Screen>
         <Heading level={1}>Insights</Heading>
         <Blank
+          art="money"
           icon={ChartColumn}
           title="Where your money goes, over time"
           text={

@@ -1,0 +1,48 @@
+"use client";
+
+import { useEffect, useEffectEvent, useRef } from "react";
+import { usePreferences } from "@/lib/preferences/react";
+import { cn } from "@/lib/utils";
+import type { Art, play } from "./stage";
+
+/** Whether someone wants symbol art at all (Settings, Appearance). */
+export const useSymbolArt = () => usePreferences("appearance").symbolArt;
+
+/**
+ * A picture made of symbols. It's decoration: whatever it shows is also on the
+ * page in words, and screen readers skip it. Give it a height; it never sits
+ * behind text. With symbol art off, `children` stand there instead.
+ *
+ * `once` names it, so that it plays the first time only.
+ */
+export function SymbolArt({ art, once, className, children }: { art: Art; once?: string; className: string; children?: React.ReactNode }) {
+  const on = useSymbolArt();
+  return on ? <Canvas art={art} once={once} className={className} /> : children;
+}
+
+function Canvas({ art, once, className }: { art: Art; once?: string; className: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const playing = useRef<ReturnType<typeof play> | null>(null);
+  // Compared by what's in it: a server component sends a new object every time.
+  const made = JSON.stringify(art);
+  const begin = useEffectEvent((start: typeof play) => {
+    if (canvas.current) playing.current = start(canvas.current, art, once);
+  });
+  useEffect(() => {
+    let gone = false;
+    // The drawing itself loads after the page, and only where there's a picture.
+    import("./stage").then((stage) => gone || begin(stage.play)).catch(() => {});
+    return () => {
+      gone = true;
+      playing.current?.end();
+      playing.current = null;
+    };
+  }, []);
+  const first = useRef(made);
+  useEffect(() => {
+    if (first.current === made) return;
+    first.current = made;
+    playing.current?.change(JSON.parse(made) as Art);
+  }, [made]);
+  return <canvas ref={canvas} aria-hidden data-symbols={art.kind} className={cn("block w-full", className)} />;
+}

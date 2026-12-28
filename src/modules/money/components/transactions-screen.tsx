@@ -126,6 +126,7 @@ export function TransactionsScreen({
       )}
       {begin ? (
         <Blank
+          art="money"
           icon={ReceiptText}
           title="Your payments go here"
           text={

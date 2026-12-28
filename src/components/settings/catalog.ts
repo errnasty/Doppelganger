@@ -36,6 +36,7 @@ export const SETTINGS = define({
   "ui-font": { section: "appearance", title: "Interface font", desc: "Buttons, labels and lists.", words: "typeface typography atkinson dm sans system" },
   "heading-font": { section: "appearance", title: "Heading font", words: "typeface typography serif title" },
   motion: { section: "appearance", title: "Reduce motion", desc: "No slides, growing charts or opening animation.", words: "animation transition accessibility" },
+  "symbol-art": { section: "appearance", title: "Symbol art", desc: "Small pictures made of symbols, on empty screens, runs, new levels and while Ask thinks.", words: "ascii characters drawing picture animation decoration" },
 
   "reading-font": { section: "reading", title: "Reading font", words: "typeface source serif georgia lora crimson" },
   "reading-size": { section: "reading", title: "Reading size", desc: "On top of the app's text size.", words: "font bigger smaller" },

@@ -4,6 +4,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { Screen } from "@/components/screen";
+import { SymbolArt } from "@/components/symbols/symbol-art";
 import { WhenBodyWakes } from "@/components/when-body-wakes";
 import { ActivityList } from "@/modules/body/components/activity-list";
 import { WaysIn } from "@/modules/body/components/ways-in";
@@ -25,6 +26,7 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
   const begin = garmin.needs_login && !again && !garmin.awaiting_mfa && !hasBodyData(garmin);
   // Rest days only say so on the day itself, when it matters.
   const ahead = plan?.workouts.filter((w) => !w.rest || w.date === plan.today) ?? [];
+  const beats = parseFloat(today.headlines.find((h) => h.key === "resting_hr")?.value ?? "");
   const loading = garmin.connected && garmin.history && !garmin.history.done;
   return (
     <Screen wide>
@@ -60,6 +62,14 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
               <Heading level={2}>Readiness</Heading>
               <Card padding={4}>
                 <div className="flex flex-col gap-4">
+                  {/* It beats as often a minute as theirs did at rest, and is stronger the more rested they are. */}
+                  {beats >= 25 && beats <= 150 && (
+                    <SymbolArt
+                      art={{ kind: "heart", rate: beats, rested: today.score.value / 100 }}
+                      once={`heart-${today.date}`}
+                      className="h-44"
+                    />
+                  )}
                   <div className="flex items-baseline gap-3">
                     <Text type="display-2" hasTabularNumbers>
                       {today.score.value}

@@ -1934,6 +1934,7 @@ export function DailyBrief({
 
       {bare && (
         <Blank
+          art="mind"
           icon={Newspaper}
           title="Your morning brief starts here"
           text="Follow a few sites you like. Each day, what’s new on them becomes one short read."

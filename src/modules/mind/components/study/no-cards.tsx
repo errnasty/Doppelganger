@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 export function NoCards() {
   return (
     <Blank
+      art="mind"
       icon={GraduationCap}
       title="Remember what you read"
       text="Open a note or document and choose Make flashcards. They come back here just before you’d forget them."

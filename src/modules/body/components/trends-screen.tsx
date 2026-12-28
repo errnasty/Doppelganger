@@ -38,6 +38,7 @@ export function TrendsScreen({ trends: { days, highlights, training, trends } }:
       </div>
       {empty && (
         <Blank
+          art="body"
           icon={ChartLine}
           title="How you’re changing goes here"
           text="Training, heart rate, sleep and lifts, and what has changed in them. The first lines appear after a few days of activities."
