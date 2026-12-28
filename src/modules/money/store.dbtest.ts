@@ -691,7 +691,8 @@ describe("Tiger", () => {
 
     expect(said).toContain("Food & drink: $150 of a $600 budget (25%)");
     expect(said).toMatch(/: in \$4,000, out \$1,000, given as tithes and the like \(not in "out"\) \$400, 65% of income kept\. Spent on: Food & drink \$1,000/);
-    expect(said).toMatch(/Over today's share of the budgets by \$/);
+    // In a month's last days, $150 is within a day's share of what's left.
+    expect(said).toMatch(/(Over today's share of the budgets by|Left to spend today within the budgets:) \$/);
     expect(said).toMatch(/Investments: .*\n(?:- .*\n)*- Since .*: \+\d+\.\d%/);
     // Payments, shops, notes, accounts, balances and holdings all stay behind.
     for (const kept of ["PAYNOW", "90210", "Ya Kun", "Hawker", "Acme", "Landlord", "Hillside", "Sam", "61", "88", "Rainy", "4821", "7,777", "Tiger", "3456", "AAPL", "Apple", "TENCENT", "00700", "2,310", "3,000"]) {
