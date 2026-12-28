@@ -1,6 +1,6 @@
 import { anthropic } from "@ai-sdk/anthropic";
 import { failed } from "@/lib/problems/report";
-import type { Area } from "@/lib/about/areas";
+import { aboutLibrary, type Area } from "@/lib/about/areas";
 import { requireUser } from "@/lib/auth";
 import { getChatModel, isToolCapable, isThinkingCapable, thinkingOptions, CLAUDE_CHAT_MODEL } from "@/lib/ai/models";
 import { claudeStandIn, openrouterClient, openrouterReasoningClient, openrouterKey, openaiModel, aiAvailable, type AiModel } from "@/lib/ai/provider";
@@ -42,7 +42,7 @@ How to work:
 - For questions about their life, start with about_me; for what they have read or written, prefer their own library; search it first, and read items before summarizing them.
 - For questions that compare or synthesize across items, search then read the relevant ones.
 - Use web_search only to fill gaps the library can't; make clear which claims came from the web.
-- Cite library items inline as [1], [2], … using the numbers from search results.
+- Cite a library item as [1] right after a sentence that rests on it, and nowhere else, using the numbers from search results. Only cited items are shown as sources. Leave out results the answer doesn't need.
 - Be honest when something isn't in the library. Be concise; skip preamble.`;
 
 /** Resolve the AI SDK model instance for an id. `thinking` routes OpenRouter
@@ -125,13 +125,13 @@ export async function POST(req: Request) {
   // Directory map + remembered facts give the agent a starting sense of the
   // library and the user (both fail-soft).
   const [map, memory] = await Promise.all([
-    buildDirectoryMap(userId).catch(() => ""),
+    aboutLibrary(question) ? buildDirectoryMap(userId).catch(() => "") : null,
     memoryBlock(userId).catch(() => ""),
   ]);
   // Give the agent a compact starting sense of the library; it can call
   // list_directory for the full structure. Truncated to bound prompt tokens.
-  const mapPreview = map ? map.slice(0, 2500) + (map.length > 2500 ? "\n… (call list_directory for more)" : "") : "(unavailable)";
-  const system = `${SYSTEM}${memory}\n\nThe user's library structure (preview):\n${mapPreview}`;
+  const mapPreview = map ? `\n\nThe user's library structure (preview):\n${map.slice(0, 2500)}${map.length > 2500 ? "\n… (call list_directory for more)" : ""}` : "";
+  const system = `${SYSTEM}${memory}${mapPreview}`;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({

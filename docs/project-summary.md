@@ -79,6 +79,18 @@ one place and is built around a few ideas:
 One chat that answers from your training, sleep, skills, study, notes, articles and money totals. Each answer shows which
 of your data it used and links to its sources. It can also search the web, if you turn that on.
 
+How it finds things in the library (`src/modules/mind/lib/ai/retrieval`):
+
+1. **Look two ways:** by meaning and by words. The two lists are joined by rank (reciprocal rank fusion, Cormack and
+   others, 2009).
+2. **Score each passage:** Voyage's reranker reads the question and a passage together. Clear matches are kept, clear
+   misses dropped, and only the unsure ones are put to a small model (after Corrective RAG, arXiv 2401.15884).
+3. **Send as little as it takes:** the passages that passed, not whole documents, and none when nothing fits. How many
+   depends on the scores (after Adaptive-k, arXiv 2506.08479).
+4. **Show what was cited:** a source is listed only when the answer cites it.
+
+The cut-offs are in `passages.ts`. Each search logs its scores, never the question or the text, as `[library]`.
+
 ### Everywhere
 
 - **Search:** `Ctrl K` or `⌘K` finds anything and runs common actions.

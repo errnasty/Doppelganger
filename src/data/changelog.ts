@@ -27,6 +27,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-28-d",
+    date: "December 28, 2026",
+    title: "Ask only uses sources that help",
+    tag: "fix",
+    summary: "Ask no longer lists notes and documents that have nothing to do with your question. It looks through your library more carefully, uses only the parts that help, and shows a source only when the answer cites it.",
+    items: [
+      "A question about your training or sleep is answered from your own figures, without unrelated documents.",
+      "Long documents are searched all the way through, not only their first pages.",
+      "The match percentages are gone, because they said little about how useful a source was.",
+      "Your older chats now show only the sources their answers cite.",
+    ],
+  },
+  {
     id: "2026-12-28-c",
     date: "December 28, 2026",
     tag: "feature",

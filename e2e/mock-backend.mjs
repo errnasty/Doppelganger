@@ -111,6 +111,14 @@ createServer(async (req, res) => {
     return json(200, { data: input.map(() => ({ embedding })), usage: { total_tokens: 1 } });
   }
 
+  // A passage scores the share of the question's longer words that it has.
+  if (url.pathname === "/v1/rerank") {
+    const { query, documents } = await body(req);
+    const wanted = query.toLowerCase().match(/[a-z]{5,}/g) ?? [];
+    const score = (text) => wanted.filter((w) => text.toLowerCase().includes(w)).length / Math.max(1, wanted.length);
+    return json(200, { data: documents.map((text, index) => ({ index, relevance_score: score(text) })) });
+  }
+
   if (url.pathname === "/api/v1/chat/completions") {
     const { stream, model, messages } = await body(req);
     if (model !== DEFAULT_MODEL) return json(402, { error: { code: 402, message: "Insufficient credits" } });

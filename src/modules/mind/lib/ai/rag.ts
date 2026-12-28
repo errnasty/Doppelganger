@@ -1,7 +1,8 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { directoryFolders, directoryItems } from "@/modules/mind/db/schema";
-import { clampForEmbedding, embeddingParam, getEmbeddingsProvider } from "@/modules/mind/lib/embeddings";
+import { findPieces } from "./retrieval/library";
+import type { LibraryKind } from "./retrieval/passages";
 
 /**
  * A lightweight, content-free map of the user's Directory — folder hierarchy
@@ -101,218 +102,33 @@ async function buildDirectoryMapUncached(userId: string, maxItems: number): Prom
 export type RagSource = {
   directoryItemId: string;
   title: string;
-  kind: "saved_article" | "uploaded_document" | "user_note";
+  kind: LibraryKind;
   snippet: string;
+  /** How close in meaning, from 0 to 1. 0 for an item found by its words that has no vector yet. */
   similarity: number;
-  sourceKind: "article" | "chunk" | "note";
 };
 
+/** Below this, two texts have little to do with each other. */
+export const RELEVANCE_FLOOR = 0.35;
+
 /**
- * Find the most relevant pieces of the user's Directory for a question.
- *
- * Searches:
- *   - document chunks of UPLOADED DOCUMENTS that have a directory_items row
- *   - article_embeddings of SAVED ARTICLES that have a directory_items row
- *
- * Notes (kind = 'user_note') are embedded directly on directory_items.embedding
- * (no underlying document row to chunk).
- *
- * Results are deduplicated by directoryItemId (an item with many chunks only
- * yields one entry, using its best-matching chunk).
+ * The items closest to a text, the nearest first: for lists of related things.
+ * Being closest doesn't make one relevant, so an answer uses searchLibrary.
  */
-export async function retrieveFromDirectory(
-  userId: string,
-  query: string,
-  limit = 8,
-): Promise<RagSource[]> {
-  const provider = getEmbeddingsProvider();
-  const text = clampForEmbedding(query);
-  const [vector] = await provider.embed([text], "query");
-  const lit = embeddingParam(vector);
-
-  type Hit = {
-    directory_item_id: string;
-    title: string;
-    snippet: string;
-    similarity: number;
-  };
-
-  // Each source is wrapped so a missing column/index on ONE table (e.g. a
-  // migration not yet run) doesn't kill the whole retrieval. A failed source
-  // just contributes nothing.
-  async function safe(run: () => Promise<unknown>): Promise<Hit[]> {
-    try {
-      return (await run()) as unknown as Hit[];
-    } catch (err) {
-      console.warn("RAG source query failed (skipping):", err instanceof Error ? err.message : err);
-      return [];
-    }
+export async function retrieveFromDirectory(userId: string, query: string, limit = 8, floor = 0): Promise<RagSource[]> {
+  const { pieces } = await findPieces(userId, [query]);
+  const items = new Map<string, RagSource>();
+  for (const p of pieces) {
+    const similarity = p.cosine ?? 0;
+    if (similarity < floor || similarity <= (items.get(p.itemId)?.similarity ?? -1)) continue;
+    items.set(p.itemId, { directoryItemId: p.itemId, title: p.title, kind: p.kind, snippet: p.text.slice(0, 400).trim(), similarity });
   }
+  return [...items.values()].sort((a, b) => b.similarity - a.similarity).slice(0, limit);
+}
 
-  const [chunkHits, articleHits, noteHits] = await Promise.all([
-    // ── Uploaded documents (chunks) ──
-    safe(() =>
-      db.execute(sql`
-        select
-          di.id as directory_item_id,
-          di.title,
-          substring(c.content, 1, 400) as snippet,
-          1 - (c.embedding <=> ${lit}) as similarity
-        from directory_items di
-        inner join document_chunks c on c.document_id = di.document_id
-        where di.user_id = ${userId}
-          and di.kind = 'uploaded_document'
-          and c.embedding is not null
-        order by c.embedding <=> ${lit}
-        limit ${limit * 2}
-      `),
-    ),
-    // ── Saved articles ──
-    safe(() =>
-      db.execute(sql`
-        select
-          di.id as directory_item_id,
-          di.title,
-          substring(coalesce(a.full_text, a.excerpt, ''), 1, 400) as snippet,
-          1 - (e.embedding <=> ${lit}) as similarity
-        from directory_items di
-        inner join articles a on a.id = di.article_id
-        inner join article_embeddings e on e.article_id = a.id
-        where di.user_id = ${userId}
-          and di.kind = 'saved_article'
-        order by e.embedding <=> ${lit}
-        limit ${limit * 2}
-      `),
-    ),
-    // ── User notes (embedded directly on directory_items) ──
-    safe(() =>
-      db.execute(sql`
-        select
-          id as directory_item_id,
-          title,
-          coalesce(substring(content, 1, 400), '') as snippet,
-          1 - (embedding <=> ${lit}) as similarity
-        from directory_items
-        where user_id = ${userId}
-          and kind = 'user_note'
-          and embedding is not null
-        order by embedding <=> ${lit}
-        limit ${limit * 2}
-      `),
-    ),
-  ]);
-
-  // Combine, dedupe by directoryItemId (keep best score), take top N
-  const byItem = new Map<string, RagSource>();
-
-  for (const h of chunkHits) {
-    const existing = byItem.get(h.directory_item_id);
-    const sim = Number(h.similarity);
-    if (!existing || sim > existing.similarity) {
-      byItem.set(h.directory_item_id, {
-        directoryItemId: h.directory_item_id,
-        title: h.title,
-        kind: "uploaded_document",
-        snippet: (h.snippet ?? "").trim(),
-        similarity: sim,
-        sourceKind: "chunk",
-      });
-    }
-  }
-  for (const h of articleHits) {
-    const existing = byItem.get(h.directory_item_id);
-    const sim = Number(h.similarity);
-    if (!existing || sim > existing.similarity) {
-      byItem.set(h.directory_item_id, {
-        directoryItemId: h.directory_item_id,
-        title: h.title,
-        kind: "saved_article",
-        snippet: (h.snippet ?? "").trim(),
-        similarity: sim,
-        sourceKind: "article",
-      });
-    }
-  }
-
-  for (const h of noteHits) {
-    const existing = byItem.get(h.directory_item_id);
-    const sim = Number(h.similarity);
-    if (!existing || sim > existing.similarity) {
-      byItem.set(h.directory_item_id, {
-        directoryItemId: h.directory_item_id,
-        title: h.title,
-        kind: "user_note",
-        snippet: (h.snippet ?? "").trim(),
-        similarity: sim,
-        sourceKind: "note",
-      });
-    }
-  }
-
-  // ── Hybrid: keyword (ILIKE) pass ──
-  // Vector embeddings miss exact tokens (names, error codes, acronyms, IDs).
-  // A cheap keyword match over item title/content catches those. Keyword-only
-  // hits get a floor score so they're included when vector returned little,
-  // but never override a stronger vector match.
-  const terms = Array.from(
-    new Set(
-      query
-        .toLowerCase()
-        .split(/[^a-z0-9]+/i)
-        .filter((t) => t.length >= 3),
-    ),
-  ).slice(0, 12);
-  if (terms.length > 0) {
-    // Prefer the GIN-indexed tsvector (migration 0008); fall back to ILIKE if
-    // the generated column isn't present yet. websearch_to_tsquery handles
-    // raw user phrasing safely.
-    const tsHits = await safe(() =>
-      db.execute(sql`
-        select id as directory_item_id, title, kind,
-               coalesce(substring(content, 1, 400), '') as snippet
-        from directory_items
-        where user_id = ${userId}
-          and content_tsv @@ websearch_to_tsquery('english', ${query})
-        limit ${limit * 2}
-      `),
-    );
-    // sql.param, not a bare `${patterns}`: drizzle flattens an interpolated
-    // array into one bind per element, so `any(${patterns}::text[])` renders as
-    // `any(($1, $2)::text[])` — a ROW constructor, which Postgres rejects with
-    // "cannot cast type record to text[]" (and "malformed array literal" at
-    // length 1). sql.param binds the whole array as a single text[] value.
-    const patternsParam = sql.param(terms.map((t) => `%${t}%`));
-    const keywordHits =
-      tsHits.length > 0
-        ? tsHits
-        : await safe(() =>
-            db.execute(sql`
-              select id as directory_item_id, title, kind,
-                     coalesce(substring(content, 1, 400), '') as snippet
-              from directory_items
-              where user_id = ${userId}
-                and (title ilike any(${patternsParam}::text[])
-                     or content ilike any(${patternsParam}::text[]))
-              limit ${limit * 2}
-            `),
-          );
-    for (const h of keywordHits as unknown as Array<Hit & { kind: RagSource["kind"] }>) {
-      if (!byItem.has(h.directory_item_id)) {
-        byItem.set(h.directory_item_id, {
-          directoryItemId: h.directory_item_id,
-          title: h.title,
-          kind: h.kind,
-          snippet: (h.snippet ?? "").trim(),
-          similarity: 0.45, // floor — below strong vector hits, above nothing
-          sourceKind: h.kind === "user_note" ? "note" : h.kind === "saved_article" ? "article" : "chunk",
-        });
-      }
-    }
-  }
-
-  return Array.from(byItem.values())
-    .sort((a, b) => b.similarity - a.similarity)
-    .slice(0, limit);
+export async function libraryIsEmpty(userId: string): Promise<boolean> {
+  const [one] = await db.select({ id: directoryItems.id }).from(directoryItems).where(eq(directoryItems.userId, userId)).limit(1);
+  return !one;
 }
 
 export type ItemContent = {
@@ -469,12 +285,14 @@ function coverage(nameTokens: string[], queryTokens: string[]): number {
  * is named differently. We fuzzy-match the query's significant tokens against
  * BOTH folder names and item titles (prefix-aware, stopwords dropped), then
  * return the matching items' ids (folder matches include descendant folders).
- * The ask route unions these with vector hits and force-includes their content.
+ * These are read whatever they score, so a name must really have been given: a
+ * question about the library may name an item loosely, any other must say all of
+ * a title that has more than one word.
  */
 export async function folderScopedItemIds(
   userId: string,
   query: string,
-  cap = 12,
+  { loose, cap = 12 }: { loose: boolean; cap?: number },
 ): Promise<string[]> {
   const qTokens = structTokens(query);
   if (qTokens.length === 0) return [];
@@ -491,7 +309,7 @@ export async function folderScopedItemIds(
   ]);
 
   // 1) Folders whose name strongly overlaps the query (≥50% of name tokens).
-  const matchedFolders = folders.filter((f) => coverage(structTokens(f.name), qTokens) >= 0.5);
+  const matchedFolders = folders.filter((f) => loose && coverage(structTokens(f.name), qTokens) >= 0.5);
   const wantedFolders = new Set<string>();
   const addWithDescendants = (id: string) => {
     if (wantedFolders.has(id)) return;
@@ -505,8 +323,9 @@ export async function folderScopedItemIds(
   for (const it of items) {
     let score = 0;
     if (it.folderId && wantedFolders.has(it.folderId)) score += 1; // in a named folder
-    const titleCov = coverage(structTokens(it.title), qTokens);
-    if (titleCov >= 0.5) score += 1 + titleCov; // title strongly matches
+    const title = structTokens(it.title);
+    const titleCov = coverage(title, qTokens);
+    if (loose ? titleCov >= 0.5 : titleCov === 1 && title.length > 1) score += 1 + titleCov; // title strongly matches
     if (score > 0) scored.push({ id: it.id, score });
   }
 

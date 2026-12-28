@@ -1,4 +1,4 @@
-import { retrieveFromDirectory } from "@/modules/mind/lib/ai/rag";
+import { RELEVANCE_FLOOR, retrieveFromDirectory } from "@/modules/mind/lib/ai/rag";
 import { webAnswerOnce, plainAnswerOnce, type WebSource } from "@/modules/mind/lib/ai/web-answer";
 import { anthropicWebModel } from "@/lib/ai/user-model";
 import { createNoteAction } from "@/modules/mind/actions/directory";
@@ -50,7 +50,7 @@ export async function buildCurriculumNote(
   // Existing items to weave into the path as [[wikilinks]] — fail-soft.
   let linkList = "";
   try {
-    const related = await retrieveFromDirectory(userId, topic, 15);
+    const related = await retrieveFromDirectory(userId, topic, 15, RELEVANCE_FLOOR);
     const seen = new Set<string>();
     linkList = related
       .map((r) => r.title)

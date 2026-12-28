@@ -86,6 +86,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useDraft } from "@/components/use-draft";
 import { explainFailure } from "@/lib/problems/browser";
 import { toast } from "@/lib/toast";
+import { onlyCited } from "@/modules/mind/lib/ai/cited";
 import { hasKept, keep, keptValue, useKept } from "@/lib/ui/kept";
 import { replaceUrl } from "@/lib/ui/replace-url";
 import { isEnter } from "@/lib/ui/keys";
@@ -230,7 +231,8 @@ function hydrate(m: ThreadMessage): Message {
     id: m.id,
     role: m.role,
     content: m.content,
-    sources: m.sources.length ? m.sources : undefined,
+    // Older answers were saved with everything that had been looked at.
+    sources: onlyCited(m.content, m.sources),
     webSources: m.webSources.length ? m.webSources : undefined,
     areas: m.areas.length ? m.areas : undefined,
     notes: m.notes.length ? m.notes : undefined,
@@ -683,10 +685,9 @@ export function AskShell({
             // ignore
           }
         }
-        const sources = latestSources;
-        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, sources, webSources, areas: latestAreas, usage } : m)));
-
         const finalAnswer = displayText(stripped);
+        const sources = onlyCited(finalAnswer, latestSources);
+        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, sources, webSources, areas: latestAreas, usage } : m)));
 
         // Opt-in faithfulness check — verify the answer against its cited
         // library sources (non-blocking, fail-soft).
@@ -754,10 +755,11 @@ export function AskShell({
           // arrived instead of wiping it and showing a scary error.
           const { rest } = stripInlineFrames(acc);
           const partial = displayText(rest);
+          const sources = onlyCited(partial, latestSources);
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
-                ? { ...m, content: partial || m.content, sources: latestSources.length ? latestSources : m.sources, areas: latestAreas, severed: true, status: undefined }
+                ? { ...m, content: partial || m.content, sources, areas: latestAreas, severed: true, status: undefined }
                 : m,
             ),
           );
@@ -767,7 +769,7 @@ export function AskShell({
               threadId: tid,
               role: "assistant",
               content: partial,
-              sources: latestSources,
+              sources,
               webSources: undefined,
               areas: latestAreas,
               notes: latestNotes,
@@ -937,6 +939,7 @@ export function AskShell({
           }
         }
         flush();
+        sources = onlyCited(text, sources);
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -950,6 +953,7 @@ export function AskShell({
       } catch (err) {
         if ((err as Error)?.name === "AbortError") return;
         if (isSeveredResponse(err)) {
+          sources = onlyCited(text, sources);
           // Connection dropped mid-stream — keep whatever text/steps/proposals
           // arrived instead of wiping the turn and showing a scary error.
           setMessages((prev) =>
@@ -1534,58 +1538,8 @@ function AttachContextPanel({
 const ACTION_BTN =
   "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 
-/** Grounding-strength meter — blends source count with average similarity. */
-function GroundingMeter({ message }: { message: Message }) {
-  const sources = message.sources ?? [];
-  const web = message.webSources ?? [];
-  // Judged by match with the library, which says nothing about one's own figures.
-  if (message.areas?.length) return null;
-  if (sources.length === 0 && web.length === 0) {
-    return (
-      <span
-        className="inline-flex items-center gap-1 text-xs text-muted-foreground"
-        title="No sources were cited for this answer"
-      >
-        Ungrounded
-      </span>
-    );
-  }
-  // Only directly-matched sources carry a cosine similarity. Averaging a
-  // traversal score in with them would report a grounding strength that no
-  // measurement backs.
-  const matched = sources.filter((s) => !s.via);
-  const avgSim = matched.length ? matched.reduce((s, x) => s + x.similarity, 0) / matched.length : 0;
-  let filled: number;
-  if (sources.length === 0) {
-    filled = 2; // web-only
-  } else {
-    const countPart = (Math.min(sources.length, 4) / 4) * 2;
-    const simPart = avgSim * 3;
-    filled = Math.max(1, Math.min(5, Math.round(countPart + simPart)));
-  }
-  const label = filled >= 4 ? "Strong" : filled >= 3 ? "Moderate" : "Weak";
-  const tip =
-    sources.length > 0
-      ? `${label} grounding · ${sources.length} ${sources.length === 1 ? "source" : "sources"} · avg ${Math.round(avgSim * 100)}% match`
-      : `${label} grounding · ${web.length} web ${web.length === 1 ? "source" : "sources"}`;
-  return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" title={tip}>
-      <span className="flex items-end gap-[2px]" aria-hidden>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <span
-            key={i}
-            className="w-[3px] rounded-sm"
-            style={{
-              height: `${4 + i * 2}px`,
-              background: i < filled ? "hsl(var(--brand))" : "hsl(var(--muted-foreground) / 0.25)",
-            }}
-          />
-        ))}
-      </span>
-      {label}
-    </span>
-  );
-}
+/** Said only when an answer rests on nothing of theirs, or on the web. */
+const unsourced = (m: Message) => !m.sources?.length && !m.webSources?.length && !m.areas?.length;
 
 /** Faithfulness badge — result of the opt-in verify pass against cited sources. */
 function VerificationBadge({ verification }: { verification: Verification }) {
@@ -1801,7 +1755,7 @@ const MessageBubble = memo(function MessageBubble({
         </div>
         <div className="flex items-center gap-3">
           {message.verification && <VerificationBadge verification={message.verification} />}
-          {message.content && <GroundingMeter message={message} />}
+          {message.content && !writing && unsourced(message) && <span className="text-xs text-muted-foreground">General knowledge</span>}
         </div>
       </div>
       {message.steps && message.steps.length > 0 && (
@@ -1915,16 +1869,9 @@ const MessageBubble = memo(function MessageBubble({
               icon={<KindIcon kind={s.kind} />}
               title={s.title}
               trailing={
-                s.via ? (
-                  <span
-                    className="shrink-0 text-xs text-muted-foreground"
-                    title={`Related: ${s.via}`}
-                  >
+                s.via && (
+                  <span className="shrink-0 text-xs text-muted-foreground" title={`Related: ${s.via}`}>
                     Linked
-                  </span>
-                ) : (
-                  <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
-                    {Math.round(s.similarity * 100)}%
                   </span>
                 )
               }

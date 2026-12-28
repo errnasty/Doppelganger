@@ -4,7 +4,7 @@ import { failed } from "@/lib/problems/report";
 import { db } from "@/lib/db";
 import { directoryFolders } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { retrieveFromDirectory } from "@/modules/mind/lib/ai/rag";
+import { RELEVANCE_FLOOR, retrieveFromDirectory } from "@/modules/mind/lib/ai/rag";
 import { generateStudyPlan } from "@/modules/mind/lib/ai/study-plan";
 import { aiAvailable } from "@/lib/ai/provider";
 import { createNoteAction, createDirectoryFolderAction } from "@/modules/mind/actions/directory";
@@ -94,7 +94,7 @@ export async function POST(req: Request) {
   try {
     // Existing items to weave in as [[wikilinks]]. Best-effort: if retrieval is
     // slow/unavailable we still generate the plan (don't burn the ~10s budget).
-    const related = await retrieveFromDirectory(user.id, goal, 10).catch(() => []);
+    const related = await retrieveFromDirectory(user.id, goal, 10, RELEVANCE_FLOOR).catch(() => []);
     const seen = new Set<string>();
     const contextTitles = related
       .map((r) => r.title)

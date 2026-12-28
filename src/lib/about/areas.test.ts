@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboutBlock, areasFor } from "./areas";
+import { aboutBlock, aboutLibrary, areasFor, smallTalk } from "./areas";
 
 const of = (...questions: string[]) => areasFor(questions).join(" ");
 
@@ -52,6 +52,17 @@ describe("which areas a question needs", () => {
     expect(of("What did I spend this month?", "How did I sleep last night?")).toBe("body");
     expect(of("What did I spend this month?", "What do my notes on tides say?")).toBe("");
     expect(of("How far did I run in March?", "Is that more than February?")).toBe("body");
+  });
+});
+
+describe("what else a question needs", () => {
+  it("knows small talk, which needs no looking up", () => {
+    for (const q of ["Thanks!", "ok, thank you so much", "hi there", "Good morning."]) expect(smallTalk(q), q).toBe(true);
+    for (const q of ["thanks, and what about tides?", "nice weather for a run?", ""]) expect(smallTalk(q), q).toBe(false);
+  });
+  it("knows a question about the library", () => {
+    expect(aboutLibrary("Which folder has my notes on tides?")).toBe(true);
+    expect(aboutLibrary("How is my running going?")).toBe(false);
   });
 });
 

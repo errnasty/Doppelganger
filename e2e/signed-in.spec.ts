@@ -235,6 +235,9 @@ test("Ask streams an answer and renders it", async ({ page }) => {
   await page.keyboard.press("Enter");
   const bold = ANSWER.match(/\*\*(.+?)\*\*/)![1];
   await expect(page.locator("strong", { hasText: bold })).toBeVisible({ timeout: 20_000 });
+  // The answer cites [1], so that is its one source.
+  await expect(page.getByText("Sources", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Open: ${NOTE.title}` }).or(page.getByTitle(`Open: ${NOTE.title}`)).first()).toBeVisible();
 });
 
 test("Ask answers about the person, and sends only what the question needs", async ({ page }) => {
@@ -257,6 +260,10 @@ test("Ask answers about the person, and sends only what the question needs", asy
   expect(await sent()).not.toContain('name=\\"Money totals');
   await expect(area("Body")).toBeVisible();
   await expect(area("Money totals")).toHaveCount(0);
+  // Nothing in the library has to do with it, so none of it is sent or shown.
+  expect(await sent()).not.toContain("<document id");
+  expect(await sent()).not.toContain("DIRECTORY MAP:");
+  await expect(page.getByText("Sources", { exact: true })).toHaveCount(0);
 
   // The areas are kept with the chat.
   await page.waitForURL(/thread=/);

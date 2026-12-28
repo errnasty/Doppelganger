@@ -109,7 +109,7 @@ describe("array parameters are bound as arrays, not row constructors", () => {
   });
 
   it("no query in the retrieval path interpolates a bare array into any()", () => {
-    const sources = ["src/modules/mind/lib/ai/retrieval/graph.ts", "src/modules/mind/lib/ai/rag.ts"].map((f) =>
+    const sources = ["src/modules/mind/lib/ai/retrieval/graph.ts", "src/modules/mind/lib/ai/retrieval/library.ts"].map((f) =>
       // Comments stripped: both files spell the broken form out as an example.
       readFileSync(resolve(process.cwd(), f), "utf8")
         .replace(/\/\*[\s\S]*?\*\//g, "")

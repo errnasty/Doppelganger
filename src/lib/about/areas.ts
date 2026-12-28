@@ -33,6 +33,10 @@ const OVERALL = has(
 const LIBRARY = has(
   "notes?|articles?|documents?|pdfs?|books?|papers?|highlight\\w*|directory|folders?|feeds?|library|saved|wrote|written|summari[sz]e|sources?",
 );
+export const aboutLibrary = (question: string) => LIBRARY.test(question);
+/** Nothing to look up in "thanks!". */
+export const smallTalk = (question: string) =>
+  /^(?:(?:hi|hello|hey|yo|thanks?|thank you|thx|ty|ok(?:ay)?|cool|great|nice|perfect|got it|good (?:morning|afternoon|evening|night)|bye|(?:so|very) much|a lot|there|again)[\s,.!]*)+$/i.test(question.trim());
 /** Their own money, even in a question that also names the library. */
 const OWN_MONEY = has(
   "i (?:spen[dt]|earn\\w*|pay|paid|invest\\w*|own|owe)|(?:did|do|can|could|have) i (?:spen[dt]|earn\\w*|pay|paid|afford|invest\\w*)|my (?:money|spending|budgets?|savings?|income|salary|expenses|investments?|portfolio|net worth|finances|debts?|cash ?flow)",

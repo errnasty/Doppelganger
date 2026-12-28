@@ -6,6 +6,7 @@ import { aboutYou } from "../about-you";
 import { aiAvailable } from "@/lib/ai/provider";
 import { userFastModel } from "@/lib/ai/user-model";
 import { fetchItemContents } from "@/modules/mind/lib/ai/rag";
+import { partsOf } from "@/modules/mind/lib/ai/retrieval/library";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { checkAiBudget } from "@/lib/ai/budget";
 
@@ -58,14 +59,16 @@ export async function POST(req: Request) {
   }
 
   try {
-    const [contents, about] = await Promise.all([
+    const [contents, parts, about] = await Promise.all([
       fetchItemContents(userId, sourceIds),
+      // The answer may rest on a part far into a long item.
+      partsOf(userId, sourceIds, answer.slice(0, 2000), 2).catch(() => new Map<string, string[]>()),
       areas.length ? aboutYou(userId, areas) : null,
     ]);
     if (contents.length === 0 && !about?.used.length) return Response.json({ verdict: "unknown", issues: [] });
     const sourceText = [
       ...(about ? [about.text] : []),
-      ...contents.map((c, i) => `[${i + 1}] ${c.title}\n${c.content.slice(0, 2500)}`),
+      ...contents.map((c, i) => `[${i + 1}] ${c.title}\n${[c.content.slice(0, 1500), ...(parts.get(c.directoryItemId) ?? [])].join("\n[…]\n")}`),
     ].join("\n\n");
 
     const { object } = await generateObject({

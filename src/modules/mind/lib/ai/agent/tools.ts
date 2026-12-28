@@ -1,7 +1,8 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { AREA_IDS, type Area } from "@/lib/about/areas";
-import { retrieveFromDirectory, fetchItemContents, buildDirectoryMap } from "@/modules/mind/lib/ai/rag";
+import { fetchItemContents, buildDirectoryMap } from "@/modules/mind/lib/ai/rag";
+import { searchLibrary } from "@/modules/mind/lib/ai/retrieval/library";
 import { groundFromWeb, formatWebGround } from "@/modules/mind/lib/ai/web-search";
 import { addMemory } from "@/modules/mind/lib/ai/memory";
 import type { AgentSource, AgentProposal } from "./stream";
@@ -60,21 +61,16 @@ export function buildAgentTools(userId: string, sink: SourceSink, onProposal: Pr
     }),
     search_library: tool({
       description:
-        "Search the user's own library (notes, saved articles, uploaded documents) for items relevant to a query. Returns matches each prefixed with a [n] citation number you can cite and pass to read_item.",
+        "Search the user's own library (notes, saved articles, uploaded documents) for passages that help answer a query, which may be none. Returns each item prefixed with a [n] citation number you can cite and pass to read_item.",
       inputSchema: z.object({ query: z.string().min(1).describe("What to search for") }),
       execute: async ({ query }) => {
         try {
-          const hits = await retrieveFromDirectory(userId, query, 8);
-          if (hits.length === 0) return "No matching items in the user's library.";
-          return hits
-            .map((h) => {
-              const n = sink.cite({
-                directoryItemId: h.directoryItemId,
-                title: h.title,
-                kind: h.kind,
-                similarity: h.similarity,
-              });
-              return `[${n}] (${h.kind}) ${h.title}\n${(h.snippet ?? "").slice(0, 300)}`;
+          const { found } = await searchLibrary(userId, [query]);
+          if (found.length === 0) return "Nothing in the user's library bears on this.";
+          return found
+            .map((f) => {
+              const n = sink.cite({ directoryItemId: f.itemId, title: f.title, kind: f.kind, similarity: Math.round(f.score * 100) / 100 });
+              return `[${n}] (${f.kind}) ${f.title}\n${f.text.slice(0, 1500)}`;
             })
             .join("\n\n");
         } catch {
