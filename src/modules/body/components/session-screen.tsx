@@ -109,8 +109,13 @@ function Recording({ activity }: { activity: ActivityDetail }) {
                 <Heading level={3} accessibilityLevel={2}>
                   Route
                 </Heading>
-                <SymbolArt art={{ kind: "route", path: route, heart: heartAlong(activity) }} once={`route-${activity.id}`} className="h-64 md:h-56">
-                  <RouteMap path={route} label={`The shape of your route${activity.distance ? `, ${activity.distance}` : ""}`} />
+                <SymbolArt
+                  art={{ kind: "route", path: route, heart: heartAlong(activity) }}
+                  once={`route-${activity.id}`}
+                  label={routeLabel(activity)}
+                  className="h-64 md:h-56"
+                >
+                  <RouteMap path={route} label={routeLabel(activity)} />
                 </SymbolArt>
                 <RouteNote heart={heartAlong(activity).length > 0} />
               </div>
@@ -160,6 +165,7 @@ function Recording({ activity }: { activity: ActivityDetail }) {
   );
 }
 
+const routeLabel = ({ distance }: ActivityDetail) => `The shape of your route${distance ? `, ${distance}` : ""}`;
 const heartAlong = (activity: ActivityDetail) =>
   (activity.traces.find((t) => t.metric === "heart_rate")?.points ?? []).map(({ at, value }) => ({ at, value }));
 

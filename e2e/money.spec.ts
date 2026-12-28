@@ -230,6 +230,8 @@ test("Home hides amounts until asked, and remembers the choice", async () => {
   await expect(main.getByRole("button", { name: /: amount hidden$/ })).toHaveCount(7);
   const saved = page.waitForResponse((r) => r.request().method() === "POST");
   await main.getByRole("button", { name: "Show amounts" }).click();
+  // For a second it's there twice: settling, and as it is for a screen reader.
+  await expect(main.getByText(/^−\$\d/)).toHaveCount(1);
   await expect(main.getByText(/^−\$\d/)).toBeVisible();
   await saved;
   await page.reload();
