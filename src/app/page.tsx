@@ -100,13 +100,18 @@ const PLAIN = cn(BUTTON, "bg-background");
 const HEADING = "editorial-display text-balance text-3xl sm:text-5xl";
 const QUIET_LINK = "tap-area text-muted-foreground hover:text-foreground";
 
-export default async function LandingPage() {
-  // Opening the app lands here: go straight on to the screen they chose.
-  if (vouchedUser(await headers())) {
-    const { user } = await requireUser();
-    const settings = await getUserSettings(user.id).catch(() => null);
-    redirect(startScreen(parsePreferences(parseRecord(settings?.preferences)?.preferences), hiddenTabs()));
-  }
+/** The screen someone who's signed in chose to open the app on. */
+async function appHref(): Promise<string | null> {
+  if (!vouchedUser(await headers())) return null;
+  const { user } = await requireUser();
+  const settings = await getUserSettings(user.id).catch(() => null);
+  return startScreen(parsePreferences(parseRecord(settings?.preferences)?.preferences), hiddenTabs());
+}
+
+export default async function LandingPage({ searchParams }: { searchParams: Promise<{ front?: string }> }) {
+  // Opening the app lands here: go straight on, unless they asked for this page (FRONT_PAGE).
+  const app = await appHref();
+  if (app && (await searchParams).front === undefined) redirect(app);
 
   return (
     <main className="min-h-dvh bg-background text-foreground [font-family:var(--app-font-ui)]">
@@ -122,8 +127,8 @@ export default async function LandingPage() {
             <Link href="/guide" className="hidden font-medium hover:underline sm:inline">
               Guide
             </Link>
-            <Link href="/login" className="tap-area whitespace-nowrap font-medium hover:underline">
-              Sign in
+            <Link href={app ?? "/login"} className="tap-area whitespace-nowrap font-medium hover:underline">
+              {app ? "Open the app" : "Sign in"}
             </Link>
             <ThemeToggle />
           </div>
@@ -138,8 +143,8 @@ export default async function LandingPage() {
               Your runs, your reading and your spending flow into one private place, and become someone you can watch grow.
             </p>
             <div data-clear className="mt-6 flex flex-wrap gap-2.5 sm:mt-7">
-              <Link href="/signup" className={FILLED}>
-                Create your double
+              <Link href={app ?? "/signup"} className={FILLED}>
+                {app ? "Go to your double" : "Create your double"}
               </Link>
               <a href="#how-it-works" className={PLAIN}>
                 How it works
@@ -196,12 +201,14 @@ export default async function LandingPage() {
       <section className={cn(WIDE, "py-16 text-center sm:py-24")}>
         <h2 className="editorial-display text-balance text-4xl sm:text-6xl">Build your double.</h2>
         <div className="mt-8 flex flex-wrap justify-center gap-2.5">
-          <Link href="/signup" className={FILLED}>
-            Create your double
+          <Link href={app ?? "/signup"} className={FILLED}>
+            {app ? "Go to your double" : "Create your double"}
           </Link>
-          <Link href="/login" className={PLAIN}>
-            Sign in
-          </Link>
+          {!app && (
+            <Link href="/login" className={PLAIN}>
+              Sign in
+            </Link>
+          )}
         </div>
       </section>
 
@@ -214,12 +221,20 @@ export default async function LandingPage() {
           <Link href="/guide" className={QUIET_LINK}>
             Guide
           </Link>
-          <Link href="/login" className={QUIET_LINK}>
-            Sign in
-          </Link>
-          <Link href="/signup" className={QUIET_LINK}>
-            Create an account
-          </Link>
+          {app ? (
+            <Link href={app} className={QUIET_LINK}>
+              Open the app
+            </Link>
+          ) : (
+            <>
+              <Link href="/login" className={QUIET_LINK}>
+                Sign in
+              </Link>
+              <Link href="/signup" className={QUIET_LINK}>
+                Create an account
+              </Link>
+            </>
+          )}
         </div>
       </footer>
     </main>

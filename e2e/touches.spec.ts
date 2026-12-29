@@ -194,7 +194,7 @@ test("the account menu fills the phone's screen, and hands over to what was pick
   const button = phone.getByRole("button", { name: "Account" });
   const menu = phone.getByRole("dialog", { name: "Account" });
   await button.click();
-  await expect(menu.getByRole("listitem")).toHaveText(["New note", "Dark mode", "What's new", "Guide", "Settings", "Sign out"]);
+  await expect(menu.getByRole("listitem")).toHaveText(["New note", "Dark mode", "What's new", "Guide", "Front page", "Settings", "Sign out"]);
   expect(await menu.evaluate((el) => el.getBoundingClientRect().width)).toBe(390);
   await phone.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
@@ -209,6 +209,21 @@ test("the account menu fills the phone's screen, and hands over to what was pick
   await menu.getByRole("link", { name: "Settings" }).click();
   await phone.waitForURL("**/settings");
   await expect(menu).toHaveCount(0);
+});
+
+test("the front page opens without signing out, and leads back into the app", async () => {
+  await phone.goto("/money");
+  await phone.getByRole("button", { name: "Account" }).click();
+  await phone.getByRole("dialog", { name: "Account" }).getByRole("link", { name: "Front page" }).click();
+  await expect(phone.getByRole("heading", { level: 1, name: /Your real life/ })).toBeVisible();
+  await expect(phone.getByRole("link", { name: /Sign in|Create/ })).toHaveCount(0);
+  await phone.reload();
+  await expect(phone.getByRole("heading", { level: 1, name: /Your real life/ })).toBeVisible();
+  await phone.getByRole("link", { name: "Open the app" }).first().click();
+  await phone.waitForURL("**/home");
+  // On its own, the address still opens the app.
+  await phone.goto("/");
+  await phone.waitForURL("**/home");
 });
 
 test("Feeds and the Directory are apart, each with its screens behind its name", async () => {

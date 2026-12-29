@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { tabFor, type TabId } from "@/components/shell/nav";
+import { FRONT_PAGE, tabFor, type TabId } from "@/components/shell/nav";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   BookOpen,
@@ -31,6 +31,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   TrendingUp,
+  Triangle,
   Wallet,
   Watch,
 } from "lucide-react";
@@ -102,6 +103,7 @@ const NAV: NavCommand[] = [
   { label: "Investments", href: "/money/investments", icon: <ChartLine className="h-4 w-4" />, keywords: "ibkr stocks holdings portfolio money" },
   { label: "Settings", href: "/settings", icon: <Settings className="h-4 w-4" />, keywords: "preferences account" },
   { label: "Guide", href: "/guide", icon: <BookOpen className="h-4 w-4" />, keywords: "help how to docs learn features manual" },
+  { label: "Front page", href: FRONT_PAGE, icon: <Triangle className="h-4 w-4" />, keywords: "landing welcome about website" },
 ];
 
 function hitIcon(kind: GlobalSearchHit["kind"]) {

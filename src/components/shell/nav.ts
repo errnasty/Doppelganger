@@ -24,6 +24,9 @@ import { TAB_IDS, type TabId } from "@/lib/preferences/schema";
 
 export type { TabId };
 
+/** The front page, for someone who is signed in: "/" alone takes them into the app. */
+export const FRONT_PAGE = "/?front";
+
 export type Screen = { label: string; href: string; icon: LucideIcon };
 
 export type Action = { label: string; icon: LucideIcon } & ({ href: string } | { event: string });
