@@ -36,7 +36,7 @@ export function SectionControl({ tab, active }: { tab: Tab; active: string | und
   const listed = sections.find((s) => s.id === value && s.id === active && (s.hasFolders || (s.screens?.length ?? 0) > 1));
   const current = listed && activeScreen(listed, pathname, params.get("sort"));
   return (
-    <div className="relative">
+    <div className="section-room relative">
       <SegmentedControl
         label={`${tab.label} sections`}
         size="sm"
@@ -58,7 +58,7 @@ export function SectionControl({ tab, active }: { tab: Tab; active: string | und
               key={s.id}
               value={s.id}
               label={current?.label ?? s.label}
-              icon={<ChevronDown className="h-3.5 w-3.5" />}
+              icon={<ChevronDown className="size-[1em]" />}
               aria-haspopup="menu"
               aria-expanded={open}
               onClick={() => setOpen(true)}

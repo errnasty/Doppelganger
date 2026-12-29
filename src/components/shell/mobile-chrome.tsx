@@ -45,7 +45,7 @@ export function TopBar({ accountName }: { accountName: string }) {
 
   return (
     <header
-      className="flex shrink-0 items-center gap-1 border-b border-border bg-background pl-3 pr-1.5 lg:hidden"
+      className="flex shrink-0 items-center gap-[min(0.25rem,1vw)] border-b border-border bg-background pl-[min(0.75rem,3vw)] pr-[min(0.375rem,1.5vw)] lg:hidden"
       style={{
         height: "calc(3rem + env(safe-area-inset-top))",
         paddingTop: "env(safe-area-inset-top)",

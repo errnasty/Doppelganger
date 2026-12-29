@@ -286,15 +286,24 @@ test("it all works on a phone, at the largest and roomiest", async ({ browser })
   await phone.getByRole("slider", { name: "Text size" }).focus();
   await phone.keyboard.press("End");
   await expect(html(phone)).toHaveCSS("font-size", "20.8px");
+  const cutNames = () =>
+    phone.locator(".section-tabs").evaluateAll((all) =>
+      all.flatMap((tabs) => [...tabs.querySelectorAll("span")]).filter((e) => e.scrollWidth > e.clientWidth && e.clientWidth > 1).map((e) => e.textContent),
+    );
   for (const path of ["/settings", "/settings?section=layout", "/settings?section=shortcuts", "/home", "/body", "/feeds", "/ask"]) {
     await phone.goto(path);
     await expect(phone.getByRole("heading", { level: 1 }).first()).toBeAttached();
     const over = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(over, path).toBeLessThanOrEqual(0);
-    const cut = await phone.locator(".section-tabs").evaluateAll((all) =>
-      all.flatMap((tabs) => [...tabs.querySelectorAll("span")]).filter((e) => e.scrollWidth > e.clientWidth && e.clientWidth > 1).map((e) => e.textContent),
-    );
-    expect(cut, path).toEqual([]);
+    expect(await cutNames(), path).toEqual([]);
+  }
+  // The longest names, each with the arrow of a list, on a narrow phone.
+  await phone.setViewportSize({ width: 340, height: 700 });
+  for (const path of ["/documents", "/feeds?view=all&sort=trending", "/money"]) {
+    await phone.goto(path);
+    await expect(phone.locator(".section-tabs")).toBeVisible();
+    await phone.evaluate(() => document.fonts.ready);
+    expect(await cutNames(), path).toEqual([]);
   }
   await phone.close();
 });
