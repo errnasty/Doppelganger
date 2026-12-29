@@ -43,7 +43,7 @@ export function OfferCard({
     return (
       <div role="status" className="flex items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm text-muted-foreground">
         {offer.settled === "done" && <Check aria-hidden className="h-4 w-4 shrink-0 text-brand" />}
-        <span className="min-w-0 flex-1 truncate">
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           {offer.settled === "done" ? done : "Not now"}: {title}
         </span>
         {offer.settled === "done" && offer.href && (
@@ -66,7 +66,7 @@ export function OfferCard({
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" variant={risky ? "destructive" : "brand"} disabled={!ready || busy} onClick={() => void accept()}>
           {busy && <Spinner className="h-3.5 w-3.5" />}
-          {busy && offer.action === "plan" ? "Writing it, about half a minute" : go}
+          {busy && (offer.action === "plan" || offer.action === "cards") ? "Writing it, about half a minute" : go}
         </Button>
         <Button size="sm" variant="ghost" disabled={!ready || busy} onClick={onDecline}>
           Not now

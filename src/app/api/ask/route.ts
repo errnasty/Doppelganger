@@ -262,7 +262,7 @@ export async function POST(req: Request) {
             let looked = await search();
             // Nothing can be found by meaning until it has been read in once.
             if (!looked.searchable && !personal && !(await libraryIsEmpty(userId))) {
-              send("_(Preparing your library for search — this happens once.)_\n\n");
+              status("Getting your library ready, just this once…", ["mind"]);
               const read = await withTimeout(backfillEmbeddings(userId, 60), BACKFILL_TIMEOUT_MS, "backfill").catch(() => null);
               if (read && read.articlesEmbedded + read.chunksEmbedded + read.notesEmbedded > 0) looked = await search();
             }

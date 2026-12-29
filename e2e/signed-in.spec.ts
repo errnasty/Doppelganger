@@ -34,6 +34,9 @@ const test = base.extend<object, { session: string }>({
   storageState: ({ session }, provide) => provide(session),
 });
 
+// One after another: they share an account, and some change what the others see, such as its AI model.
+test.describe.configure({ mode: "default" });
+
 /** Narrower than where a row opens beside its list (touches.spec.ts has that). */
 const ONE_PAGE = { width: 1100, height: 800 };
 
