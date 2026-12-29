@@ -18,6 +18,7 @@ import { parseOpml } from "@/modules/mind/lib/opml/import";
 import { feedAddress } from "@/modules/mind/lib/feeds/address";
 import { unfollow } from "@/modules/mind/lib/feeds/unfollow";
 import { findAddress } from "@/modules/mind/lib/feeds/find-address";
+import { isWaiting } from "@/modules/mind/lib/feeds/unread";
 import { parseFeedSort, type FeedSort } from "@/modules/mind/lib/feeds/sort";
 
 const AddFeedSchema = z.object({
@@ -339,7 +340,7 @@ export async function markFolderReadAction(folderId: string) {
   await db
     .update(articles)
     .set({ readStatus: "read" })
-    .where(and(eq(articles.userId, user.id), inArray(articles.feedId, folderFeedIds)));
+    .where(and(eq(articles.userId, user.id), inArray(articles.feedId, folderFeedIds), isWaiting()));
   bustUnreadCounts(user.id);
   revalidatePath("/feeds");
 }
@@ -375,6 +376,8 @@ export async function markAllReadAction(input: {
     if (ids.length === 0) return { ok: true, count: 0 };
     conds.push(inArray(articles.feedId, ids));
   }
+  // What the list and its count leave out stays as it is.
+  if (parsed.data.view === "unread") conds.push(isWaiting());
   if (parsed.data.view === "starred") {
     conds.push(eq(articles.starred, true));
   }
@@ -491,7 +494,7 @@ export async function loadMoreArticlesAction(input: {
   const where: SQL[] = [eq(articles.userId, user.id)];
   if (input.feedId) where.push(eq(articles.feedId, input.feedId));
   if (input.folderId) where.push(eq(articles.folderId, input.folderId));
-  if (input.view === "unread") where.push(eq(articles.readStatus, "unread"));
+  if (input.view === "unread") where.push(isWaiting());
   if (input.view === "starred") where.push(eq(articles.starred, true));
   if (input.view === "readlater") where.push(eq(articles.readLater, true));
   // MUST match feeds/page.tsx exactly, or offset paging skips or repeats rows

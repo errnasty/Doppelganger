@@ -240,4 +240,68 @@ test("Feeds and the Directory are apart, each with its screens behind its name",
   await expect(phone.getByRole("radio", { name: "Tags" })).toBeChecked();
 });
 
+test("a drop-down keeps the phone's keyboard away until its search is tapped", async () => {
+  await phone.goto("/money/transactions/new");
+  const picker = phone.getByRole("button", { name: "Category" }).first();
+  await picker.tap();
+  const search = phone.locator(".astryx-selector-search input");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveAttribute("inputmode", "none");
+  await search.tap();
+  await expect(search).toHaveAttribute("inputmode", "search");
+  await search.fill("groc");
+  await phone.getByRole("option", { name: /Groceries/ }).tap();
+  await expect(picker).toContainText("Groceries");
+});
+
+test("a page shared from another app is saved only when that's tapped", async () => {
+  await phone.goto(`/share?${new URLSearchParams({ title: "How tides work", text: "Worth a read https://site.example/tides." })}`);
+  await expect(phone.getByText("https://site.example/tides", { exact: true })).toBeVisible();
+  await expect(phone.getByRole("button", { name: "Save" })).toBeEnabled();
+  await phone.goto("/share?text=no+address+here");
+  await expect(phone.getByText(/There was no web address/)).toBeVisible();
+  // Nothing was kept by looking.
+  await phone.goto("/directory?scope=all");
+  await expect(phone.getByRole("main")).toBeVisible();
+  await expect(phone.getByText("How tides work")).toHaveCount(0);
+});
+
+test("New note on the app's icon opens one, once", async () => {
+  await phone.goto("/directory?note=new");
+  await expect(phone.getByRole("dialog")).toBeVisible();
+  await expect(phone).toHaveURL(/\/directory$/);
+  await phone.reload();
+  await expect(phone.getByRole("main")).toBeVisible();
+  await expect(phone.getByRole("dialog")).toHaveCount(0);
+});
+
+test("Study's menu fits a phone", async () => {
+  await phone.goto("/study");
+  const last = phone.getByRole("main").getByText("Calendar", { exact: true }).first();
+  await expect(last).toBeVisible();
+  const box = (await last.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+});
+
+test("the race goal becomes a plan, and the year adds up", async () => {
+  await phone.goto("/body");
+  await expect(phone.getByRole("heading", { name: "Race plan" })).toBeVisible();
+  await expect(phone.getByText("47", { exact: true })).toBeVisible();
+  await expect(phone.getByText(/Garmin predicts .* Keep that up/)).toBeVisible();
+  await phone.goto("/home/year");
+  await expect(phone.getByRole("heading", { level: 1, name: /^Your \d{4}$/ })).toBeVisible();
+  for (const part of ["Your double, then and now", "Training", "Best lifts", "Money"])
+    await expect(phone.getByRole("heading", { level: 2, name: part })).toBeVisible();
+});
+
+test("a tab doesn't download the other tabs' screens before it opens", async ({ request }) => {
+  await phone.goto("/home");
+  const scripts = await phone.evaluate(async () =>
+    (await (await fetch("/home")).text()).match(/\/_next\/static\/chunks\/[\w.~-]+\.js/g)!,
+  );
+  const code = (await Promise.all([...new Set(scripts)].map(async (s) => (await request.get(s)).text()))).join("\n");
+  // Words only found on Money's budgets, its bank alerts and Body's workout editor.
+  for (const words of ["Match every budget", "Nothing has arrived yet", "Add an exercise"]) expect(code.includes(words), words).toBe(false);
+});
+
 test("no screen here started with an error", () => expect(errors).toEqual([]));

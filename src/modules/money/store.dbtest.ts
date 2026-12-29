@@ -970,6 +970,11 @@ describe("insights", () => {
     expect(rows.map((r) => r.day)).toEqual(["2025-06-30", "2025-05-06", "2025-05-05", "2025-04-01"]);
   });
 
+  it("adds up a year only when it knows anything about it", async () => {
+    expect(await store.loadMoneyYear(GIL, 2025, TODAY)).toMatchObject({ currency: "SGD", from: null, most: { name: "Groceries" } });
+    expect(await store.loadMoneyYear(GIL, 2024, TODAY)).toBeNull();
+  });
+
   it("finds regular bills beside the period today is in, and leaves tithes and moves out", async () => {
     const [home] = await store.listAccounts(GIL);
     const cats = await store.listCategories(GIL);

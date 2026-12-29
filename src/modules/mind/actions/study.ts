@@ -10,7 +10,6 @@ import {
   directoryFolders,
 } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { dayKey } from "@/modules/mind/lib/study/day-key";
 
 export type SubjectRetention = { subject: string; pct: number; cards: number };
 
@@ -23,9 +22,6 @@ export type StudyStats = {
   // #24 Recommended interleaved session: what's due right now.
   dueTasks: number;
   dueSubjects: string[];
-  // #25 14-day trends (oldest→newest) for stat-card sparklines.
-  itemsHistory: number[];
-  reviewsHistory: number[];
   // #26/#27 Retention proxy per subject (host folder), best→worst.
   retentionBySubject: SubjectRetention[];
   /** The reference, when some of these couldn't be read and are zero for that reason. */
@@ -33,7 +29,6 @@ export type StudyStats = {
 };
 
 const WEEK_MS = 7 * 86_400_000;
-const HISTORY_DAYS = 14;
 
 /**
  * Retention proxy from SM-2 state: blends ease (1.3→2.7 mapped to 0→1, 70%) with
@@ -46,29 +41,10 @@ function cardRetention(ease: number, reps: number): number {
   return Math.round((easePart * 0.7 + repPart * 0.3) * 100);
 }
 
-/** Bucket timestamps into the last `days` daily counts (oldest→newest, local). */
-function dailyHistory(dates: (Date | null)[], days: number): number[] {
-  const keys: string[] = [];
-  const idx = new Map<string, number>();
-  for (let i = days - 1; i >= 0; i--) {
-    const k = dayKey(new Date(Date.now() - i * 86_400_000));
-    idx.set(k, keys.length);
-    keys.push(k);
-  }
-  const out = new Array(days).fill(0);
-  for (const d of dates) {
-    if (!d) continue;
-    const i = idx.get(dayKey(d));
-    if (i !== undefined) out[i] += 1;
-  }
-  return out;
-}
-
 /** Weekly activity counts. A few cheap aggregate queries. */
 export async function fetchStudyStats(): Promise<StudyStats> {
   const userId = (await requireUser()).user.id;
   const weekAgo = new Date(Date.now() - WEEK_MS);
-  const historyFrom = new Date(Date.now() - HISTORY_DAYS * 86_400_000);
 
   // allSettled, for the same reason the page uses it around this function: one
   // failing query must not blank the rest. It previously did — a single broken
@@ -93,20 +69,6 @@ export async function fetchStudyStats(): Promise<StudyStats> {
       })
       .from(directoryFlashcards)
       .where(eq(directoryFlashcards.userId, userId)),
-    db
-      .select({ at: directoryItems.createdAt })
-      .from(directoryItems)
-      .where(and(eq(directoryItems.userId, userId), gte(directoryItems.createdAt, historyFrom))),
-    db
-      .select({ at: directoryFlashcards.updatedAt })
-      .from(directoryFlashcards)
-      .where(
-        and(
-          eq(directoryFlashcards.userId, userId),
-          gte(directoryFlashcards.updatedAt, historyFrom),
-          gt(directoryFlashcards.updatedAt, directoryFlashcards.createdAt),
-        ),
-      ),
     // #26/#27 per-card SM-2 state + host folder (subject). Capped for power users.
     db
       .select({
@@ -134,10 +96,10 @@ export async function fetchStudyStats(): Promise<StudyStats> {
       ),
   ]);
 
-  const [items, cards, itemDays, reviewDays, retention, dueTasks] = settled;
+  const [items, cards, retention, dueTasks] = settled;
   const problem = reportMissing(
     "Mind: Study overview",
-    { items, cards, "days with items": itemDays, "days with reviews": reviewDays, retention, tasks: dueTasks },
+    { items, cards, retention, tasks: dueTasks },
     userId,
   );
 
@@ -146,15 +108,13 @@ export async function fetchStudyStats(): Promise<StudyStats> {
 
   const itemRow = value(settled[0], [] as { itemsWeek: number; notesWeek: number }[]);
   const cardRow = value(settled[1], [] as { total: number; due: number; reviewedWeek: number }[]);
-  const itemDates = value(settled[2], [] as { at: Date | null }[]);
-  const reviewDates = value(settled[3], [] as { at: Date | null }[]);
-  const cardStates = value(settled[4], [] as {
+  const cardStates = value(settled[2], [] as {
     ease: number;
     reps: number;
     due: Date | null;
     folder: string | null;
   }[]);
-  const taskRow = value(settled[5], [] as { due: number }[]);
+  const taskRow = value(settled[3], [] as { due: number }[]);
 
   // Retention by subject + which subjects have due cards right now.
   const now = Date.now();
@@ -180,8 +140,6 @@ export async function fetchStudyStats(): Promise<StudyStats> {
     totalCards: cardRow[0]?.total ?? 0,
     dueTasks: taskRow[0]?.due ?? 0,
     dueSubjects: [...dueSubjects],
-    itemsHistory: dailyHistory(itemDates.map((r) => r.at), HISTORY_DAYS),
-    reviewsHistory: dailyHistory(reviewDates.map((r) => r.at), HISTORY_DAYS),
     retentionBySubject,
     problem,
   };

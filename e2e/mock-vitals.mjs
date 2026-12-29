@@ -370,6 +370,43 @@ export function mockVitals(method, path, body, query, noWatch = null) {
         : [];
       return [200, { today: day(), name: garmin ? "10K plan" : null, workouts }];
     }
+    case "GET /race": {
+      const { race_distance, race_target_s, race_date } = settings;
+      if (!race_distance) return [200, null];
+      const days_left = race_date ? Math.round((Date.parse(race_date) - Date.parse(day())) / 86_400_000) : null;
+      return [
+        200,
+        {
+          distance: race_distance,
+          label: { "5k": "5 km", "10k": "10 km", half: "Half marathon", marathon: "Marathon" }[race_distance],
+          target_s: race_target_s,
+          date: race_date,
+          days_left,
+          predicted: { seconds: race_target_s + 100, date: day() },
+          earlier: { seconds: race_target_s + 200, date: day(42) },
+          pace: days_left ? "on_pace" : null,
+          week: { start: day(1), done_m: 6000, target_m: 24000, source: "plan" },
+        },
+      ];
+    }
+    case "GET /year": {
+      const run = { ...activity("1"), date: day(3), distance: "21.1 km" };
+      if (!garmin) return [200, { year: Number(query.get("year")), activities: 0, seconds: 0, active_days: 0, kinds: [], longest_run: null, gym_sessions: 0, lifted_kg: 0, lifts: [] }];
+      return [
+        200,
+        {
+          year: Number(query.get("year")),
+          activities: 90,
+          seconds: 288_000,
+          active_days: 84,
+          kinds: [{ type: "running", label: "Running", count: 74, seconds: 250_000, distance_m: 812_000 }],
+          longest_run: run,
+          gym_sessions: 40,
+          lifted_kg: 98_500,
+          lifts: [{ label: "Bench press", weight_kg: 82.5, reps: 6, date: day(20), gained_kg: 12.5 }],
+        },
+      ];
+    }
     case "GET /gym/trained":
       return [200, garmin ? { days: 14, parts: { chest: 6, shoulders: 0, arms: 0, core: 0, back: 3, legs: 9 }, unknown: 2 } : null];
     case "GET /gym/next":

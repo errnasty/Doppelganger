@@ -95,3 +95,11 @@ body [data-tab] {
 .section-tabs .astryx-segmented-control-item span { font-size: inherit; }
 /* The arrow of one that opens a list comes after its name. */
 .section-tabs [aria-haspopup] > :first-child { order: 1; width: auto; }
+
+/* Study's six names on a phone, on one line at any text size and width that can
+   hold them: the space around them is 27cqi, and they come to 23 times the text size. */
+@media (max-width: 639.98px) {
+  .study-tabs { justify-content: space-between; padding-inline: 1.5cqi; }
+  .study-tabs > button { gap: 1cqi; padding-inline: 2cqi; font-size: clamp(0.6875rem, (100cqi - 28cqi) / 23, 0.875rem); }
+  .study-tabs .study-badge { padding-inline: 1cqi; font-size: 0.9em; }
+}

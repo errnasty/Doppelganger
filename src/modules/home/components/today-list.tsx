@@ -15,7 +15,9 @@ type Row = { tab: TabId; label: string; href: string; value: React.ReactNode; no
 
 /** Four numbers for the day, each opening where it comes from, and any money to-dos. */
 export function TodayList({ data }: { data: Data }) {
-  const rows = [readiness(data), cards(data), ...moneyRows(data)];
+  const day = [readiness(data), cards(data), ...moneyRows(data)];
+  // In the evening, how ready someone was this morning matters least, and what's left to do most.
+  const rows = data.evening ? [...moneyRows(data), day[1], day[0]] : day;
   const todos = data.money?.todos ?? [];
   return (
     <Section title="Today" tab="home" icon={CalendarDays}>

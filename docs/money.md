@@ -160,6 +160,7 @@ has no database in it; `loadInsights` hands it the period's payments and those o
   back to the start of that one, nothing is compared.
 - Refunds lower spending. Transfers count nowhere and giving has its own figure, as on Overview. Payments nobody has
   sorted are listed as "No category yet".
+- The daily bars leave out the regular bills, and the line below says how much that was. The total above them has everything.
 - "A usual week" is the median of each weekday, so one rent payment doesn't make Tuesdays look dear. It needs three of
   each day.
 - Weeks start on Monday. A quarter's bars are weeks, cut at its first and last day.

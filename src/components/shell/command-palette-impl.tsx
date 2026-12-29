@@ -76,6 +76,7 @@ const NAV: NavCommand[] = [
   { label: "Home", href: "/home", icon: <House className="h-4 w-4" />, keywords: "character stats strength stamina knowledge double skills" },
   { label: "Check in", href: "/home/check-in", icon: <Check className="h-4 w-4" />, keywords: "log hours skills evening day" },
   { label: "Your week", href: "/home/week", icon: <CalendarDays className="h-4 w-4" />, keywords: "weekly review summary" },
+  { label: "Your year", href: "/home/year", icon: <CalendarDays className="h-4 w-4" />, keywords: "yearly review summary" },
   { label: "Add a skill", href: "/home/skills/new", icon: <Plus className="h-4 w-4" />, keywords: "master level new" },
   { label: "Body", href: "/body", icon: <HeartPulse className="h-4 w-4" />, keywords: "garmin readiness sleep recovery health" },
   { label: "Gym log", href: "/body/gym", icon: <Dumbbell className="h-4 w-4" />, keywords: "workouts weights lifting training" },

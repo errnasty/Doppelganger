@@ -16,6 +16,7 @@ import {
   statsSchema,
   todaySchema,
   trainedSchema,
+  raceSchema,
   trainingPlanSchema,
   trendsSchema,
   uploadsHeldSchema,
@@ -39,7 +40,7 @@ const orWithout = <T>(what: string, asked: Promise<T>): Promise<T | null> =>
 
 /** Opens with the last answers while the server wakes, or says that it's waking. */
 export async function loadToday() {
-  const [garmin, today, stats, activities, settings, plan, trained] = await Promise.all([
+  const [garmin, today, stats, activities, settings, plan, trained, race] = await Promise.all([
     vitals("/garmin/status", { schema: garminStatusSchema, patient: false }),
     vitals("/today", { schema: todaySchema, patient: false }),
     vitals("/stats", { schema: statsSchema, patient: false }),
@@ -47,8 +48,9 @@ export async function loadToday() {
     vitals("/body/settings", { schema: bodySettingsSchema, patient: false }),
     orWithout("reading the training plan", vitals("/training-plan", { schema: trainingPlanSchema, patient: false })),
     orWithout("counting your sets", vitals("/gym/trained", { schema: trainedSchema, patient: false })),
+    orWithout("reading the race ahead", vitals("/race", { schema: raceSchema, patient: false })),
   ]);
-  return { garmin, today, stats, activities: activities.activities, settings, plan, trained, late: vitalsWasLate() };
+  return { garmin, today, stats, activities: activities.activities, settings, plan, trained, race, late: vitalsWasLate() };
 }
 
 export async function loadUploads() {

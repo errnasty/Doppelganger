@@ -140,11 +140,8 @@ export function StudyShell({
 
   return (
     <div className="flex h-full flex-col">
-      {/* On a phone this is the same strip of words as the one under Read. */}
-      <div
-        ref={strip}
-        className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-3 py-1 [scrollbar-width:none] sm:py-2.5"
-      >
+      <div className="section-room shrink-0 border-b border-border">
+      <div ref={strip} className="study-tabs flex items-center overflow-x-auto py-1 [scrollbar-width:none] sm:gap-1 sm:px-3 sm:py-2.5">
         {TABS.map((t) => {
           const active = tab === t.id;
           // Brass badges: due flashcards on Review, due tasks on Tasks.
@@ -160,7 +157,7 @@ export function StudyShell({
               onClick={() => select(t.id)}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "tap-area flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-note transition-colors sm:rounded-md sm:text-sm",
+                "tap-area flex shrink-0 items-center rounded-full py-1.5 transition-colors sm:gap-1.5 sm:rounded-md sm:px-3 sm:text-sm",
                 active
                   ? "bg-accent font-semibold text-foreground"
                   : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -170,7 +167,7 @@ export function StudyShell({
               {t.label}
               {badge !== undefined && (
                 <span
-                  className="rounded-full px-1.5 text-xs font-medium tabular-nums"
+                  className="study-badge rounded-full font-medium tabular-nums sm:px-1.5 sm:text-xs"
                   style={{ color: "hsl(var(--brand))", background: "hsl(var(--brand) / 0.08)" }}
                 >
                   {badge}
@@ -179,6 +176,7 @@ export function StudyShell({
             </button>
           );
         })}
+      </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">

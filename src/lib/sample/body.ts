@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "@/lib/days";
-import { PARTS, type Activity, type ActivityDetail, type BodyDay, type BodySettings, type BodyStats, type Exercise, type Muscle, type NextSession, type Part, type Stat, type StatDetail, type Trained, type TrainingPlan, type Trend, type Trends, type Workout, type WorkoutDetail } from "@/lib/vitals/types";
+import { PARTS, type Activity, type ActivityDetail, type BodyDay, type BodySettings, type BodyStats, type BodyYear, type Exercise, type Muscle, type NextSession, type Part, type Race, type Stat, type StatDetail, type Trained, type TrainingPlan, type Trend, type Trends, type Workout, type WorkoutDetail } from "@/lib/vitals/types";
 
 /**
  * The body data of a sample account. Real body data lives in Vitals, which must
@@ -496,6 +496,58 @@ const settingsOf = ({ today, timezone, changes }: Now): BodySettings => ({
   timezone,
 });
 
+const metres = (a: Activity) => Math.round(parseFloat(a.distance ?? "0") * 1000);
+
+function raceAhead(now: Now): Race | null {
+  const { race_distance: distance, race_target_s: target_s, race_date: date } = settingsOf(now);
+  if (!distance || !target_s) return null;
+  const label = { "5k": "5 km", "10k": "10 km", half: "Half marathon", marathon: "Marathon" }[distance];
+  const start = addDays(now.today, -((weekdayOf(now.today) + 6) % 7));
+  const [seconds, before] = [Math.round(target_s * 1.02), Math.round(target_s * 1.05)];
+  const runs = activities(now.today).filter((a) => a.type === "running");
+  const between = (from: string, to: string) => runs.filter((a) => a.date >= from && a.date < to).reduce((sum, a) => sum + metres(a), 0);
+  return {
+    distance,
+    label,
+    target_s,
+    date,
+    days_left: date ? daysBetween(now.today, date) : null,
+    predicted: { seconds, date: now.today },
+    earlier: { seconds: before, date: addDays(now.today, -56) },
+    pace: "on_pace",
+    week: { start, done_m: between(start, addDays(start, 7)), target_m: Math.round(between(addDays(start, -28), start) / 4), source: "usual" },
+  };
+}
+
+function yearOf(year: number, now: Now): BodyYear {
+  const mine = activities(now.today).filter((a) => a.date.startsWith(`${year}-`));
+  const logged = workouts(now).filter((w) => w.date.startsWith(`${year}-`)).sort((a, b) => a.date.localeCompare(b.date));
+  const longest = mine.filter((a) => a.type === "running").sort((a, b) => metres(b) - metres(a))[0];
+  return {
+    year,
+    activities: mine.length,
+    seconds: mine.reduce((sum, a) => sum + a.seconds, 0),
+    active_days: new Set(mine.map((a) => a.date)).size,
+    kinds: [...Map.groupBy(mine, (a) => a.type)].map(([type, list]) => ({
+      type,
+      label: LABELS[type],
+      count: list.length,
+      seconds: list.reduce((sum, a) => sum + a.seconds, 0),
+      distance_m: list.reduce((sum, a) => sum + metres(a), 0),
+    })),
+    longest_run: longest ?? null,
+    gym_sessions: logged.length,
+    lifted_kg: Math.round(logged.reduce((sum, w) => sum + volume(w.sets), 0)),
+    lifts: EXERCISES.slice(0, 3).flatMap(({ exercise, label }) => {
+      const done = logged.flatMap((w) => w.sets.filter((s) => s.exercise === exercise).map((s) => ({ date: w.date, kg: s.weight_kg ?? 0, reps: s.reps })));
+      if (!done.length) return [];
+      const top = done.reduce((a, b) => (b.kg >= a.kg ? b : a));
+      const opening = Math.max(...done.filter((s) => s.date <= addDays(done[0].date, 30)).map((s) => s.kg));
+      return [{ label, weight_kg: top.kg, reps: top.reps, date: top.date, gained_kg: top.kg - opening }];
+    }),
+  };
+}
+
 /** Answers as Vitals would. Undefined means the sample has nothing to do that with. */
 export function answerAsSample({ method, path: asked, body }: Ask, now: Now): Answer | undefined {
   const { today, changes } = now;
@@ -567,6 +619,10 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
       return { data: { days: bodyDays(today, Number(query.get("days")) || HISTORY_DAYS) } };
     case "GET /training-plan":
       return { data: trainingPlan(today) };
+    case "GET /race":
+      return { data: raceAhead(now) };
+    case "GET /year":
+      return { data: yearOf(Number(query.get("year")), now) };
     case "GET /gym/trained":
       return { data: trained(now) };
     case "GET /gym/next":

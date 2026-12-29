@@ -17,8 +17,10 @@ export async function getReadingDays(userId: string, from: string, to: string): 
 }
 
 /** Reading and flashcards in the seven days ending on `end`, in the person's timezone. */
-export async function getMindWeek(userId: string, end: string, timezone: string): Promise<MindWeek> {
-  const start = addDays(end, -6);
+export const getMindWeek = (userId: string, end: string, timezone: string): Promise<MindWeek> => getMindBetween(userId, addDays(end, -6), end, timezone);
+
+/** Reading and flashcards from `start` to `end`, both included. */
+export async function getMindBetween(userId: string, start: string, end: string, timezone: string): Promise<MindWeek> {
   const midnight = (day: string) => sql`(${day}::date::timestamp at time zone ${timezone})`;
   const [[reading], [reviews]] = await Promise.all([
     db

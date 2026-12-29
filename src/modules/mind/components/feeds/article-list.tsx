@@ -639,7 +639,7 @@ export function ArticleList({
               </p>
               <p className="max-w-xs text-sm text-muted-foreground">
                 {view === "unread"
-                  ? "No unread articles in this view. Switch to All, or sync your feeds for more."
+                  ? "Nothing new here in the last two weeks. Older articles are under All."
                   : view === "readlater"
                     ? "Save articles from your Daily Brief (bookmark icon) to queue them here."
                     : view === "starred"

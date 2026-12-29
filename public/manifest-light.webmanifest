@@ -26,5 +26,49 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "Add a payment",
+      "url": "/money/transactions/new",
+      "icons": [
+        {
+          "src": "/icons/app-192-mix-light.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Log a workout",
+      "url": "/body/gym/new",
+      "icons": [
+        {
+          "src": "/icons/app-192-mix-light.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "New note",
+      "url": "/directory?note=new",
+      "icons": [
+        {
+          "src": "/icons/app-192-mix-light.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

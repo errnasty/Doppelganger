@@ -27,13 +27,16 @@ describe("iconTheme", () => {
 describe("the two manifests", () => {
   const [light, dark] = (["light", "dark"] as const).map((t) => JSON.parse(readFileSync(`public/manifest-${t}.webmanifest`, "utf8")));
   it("differ only in colours and icons, so they are one app", () => {
-    const plain = ({ icons: _i, background_color: _b, theme_color: _t, ...rest }: Record<string, unknown>) => rest;
+    const plain = ({ icons: _i, background_color: _b, theme_color: _t, shortcuts, ...rest }: Record<string, unknown>) => ({
+      ...rest,
+      shortcuts: (shortcuts as { name: string; url: string }[]).map(({ name, url }) => ({ name, url })),
+    });
     expect(plain(light)).toEqual(plain(dark));
     expect(light.id).toBe("/");
   });
   it("name icons that exist, in their own theme", () => {
     for (const [m, theme] of [[light, "light"], [dark, "dark"]] as const) {
-      for (const icon of m.icons) {
+      for (const icon of [...m.icons, ...m.shortcuts.flatMap((s: { icons: { src: string }[] }) => s.icons)]) {
         expect(icon.src).toContain(`-${theme}.png`);
         expect(existsSync(`public${icon.src}`), icon.src).toBe(true);
       }

@@ -1,13 +1,13 @@
 import "server-only";
-import { addDays, daysBetween } from "@/lib/days";
+import { addDays, daysBetween, hourIn } from "@/lib/days";
 import { report } from "@/lib/problems/report";
 import { getDisplayName } from "@/lib/profile/store";
 import type { HomeSectionId } from "@/lib/preferences/schema";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured, vitalsWasLate } from "@/lib/vitals/client";
-import { activitiesSchema, activityLogSchema, bodyDaysSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema } from "@/lib/vitals/types";
-import { followsFeeds, getBriefForHome, getDueCards, getKnowledge, getLastRead, getMindWeek, getOpenTasks, getReadingDays, getStudyTime, listTags } from "@/modules/mind";
-import { loadDailyMoney, spentByDay } from "@/modules/money";
+import { activitiesSchema, activityLogSchema, bodyDaysSchema, bodyYearSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema } from "@/lib/vitals/types";
+import { followsFeeds, getBriefForHome, getDueCards, getKnowledge, getLastRead, getMindBetween, getMindWeek, getOpenTasks, getReadingDays, getStudyTime, listTags } from "@/modules/mind";
+import { loadDailyMoney, loadMoneyYear, spentByDay } from "@/modules/money";
 import { progress } from "@/modules/home/lib/levels";
 import { daysToGo, PACE_DAYS } from "@/modules/home/lib/pace";
 import { nextWeek } from "@/modules/home/lib/messages";
@@ -19,6 +19,9 @@ import * as store from "@/modules/home/store";
 
 /** How far back the outline of the double looks. */
 export const OUTLINE_DAYS = 90;
+
+/** From this hour on, where the person is. */
+const EVENING = 18;
 
 /** Home opens with what's known: Body's server may be asleep. The page asks again when it's awake. */
 const patient = false;
@@ -80,8 +83,9 @@ async function loadExtras(userId: string, shown: readonly HomeSectionId[]) {
 export async function loadHome(userId: string, shown: readonly HomeSectionId[]) {
   const today = await todayFor(userId);
   const then = addDays(today, -OUTLINE_DAYS);
-  const [name, body, knowledge, snapshot, settings, cards, money, hasFeeds, extras] = await Promise.all([
+  const [name, timezone, body, knowledge, snapshot, settings, cards, money, hasFeeds, extras] = await Promise.all([
     getDisplayName(userId),
+    getTimezone(userId),
     loadBody(userId, then),
     getKnowledge(userId),
     store.snapshotAt(userId, then),
@@ -133,6 +137,8 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
   return {
     today,
     then,
+    /** The day is mostly done: Home leads with what's left of it. */
+    evening: hourIn(timezone) >= EVENING,
     name,
     body,
     bodyOff: !vitalsConfigured(),
@@ -245,5 +251,54 @@ export async function loadWeek(userId: string) {
     statsBefore,
     together,
     next: nextWeek(weekSkills(skills, now, practice, today)),
+  };
+}
+
+/** The year someone would look back on: this one, or the last one while January is new. */
+export const yearToReview = (today: string) => Number(today.slice(0, 4)) - (today.slice(5) < "01-16" ? 1 : 0);
+
+export async function loadYear(userId: string, asked: number | null) {
+  const [today, timezone] = await Promise.all([todayFor(userId), getTimezone(userId)]);
+  const thisYear = Number(today.slice(0, 4));
+  const year = asked && asked >= 2000 && asked <= thisYear ? asked : yearToReview(today);
+  const start = `${year}-01-01`;
+  const end = year === thisYear ? today : `${year}-12-31`;
+  const bodyOn = (day: string) => vitals(`/stats?date=${day}`, { schema: statsSchema }).catch(without(userId, `reading the stats of ${day}`));
+  const [skills, practised, levels, mind, first, last, was, is, body, money, settings, knowledge] = await Promise.all([
+    store.listSkills(userId),
+    store.minutesBetween(userId, start, end),
+    store.levelsBetween(userId, start, end),
+    getMindBetween(userId, start, end, timezone),
+    store.firstSnapshot(userId, start, end),
+    store.snapshotAt(userId, end),
+    vitalsConfigured() ? bodyOn(start) : null,
+    vitalsConfigured() ? bodyOn(end) : null,
+    vitalsConfigured() ? vitals(`/year?year=${year}`, { schema: bodyYearSchema }).catch(without(userId, "adding up the year's training")) : null,
+    loadMoneyYear(userId, year, today).catch(without(userId, "adding up the year's money")),
+    store.getSettings(userId),
+    // As Home says it: a snapshot is from last night.
+    year === thisYear ? getKnowledge(userId) : null,
+  ]);
+  const [then, now] = [statValues(was, null), statValues(is, null)];
+  return {
+    year,
+    start,
+    end,
+    over: end !== today,
+    body,
+    mind,
+    money,
+    showAmounts: settings.showAmounts,
+    now: { strength: now.strength ?? last?.strength ?? null, stamina: now.stamina ?? last?.stamina ?? null, knowledge: knowledge?.value ?? last?.knowledge ?? null },
+    then: { strength: then.strength ?? null, stamina: then.stamina ?? null, knowledge: first?.knowledge ?? null },
+    /** Knowledge is only known from the day it was first noted down. */
+    since: { strength: start, stamina: start, knowledge: first?.day ?? start },
+    skills: skills
+      .map((s) => {
+        const reached = levels.filter((l) => l.skillId === s.id);
+        return { id: s.id, name: s.name, minutes: practised.get(s.id) ?? 0, levels: reached.length, level: Math.max(0, ...reached.map((l) => l.level)) };
+      })
+      .filter((s) => s.minutes > 0)
+      .sort((a, b) => b.minutes - a.minutes),
   };
 }

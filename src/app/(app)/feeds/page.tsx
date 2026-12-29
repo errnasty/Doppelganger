@@ -6,6 +6,7 @@ import { articles, feeds, itemTags, storyClusters, tags } from "@/modules/mind/d
 import { requireUser } from "@/lib/auth";
 import { followsFeeds } from "@/modules/mind/lib/feeds/follows";
 import { FeedsShell } from "@/modules/mind/components/feeds/feeds-shell";
+import { isWaiting } from "@/modules/mind/lib/feeds/unread";
 import { parseFeedSort, type FeedSort } from "@/modules/mind/lib/feeds/sort";
 
 export const metadata = { title: "Feeds" };
@@ -33,7 +34,7 @@ export default async function FeedsPage({ searchParams }: { searchParams: Search
   const where = [eq(articles.userId, user.id)];
   if (sp.feed) where.push(eq(articles.feedId, sp.feed));
   if (sp.folder) where.push(eq(articles.folderId, sp.folder));
-  if (view === "unread") where.push(eq(articles.readStatus, "unread"));
+  if (view === "unread") where.push(isWaiting());
   if (view === "starred") where.push(eq(articles.starred, true));
   if (view === "readlater") where.push(eq(articles.readLater, true));
   // Trending leads with how widely a story is being covered; the publish-date

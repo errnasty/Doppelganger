@@ -97,7 +97,7 @@ export const TABS: Tab[] = [
         label: "Directory",
         href: "/directory",
         icon: Library,
-        match: ["/directory", "/documents", "/tags"],
+        match: ["/directory", "/documents", "/tags", "/share"],
         hasFolders: true,
         screens: [
           { label: "Directory", href: "/directory", icon: Library },

@@ -27,6 +27,34 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-29-c",
+    date: "December 29, 2026",
+    tag: "improvement",
+    title: "Quicker to open, and tidier throughout",
+    summary: "The app downloads less before it starts, and no longer waits as long for Body's server to wake up.",
+    items: [
+      "Picking from a drop-down on a phone no longer brings up the keyboard. Tap its search to type.",
+      "Unread counts only the last two weeks. Older articles are still in their feeds.",
+      "Each bar in Money shows how much of its own budget is used, and Cash flow starts at your first month.",
+      "The daily chart in Insights leaves out regular bills, so rent no longer flattens every other day.",
+      "Body starts with your readiness. From 6pm, Home puts spending and your check-in first.",
+      "Study and the Daily Brief now look like the rest of the app, and Study's menu fits a phone.",
+    ],
+  },
+  {
+    id: "2026-12-29-b",
+    date: "December 29, 2026",
+    tag: "feature",
+    title: "Your year, a race plan, and saving from other apps",
+    summary: "Look back on your 2026 from Home, and follow your race goal in Body.",
+    items: [
+      "Your year: your double in January and now, distance, best lifts, skills, reading and money.",
+      "Race plan: add a race day under Stamina to see the days left, this week's distance and whether you're on pace.",
+      "On Android, share a page to Doppelgänger to save it in your Directory.",
+      "On Android, hold the app's icon to add a payment, log a workout or start a note.",
+    ],
+  },
+  {
     id: "2026-12-29-a",
     date: "December 29, 2026",
     tag: "improvement",

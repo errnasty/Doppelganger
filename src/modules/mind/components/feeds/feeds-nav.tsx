@@ -417,7 +417,7 @@ export function FeedsNav({
               </div>
             )}
             {uncategorizedFeeds.length === 0 && feeds.length > 0 && folders.length > 0 && (
-              <div className="px-3 py-1 text-xs text-muted-foreground">
+              <div className="hidden px-3 py-1 text-xs text-muted-foreground lg:block">
                 Drop a feed here to remove from folder
               </div>
             )}

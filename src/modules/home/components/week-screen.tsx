@@ -178,6 +178,9 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
       )}
 
       <GoesTogether together={together} />
+      <div>
+        <Link href="/home/year">See your year</Link>
+      </div>
     </Screen>
   );
 }

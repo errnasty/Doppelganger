@@ -337,6 +337,38 @@ export const bodySettingsSchema = z.object({
 });
 export type BodySettings = z.infer<typeof bodySettingsSchema>;
 
+const predictionSchema = z.object({ seconds: z.number(), date: z.string() }).nullable();
+
+/** The race someone is training for. Null without a race goal. */
+export const raceSchema = z
+  .object({
+    distance: z.enum(["5k", "10k", "half", "marathon"]),
+    label: z.string(),
+    target_s: z.number(),
+    date: z.string().nullable(),
+    days_left: z.number().nullable(),
+    predicted: predictionSchema,
+    earlier: predictionSchema,
+    pace: z.enum(["there", "on_pace", "behind"]).nullable(),
+    week: z.object({ start: z.string(), done_m: z.number(), target_m: z.number().nullable(), source: z.enum(["plan", "usual"]).nullable() }),
+  })
+  .nullable();
+export type Race = NonNullable<z.infer<typeof raceSchema>>;
+
+/** One year of training, added up. */
+export const bodyYearSchema = z.object({
+  year: z.number(),
+  activities: z.number(),
+  seconds: z.number(),
+  active_days: z.number(),
+  kinds: z.array(z.object({ type: z.string(), label: z.string(), count: z.number(), seconds: z.number(), distance_m: z.number() })),
+  longest_run: activitySchema.nullable(),
+  gym_sessions: z.number(),
+  lifted_kg: z.number(),
+  lifts: z.array(z.object({ label: z.string(), weight_kg: z.number(), reps: z.number().nullable(), date: z.string(), gained_kg: z.number().nullable() })),
+});
+export type BodyYear = z.infer<typeof bodyYearSchema>;
+
 /** What a stat without a number is waiting for: "4 of 6 weeks" is progress, "bodyweight" is something to supply. */
 export function waitingFor(progress: string | null): string {
   if (!progress) return "No number yet";

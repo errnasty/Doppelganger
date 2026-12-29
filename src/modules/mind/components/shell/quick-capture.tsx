@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { replaceUrl } from "@/lib/ui/replace-url";
 
 // Quick capture pulls in the dialog, form controls and the Directory server
 // actions — dead weight in the layout chunk on every route until someone
@@ -26,6 +27,13 @@ export function QuickCapture() {
       setMounted(true);
     }
     window.addEventListener("open-quick-capture", onOpen);
+    // "New note" on the app's own icon comes in by address. Taken out, so a reload doesn't ask again.
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("note") === "new") {
+      url.searchParams.delete("note");
+      replaceUrl(url.toString());
+      setMounted(true);
+    }
     return () => window.removeEventListener("open-quick-capture", onOpen);
   }, []);
 

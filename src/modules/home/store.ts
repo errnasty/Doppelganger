@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays } from "@/lib/days";
 import {
@@ -388,6 +388,17 @@ export async function saveSnapshot(userId: string, day: string, values: StatValu
         knowledge: sql`coalesce(excluded.knowledge, ${statSnapshots.knowledge})`,
       },
     });
+}
+
+/** The earliest snapshot between two days that knows Knowledge. */
+export async function firstSnapshot(userId: string, from: string, to: string): Promise<(StatValues & { day: string }) | null> {
+  const [row] = await db
+    .select()
+    .from(statSnapshots)
+    .where(and(eq(statSnapshots.userId, userId), isNotNull(statSnapshots.knowledge), gte(statSnapshots.day, from), lte(statSnapshots.day, to)))
+    .orderBy(asc(statSnapshots.day))
+    .limit(1);
+  return row ?? null;
 }
 
 /** The latest snapshot on or before `day`, no more than a week older than it. */

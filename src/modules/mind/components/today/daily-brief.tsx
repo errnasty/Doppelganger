@@ -8,7 +8,6 @@ import { CitedMarkdown, type Citation } from "@/components/ui/cited-markdown";
 import {
   AlertTriangle,
   Bookmark,
-  Brain,
   Check,
   CheckCheck,
   ChevronLeft,
@@ -17,7 +16,6 @@ import {
   Compass,
   Ellipsis,
   ExternalLink,
-  GraduationCap,
   History,
     Newspaper,
   RefreshCw,
@@ -1789,11 +1787,9 @@ export function DailyBrief({
       {studyTasks.length > 0 && (
         <section className="not-prose mb-8">
           <div className="editorial-section-row mb-3">
-            <span className="editorial-eyebrow-brand inline-flex items-center gap-2">
-              <GraduationCap className="h-3 w-3" />Today&apos;s plan
-            </span>
+            <h2 className="editorial-eyebrow-brand">Today&apos;s plan</h2>
             <span className="editorial-section-rule" />
-            <span className="text-2xs text-muted-foreground">{studyTasks.length} due</span>
+            <span className="text-note text-muted-foreground">{studyTasks.length} due</span>
           </div>
           <div className="overflow-hidden rounded-lg border border-border bg-card">
             {studyTasks.map((t, i) => (
@@ -2204,18 +2200,16 @@ export function DailyBrief({
       {sources.length > 0 && (
         <section className="not-prose mt-10">
           <div className="editorial-section-row mb-3">
-            <span className="editorial-eyebrow-brand inline-flex items-center gap-2">
-              <Newspaper className="h-3 w-3" />Sources in this brief
-            </span>
+            <h2 className="editorial-eyebrow-brand">Sources</h2>
             <span className="editorial-section-rule" />
-            <span className="text-2xs text-muted-foreground">
+            <span className="text-note text-muted-foreground">
               {sources.length} {sources.length === 1 ? "item" : "items"}
             </span>
             {unreadSourceIds.length > 0 && (
               <Button
                 size="sm"
                 variant="ghost"
-                className="-my-1 h-6 gap-1 px-2 text-2xs"
+                className="-my-1 -mr-2 gap-1 px-2"
                 onClick={() => markRead(unreadSourceIds)}
                 title="Mark every article in this brief as read"
               >
@@ -2595,26 +2589,23 @@ function RecallCheck() {
   return (
     <section className="not-prose mt-10">
       <div className="editorial-section-row mb-3">
-        <span className="editorial-eyebrow-brand inline-flex items-center gap-2">
-          <Brain className="h-3 w-3" />Still remember?
-        </span>
+        <h2 className="editorial-eyebrow-brand">Still remember?</h2>
         <span className="editorial-section-rule" />
-        <span className="text-2xs text-muted-foreground">
+        <span className="text-note text-muted-foreground">
           {cards.length} {cards.length === 1 ? "card" : "cards"} due
         </span>
       </div>
       <div className="rounded-lg border border-border bg-card p-4">
-        <div className="text-sm font-medium leading-snug">{card.question}</div>
+        <div className="font-medium leading-snug">{card.question}</div>
         {revealed ? (
           <>
-            <div className="mt-2 text-note leading-relaxed text-muted-foreground">{card.answer}</div>
+            <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{card.answer}</div>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {RECALL_GRADES.map((g) => (
                 <Button
                   key={g.quality}
                   size="sm"
                   variant={g.quality === 4 ? "brand" : "outline"}
-                  className="h-7 px-2.5 text-xs"
                   onClick={() => grade(g.quality)}
                   disabled={grading}
                 >
@@ -2628,7 +2619,7 @@ function RecallCheck() {
           <Button
             size="sm"
             variant="outline"
-            className="mt-3 h-7 px-2.5 text-xs"
+            className="mt-3"
             onClick={() => setRevealed(true)}
           >
             Show answer
@@ -2715,9 +2706,7 @@ function WeeklySynthesisSection() {
   return (
     <section className="not-prose mt-10">
       <div className="editorial-section-row mb-3">
-        <span className="editorial-eyebrow-brand inline-flex items-center gap-2">
-          <Sparkles className="h-3 w-3" />This week
-        </span>
+        <h2 className="editorial-eyebrow-brand">This week</h2>
         <span className="editorial-section-rule" />
         {result?.articleCount ? (
           <span className="text-2xs text-muted-foreground">
@@ -2756,8 +2745,8 @@ function WeeklySynthesisSection() {
         </div>
       ) : (
         <div className="rounded-lg border border-border bg-card p-4">
-          <p className="mb-3 text-xs text-muted-foreground">
-            {note ?? "Look at the last seven days as a whole — the through-line, and where your sources disagreed."}
+          <p className="mb-3 text-sm text-muted-foreground">
+            {note ?? "See what connected this week’s reading, and where your sources disagreed."}
           </p>
           <Button size="sm" variant="outline" onClick={generate} disabled={loading}>
             {loading ? (
@@ -2765,7 +2754,7 @@ function WeeklySynthesisSection() {
             ) : (
               <Sparkles className="mr-1.5 h-3.5 w-3.5" />
             )}
-            {loading ? "Reading your week…" : "Synthesize this week"}
+            {loading ? "Reading your week…" : "Look back at the week"}
           </Button>
         </div>
       )}

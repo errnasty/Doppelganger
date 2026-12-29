@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { forgetVitals, FRESH_MS, KEEP_MS, PATIENCE_MS, recall, WakingError, whenAnswered } from "./memory";
+import { ASLEEP_PATIENCE_MS, DOZES_MS, forgetVitals, FRESH_MS, KEEP_MS, PATIENCE_MS, recall, WakingError, whenAnswered } from "./memory";
 
 const later = <T>(value: T, ms: number) => vi.fn(() => new Promise<T>((resolve) => setTimeout(resolve, ms, value)));
 
@@ -39,6 +39,15 @@ describe("what Vitals said before", () => {
     await vi.advanceTimersByTimeAsync(8_000);
     await answered;
     expect(await recall("a", "/stats", later("unused", 0))).toEqual({ data: "after", old: false });
+  });
+
+  it("hardly waits when the server has been quiet long enough to be asleep", async () => {
+    await recall("a", "/stats", async () => "before");
+    await vi.advanceTimersByTimeAsync(DOZES_MS + 1);
+    const asked = recall("a", "/stats", later("after", 8_000), { patient: false });
+    await vi.advanceTimersByTimeAsync(ASLEEP_PATIENCE_MS);
+    expect(await asked).toEqual({ data: "before", old: true });
+    await vi.advanceTimersByTimeAsync(8_000);
   });
 
   it("says so when there is nothing to show, or only something from yesterday", async () => {

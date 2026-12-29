@@ -5,7 +5,8 @@ vi.mock("@/lib/ai/budget", () => ({ recordAiUsage: vi.fn() }));
 vi.mock("@/modules/mind/lib/ai/web-answer", () => ({ webAnswerOnce: vi.fn() }));
 vi.mock("@/modules/mind/lib/ai/web-search", () => ({ groundFromWeb: vi.fn() }));
 
-import { offerSchema, withOffers, wording, type KeptOffer } from "./offers";
+import { offerSchema } from "./offer-schema";
+import { withOffers, wording, type KeptOffer } from "./offers";
 import { claimsOf, plain, quote } from "./quote";
 import { createSink } from "./sink";
 import { refuseQuery } from "./web";

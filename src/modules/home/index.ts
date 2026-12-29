@@ -6,12 +6,13 @@ export { MessageSettings, type MessageChoices } from "./components/message-setti
 export { SkillForm } from "./components/skill-form";
 export { SkillScreen } from "./components/skill-screen";
 export { WeekScreen } from "./components/week-screen";
+export { YearScreen } from "./components/year-screen";
 export { pushPublicKey, sendReminders } from "./lib/push";
 export { sendMessages } from "./lib/send";
 export { setUp } from "./lib/set-up";
 export type { SkillInput } from "./lib/skill-input";
 export { snapshotEveryone } from "./lib/sync";
-export { loadCheckin, loadHome, loadSkill, loadSkillForm, loadWeek } from "./queries";
+export { loadCheckin, loadHome, loadSkill, loadSkillForm, loadWeek, loadYear } from "./queries";
 export { getSettings, listSkills } from "./store";
 export { seedSample } from "./sample";
 export { exportHome } from "./export";

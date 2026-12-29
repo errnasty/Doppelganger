@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { useTheme } from "@/lib/preferences/react";
+import { quietSearch } from "@/components/shell/quiet-search";
 import { LinkPendingReporter } from "@/components/shell/route-progress";
 import { LinkProvider } from "@astryxdesign/core/Link";
 import { Theme } from "@astryxdesign/core/theme";
@@ -28,6 +30,7 @@ function AppLink({ children, ...props }: React.ComponentProps<typeof Link>) {
  */
 export function AstryxProvider({ children }: { children: React.ReactNode }) {
   const { resolvedTheme } = useTheme();
+  useEffect(quietSearch, []);
   return (
     <Theme
       theme={neutralTheme}

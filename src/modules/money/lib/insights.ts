@@ -50,7 +50,7 @@ export type Payment = {
   friends?: boolean;
 };
 
-export type Slice = { from: string; to: string; spent: number };
+export type Slice = { from: string; to: string; spent: number; /** The part of it that was regular bills. */ bills: number };
 export type CategorySum = { id: string | null; spent: number; /** Null when there's nothing to compare with. */ before: number | null };
 export type PlaceSum = { merchant: string; spent: number; count: number };
 
@@ -60,6 +60,8 @@ export type Insights = {
   before: number | null;
   into: number;
   given: number;
+  /** The part of `spent` that was regular bills. */
+  bills: number;
   /** Money in and what became of it, or null when nothing moved. */
   flow: Flow | null;
   /** Days of the period that have been. */
@@ -100,6 +102,8 @@ function flowIn(payments: Payment[]): Flow | null {
 }
 
 const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
+const between = (byDay: Map<string, number>, { from, to }: { from: string; to: string }) =>
+  sum([...byDay].filter(([day]) => day >= from && day <= to).map(([, n]) => n));
 
 export function median(numbers: number[]): number {
   const sorted = [...numbers].sort((a, b) => a - b);
@@ -126,7 +130,7 @@ function slicesOf(period: Period, end: string): { from: string; to: string }[] {
  * `payments` cover the period and the one before it. `since` is the first day
  * anything is known about, so a first month isn't compared with an empty one.
  */
-export function insightsFor(period: Period, payments: Payment[], today: string, since: string | null): Insights {
+export function insightsFor(period: Period, payments: Payment[], today: string, since: string | null, isBill: (p: Payment) => boolean = () => false): Insights {
   const end = period.to < today ? period.to : today;
   const days = Math.max(0, daysBetween(period.from, end) + 1);
   const prior = periodOf(period.by, period.from, -1);
@@ -139,12 +143,14 @@ export function insightsFor(period: Period, payments: Payment[], today: string, 
   const then = comparable ? payments.filter((p) => p.day >= prior.from && p.day <= priorEnd) : [];
 
   const byDay = new Map<string, number>();
+  const billsByDay = new Map<string, number>();
   const byCategory = new Map<string | null, { now: number; then: number }>();
   const byPlace = new Map<string, PlaceSum>();
   for (const p of now) {
     const spent = spending(p);
     if (!spent) continue;
     byDay.set(p.day, (byDay.get(p.day) ?? 0) + spent);
+    if (isBill(p)) billsByDay.set(p.day, (billsByDay.get(p.day) ?? 0) + spent);
     const category = byCategory.get(p.categoryId) ?? { now: 0, then: 0 };
     byCategory.set(p.categoryId, { ...category, now: category.now + spent });
     // By place, only the person's own share.
@@ -176,12 +182,14 @@ export function insightsFor(period: Period, payments: Payment[], today: string, 
     before,
     into: sum(now.map((p) => (p.kind === "income" ? p.amount : p.kind === undefined ? Math.max(0, p.amount) : 0))),
     given: sum(now.map((p) => (p.kind === "giving" ? -p.amount : 0))),
+    bills: sum([...billsByDay.values()]),
     flow: flowIn(now),
     // Days before the first payment on record aren't days without spending.
     days: since && since > period.from ? Math.max(0, daysBetween(since, end) + 1) : days,
     slices: slicesOf(period, end).map((s) => ({
       ...s,
-      spent: sum([...byDay].filter(([day]) => day >= s.from && day <= s.to).map(([, n]) => n)),
+      spent: between(byDay, s),
+      bills: between(billsByDay, s),
     })),
     categories: [...byCategory]
       .filter(([, c]) => c.now > 0)

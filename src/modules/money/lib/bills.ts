@@ -138,6 +138,17 @@ export function findBills(payments: Paid[], today: string): Bill[] {
     .sort((a, b) => a.next.localeCompare(b.next) || b.amount - a.amount);
 }
 
+/** Whether a payment is one of these bills coming round, at today's price or an earlier one. */
+export function billMatcher(bills: Bill[]): (p: Pick<Paid, "merchant" | "amount">) => boolean {
+  return (p) =>
+    p.amount > 0 &&
+    bills.some(
+      (b) =>
+        b.merchant.trim().toLowerCase() === p.merchant.trim().toLowerCase() &&
+        (b.varies || Math.abs(b.amount - p.amount) <= RISE * Math.max(b.amount, p.amount)),
+    );
+}
+
 const MONTHS = { month: 1, quarter: 3, year: 12 };
 /** What it comes to in a month. */
 export const monthly = (bill: Pick<Bill, "amount" | "every">) => bill.amount / MONTHS[bill.every];

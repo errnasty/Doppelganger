@@ -97,8 +97,8 @@ describe("insights", () => {
   it("divides a quarter by week and a year by month, leaving nothing out", () => {
     const payments = ["2026-10-01", "2026-10-04", "2026-10-05", "2026-11-30", "2026-12-23"].map((d) => pay(d, -1));
     const quarter = insightsFor(periodOf("quarter", "2026-12-23"), payments, "2026-12-23", null);
-    expect(quarter.slices[0]).toEqual({ from: "2026-10-01", to: "2026-10-04", spent: 2 });
-    expect(quarter.slices[1]).toEqual({ from: "2026-10-05", to: "2026-10-11", spent: 1 });
+    expect(quarter.slices[0]).toEqual({ from: "2026-10-01", to: "2026-10-04", spent: 2, bills: 0 });
+    expect(quarter.slices[1]).toEqual({ from: "2026-10-05", to: "2026-10-11", spent: 1, bills: 0 });
     expect(quarter.slices.at(-1)!.to).toBe("2026-12-23");
     expect(quarter.slices.reduce((a, s) => a + s.spent, 0)).toBe(5);
     const year = insightsFor(periodOf("year", "2026-12-23"), payments, "2026-12-23", null);
@@ -112,6 +112,13 @@ describe("insights", () => {
     expect(r.weekdays).toEqual([0, 0, 0, 0, 0, 40, 0]);
     // Two weeks in, there are too few of each day to say.
     expect(insightsFor(december, [...saturdays, rent], "2026-12-14", null).weekdays).toBeNull();
+  });
+
+  it("keeps regular bills apart within a day, and in the total", () => {
+    const payments = [pay("2026-12-01", -1500, "Rent", "home"), pay("2026-12-01", -20), pay("2026-12-02", -10)];
+    const r = insightsFor(december, payments, "2026-12-31", null, (p) => p.merchant === "Rent");
+    expect(r.slices[0]).toMatchObject({ spent: 1520, bills: 1500 });
+    expect([r.spent, r.bills]).toEqual([1530, 1500]);
   });
 
   it("has nothing to say about nothing", () => {

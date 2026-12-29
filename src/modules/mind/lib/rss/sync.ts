@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { articles, feeds } from "@/modules/mind/db/schema";
 import { RETENTION_DAYS } from "@/modules/mind/lib/feeds/retention";
+import { isWaiting } from "@/modules/mind/lib/feeds/unread";
 import { expireStaleArticleEmbeddings } from "@/modules/mind/lib/embeddings/backfill";
 import { fetchAndParseFeed } from "@/modules/mind/lib/rss/parser";
 
@@ -284,8 +285,8 @@ export async function getUnreadCounts(userId: string) {
   type Row = { feed_id: string; folder_id: string | null; count: number };
   const rows = (await db.execute(sql`
     select feed_id, folder_id, count(*)::int as count
-    from articles
-    where user_id = ${userId} and read_status = 'unread'
+    from ${articles}
+    where ${articles.userId} = ${userId} and ${isWaiting()}
     group by feed_id, folder_id
   `)) as unknown as Row[];
 

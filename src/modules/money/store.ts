@@ -36,7 +36,7 @@ import { convert, loadRates } from "@/modules/money/lib/fx";
 import { costFromTrades, heldSince, isAbout, priceHistory } from "@/modules/money/lib/holding";
 import { TEST_MINUTES } from "@/modules/money/lib/email/message";
 import { PAST_MONTHS, roundUp, usualOf } from "@/modules/money/lib/baseline";
-import { BILL_DAYS, findBills } from "@/modules/money/lib/bills";
+import { BILL_DAYS, billMatcher, findBills } from "@/modules/money/lib/bills";
 import { insightsFor, periodOf, type Payment, type Period } from "@/modules/money/lib/insights";
 import { groupReview, type Review } from "@/modules/money/lib/review";
 
@@ -1028,8 +1028,9 @@ export async function loadInsights(userId: string, period: Period, today: string
       .where(
         and(
           eq(paymentParts.userId, userId),
-          gte(paymentParts.day, now && billsFrom < before ? billsFrom : before),
-          lte(paymentParts.day, period.to < today ? period.to : today),
+          // Bills show by coming round again, so an earlier month needs what came after it too.
+          gte(paymentParts.day, billsFrom < before ? billsFrom : before),
+          lte(paymentParts.day, today),
         ),
       ),
   ]);
@@ -1044,17 +1045,15 @@ export async function loadInsights(userId: string, period: Period, today: string
     const paid = convert(row.paid, currency, settings.currency, rates)!;
     return [{ ...row, amount, paid, kind: row.categoryId ? kinds.get(row.categoryId) : undefined }];
   });
+  // A bill is what's charged, whoever shares it.
+  const charged = payments.map((p) => ({ ...p, amount: p.kind === "expense" || p.kind === undefined ? -p.paid : 0 }));
+  const bills = findBills(charged.filter((p) => !p.friends), today);
+  const ofBills = new Set(charged.filter(billMatcher(bills)).map((p) => p.id));
+  const { bills: inBills, ...insights } = insightsFor(period, payments.filter((p) => p.day >= before), today, first.day, (p) => ofBills.has(p.id));
   return {
-    ...insightsFor(period, payments.filter((p) => p.day >= before), today, first.day),
-    bills: now
-      ? findBills(
-          // A bill is what's charged, whoever shares it.
-          payments
-            .filter((p) => !p.friends)
-            .map((p) => ({ ...p, amount: p.kind === "expense" || p.kind === undefined ? -p.paid : 0 })),
-          today,
-        )
-      : [],
+    ...insights,
+    inBills,
+    bills: now ? bills : [],
     period,
     currency: settings.currency,
     names: Object.fromEntries(cats.map((c) => [c.id, c.name])),
@@ -1066,6 +1065,14 @@ export async function loadInsights(userId: string, period: Period, today: string
   };
 }
 export type LoadedInsights = Awaited<ReturnType<typeof loadInsights>>;
+
+/** A year's money in a few figures. Null before the first payment, or when that came later. */
+export async function loadMoneyYear(userId: string, year: number, today: string) {
+  const { since, into, spent, given, categories, currency, names } = await loadInsights(userId, periodOf("year", `${year}-01-01`), today);
+  if (!since || since > `${year}-12-31` || (!into && !spent && !given)) return null;
+  const most = categories.find((c) => c.id !== null);
+  return { currency, into, spent, given, /** The first day anything is known of, when that is within the year. */ from: since > `${year}-01-01` ? since : null, most: most ? { name: names[most.id!], spent: most.spent } : null };
+}
 
 // ------------------------------------------------------------- investments
 

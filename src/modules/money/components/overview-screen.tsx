@@ -12,6 +12,7 @@ import { Roll } from "@/components/roll";
 import { SpentBar } from "@/modules/money/components/spent-bar";
 import { Screen } from "@/components/screen";
 import { fullDay } from "@/lib/days";
+import { cn } from "@/lib/utils";
 import { money, monthLabel, signed } from "@/modules/money/format";
 import { paceOf } from "@/modules/money/lib/goals";
 import type { Goal, Overview, SpendRow } from "@/modules/money/store";
@@ -30,6 +31,8 @@ const NUDGE = 20;
 export function OverviewScreen({ data, days, today, setup }: { data: Overview; days: number; today: string; setup: SetupState }) {
   const { currency } = data;
   const given = data.months.some((m) => m.given !== 0);
+  // Months from before there was anything to know say nothing.
+  const months = data.months.slice(data.months.findIndex((m) => m.into || m.out || m.given));
   return (
     <Screen wide>
       <Heading level={1}>Money</Heading>
@@ -86,7 +89,7 @@ export function OverviewScreen({ data, days, today, setup }: { data: Overview; d
                       </tr>
                     </thead>
                     <tbody>
-                      {[...data.months].reverse().map((m) => (
+                      {[...months].reverse().map((m) => (
                         <tr key={m.month}>
                           <th scope="row" className="py-1 text-left font-normal">
                             <Link color="inherit" href={`/money/transactions?month=${m.month}`}>{monthLabel(m.month)}</Link>
@@ -238,10 +241,10 @@ function GivingCard({ giving, into, currency }: { giving: Overview["giving"]; in
   );
 }
 
-/** Every bar on one scale, so lengths compare; a tick marks a budget. */
+/** With budgets, a bar is how much of its own is used, so rent can't dwarf the rest. Without any, they share one scale. */
 function Spending({ rows, currency }: { rows: SpendRow[]; currency: string }) {
-  const most = Math.max(...rows.map((r) => Math.max(r.spent, r.limit ?? 0)), 1);
-  const at = (n: number) => `${(n / most) * 100}%`;
+  const budgeted = rows.some((r) => r.limit !== null);
+  const most = Math.max(...rows.map((r) => r.spent), 1);
   return (
     <ul className="flex flex-col gap-4">
       {rows.map((r) => {
@@ -255,12 +258,11 @@ function Spending({ rows, currency }: { rows: SpendRow[]; currency: string }) {
                 {r.limit !== null && ` of ${money(r.limit, currency, true)}`}
               </Text>
             </div>
-            <div aria-hidden className="relative h-2">
-              <SpentBar name={`spent-share-${r.categoryId}`} share={r.spent / most} />
-              {r.limit !== null && (
-                <div className="absolute -inset-y-1 w-0.5 bg-foreground/60" style={{ left: `calc(${at(r.limit)} - 2px)` }} />
-              )}
-            </div>
+            {(r.limit !== null || !budgeted) && (
+              <div aria-hidden className={cn("relative h-2 overflow-hidden rounded-r-sm", budgeted && "bg-foreground/10")}>
+                <SpentBar name={`spent-share-${r.categoryId}`} share={Math.min(1, budgeted ? r.spent / Math.max(r.limit!, 1) : r.spent / most)} />
+              </div>
+            )}
             {over && (
               <span className="flex items-center gap-1.5">
                 <TriangleAlert aria-hidden className="h-3.5 w-3.5 text-destructive" />

@@ -41,6 +41,8 @@ one place and is built around a few ideas:
 - **More, if you add it:** a short version of the Daily Brief, up to eight shortcuts, budgets, what you were reading, tasks from
   your notes and your latest activities. **Edit Home** chooses what shows and in which order.
 - **Check-in:** the day's hours, already filled in, with an optional evening reminder. Messages to your phone can also say how the morning looks, how a workout went and how the week was, two a day at most. You can correct the last seven days.
+- **Your year:** the triangle on 1 January against now, distance, best lifts, hours per skill, reading, and money for the months it knows. Home links to it from 20 December to 15 January, and Your week always does.
+- **By time of day:** from 6pm, Home puts spending first and makes **Check in** its main button.
 - **Your week:** a review on Sundays and Mondays. **What goes together** compares your own days, such as how long you sleep
   after training, and only says what holds up against chance.
 
@@ -50,6 +52,7 @@ one place and is built around a few ideas:
 - **Strength and Stamina:** what each score is made of, and its history.
 - **What you've trained:** a figure with the parts of the body that got work in the last 14 days, and the sets for each.
 - **Activities:** every run, ride and session. Open one for its route, laps, heart rate, pace and zones, or for the muscles a gym session worked.
+- **Race plan:** the days left to your race, this week's running against your plan or your usual week, and whether Garmin's prediction is on its way to your goal time.
 - **Training plan:** the coming days of the plan you follow in Garmin, ticked off by what you did.
 - **Gym log:** sets are filled in from the watch, so you only correct the weights. Open a session to compare it with the
   last one. **Next session** suggests exercises and weights from what you lifted last time.
@@ -60,6 +63,8 @@ one place and is built around a few ideas:
 
 - **Today:** a daily brief written from your feeds, with numbered links to the articles behind each line.
 - **Feeds:** RSS feeds and trending stories.
+- **Unread** means the last two weeks. Older articles stay in their feed, and starred ones where they are.
+- **From other apps:** on Android, share a page to the app to save it, and hold the app's icon for Add a payment, Log a workout and New note.
 - **Directory:** saved articles, notes and documents in folders, uploads (PDF, ePub, Word, PowerPoint, Excel, Markdown and
   text) and tags.
 - **While reading:** full text, summaries, simpler wording, translation, related items and questions about a document.
@@ -169,7 +174,7 @@ index file, and lint rules enforce this.
 | `db/migrations` | Database changes in plain SQL |
 | `e2e` | Browser tests, with stand-ins for the outside services |
 
-How the tabs stay fast: every tab is fetched ahead (`src/components/shell/keep-warm.tsx`) and drawn again when its copy is over a minute old. Answers from Vitals are remembered per person (`src/lib/vitals/memory.ts`), because its server sleeps when nobody uses it; a screen shows the last ones and fills in the rest when it wakes. What a screen reads by itself goes through a `GET` route (`src/lib/read.ts`), not a server action, because leaving during an action makes Next load every tab again.
+How the tabs stay fast: a page loads only its own screens. Each module's `index.ts` names all of them, and `src/modules/package.json` tells the bundler that naming one runs nothing, so the rest is left out; a file there that does something just by being imported has to be listed in it. Every tab is fetched ahead (`src/components/shell/keep-warm.tsx`) and drawn again when its copy is over a minute old. Answers from Vitals are remembered per person (`src/lib/vitals/memory.ts`), because its server sleeps when nobody uses it; a screen shows the last ones and fills in the rest when it wakes. What a screen reads by itself goes through a `GET` route (`src/lib/read.ts`), not a server action, because leaving during an action makes Next load every tab again.
 
 ### Inside Vitals
 

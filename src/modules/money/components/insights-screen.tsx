@@ -66,6 +66,8 @@ export function InsightsScreen({ data, today, hasAccounts }: { data: LoadedInsig
     { label: "Left", value: signed(left, currency, true) },
   ];
   const most = Math.max(1, ...data.categories.map((c) => c.spent));
+  // One day with the rent in it would flatten every other. Over weeks and months it evens out.
+  const daily = period.by === "week" || period.by === "month";
   const quiet = !data.categories.length && !data.into && !data.given;
   const top = data.weekdays ? data.weekdays.indexOf(Math.max(...data.weekdays)) : 0;
 
@@ -148,9 +150,23 @@ export function InsightsScreen({ data, today, hasAccounts }: { data: LoadedInsig
                     title={`Spent by ${{ week: "day", month: "day", quarter: "week", year: "month" }[period.by]}`}
                     empty="Nothing spent."
                     everyTick={period.by === "week" || period.by === "year"}
-                    bars={data.slices.map((s) => ({ ...sliceName(period.by, s), value: s.spent, label: money(s.spent, currency) }))}
+                    bars={data.slices.map((s) => {
+                      const bills = daily ? s.bills : 0;
+                      const rest = s.spent - bills;
+                      return {
+                        ...sliceName(period.by, s),
+                        value: rest,
+                        label: bills ? `${money(rest, currency)}, and ${money(bills, currency)} in regular bills` : money(rest, currency),
+                      };
+                    })}
                   />
-                  {data.days > 1 && <Text color="secondary">{whole(data.spent / data.days)} a day on average.</Text>}
+                  {data.days > 1 && (
+                    <Text color="secondary">
+                      {daily && data.inBills > 0
+                        ? `${whole((data.spent - data.inBills) / data.days)} a day on average, leaving out ${whole(data.inBills)} of regular bills.`
+                        : `${whole(data.spent / data.days)} a day on average.`}
+                    </Text>
+                  )}
                 </div>
               </Card>
             </section>

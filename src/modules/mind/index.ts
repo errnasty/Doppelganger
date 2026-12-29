@@ -7,7 +7,7 @@ export { getKnowledge } from "./lib/activity/knowledge";
 export { getStudyTime, listTags, type StudyTime } from "./lib/activity/study-time";
 export { toggleTaskAction } from "./actions/tasks";
 export { followsFeeds } from "./lib/feeds/follows";
-export { getMindWeek, getReadingDays, type MindWeek } from "./lib/activity/week";
+export { getMindBetween, getMindWeek, getReadingDays, type MindWeek } from "./lib/activity/week";
 export { hasBegun } from "./lib/activity/begun";
 export { seedSample } from "./sample";
 export { exportMind } from "./export";

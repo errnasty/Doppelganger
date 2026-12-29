@@ -104,7 +104,7 @@ export default async function TodayPage() {
   return (
     <Scroller>
       <LoadNotice code={missing} />
-      <div className="mx-auto max-w-3xl px-6 py-8">
+      <div className="mx-auto max-w-3xl px-4 pb-24 pt-6 lg:pb-10">
         <DailyBrief
           name={name}
           glance={<TodayGlance glance={glance} />}

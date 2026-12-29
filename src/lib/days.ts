@@ -12,6 +12,11 @@ export function dayIn(timezone: string, now = new Date()): string {
   return now.toLocaleDateString("en-CA", { timeZone: timezone });
 }
 
+/** The hour it is in `timezone` at `now`, from 0 to 23. */
+export function hourIn(timezone: string, now = new Date()): number {
+  return Number(now.toLocaleTimeString("en-GB", { timeZone: timezone, hour: "2-digit", hourCycle: "h23" }).slice(0, 2));
+}
+
 export const monthOf = (day: string) => day.slice(0, 7);
 /** First day of the month `n` months from the one `day` is in. */
 export function monthStart(day: string, n = 0): string {

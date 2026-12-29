@@ -560,6 +560,9 @@
     font-family: var(--app-font-display);
     @apply text-xl;
   }
+  .page-frame .editorial-section-row > .editorial-eyebrow-brand > svg {
+    display: none;
+  }
   .page-frame .editorial-section-rule {
     background: none;
   }

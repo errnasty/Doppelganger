@@ -13,6 +13,9 @@ export const FRESH_MS = 60_000;
 export const KEEP_MS = 12 * 60 * 60_000;
 /** How long a screen waits for Vitals before it goes on without. Awake, it answers in a tenth of this. */
 export const PATIENCE_MS = 800;
+/** Its server goes to sleep after ten quiet minutes. By then a long wait would most likely be for nothing. */
+export const DOZES_MS = 9 * 60_000;
+export const ASLEEP_PATIENCE_MS = 250;
 /** So soon after a failure, asking again would only be another wait. */
 const FAILED_MS = 10_000;
 const MAX_PEOPLE = 50;
@@ -21,7 +24,7 @@ const MAX_ANSWERS = 40;
 type Entry = { data?: unknown; at: number; asking?: Promise<unknown>; failed?: { err: unknown; at: number } };
 // Next runs this file more than once in one process: for screens, for server
 // actions and for routes. A save in one has to be known to the others.
-const shared = globalThis as { vitalsAnswers?: Map<string, Map<string, Entry>> };
+const shared = globalThis as { vitalsAnswers?: Map<string, Map<string, Entry>>; vitalsHeardAt?: number };
 const people = (shared.vitalsAnswers ??= new Map());
 
 function answersOf(userId: string): Map<string, Entry> {
@@ -68,6 +71,7 @@ export async function recall<T>(userId: string, path: string, ask: () => Promise
     if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value!);
     entry.asking = ask()
       .then((data) => {
+        shared.vitalsHeardAt = Date.now();
         entry.data = data;
         entry.at = Date.now();
         entry.failed = undefined;
@@ -84,8 +88,9 @@ export async function recall<T>(userId: string, path: string, ask: () => Promise
   const asking = entry.asking as Promise<T>;
   if (patient) return { data: await asking, old: false };
 
+  const patience = Date.now() - (shared.vitalsHeardAt ?? 0) > DOZES_MS ? ASLEEP_PATIENCE_MS : PATIENCE_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<"late">((resolve) => (timer = setTimeout(resolve, PATIENCE_MS, "late")));
+  const late = new Promise<"late">((resolve) => (timer = setTimeout(resolve, patience, "late")));
   const first = await Promise.race([asking.then((data) => ({ data })), late]).finally(() => clearTimeout(timer));
   if (first !== "late") return { data: first.data, old: false };
   if (kept()) return { data: entry.data as T, old: true };

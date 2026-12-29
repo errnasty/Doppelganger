@@ -15,7 +15,7 @@ import { duration } from "@/modules/home/format";
 import { gainBars, longDay, spendingBars } from "@/modules/home/lib/daily";
 import { rankOf } from "@/modules/home/lib/levels";
 import { roughly } from "@/modules/home/lib/pace";
-import { OUTLINE_DAYS, type loadHome } from "@/modules/home/queries";
+import { OUTLINE_DAYS, yearToReview, type loadHome } from "@/modules/home/queries";
 import { AmountsProvider, AmountsToggle } from "./amounts";
 import { Arranged } from "./arranged";
 import { DailyChart } from "./daily-chart";
@@ -60,7 +60,7 @@ export function HomeScreen({
             {skills.length > 0 && (
               <Button
                 label={confirmed ? "Day confirmed" : "Check in"}
-                variant={confirmed ? "ghost" : "secondary"}
+                variant={confirmed ? "ghost" : data.evening ? "primary" : "secondary"}
                 className={confirmed ? "-mr-3" : undefined}
                 icon={confirmed ? <Check className="h-4 w-4 motion-safe:animate-pop" /> : undefined}
                 href="/home/check-in"
@@ -108,7 +108,12 @@ export function HomeScreen({
               // One thing to do next is enough, and the guide has it.
               suggestion: guide ? null : <Suggestion items={suggestions} />,
               // Beside the double on a wide screen, where there is nothing else yet.
-              today: empty ? <Skills skills={skills} guided={Boolean(guide)} /> : <TodayList data={data} />,
+              today: empty ? <Skills skills={skills} guided={Boolean(guide)} /> : (
+                <div className="flex flex-col gap-6">
+                  <TodayList data={data} />
+                  <YearCard today={today} />
+                </div>
+              ),
               daily: empty ? null : <DailyResult data={data} />,
               skills: empty ? null : <Skills skills={skills} guided={Boolean(guide)} />,
               shortcuts: <Shortcuts unavailable={unavailable} />,
@@ -127,6 +132,21 @@ export function HomeScreen({
         </AmountsProvider>
       </Opening>
     </Screen>
+  );
+}
+
+/** As the year ends, and for the first two weeks of the next. */
+function YearCard({ today }: { today: string }) {
+  const day = today.slice(5);
+  if (day < "12-20" && day >= "01-16") return null;
+  const title = `Your ${yearToReview(today)}`;
+  return (
+    <ClickableCard label={title} href="/home/year" padding={4}>
+      <div className="flex flex-col">
+        <Text weight="semibold">{title}</Text>
+        <Text color="secondary">Distance, best lifts, levels, and your double then and now.</Text>
+      </div>
+    </ClickableCard>
   );
 }
 

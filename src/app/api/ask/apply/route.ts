@@ -16,7 +16,7 @@ import {
 } from "@/modules/mind/actions/directory";
 import { createFlashcardAction, generateFlashcardsAction } from "@/modules/mind/actions/review";
 import { keptOffer } from "@/modules/mind/lib/ai/ask/kept-offer";
-import { offerSchema, type Offer } from "@/modules/mind/lib/ai/ask/offers";
+import { offerSchema, type Offer } from "@/modules/mind/lib/ai/ask/offer-schema";
 import { addMemory, forgetMemory } from "@/modules/mind/lib/ai/memory";
 import { saveStudyPlan } from "@/modules/mind/lib/ai/save-study-plan";
 import { addTask, addToNote } from "@/modules/mind/lib/tasks/add";
