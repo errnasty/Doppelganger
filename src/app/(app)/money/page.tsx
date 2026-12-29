@@ -24,6 +24,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Query 
       today={today}
       setup={{
         accounts: step("accounts", data.accounts.length > 0),
+        import: step("import", data.review > 0 || data.months.some((m) => m.into || m.out || m.given)),
         alerts: forwardingAddress("x") ? step("alerts", !!alerts?.lastReceivedAt) : "unavailable",
         broker: step("broker", brokers.connected),
       }}

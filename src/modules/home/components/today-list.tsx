@@ -11,14 +11,15 @@ import { CountUp } from "./opening";
 import { Section } from "./section";
 
 type Data = Awaited<ReturnType<typeof loadHome>>;
-type Row = { tab: TabId; label: string; href: string; value: React.ReactNode; note: React.ReactNode };
+type Row = { tab: TabId; label: string; href: string; value: React.ReactNode; note: React.ReactNode; /** There is a number to show. */ known: boolean };
 
-/** Four numbers for the day, each opening where it comes from, and any to-dos. */
-export function TodayList({ data, more }: { data: Data; more: { id: string; text: string; href: string }[] }) {
+/** Four numbers for the day, each opening where it comes from, and any to-dos. `known`: only the ones there are numbers for. */
+export function TodayList({ data, more, known = false }: { data: Data; more: { id: string; text: string; href: string }[]; known?: boolean }) {
   const day = [readiness(data), cards(data), ...moneyRows(data)];
   // In the evening, how ready someone was this morning matters least, and what's left to do most.
-  const rows = data.evening ? [...moneyRows(data), day[1], day[0]] : day;
+  const rows = (data.evening ? [...moneyRows(data), day[1], day[0]] : day).filter((r) => r.known || !known);
   const todos = [...more, ...(data.money?.todos ?? [])];
+  if (!rows.length && !todos.length) return null;
   return (
     <Section title="Today" tab="home" icon={CalendarDays}>
       <Card padding={0}>
@@ -78,7 +79,7 @@ function readiness({ body, bodyOff, bodyLate, today }: Data): Row {
   const now = body?.readiness;
   if (now) {
     const note = now.date === today ? now.caption : `${now.caption}, ${dayLabel(now.date)}`;
-    return { ...base, value: <CountUp value={Math.round(now.value)} />, note };
+    return { ...base, value: <CountUp value={Math.round(now.value)} />, note, known: true };
   }
   const note = bodyOff
     ? "Not set up yet"
@@ -91,7 +92,7 @@ function readiness({ body, bodyOff, bodyLate, today }: Data): Row {
         : body.garmin.apple_at
           ? "Needs a few nights of sleep"
           : "Needs a watch";
-  return { ...base, value: none, note };
+  return { ...base, value: none, note, known: false };
 }
 
 function cards({ cards: { due, minutes, total } }: Data): Row {
@@ -101,12 +102,13 @@ function cards({ cards: { due, minutes, total } }: Data): Row {
     href: due ? "/study?tab=review" : "/study",
     value: <CountUp name="cards-due" value={due} />,
     note: due ? `About ${minutes === 1 ? "a minute" : `${minutes} minutes`}` : total ? "All reviewed" : "No cards yet",
+    known: total > 0,
   };
 }
 
 function moneyRows({ money: m }: Data): Row[] {
   const [tab, label] = ["money" as const, "Left to spend today"];
-  if (!m) return [{ tab, label, href: "/money", value: none, note: "Can’t be read right now" }];
+  if (!m) return [{ tab, label, href: "/money", value: none, note: "Can’t be read right now", known: false }];
   const { left, allowance } = m.spending;
   const spend: Row =
     left !== null && allowance !== null
@@ -122,10 +124,11 @@ function moneyRows({ money: m }: Data): Row[] {
           ) : (
             "This month’s budgets are used up"
           ),
+          known: true,
         }
       : m.hasAccounts
-        ? { tab, label, href: "/money/budgets", value: none, note: "Set a budget" }
-        : { tab, label, href: "/money/accounts/new", value: none, note: "Add an account" };
+        ? { tab, label, href: "/money/budgets", value: none, note: "Set a budget", known: false }
+        : { tab, label, href: "/money/accounts/new", value: none, note: "Add an account", known: false };
   return [
     spend,
     {
@@ -134,6 +137,7 @@ function moneyRows({ money: m }: Data): Row[] {
       href: m.toSort ? "/money/transactions?review=1" : "/money/transactions",
       value: <CountUp name="to-sort" value={m.toSort} />,
       note: m.toSort ? "Payments to check" : "Nothing waiting",
+      known: m.hasAccounts,
     },
   ];
 }

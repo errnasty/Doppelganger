@@ -27,6 +27,7 @@ export { syncAllBrokers } from "./lib/brokers";
 export {
   accountBalance,
   countToReview,
+  usualAccount,
   ensureCategories,
   findTransaction,
   findWaitingEmail,
@@ -55,4 +56,5 @@ export {
 } from "./store";
 export { seedSample } from "./sample";
 export { exportMoney, transactionRows } from "./export";
+export { searchMoney } from "./lib/search";
 export { moneySources } from "./lib/sources";

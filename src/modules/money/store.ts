@@ -34,6 +34,7 @@ import { waitingMoomoo } from "@/modules/money/lib/moomoo/sync";
 import { waitingSignin } from "@/modules/money/lib/tiger/sync";
 import { convert, loadRates } from "@/modules/money/lib/fx";
 import { costFromTrades, heldSince, isAbout, priceHistory } from "@/modules/money/lib/holding";
+import { amountIn } from "@/modules/money/lib/amount-search";
 import { TEST_MINUTES } from "@/modules/money/lib/email/message";
 import { PAST_MONTHS, roundUp, usualOf } from "@/modules/money/lib/baseline";
 import { BILL_DAYS, billMatcher, findBills } from "@/modules/money/lib/bills";
@@ -473,6 +474,7 @@ const PAGE = 100;
 
 function matching(userId: string, filter: TransactionFilter) {
   const like = filter.search && `%${filter.search.replace(/[\\%_]/g, "\\$&")}%`;
+  const amount = filter.search ? amountIn(filter.search) : null;
   return and(
     eq(transactions.userId, userId),
     filter.accountId ? eq(transactions.accountId, filter.accountId) : undefined,
@@ -497,6 +499,9 @@ function matching(userId: string, filter: TransactionFilter) {
           ilike(transactions.merchant, like),
           ilike(transactions.description, like),
           ilike(transactions.note, like),
+          amount
+            ? and(gte(sql`abs(${transactions.amount})`, amount.from), lt(sql`abs(${transactions.amount})`, amount.below))
+            : undefined,
         )
       : undefined,
   );
@@ -1243,6 +1248,20 @@ function costOf(h: HeldRow, traded: TradeRow[], told: CostRow[]): Cost {
   return { cost, costFrom: cost === null ? null : "trades" };
 }
 
+/** How many holdings in these broker accounts still have no cost. */
+export async function unknownCosts(userId: string, brokerAccounts: string[]): Promise<number> {
+  const [held, traded, told] = await Promise.all([
+    db
+      .select({ holding: holdings })
+      .from(holdings)
+      .innerJoin(accounts, eq(accounts.id, holdings.accountId))
+      .where(and(eq(holdings.userId, userId), inArray(accounts.brokerAccountId, brokerAccounts))),
+    db.select().from(trades).where(eq(trades.userId, userId)),
+    db.select().from(holdingCosts).where(eq(holdingCosts.userId, userId)),
+  ]);
+  return held.filter((h) => costOf(h.holding, traded, told).cost === null).length;
+}
+
 /** Keeps the average someone entered for what they hold now, or forgets it. */
 export async function setHoldingCost(userId: string, accountId: string, externalId: string, average: number | null) {
   const mine = and(
@@ -1272,7 +1291,7 @@ export async function setHoldingCost(userId: string, accountId: string, external
 }
 
 /** A holding's address. The account's ID never has an underscore in it. */
-const holdingId = (h: { accountId: string; externalId: string }) => `${h.accountId}_${h.externalId}`;
+export const holdingId = (h: { accountId: string; externalId: string }) => `${h.accountId}_${h.externalId}`;
 
 /** One holding with its price by day, trades and dividends; null when it isn't theirs or was sold. */
 export async function loadHolding(userId: string, accountId: string, externalId: string) {

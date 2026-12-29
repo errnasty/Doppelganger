@@ -1,6 +1,6 @@
 "use client";
 
-import { Brain, Eye, FolderInput, HelpCircle, Inbox, Trash2 } from "lucide-react";
+import { Brain, CheckSquare, Eye, FolderInput, HelpCircle, Inbox, Trash2 } from "lucide-react";
 import type { MenuPrimitives } from "@/components/ui/menu-primitives";
 import type { DirectoryFolder } from "@/modules/mind/db/schema";
 
@@ -18,6 +18,7 @@ export function ItemRowMenuItems({
   onMakeQuiz,
   onMove,
   onDelete,
+  onSelect,
 }: {
   prims: MenuPrimitives;
   folders: DirectoryFolder[];
@@ -27,6 +28,8 @@ export function ItemRowMenuItems({
   /** Move this item to a folder (null = Unsorted). */
   onMove: (folderId: string | null, folderName: string) => void;
   onDelete: () => void;
+  /** Puts it in a selection, or takes it out. Left out where nothing can be selected. */
+  onSelect?: () => void;
 }) {
   const { Item, Sub, SubTrigger, SubContent, Separator } = prims;
   const realFolders = folders.filter((f) => !f.isInbox);
@@ -36,6 +39,11 @@ export function ItemRowMenuItems({
       <Item onClick={onOpen}>
         <Eye className="mr-2 h-3.5 w-3.5" /> Open
       </Item>
+      {onSelect && (
+        <Item onClick={onSelect}>
+          <CheckSquare className="mr-2 h-3.5 w-3.5" /> Select
+        </Item>
+      )}
       <Item onClick={onMakeCards}>
         <Brain className="mr-2 h-3.5 w-3.5" /> Make flashcards
       </Item>

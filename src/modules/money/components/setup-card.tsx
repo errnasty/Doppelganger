@@ -9,10 +9,11 @@ import { skipStep } from "@/modules/money/actions";
 import { useSave } from "@/components/use-save";
 
 type Step = "done" | "todo" | "skipped" | "unavailable";
-export type SetupState = { accounts: Step; alerts: Step; broker: Step };
+export type SetupState = { accounts: Step; import: Step; alerts: Step; broker: Step };
 
 const STEPS = [
   { id: "accounts", title: "Add your accounts", why: "With what each holds today. About 3 minutes.", href: "/money/accounts/new", go: "Add an account" },
+  { id: "import", title: "Bring in past months", why: "Your bank gives you a file, and the app sorts it. About 5 minutes, on a computer.", href: "/money/transactions/import", go: "Import from my bank" },
   { id: "alerts", title: "Let payments add themselves", why: "Your bank's emails do the work. About 10 minutes, with Gmail on a computer.", href: "/money/alerts", go: "Set up" },
   { id: "broker", title: "Connect your investments", why: "From IBKR, Tiger or moomoo, updated daily. Skip this if you have none.", href: "/money/investments", go: "Connect" },
 ] as const;
@@ -54,7 +55,7 @@ export function SetupCard({ state }: { state: SetupState }) {
                           label="Skip"
                           variant="ghost"
                           isDisabled={pending}
-                          onClick={() => save(() => skipStep(s.id as "alerts" | "broker"))}
+                          onClick={() => save(() => skipStep(s.id as "import" | "alerts" | "broker"))}
                         />
                       )}
                     </div>

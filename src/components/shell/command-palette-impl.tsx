@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FRONT_PAGE, tabFor, type TabId } from "@/components/shell/nav";
+import { FRONT_PAGE, TABS, tabFor, type TabId } from "@/components/shell/nav";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   BookOpen,
@@ -14,6 +14,7 @@ import {
   CheckSquare,
   Dumbbell,
   FileText,
+  Flag,
   FolderTree,
   Gift,
   GraduationCap,
@@ -42,7 +43,9 @@ import { useAllPreferences } from "@/lib/preferences/react";
 import { setPreferences } from "@/lib/preferences/store";
 import { cn } from "@/lib/utils";
 import { isComposing, isEnter } from "@/lib/ui/keys";
-import { globalSearchAction, type GlobalSearchHit } from "@/modules/mind/actions/search";
+import { searchEverything } from "@/components/shell/search-actions";
+import type { FoundHit } from "@/lib/search/hit";
+import type { GlobalSearchHit } from "@/modules/mind/actions/search";
 
 type NavCommand = { label: string; href: string; icon: React.ReactNode; keywords?: string };
 type ActionCommand = { label: string; icon: React.ReactNode; keywords?: string; run: (router: { push: (href: string) => void }) => void };
@@ -75,6 +78,7 @@ const NONE: TabId[] = [];
 const NAV: NavCommand[] = [
   { label: "Home", href: "/home", icon: <House className="h-4 w-4" />, keywords: "character stats strength stamina knowledge double skills" },
   { label: "Check in", href: "/home/check-in", icon: <Check className="h-4 w-4" />, keywords: "log hours skills evening day" },
+  { label: "Your day", href: "/home/day", icon: <CalendarDays className="h-4 w-4" />, keywords: "daily review diary journal date history yesterday" },
   { label: "Your week", href: "/home/week", icon: <CalendarDays className="h-4 w-4" />, keywords: "weekly review summary" },
   { label: "Your year", href: "/home/year", icon: <CalendarDays className="h-4 w-4" />, keywords: "yearly review summary" },
   { label: "Add a skill", href: "/home/skills/new", icon: <Plus className="h-4 w-4" />, keywords: "master level new" },
@@ -84,6 +88,7 @@ const NAV: NavCommand[] = [
   { label: "Activities", href: "/body/activities", icon: <Watch className="h-4 w-4" />, keywords: "garmin runs rides swims walks history all" },
   { label: "Upload activities", href: "/body/activities/upload", icon: <Watch className="h-4 w-4" />, keywords: "strava export fit gpx tcx import file" },
   { label: "Apple Health", href: "/body/apple-health", icon: <HeartPulse className="h-4 w-4" />, keywords: "iphone apple watch sleep steps weight import" },
+  { label: "Race plan", href: "/body/stats/stamina", icon: <Flag className="h-4 w-4" />, keywords: "goal race day date marathon target running" },
   { label: "Body trends", href: "/body/trends", icon: <TrendingUp className="h-4 w-4" />, keywords: "hrv sleep weight steps fitness charts" },
   { label: "Today's Brief", href: "/today", icon: <Sparkles className="h-4 w-4" />, keywords: "daily brief ai" },
   { label: "Feeds", href: "/feeds", icon: <Rss className="h-4 w-4" />, keywords: "articles rss reader" },
@@ -114,9 +119,14 @@ function hitIcon(kind: GlobalSearchHit["kind"]) {
   return <NotebookPen className={cls} />;
 }
 
+function TabIcon({ tab }: { tab: TabId }) {
+  const Icon = TABS.find((t) => t.id === tab)!.icon;
+  return <Icon className="h-4 w-4 text-muted-foreground" />;
+}
+
 /**
- * App-wide ⌘K command palette. Jumps between sections and runs cross-surface
- * search (articles + Directory items) without leaving the keyboard.
+ * App-wide ⌘K command palette. Jumps between sections and searches everything
+ * someone has: payments, holdings, workouts and skills, then Mind's library.
  *
  * Mounted lazily by `command-palette.tsx`; `initialOpen` is set when the mount
  * itself was the open signal (the trigger fired before this chunk existed).
@@ -126,6 +136,7 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE, owner }
   const [open, setOpen] = useState(initialOpen);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<GlobalSearchHit[]>([]);
+  const [found, setFound] = useState<FoundHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -144,16 +155,20 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE, owner }
     };
   }, []);
 
-  // Reset on open/close. Opening also signals imminent navigation, so warm
-  // every jump target (full prefetch; deduped against the sidebar's by the
-  // router cache) — Enter then renders from cache instead of a skeleton.
+  // Emptied on closing: opening may still be settling when typing begins.
   useEffect(() => {
-    if (open) {
-      setQuery("");
-      setHits([]);
-      setActive(0);
-      for (const { href } of nav) router.prefetch(href);
-    }
+    if (open) return;
+    setQuery("");
+    setHits([]);
+    setFound([]);
+    setActive(0);
+  }, [open]);
+
+  // Opening signals imminent navigation, so warm every jump target (full
+  // prefetch; deduped against the sidebar's by the router cache) — Enter then
+  // renders from cache instead of a skeleton.
+  useEffect(() => {
+    if (open) for (const { href } of nav) router.prefetch(href);
   }, [open, router, nav]);
 
   // Debounced cross-surface search.
@@ -161,22 +176,25 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE, owner }
     const q = query.trim();
     if (q.length < 2) {
       setHits([]);
+      setFound([]);
       setSearching(false);
       return;
     }
     setSearching(true);
+    // An answer to what was typed before must not replace the one to this.
+    let current = true;
     const handle = setTimeout(async () => {
-      try {
-        const res = await globalSearchAction(q);
-        setHits(res);
-      } catch {
-        setHits([]);
-      } finally {
-        setSearching(false);
-      }
+      const res = await searchEverything(q).catch(() => ({ tabs: [], library: [] }));
+      if (!current) return;
+      setHits(res.library);
+      setFound(res.tabs.filter((h) => !hidden.includes(h.tab)));
+      setSearching(false);
     }, 200);
-    return () => clearTimeout(handle);
-  }, [query]);
+    return () => {
+      current = false;
+      clearTimeout(handle);
+    };
+  }, [query, hidden]);
 
   const actionMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -209,10 +227,11 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE, owner }
       ...navMatches.map((n) => ({ kind: "nav" as const, href: n.href, node: n })),
       ...commands.map((c) => ({ kind: "setting" as const, node: c })),
       ...places.map((p) => ({ kind: "place" as const, href: p.href, node: p })),
+      ...found.map((f) => ({ kind: "found" as const, href: f.href, node: f })),
       ...hits.map((h) => ({ kind: "hit" as const, href: h.href, node: h })),
       ...(searchAllHref ? [{ kind: "search-all" as const, href: searchAllHref, node: null }] : []),
     ],
-    [actionMatches, navMatches, commands, places, hits, searchAllHref],
+    [actionMatches, navMatches, commands, places, found, hits, searchAllHref],
   );
 
   useEffect(() => {
@@ -357,10 +376,28 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE, owner }
                     })}
                   </Section>
                 )}
+                {found.length > 0 && (
+                  <Section label="Yours">
+                    {found.map((f, i) => {
+                      const idx = before + commands.length + places.length + i;
+                      return (
+                        <Row
+                          key={f.id}
+                          icon={<TabIcon tab={f.tab} />}
+                          title={f.title}
+                          subtitle={f.note ?? undefined}
+                          activeRow={active === idx}
+                          onHover={() => setActive(idx)}
+                          onClick={() => go(f.href)}
+                        />
+                      );
+                    })}
+                  </Section>
+                )}
                 {hits.length > 0 && (
                   <Section label="Library">
                     {hits.map((h, i) => {
-                      const idx = before + commands.length + places.length + i;
+                      const idx = before + commands.length + places.length + found.length + i;
                       return (
                         <Row
                           key={h.kind + h.id}
@@ -378,7 +415,7 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE, owner }
                 {searchAllHref && (
                   <Row
                     icon={<Search className="h-4 w-4 text-muted-foreground" />}
-                    title={`See all results for “${query.trim()}”`}
+                    title={`Search the library for “${query.trim()}”`}
                     activeRow={active === options.length - 1}
                     onHover={() => setActive(options.length - 1)}
                     onClick={() => go(searchAllHref)}

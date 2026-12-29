@@ -8,6 +8,7 @@ import {
   listAccounts,
   listCategories,
   TransactionEditor,
+  usualAccount,
 } from "@/modules/money";
 import { uuid, type Query } from "../../params";
 
@@ -26,10 +27,11 @@ export default async function NewTransactionPage({ searchParams }: { searchParam
   if (emailId && !email) notFound();
   const accounts = all.filter((a) => !a.closed && !a.fromBroker);
   if (!accounts.length) redirect("/money/accounts/new?for=transaction");
+  const usual = email ? null : await usualAccount(user.id, today);
 
   const parsed = email?.parsed ?? null;
   const known = parsed && (await classify(user.id, parsed.description, parsed.amount, parsed.paynow));
-  const account = parsed ? accounts.find((a) => parsed.last4 && a.last4.includes(parsed.last4)) : accounts[0];
+  const account = parsed ? accounts.find((a) => parsed.last4 && a.last4.includes(parsed.last4)) : (accounts.find((a) => a.id === usual?.id) ?? accounts[0]);
   const foreign = parsed && account && parsed.currency !== account.currency;
   return (
     <TransactionEditor

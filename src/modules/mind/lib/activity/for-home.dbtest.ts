@@ -4,6 +4,7 @@ import { inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { articles, dailyBriefs, directoryItems, directoryTasks, feeds, readingSessions } from "@/modules/mind/db/schema";
+import { getKeptOn } from "./week";
 import { getBriefForHome, getLastRead, getOpenTasks } from "./for-home";
 
 const [ADA, BOB] = [randomUUID(), randomUUID()];
@@ -66,4 +67,18 @@ it("dates the brief by the person's own clock", async () => {
   });
   expect((await getBriefForHome(ADA, "UTC"))!.day).toBe("2026-12-21");
   expect(await getBriefForHome(BOB, "UTC")).toBeNull();
+});
+
+it("says what was added on a day, by the clock where they are", async () => {
+  const [LATE, EARLY] = [randomUUID(), randomUUID()];
+  await db.insert(directoryItems).values([
+    // Just past midnight on the 6th in Singapore, and still the 5th in London.
+    { id: LATE, userId: BOB, kind: "saved_article", title: "Kept late", createdAt: new Date("2026-11-05T16:30:00Z") },
+    { id: EARLY, userId: BOB, kind: "user_note", title: "Kept early", createdAt: new Date("2026-11-05T02:00:00Z") },
+  ]);
+  const on = async (day: string, zone: string) => (await getKeptOn(BOB, day, zone)).map((k) => k.title);
+  expect(await on("2026-11-05", "Asia/Singapore")).toEqual(["Kept early"]);
+  expect(await on("2026-11-06", "Asia/Singapore")).toEqual(["Kept late"]);
+  expect(await on("2026-11-05", "Europe/London")).toEqual(["Kept early", "Kept late"]);
+  expect(await getKeptOn(ADA, "2026-11-05", "Europe/London")).toEqual([]);
 });

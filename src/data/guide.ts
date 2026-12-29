@@ -63,7 +63,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     title: "The check-in",
     what: "Today's hours for every skill, already filled in.",
     why: "Ten seconds a day keeps the record honest.",
-    how: "Tap Confirm. If something is off, tap the skill and correct it; your number stays. You can go back seven days, and a reminder can be set in Settings.",
+    how: "Tap Confirm. If something is off, tap the skill and correct it; your number stays. You can go back seven days, and a reminder can be set in Settings. Your day, on Home, shows everything else that day held.",
     href: "/home/check-in",
   },
   {
@@ -83,7 +83,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     title: "Money",
     what: "Net worth, budgets that start from what you usually spend, transactions and investments from IBKR, Tiger or moomoo.",
     why: "Know where it went without keeping a spreadsheet. An AI only ever gets monthly totals and percentages, and only when you ask about money.",
-    how: "Add your accounts, then forward your bank's alert emails. Give what lands in Review a category once a week.",
+    how: "Add your accounts, then forward your bank's alert emails. Give what lands in Review a category once a week. On a phone, slide a payment to the left to pick its category or split it.",
     href: "/money",
   },
   {

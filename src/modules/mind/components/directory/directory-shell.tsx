@@ -87,6 +87,7 @@ const SaveUrlDialog = dynamic(() => import("./save-url-dialog").then((m) => m.Sa
 });
 import { useShortcuts } from "@/lib/shortcuts/react";
 import { useListCollapse } from "@/components/shell/use-list-collapse";
+import { onPhone } from "@/lib/ui/on-phone";
 import { lastLocation } from "@/modules/mind/lib/last-location";
 import type { DirectoryFolder } from "@/modules/mind/db/schema";
 import type { ReadingStatus, DirectorySort } from "@/modules/mind/lib/directory/query";
@@ -278,7 +279,8 @@ export function DirectoryShell({
   // folder + open item so "Directory" lands where you left off. Any explicit
   // destination (folder/tags/item/scope/search adds a param) opts out.
   useEffect(() => {
-    if (window.location.search) return;
+    // On a phone everything comes first, not one item.
+    if (window.location.search || onPhone()) return;
     const f = lastLocation.getDirectoryFolder();
     const i = lastLocation.getDirectoryItem();
     if (!f && !i) return;
@@ -651,13 +653,12 @@ export function DirectoryShell({
           <div className="mb-1.5 flex items-center gap-1.5 overflow-x-auto editorial-eyebrow">
             {/* Mobile back */}
             <button
-              onClick={() => router.push("/directory")}
-              className="-ml-0.5 shrink-0 hover:text-foreground lg:hidden"
-              title="Folders"
+              onClick={() => router.push("/directory?folders=1")}
+              className="tap-area -ml-0.5 flex shrink-0 items-center gap-1 hover:text-foreground lg:hidden"
             >
-              <ChevronLeft className="h-3 w-3" />
+              <ChevronLeft className="h-3.5 w-3.5" /> Folders
             </button>
-            {folderPath.length > 0 ? (
+            {folderPath.length > 0 && (
               <nav className="flex min-w-0 items-center gap-1">
                 <button onClick={() => router.push("/directory")} className="shrink-0 hover:text-foreground">
                   Directory
@@ -674,8 +675,6 @@ export function DirectoryShell({
                   </span>
                 ))}
               </nav>
-            ) : (
-              <span className="hidden max-lg:inline">Folders</span>
             )}
           </div>
           <div className="flex items-baseline justify-between gap-3">
@@ -1147,6 +1146,7 @@ function DraggableItemRow({
     onMakeQuiz,
     onMove,
     onDelete,
+    onSelect: onCheck,
   };
 
   return (
@@ -1167,7 +1167,7 @@ function DraggableItemRow({
             {...attributes}
             {...listeners}
             aria-label="Drag to move"
-            className="mt-1 cursor-grab text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100 active:cursor-grabbing"
+            className="mt-1 cursor-grab text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 active:cursor-grabbing [@media(hover:none)]:hidden"
             onClick={(e) => e.preventDefault()}
           >
             <GripVertical className="h-3.5 w-3.5" />
@@ -1176,7 +1176,10 @@ function DraggableItemRow({
           <div
             className={cn(
               "mt-1 transition-opacity",
-              isChecked || showCheckbox ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+              isChecked || showCheckbox
+                ? "opacity-100"
+                : // On a touch screen it would be a blank strip that takes taps: "Select" is in the row's menu.
+                  "opacity-0 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:hidden",
             )}
             onClick={(e) => e.stopPropagation()}
           >
@@ -1226,7 +1229,7 @@ function DraggableItemRow({
               <button
                 onClick={(e) => e.stopPropagation()}
                 aria-label="Item actions"
-                className="absolute right-1.5 top-2.5 rounded p-1 text-muted-foreground opacity-0 backdrop-blur transition-opacity hover:bg-accent hover:text-foreground focus:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+                className="absolute right-1.5 top-2.5 rounded p-1 text-muted-foreground opacity-0 [@media(hover:none)]:opacity-100 backdrop-blur transition-opacity hover:bg-accent hover:text-foreground focus:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
               >
                 <MoreVertical className="h-3.5 w-3.5" />
               </button>
@@ -1296,7 +1299,7 @@ function ChildFolderTile({
       <div
         className={cn(
           "shrink-0 transition-opacity",
-          checked || selectionActive ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+          checked || selectionActive ? "opacity-100" : "opacity-0 [@media(hover:none)]:hidden group-hover:opacity-100",
         )}
         onClick={(e) => e.stopPropagation()}
       >

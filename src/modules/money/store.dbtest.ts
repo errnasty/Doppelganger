@@ -10,7 +10,7 @@ import { importStatement, listImports, undoImport } from "./lib/bank-file/import
 import { acceptFiled, classify, countFileable, countFiled, fileWaiting, listFiled, refile, unfile } from "./lib/filing";
 import { readStatement } from "./lib/bank-file/read";
 import { parseFlex } from "./lib/ibkr/flex";
-import { saveConnection, syncBroker } from "./lib/ibkr/sync";
+import { findOlderTrades, saveConnection, syncBroker } from "./lib/ibkr/sync";
 import { periodOf } from "./lib/insights";
 import { loadMarket } from "./lib/market/store";
 import { storeStatement } from "./lib/statement";
@@ -21,6 +21,7 @@ import { createTiger, tigerFetch } from "../../../e2e/mock-tiger.mjs";
 import { yahoo } from "../../../e2e/mock-yahoo.mjs";
 import { brokerConnections, categories, emailIngestLog, fxRates, holdingDays, holdings, investmentFlows, marketData, moomooConnections, tigerConnections, trades, transactions } from "./db/schema";
 import { putBack, writeDown } from "./lib/undo";
+import { searchMoney } from "./lib/search";
 import { aboutMoney } from "./about";
 import * as store from "./store";
 
@@ -1142,5 +1143,93 @@ describe("savings goals", () => {
     expect(await store.listGoals(HAL, TODAY)).toHaveLength(2);
     await store.deleteGoal(HAL, goal.id);
     expect(await store.listGoals(HAL, TODAY)).toHaveLength(1);
+  });
+});
+
+describe("finding a payment", () => {
+  const [JO, KAI] = [randomUUID(), randomUUID()];
+  beforeAll(() => db.insert(profiles).values([{ id: JO }, { id: KAI }]));
+  afterAll(() => db.delete(profiles).where(inArray(profiles.id, [JO, KAI])));
+
+  it("goes by place, note or amount, and is one person's own", async () => {
+    const account = await store.createAccount(JO, { name: "Card", kind: "card", currency: "SGD", last4: [] }, 0, TODAY);
+    const pay = (merchant: string, amount: number) => store.addTransaction(JO, { accountId: account, day: TODAY, amount, merchant, categoryId: null, note: null });
+    await pay("Noodle Corner", -23.6);
+    await pay("Bookshop", -23.05);
+    await pay("Employer", 1450);
+    const places = async (search: string) => (await store.listTransactions(JO, { search })).transactions.map((t) => t.merchant).sort();
+    expect(await places("noodle")).toEqual(["Noodle Corner"]);
+    expect(await places("23.60")).toEqual(["Noodle Corner"]);
+    expect(await places("$23")).toEqual(["Bookshop", "Noodle Corner"]);
+    expect(await places("1,450")).toEqual(["Employer"]);
+    expect(await places("2")).toEqual([]);
+    expect((await searchMoney(JO, "noodle")).map((h) => h.title)).toEqual(["Noodle Corner"]);
+    expect(await searchMoney(KAI, "noodle")).toEqual([]);
+  });
+
+  it("starts a new one in the account used most, not the newest or the first", async () => {
+    const daily = await store.createAccount(JO, { name: "Daily", kind: "cash", currency: "SGD", last4: [] }, 0, TODAY);
+    for (const n of [1, 2, 3, 4]) await store.addTransaction(JO, { accountId: daily, day: TODAY, amount: -n, merchant: `Shop ${n}`, categoryId: null, note: null });
+    await store.createAccount(JO, { name: "Newest", kind: "cash", currency: "SGD", last4: [] }, 0, TODAY);
+    expect((await store.usualAccount(JO, TODAY))?.name).toBe("Daily");
+  });
+});
+
+describe("what an IBKR report leaves out", () => {
+  const LEE = randomUUID();
+  beforeAll(() => db.insert(profiles).values([{ id: LEE }]));
+  afterAll(() => db.delete(profiles).where(eq(profiles.id, LEE)));
+
+  const held = `<OpenPosition conid="7" symbol="FUND" position="10" markPrice="12" positionValue="120" costBasisMoney="0" reportDate="${addDays(TODAY, -1)}" currency="USD"/>`;
+  const answer = (trades: string, positions = held, total = "120") =>
+    `<FlexQueryResponse><FlexStatements><FlexStatement accountId="U888"><AccountInformation currency="USD"/>
+      <EquitySummaryInBase><EquitySummaryByReportDateInBase reportDate="${addDays(TODAY, -1)}" total="${total}"/></EquitySummaryInBase>
+      <OpenPositions>${positions}</OpenPositions><Trades>${trades}</Trades><CashTransactions/>
+      </FlexStatement></FlexStatements></FlexQueryResponse>`;
+  const bought = (id: string, quantity: number, price: number, day: string) =>
+    `<Trade tradeID="${id}" symbol="FUND" quantity="${quantity}" tradePrice="${price}" tradeDate="${day}" currency="USD"/>`;
+  const accepted = "<FlexStatementResponse><Status>Success</Status><ReferenceCode>5</ReferenceCode></FlexStatementResponse>";
+  /** Answers with a year's trades each time it's asked for one, and notes which days were asked for. */
+  const ibkr = (years: string[]) => {
+    const asked: (string | null)[] = [];
+    const get = vi.fn(async (url: string) => {
+      const query = new URL(url).searchParams;
+      if (!url.includes("SendRequest")) return new Response(years[asked.length - 1] ?? "");
+      asked.push(query.get("fd"));
+      return new Response(accepted);
+    });
+    return { asked, options: { get: get as unknown as typeof fetch, pause: 0 } };
+  };
+  const cost = async () => (await store.loadInvestments(LEE, TODAY, 30)).holdings[0].gainShare;
+
+  it("is found in earlier years, going back only as far as it takes", async () => {
+    await saveConnection(LEE, { token: "12345678901234", queryId: "42", expiresOn: addDays(TODAY, 90) });
+    await storeStatement(LEE, "IBKR", parseFlex(answer(bought("3", 4, 11, addDays(TODAY, -30))))[0]);
+    expect(await cost()).toBeNull();
+    const lastYear = answer(bought("3", 4, 11, addDays(TODAY, -30)));
+    const before = answer(bought("1", 6, 10, addDays(TODAY, -500)), "", "60");
+    const { asked, options } = ibkr([lastYear, before]);
+    await findOlderTrades(LEE, ["U888"], TODAY, options);
+    expect(asked).toEqual([365, 730].map((n) => addDays(TODAY, -n).replaceAll("-", "")));
+    // 6 at 10 and 4 at 11, now worth 120.
+    expect(await cost()).toBeCloseTo(16 / 104);
+    // What is held now didn't change with a report from back then.
+    expect((await store.loadInvestments(LEE, TODAY, 30)).holdings).toHaveLength(1);
+
+    const again = ibkr([]);
+    await findOlderTrades(LEE, ["U888"], TODAY, again.options);
+    expect(again.asked).toEqual([]);
+  });
+
+  it("stays unknown when no year has it, and isn't asked for again", async () => {
+    await db.delete(trades).where(eq(trades.userId, LEE));
+    await saveConnection(LEE, { token: "12345678901234", queryId: "42", expiresOn: addDays(TODAY, 90) });
+    const { asked, options } = ibkr([answer(""), answer("", "", "0")]);
+    await findOlderTrades(LEE, ["U888"], TODAY, options);
+    expect(asked).toHaveLength(2);
+    expect(await cost()).toBeNull();
+    const again = ibkr([]);
+    await findOlderTrades(LEE, ["U888"], TODAY, again.options);
+    expect(again.asked).toEqual([]);
   });
 });

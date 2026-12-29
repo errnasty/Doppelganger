@@ -461,6 +461,7 @@ export function AskShell({
                     key={m.id}
                     message={m}
                     writing={streaming && i === messages.length - 1}
+                    showUse={canChooseModel}
                     question={
                       m.role === "assistant" && messages[i - 1]?.role === "user"
                         ? messages[i - 1].content

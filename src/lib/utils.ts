@@ -24,5 +24,5 @@ export function formatRelativeTime(date: Date | string | null | undefined) {
   if (hours < 24) return `${hours}h`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days}d`;
-  return d.toLocaleDateString();
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }

@@ -260,7 +260,7 @@ function BoardCard({
         onClick={(e) => e.stopPropagation()}
         title="Drag to move"
         aria-label="Drag to move"
-        className="absolute right-1 top-1 cursor-grab touch-none rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100 active:cursor-grabbing"
+        className="absolute right-1 top-1 cursor-grab touch-none rounded p-1 text-muted-foreground opacity-0 [@media(hover:none)]:opacity-100 transition-opacity hover:text-foreground group-hover:opacity-100 active:cursor-grabbing"
       >
         <GripVertical className="h-3.5 w-3.5" />
       </button>

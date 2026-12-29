@@ -8,6 +8,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { RangeControl } from "@/components/charts/range-control";
 import { Meter } from "@/components/meter";
+import { Balance } from "@/modules/money/components/balance";
 import { Roll } from "@/components/roll";
 import { SpentBar } from "@/modules/money/components/spent-bar";
 import { Screen } from "@/components/screen";
@@ -131,7 +132,7 @@ export function OverviewScreen({ data, days, today, setup }: { data: Overview; d
                         <Text maxLines={1}>{a.name}</Text>
                         <span className="shrink-0">
                           <Text hasTabularNumbers>
-                            <Roll name={`balance-${a.id}`}>{money(a.balance, a.currency)}</Roll>
+                            <Balance name={`balance-${a.id}`}>{money(a.balance, a.currency)}</Balance>
                           </Text>
                         </span>
                       </NextLink>
@@ -173,7 +174,7 @@ function Goals({ goals, today }: { goals: Goal[]; today: string }) {
                   <Text maxLines={1}>{g.name}</Text>
                   <span className="shrink-0">
                     <Text hasTabularNumbers>
-                      {whole(g.saved)} of {whole(g.target)}
+                      <Balance>{whole(g.saved)}</Balance> of {whole(g.target)}
                     </Text>
                   </span>
                 </span>

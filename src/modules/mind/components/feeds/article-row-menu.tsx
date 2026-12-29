@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, BookmarkPlus, Check, ExternalLink, Eye, Star } from "lucide-react";
+import { Bookmark, BookmarkPlus, Check, CheckSquare, ExternalLink, Eye, Star } from "lucide-react";
 import type { MenuPrimitives } from "@/components/ui/menu-primitives";
 import type { ArticleListItem } from "./article-list";
 
@@ -12,6 +12,7 @@ export function ArticleRowMenuItems({
   onToggleReadLater,
   onSetRead,
   onSaveToDirectory,
+  onSelect,
 }: {
   prims: MenuPrimitives;
   item: ArticleListItem;
@@ -20,6 +21,8 @@ export function ArticleRowMenuItems({
   onToggleReadLater: () => void;
   onSetRead: (read: boolean) => void;
   onSaveToDirectory: () => void;
+  /** Puts it in a selection, or takes it out. */
+  onSelect: () => void;
 }) {
   const { Item, Separator } = prims;
   const isRead = item.readStatus === "read";
@@ -40,6 +43,9 @@ export function ArticleRowMenuItems({
       <Item onClick={() => onSetRead(!isRead)}>
         <Check className="mr-2 h-3.5 w-3.5" />
         {isRead ? "Mark as unread" : "Mark as read"}
+      </Item>
+      <Item onClick={onSelect}>
+        <CheckSquare className="mr-2 h-3.5 w-3.5" /> Select
       </Item>
       <Separator />
       <Item onClick={onSaveToDirectory}>

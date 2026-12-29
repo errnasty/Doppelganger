@@ -43,6 +43,7 @@ one place and is built around a few ideas:
 - **Check-in:** the day's hours, already filled in, with an optional evening reminder. Messages to your phone can also say how the morning looks, how a workout went and how the week was, two a day at most. You can correct the last seven days.
 - **Your year:** the triangle on 1 January against now, distance, best lifts, hours per skill, reading, and money for the months it knows. Home links to it from 20 December to 15 January, and Your week always does.
 - **By time of day:** from 6pm, Home puts spending first and makes **Check in** its main button.
+- **Your day:** any date on one page: sleep, training, practice, reading and spending, each as its own tab has it.
 - **Your week:** a review on Sundays and Mondays. **What goes together** compares your own days, such as how long you sleep
   after training, and only says what holds up against chance.
 
@@ -122,7 +123,7 @@ The cut-offs are in `passages.ts`. Each search logs its scores, never the questi
 
 ### Everywhere
 
-- **Search:** `Ctrl K` or `⌘K` finds anything and runs common actions.
+- **Search:** `Ctrl K` or `⌘K` finds screens, notes, articles, payments, workouts, skills and holdings, and runs common actions.
 - **Colour:** Body, Mind, Money and Ask each have their own, in every palette. One switch turns that off.
 - **Settings:** looks, colours, fonts, text size, spacing, corners, which tabs and Home cards show and in what order,
   and keyboard shortcuts. They follow your account to other devices.

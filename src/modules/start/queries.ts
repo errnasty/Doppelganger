@@ -6,6 +6,7 @@ import { profiles } from "@/lib/db/schema";
 import { DEFAULTS, parseRecord, samePreferences } from "@/lib/preferences/schema";
 import { getUserSettings } from "@/lib/settings/store";
 import { isTick, parseStart } from "@/lib/start/state";
+import { hasCheckedIn } from "@/modules/home";
 import { followsFeeds, hasBegun } from "@/modules/mind";
 import { ownSteps, sampleSteps, type Step } from "./steps";
 
@@ -21,8 +22,9 @@ export async function loadGuide(
   const start = parseStart(settings.start);
   if (!start.on) return null;
   const [profile] = await db.select({ createdAt: profiles.createdAt }).from(profiles).where(eq(profiles.id, userId));
-  const [mind, site, asked] = await Promise.all([
+  const [mind, checkedIn, site, asked] = await Promise.all([
     hasBegun(userId, profile?.createdAt ?? new Date(0)),
+    hasCheckedIn(userId),
     followsFeeds(userId),
     headers(),
   ]);
@@ -31,6 +33,7 @@ export async function loadGuide(
   const begun = {
     ...known,
     ...mind,
+    checkedIn,
     site,
     ticks: start.done.filter(isTick),
     look: record !== null && !samePreferences(record.preferences, DEFAULTS),

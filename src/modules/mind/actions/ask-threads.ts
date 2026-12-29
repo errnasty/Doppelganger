@@ -17,6 +17,7 @@ import {
 import { requireUser } from "@/lib/auth";
 import type { AnswerChart } from "@/modules/mind/lib/ai/ask/charts";
 import { SETTLED, type KeptOffer } from "@/modules/mind/lib/ai/ask/offers";
+import { VOTE_REASONS, VOTES, type Vote, type VoteReason } from "@/modules/mind/lib/ai/ask/vote";
 
 export type ThreadSummary = {
   id: string;
@@ -36,6 +37,8 @@ export type ThreadMessage = {
   charts: AnswerChart[];
   usage: AskUsage | null;
   model: string | null;
+  vote: Vote | null;
+  voteReason: VoteReason | null;
 };
 
 /** Derive a thread title from the first user message (trimmed). */
@@ -104,6 +107,8 @@ function toThreadMessage(m: AskMessage): ThreadMessage {
     charts: m.charts,
     usage: m.usage,
     model: m.model,
+    vote: m.vote,
+    voteReason: m.voteReason,
   };
 }
 
@@ -204,6 +209,28 @@ export async function settleOffer(input: z.infer<typeof Settling>) {
         from jsonb_array_elements(${askMessages.offers}) with ordinality as x(o, i))`,
     })
     .where(and(eq(askMessages.id, messageId), eq(askMessages.userId, user.id)));
+}
+
+const Voting = z.object({
+  messageId: Id,
+  vote: z.enum(VOTES).nullable(),
+  reason: z.enum(Object.keys(VOTE_REASONS) as [VoteReason, ...VoteReason[]]).nullable(),
+});
+
+/** Keeps what someone thought of an answer, or forgets it again. */
+export async function voteOnAnswer(input: z.infer<typeof Voting>): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { messageId, vote, reason } = Voting.parse(input);
+  const { user } = await requireUser();
+  try {
+    const kept = await db
+      .update(askMessages)
+      .set({ vote, voteReason: vote === "down" ? reason : null })
+      .where(and(eq(askMessages.id, messageId), eq(askMessages.userId, user.id), eq(askMessages.role, "assistant")))
+      .returning({ id: askMessages.id });
+    return kept.length ? { ok: true } : { ok: false, error: "This answer wasn't saved, so there is nothing to add that to." };
+  } catch (err) {
+    return { ok: false, error: await failed("Ask: rating an answer", err, "Couldn't save that", user.id) };
+  }
 }
 
 export async function renameThread(threadId: string, title: string) {

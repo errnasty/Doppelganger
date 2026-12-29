@@ -14,4 +14,5 @@ export { WorkoutEditor } from "./components/workout-editor";
 export { deliver, keyOwner } from "./lib/apple/phone";
 export { attempt, loadActivities, loadAppleHealth, loadExercises, loadNewWorkout, loadNextSession, loadSession, loadStat, loadToday, loadTrends, loadUploads, loadWorkout, loadWorkouts } from "./queries";
 export { exportBody } from "./export";
+export { searchBody } from "./lib/search";
 export { bodySources } from "./lib/sources";

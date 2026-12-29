@@ -27,6 +27,23 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-29-f",
+    date: "December 29, 2026",
+    title: "Your day on one page, and search that finds everything",
+    tag: "feature",
+    summary:
+      "Open Your day from Home to see any date in full: sleep, training, practice, reading and spending together. Search now also finds your payments, workouts, skills and investments.",
+    items: [
+      "Payments: the list narrows as you type, and you can look for an amount, such as 23.60.",
+      "A new payment starts with the account you use most.",
+      "Money: one button now hides or shows your account balances together with your net worth.",
+      "Feeds and Directory open on your articles and items on a phone, with folders one tap away. To pick several, hold one and choose Select.",
+      "Ask keeps your thumbs up or down, and asks what was wrong when an answer didn't help.",
+      "IBKR: when a report leaves out what you paid, the app looks through your trades from earlier years.",
+      "Getting started has two new steps, and Home shows only what it has numbers for while you settle in.",
+    ],
+  },
+  {
     id: "2026-12-29-e",
     date: "December 29, 2026",
     tag: "feature",

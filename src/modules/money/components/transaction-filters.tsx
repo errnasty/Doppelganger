@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -10,6 +10,9 @@ import { fullDay } from "@/lib/days";
 import { categoryOptions } from "@/modules/money/components/category-options";
 import { monthLabel } from "@/modules/money/format";
 import type { Account, Category, TransactionFilter } from "@/modules/money/store";
+
+/** Long enough not to look again at every letter. */
+const TYPING_MS = 300;
 
 /** Filters live in the address, so Back and a shared link both work. */
 export function TransactionFilters({
@@ -26,8 +29,11 @@ export function TransactionFilters({
   const router = useRouter();
   const pathname = usePathname();
   const [search, setSearch] = useState(filter.search ?? "");
+  const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(typing.current), []);
   const current = {
-    q: filter.search ?? "",
+    // What is in the box now, even when it is still being typed.
+    q: search.trim(),
     account: filter.accountId ?? "",
     category: filter.categoryId ?? "",
     month: filter.month ?? "",
@@ -35,8 +41,9 @@ export function TransactionFilters({
     to: filter.to ?? "",
   };
   const go = (change: Partial<typeof current>) => {
+    clearTimeout(typing.current);
     const q = new URLSearchParams(Object.entries({ ...current, ...change }).filter(([, v]) => v));
-    router.replace(`${pathname}?${q}`);
+    router.replace(`${pathname}?${q}`, { scroll: false });
   };
   const active = Object.values(current).some(Boolean);
   return (
@@ -48,7 +55,14 @@ export function TransactionFilters({
           go({ q: search.trim() });
         }}
       >
-        <TextInput label="Search payments" isLabelHidden placeholder="Search" type="search" value={search} onChange={setSearch} />
+        <TextInput label="Search payments" isLabelHidden placeholder="Search a place, note or amount" type="search"
+          value={search}
+          onChange={(typed) => {
+            setSearch(typed);
+            clearTimeout(typing.current);
+            typing.current = setTimeout(() => go({ q: typed.trim() }), TYPING_MS);
+          }}
+        />
       </form>
       <div className="grid grid-cols-[auto_auto_auto] gap-2 [&>*]:min-w-0">
         <Selector
@@ -90,6 +104,7 @@ export function TransactionFilters({
             variant="ghost"
             size="sm"
             onClick={() => {
+              clearTimeout(typing.current);
               setSearch("");
               router.replace(pathname);
             }}

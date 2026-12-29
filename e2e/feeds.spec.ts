@@ -36,6 +36,8 @@ test("a feed that stopped says why, and can be pointed at its new address or lef
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/feeds$/);
   // What the new address holds is here.
+  await page.getByRole("button", { name: "Folders" }).click();
+  await page.waitForURL(/folders=1/);
   await page.getByRole("button", { name: /Harbour News/ }).click();
   await expect(page.getByText("Made-up story 1").first()).toBeVisible();
 });

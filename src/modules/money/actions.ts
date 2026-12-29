@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 import { refuseInSample } from "@/lib/auth";
 import { addDays, isDay, monthStart } from "@/lib/days";
@@ -10,7 +11,7 @@ import { runAction, type Result } from "@/lib/problems/action";
 import { todayFor } from "@/lib/profile/timezone";
 import { canSeal } from "@/lib/secrets";
 import { ensureAddress, forwardingAddress, startTest } from "@/modules/money/lib/email/ingest";
-import { saveConnection, syncBroker } from "@/modules/money/lib/ibkr/sync";
+import { findOlderTrades, saveConnection, syncBroker } from "@/modules/money/lib/ibkr/sync";
 import { importStatement as addStatement, undoImport as removeImport } from "@/modules/money/lib/bank-file/import";
 import { BrokerError } from "@/modules/money/lib/answers";
 import { readStatement, StatementError } from "@/modules/money/lib/bank-file/read";
@@ -316,10 +317,10 @@ export async function saveCurrency(value: string) {
   });
 }
 
-export async function skipStep(step: "alerts" | "broker") {
+export async function skipStep(step: "import" | "alerts" | "broker") {
   return run("hide that step", async (userId) => {
     const { skipped } = await store.getSettings(userId);
-    await store.saveSettings(userId, { skipped: [...new Set([...skipped, z.enum(["alerts", "broker"]).parse(step)])] });
+    await store.saveSettings(userId, { skipped: [...new Set([...skipped, z.enum(["import", "alerts", "broker"]).parse(step)])] });
     return null;
   });
 }
@@ -356,6 +357,9 @@ export async function connectBroker(input: { token: string; queryId: string; exp
     await saveConnection(userId, values);
     const result = await syncBroker(userId);
     if (!result.ok) throw new store.MoneyError(result.error!);
+    const today = await todayFor(userId);
+    // A report a year, each a few seconds in the making: not worth waiting for.
+    after(() => findOlderTrades(userId, result.accounts ?? [], today));
     return null;
   });
 }

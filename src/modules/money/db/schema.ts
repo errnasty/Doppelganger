@@ -192,6 +192,8 @@ export const brokerConnections = pgTable("broker_connections", {
   tokenEncrypted: text("token_encrypted").notNull(),
   queryId: text("query_id").notNull(),
   expiresOn: date("expires_on").notNull(),
+  /** The earliest day trades were asked for; null until older ones were. */
+  tradesFrom: date("trades_from"),
   lastSyncAt: when("last_sync_at"),
   lastError: text("last_error"),
 });

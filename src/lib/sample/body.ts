@@ -600,6 +600,10 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
     case "GET /stats/stamina":
       return { data: statDetail(path.split("/")[2], today) };
     case "GET /activities":
+      if (query.get("date")) {
+        const [from, to] = [query.get("date")!, query.get("until") ?? query.get("date")!];
+        return { data: { activities: activities(today).filter((a) => a.date >= from && a.date <= to) } };
+      }
       return { data: { activities: activities(today, 7) } };
     case "GET /activities/log": {
       const [type, before] = [query.get("type"), query.get("before")];

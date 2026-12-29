@@ -162,7 +162,8 @@ export function FeedsNav({
       if (v === null) sp.delete(k);
       else sp.set(k, v);
     }
-    sp.delete("article");
+    // On a phone these would keep the folders open over the list just picked.
+    for (const k of ["article", "folders", "find", "fix"]) sp.delete(k);
     return `/feeds?${sp.toString()}`;
   }
 

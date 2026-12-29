@@ -1,3 +1,4 @@
+import type { Vote, VoteReason } from "@/modules/mind/lib/ai/ask/vote";
 import type { Area } from "@/lib/about/areas";
 import { sql } from "drizzle-orm";
 import type { AnswerChart } from "@/modules/mind/lib/ai/ask/charts";
@@ -920,6 +921,8 @@ export const askMessages = pgTable(
     charts: jsonb("charts").$type<AnswerChart[]>().notNull().default([]),
     usage: jsonb("usage").$type<AskUsage | null>(),
     model: text("model"),
+    vote: text("vote").$type<Vote>(),
+    voteReason: text("vote_reason").$type<VoteReason>(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({

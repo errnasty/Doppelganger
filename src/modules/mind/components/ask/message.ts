@@ -3,6 +3,7 @@ import type { ThreadMessage } from "@/modules/mind/actions/ask-threads";
 import type { AskSourceRef, AskUsage, AskWebSource } from "@/modules/mind/db/schema";
 import type { AnswerChart } from "@/modules/mind/lib/ai/ask/charts";
 import { withOffers, type KeptOffer, type Offer } from "@/modules/mind/lib/ai/ask/offers";
+import type { Vote, VoteReason } from "@/modules/mind/lib/ai/ask/vote";
 import { citedNumbers, onlyCited } from "@/modules/mind/lib/ai/cited";
 import {
   AREAS_SENTINEL,
@@ -35,6 +36,8 @@ export type Message = {
   charts?: AnswerChart[];
   usage?: AskUsage;
   followups?: string[];
+  vote?: Vote;
+  voteReason?: VoteReason;
   /** What it says that its sources don't, when that was found. */
   doubts?: string[];
   /** What it's doing right now, and the tabs it's looking in. */
@@ -58,6 +61,8 @@ export function hydrate(m: ThreadMessage): Message {
     offers: m.offers,
     charts: m.charts,
     usage: m.usage ?? undefined,
+    vote: m.vote ?? undefined,
+    voteReason: m.voteReason ?? undefined,
   };
 }
 

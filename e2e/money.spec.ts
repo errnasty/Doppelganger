@@ -48,6 +48,12 @@ const post = (data: unknown, secret = INBOUND_EMAIL_SECRET) =>
 const paid = (amount: string, card: string) =>
   `Date & Time: ${today()} 00:01 (SGT)\nAmount: SGD${amount}\nFrom: DBS/POSB card ending ${card}\nTo: CORNER STALL SINGAPORE SGP`;
 const account = () => page.getByRole("link", { name: /DBS card/ });
+/** Balances are hidden until asked for, with the net worth. */
+async function holds(amount: string) {
+  await expect(account()).toContainText("Hidden");
+  await page.getByRole("button", { name: "Show net worth and balances" }).click();
+  await expect(account()).toContainText(amount);
+}
 
 test("setup asks for accounts first, then offers alerts", async () => {
   await page.goto("/money");
@@ -58,7 +64,10 @@ test("setup asks for accounts first, then offers alerts", async () => {
   await page.getByLabel("Last 4 digits").fill("1234");
   await page.getByRole("button", { name: "Add account" }).click();
   await page.waitForURL("**/money");
-  await expect(account()).toContainText("$1,000.00");
+  await holds("$1,000.00");
+  // Past months can wait.
+  await expect(page.getByRole("link", { name: "Import from my bank" })).toBeVisible();
+  await page.getByRole("button", { name: "Skip" }).click();
   await page.getByRole("link", { name: "Set up", exact: true }).click();
   // One step is open at a time, and the place is kept for someone who leaves for Gmail.
   await expect(page.getByText("Turn on email for card payments")).toBeVisible();
@@ -80,7 +89,7 @@ test("a test shows how far a forwarded email gets, and adds nothing", async () =
   await expect(page.getByText(/was read correctly/)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText(/A real one would go into DBS card/)).toBeVisible();
   await page.goto("/money");
-  await expect(account()).toContainText("$1,000.00");
+  await holds("$1,000.00");
 });
 
 test("the inbound address needs its secret", async () => {
@@ -103,14 +112,14 @@ test("a bank alert becomes a transaction, and one tap files it", async () => {
   await expect(page.getByText("All clear.")).toBeVisible();
 
   await page.goto("/money");
-  await expect(account()).toContainText("$987.50");
+  await holds("$987.50");
   await expect(page.getByRole("link", { name: "Food & drink" })).toBeVisible();
 });
 
 test("an alert for an unknown card waits, and changes no balance", async () => {
   await post(mail("two", paid("5.00", "9999")));
   await page.goto("/money");
-  await expect(account()).toContainText("$987.50");
+  await holds("$987.50");
   await page.goto("/money/transactions?review=1");
   await expect(page.getByText("Which account ends in 9999?")).toBeVisible();
   await page.getByRole("link", { name: "Add it" }).click();
@@ -120,7 +129,7 @@ test("an alert for an unknown card waits, and changes no balance", async () => {
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("All clear.")).toBeVisible();
   await page.goto("/money");
-  await expect(account()).toContainText("$982.50");
+  await holds("$982.50");
 });
 
 test("a transaction can be added by hand and deleted", async () => {

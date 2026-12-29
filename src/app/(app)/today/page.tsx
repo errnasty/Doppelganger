@@ -21,10 +21,9 @@ import { normalizeBriefInstructions } from "@/modules/mind/lib/today/brief-promp
 
 export const metadata = { title: "Today" };
 
-/** Best-effort first name: chosen display name, profile/metadata name, else
- *  the email local part. */
+/** The first name they chose, or came with. An address isn't a name, so without one there is none. */
 function firstNameOf(
-  user: { email?: string | null; user_metadata?: Record<string, unknown> },
+  user: { user_metadata?: Record<string, unknown> },
   displayName: string | null,
 ): string | undefined {
   const meta = user.user_metadata ?? {};
@@ -33,8 +32,7 @@ function firstNameOf(
     (typeof meta.full_name === "string" && meta.full_name) ||
     (typeof meta.name === "string" && meta.name) ||
     "";
-  const raw = full || (user.email ? user.email.split("@")[0] : "");
-  const first = raw.split(/[\s._-]+/).filter(Boolean)[0];
+  const first = full.split(/[\s._-]+/).filter(Boolean)[0];
   if (!first) return undefined;
   return first.charAt(0).toUpperCase() + first.slice(1);
 }

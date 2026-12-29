@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -8,23 +7,11 @@ import { Text } from "@astryxdesign/core/Text";
 import { LineChart, type ChartPoint } from "@/components/charts/line-chart";
 import { Hideable } from "@/components/hideable";
 import { money, signed } from "@/modules/money/format";
-
-// Whether it's on show, kept while someone looks at a month and then a year. It
-// starts hidden each time the app is opened, and goes back to that when they leave.
-let open = false;
+import { useShown } from "./shown";
 
 /** The total and how it moved. The figures wait for a tap; the shape of the line doesn't give them away. */
 export function NetWorth({ points, currency }: { points: ChartPoint[]; currency: string }) {
-  const [shown, setShown] = useState(open);
-  const show = (next: boolean) => {
-    open = next;
-    setShown(next);
-  };
-  useEffect(() => {
-    const leave = () => document.visibilityState === "hidden" && show(false);
-    document.addEventListener("visibilitychange", leave);
-    return () => document.removeEventListener("visibilitychange", leave);
-  }, []);
+  const { shown, toggle } = useShown();
   const total = points.at(-1)?.value ?? 0;
   const Icon = shown ? EyeOff : Eye;
   return (
@@ -45,11 +32,11 @@ export function NetWorth({ points, currency }: { points: ChartPoint[]; currency:
           </div>
           <Button
             label={shown ? "Hide" : "Show"}
-            aria-label={shown ? "Hide net worth" : "Show net worth"}
+            aria-label={shown ? "Hide net worth and balances" : "Show net worth and balances"}
             variant="ghost"
             className="-mr-3 shrink-0"
             icon={<Icon className="h-4 w-4" />}
-            onClick={() => show(!shown)}
+            onClick={toggle}
           />
         </div>
         {points.length > 1 && (

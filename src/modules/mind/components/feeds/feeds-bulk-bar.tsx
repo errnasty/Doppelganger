@@ -30,7 +30,7 @@ export function FeedsBulkBar({
 }) {
   if (count === 0) return null;
   return (
-    <div className="pointer-events-auto fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex -translate-x-1/2 items-center lg:bottom-6 gap-1 rounded-full border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur">
+    <div className="pointer-events-auto fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-2xl border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur lg:bottom-6 lg:flex-nowrap lg:rounded-full">
       <span className="px-1 text-sm font-medium">{count} selected</span>
       {pending && <Spinner className="h-3.5 w-3.5 text-muted-foreground" />}
       <span className="mx-1 h-4 w-px bg-border" />
@@ -60,7 +60,7 @@ export function FeedsBulkBar({
       <span className="mx-1 h-4 w-px bg-border" />
       <button
         onClick={onClear}
-        className="rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="tap-area tap-area-wide rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
         title="Clear selection"
       >
         <X className="h-3.5 w-3.5" />

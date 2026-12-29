@@ -253,6 +253,16 @@ export async function isConfirmed(userId: string, day: string): Promise<boolean>
   return Boolean(row);
 }
 
+/** Whether they have ever confirmed a day. */
+export async function hasCheckedIn(userId: string): Promise<boolean> {
+  const found = await db
+    .select({ day: skillCheckins.day })
+    .from(skillCheckins)
+    .where(and(eq(skillCheckins.userId, userId), eq(skillCheckins.confirmed, true)))
+    .limit(1);
+  return found.length > 0;
+}
+
 /** Minutes per skill between two days. */
 export async function minutesBetween(userId: string, from: string, to: string): Promise<Map<string, number>> {
   const rows = await db

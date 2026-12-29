@@ -178,7 +178,8 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
       )}
 
       <GoesTogether together={together} />
-      <div>
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        <Link href={`/home/day?day=${end}`}>See it day by day</Link>
         <Link href="/home/year">See your year</Link>
       </div>
     </Screen>

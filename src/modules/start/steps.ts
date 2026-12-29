@@ -8,9 +8,11 @@ export type Step = { id: string; title: string; text: string; action: string; go
 export type Begun = {
   ticks: Tick[];
   skill: boolean;
+  checkedIn: boolean;
   /** Null where this server has no Body. */
   workout: boolean | null;
   kept: boolean;
+  asked: boolean;
   reviewed: boolean;
   site: boolean;
   account: boolean;
@@ -47,6 +49,14 @@ export function ownSteps(b: Begun): Step[] {
       done: b.skill,
     },
     {
+      id: "check-in",
+      title: "Check in for today",
+      text: "Say how long you practised. It takes one tap most evenings, and it’s what your levels grow from.",
+      action: "Check in",
+      go: { href: "/home/check-in" },
+      done: b.checkedIn,
+    },
+    {
       id: "note",
       title: "Write your first note",
       text: "A thought, a list, something you learned. It can become flashcards later.",
@@ -79,6 +89,14 @@ export function ownSteps(b: Begun): Step[] {
       action: "Add an account",
       go: { href: "/money/accounts/new" },
       done: b.account,
+    },
+    {
+      id: "ask",
+      title: "Ask a question",
+      text: "“How was my week?” or anything about what you’ve added. It answers from your own data.",
+      action: "Ask something",
+      go: { href: "/ask" },
+      done: b.asked,
     },
     search(b, "Jump to any screen, note or setting by typing a few letters of its name."),
     look(b),

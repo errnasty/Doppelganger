@@ -24,6 +24,7 @@ import {
 import { CONTEXT_MENU_PRIMITIVES, DROPDOWN_MENU_PRIMITIVES, type MenuPrimitives } from "@/components/ui/menu-primitives";
 import { ArticleRowMenuItems } from "./article-row-menu";
 import { saveArticleToDirectoryAction } from "@/modules/mind/actions/directory";
+import { KeyHint } from "@/components/shell/key-caps";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { Blank } from "@/components/blank";
 import { Hint } from "@/components/start/hint";
@@ -522,8 +523,8 @@ export function ArticleList({
     >
       {/* Mobile back */}
       <button
-        onClick={() => router.push("/feeds")}
-        className="flex items-center gap-1 px-3 pt-2 text-xs text-muted-foreground hover:text-foreground lg:hidden"
+        onClick={() => router.push("/feeds?folders=1")}
+        className="tap-area flex items-center gap-1 px-3 pt-2 text-xs text-muted-foreground hover:text-foreground lg:hidden"
       >
         <ChevronLeft className="h-3.5 w-3.5" /> Folders
       </button>
@@ -551,7 +552,8 @@ export function ArticleList({
           <Input
             ref={searchInputRef}
             className="h-8 pl-icon pr-icon text-note"
-            placeholder="Search articles… (/)"
+            aria-label="Search articles"
+            placeholder="Search articles"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -561,6 +563,11 @@ export function ArticleList({
               }
             }}
           />
+          {!query && (
+            <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 lg:block">
+              <KeyHint id="list-search" />
+            </span>
+          )}
           {(searching || query) && (
             <button
               onClick={() => setQuery("")}
@@ -824,6 +831,7 @@ function VirtualizedArticleList({
               onToggleReadLater={() => onToggleReadLater(item.id, item.readLater)}
               onSetRead={(read) => onSetRead(item.id, read)}
               onSaveToDirectory={() => onSaveToDirectory(item.id)}
+              onSelect={() => onToggleSelect(item.id)}
             />
           );
           return (
@@ -860,7 +868,8 @@ function VirtualizedArticleList({
                   "absolute left-1.5 top-1/2 z-10 -translate-y-1/2 transition-opacity",
                   selected.size > 0 || selected.has(item.id)
                     ? "opacity-100"
-                    : "opacity-0 group-hover:opacity-100",
+                    : // Unseen it would still take taps, so on a touch screen "Select" is in the row's menu.
+                      "opacity-0 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:hidden",
                 )}
               >
                 <Checkbox
@@ -1000,7 +1009,7 @@ function VirtualizedArticleList({
                   "absolute right-2 top-2 z-10 rounded bg-background/80 p-1 backdrop-blur-sm transition-opacity hover:bg-accent",
                   item.readLater
                     ? "text-brand opacity-100"
-                    : "text-muted-foreground opacity-0 group-hover:opacity-100",
+                    : "text-muted-foreground opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100",
                 )}
               >
                 <Bookmark className={cn("h-3.5 w-3.5", item.readLater && "fill-current")} />
@@ -1011,7 +1020,7 @@ function VirtualizedArticleList({
                   <button
                     onClick={(e) => e.stopPropagation()}
                     aria-label="Article actions"
-                    className="absolute right-9 top-2 z-10 rounded bg-background/80 p-1 text-muted-foreground opacity-0 backdrop-blur-sm transition-opacity hover:bg-accent hover:text-foreground focus:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+                    className="absolute right-9 top-2 z-10 rounded bg-background/80 p-1 text-muted-foreground opacity-0 [@media(hover:none)]:opacity-100 backdrop-blur-sm transition-opacity hover:bg-accent hover:text-foreground focus:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
                   >
                     <MoreVertical className="h-3.5 w-3.5" />
                   </button>

@@ -10,7 +10,13 @@ import { AuthField } from "@/components/auth/auth-field";
 import { authProblem, confirmError, emailError, focusFirst, passwordError, type AuthProblem } from "@/lib/auth-errors";
 import { inviteSignupAction } from "./actions";
 
-function SignupFormInner({ requiresInvite }: { requiresInvite: boolean }) {
+type Rules = {
+  requiresInvite: boolean;
+  /** Someone has to let each newcomer in. */
+  approved: boolean;
+};
+
+function SignupFormInner({ requiresInvite, approved }: Rules) {
   const router = useRouter();
   const [typed, setTyped] = useState("");
   const [password, setPassword] = useState("");
@@ -105,7 +111,13 @@ function SignupFormInner({ requiresInvite }: { requiresInvite: boolean }) {
   return (
     <AuthCard
       title="Create account"
-      text={requiresInvite ? "You need an invite code to join." : "It takes a minute. Setting up your double comes next."}
+      text={
+        requiresInvite
+          ? "You need an invite code to join."
+          : approved
+            ? "It takes a minute. Whoever invited you then lets you in, so your first sign-in may have to wait for them."
+            : "It takes a minute. Setting up your double comes next."
+      }
     >
       {problem && (
         <AuthAlert>
@@ -179,10 +191,10 @@ function SignupFormInner({ requiresInvite }: { requiresInvite: boolean }) {
   );
 }
 
-export function SignupForm({ requiresInvite }: { requiresInvite: boolean }) {
+export function SignupForm(rules: Rules) {
   return (
     <Suspense>
-      <SignupFormInner requiresInvite={requiresInvite} />
+      <SignupFormInner {...rules} />
     </Suspense>
   );
 }

@@ -331,6 +331,7 @@ export function mockVitals(method, path, body, query, noWatch = null) {
         {
           start: day(6),
           end: day(),
+          // Only the days asked for, as the real one does.
           activities: [
             {
               id: "1",
@@ -343,7 +344,7 @@ export function mockVitals(method, path, body, query, noWatch = null) {
               distance: "8.0 km",
               avg_hr: "148 bpm",
             },
-          ],
+          ].filter((a) => !query?.get?.("date") || (a.date >= query.get("date") && a.date <= (query.get("until") ?? query.get("date")))),
         },
       ];
     case "GET /activities/log": {

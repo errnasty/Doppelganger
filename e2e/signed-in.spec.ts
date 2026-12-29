@@ -115,7 +115,9 @@ base.describe("sign-in", () => {
 
     const owner = await browser.newPage();
     await signIn(owner);
-    await owner.goto("/settings?section=account&setting=people");
+    // Home says that someone is waiting, and leads to where they are let in.
+    await owner.getByRole("main").getByRole("link", { name: /asking to join/ }).click();
+    await owner.waitForURL(/setting=people/);
     await owner.getByRole("button", { name: `Let ${STRANGER.email} in` }).click();
     await expect(owner.getByText(`${STRANGER.email} can use the app now`)).toBeVisible();
     const row = owner.getByRole("list", { name: "People who can use the app" }).getByRole("listitem").filter({ hasText: STRANGER.email });
@@ -240,6 +242,18 @@ test("Ask streams an answer and renders it", async ({ page }) => {
   await expect(page.locator("strong", { hasText: bold })).toBeVisible({ timeout: 20_000 });
   // The answer cites [1], so that is its one source.
   await expect(page.getByText("Sources", { exact: true })).toBeVisible();
+
+  // What they thought of it is kept with it, and can be taken back.
+  await page.waitForURL(/thread=/);
+  const no = page.getByRole("button", { name: "Not helpful" });
+  await no.click();
+  await page.getByRole("group", { name: "What was wrong?" }).getByRole("button", { name: "Wrong source" }).click();
+  await expect(page.getByText("Thanks, that’s noted")).toBeVisible();
+  await page.reload();
+  await expect(no).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("group", { name: "What was wrong?" })).toHaveCount(0);
+  await no.click();
+  await expect(no).toHaveAttribute("aria-pressed", "false");
 
   // Its number opens the lines it went by, without leaving the answer.
   const source = page.getByRole("button", { name: NOTE.title }).last();

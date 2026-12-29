@@ -94,7 +94,14 @@ for (const [device, options, who] of [["phone", PHONE, 2], ["computer", {}, 3]] 
     await expect(page.getByRole("heading", { name: "Today" })).toHaveCount(0);
     await expect(page.getByText("No number yet")).toHaveCount(0);
 
-    // The skill is ticked already, so the next thing is a note.
+    // The skill is ticked already, so the next thing is today's hours, and then a note.
+    await guide(page).getByRole("link", { name: "Check in" }).click();
+    await page.waitForURL("**/home/check-in");
+    await page.getByRole("button", { name: /Guitar/ }).click();
+    await page.getByRole("button", { name: "30m", exact: true }).click();
+    await page.getByRole("button", { name: "Confirm" }).click();
+    await expect(page.getByRole("main").getByText("Day confirmed")).toBeVisible();
+    await page.goto("/home");
     await expect(guide(page).getByText("Write your first note")).toBeVisible();
     await guide(page).getByRole("button", { name: "Write a note" }).click();
     const capture = page.getByRole("dialog");

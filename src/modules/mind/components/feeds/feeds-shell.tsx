@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { ArticleList, type ArticleListItem } from "./article-list";
 import { useListCollapse } from "@/components/shell/use-list-collapse";
+import { onPhone } from "@/lib/ui/on-phone";
 import { lastLocation } from "@/modules/mind/lib/last-location";
 import { replaceUrl } from "@/lib/ui/replace-url";
 
@@ -105,7 +106,8 @@ export function FeedsShell({
   // Resume: on a bare visit (no ?article), reopen the last article read. The
   // reader fetches it by id, so it works even if it's outside the current list.
   useEffect(() => {
-    if (urlArticle) return;
+    // On a phone the articles come first, not one of them.
+    if (urlArticle || onPhone()) return;
     const saved = lastLocation.getFeedsArticle();
     if (saved) {
       setSelectedId(saved);

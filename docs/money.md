@@ -204,8 +204,12 @@ that is missing. Tokens are sealed with `APP_ENCRYPTION_KEY`.
 
 A report only says what a holding is worth now, so `holding_days` keeps one price a day from 2026-12-22 on. Before
 that, a holding's chart joins the prices of its own trades. Trades are matched to a holding by symbol and currency,
-and dividends by the symbol IBKR puts first in their description. The report goes back 365 days, so an older first
-purchase isn't known and the screen leaves out "Held since".
+and dividends by the symbol IBKR puts first in their description. The report goes back 365 days, so the screen
+leaves out "Held since" for an older first purchase that isn't known.
+
+A holding with no cost in the report gets one from its trades. When those start too late, `findOlderTrades`
+(`lib/ibkr/sync.ts`) asks for the report a year further back at a time until every cost is known or there is nothing
+earlier. Only trades are kept from those, and `broker_connections.trades_from` says how far it has looked.
 
 ## Tiger Brokers
 

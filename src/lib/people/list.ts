@@ -39,6 +39,17 @@ export async function askToBeLetIn(email: string | null | undefined): Promise<vo
   if (waiting < MOST_WAITING) await db.insert(people).values({ email: tidy(email) }).onConflictDoNothing();
 }
 
+/** For the owner: a line on Home while anyone waits for an answer. */
+export async function waitingTodo() {
+  const [{ waiting }] = await db.select({ waiting: count() }).from(people).where(isNull(people.letInAt));
+  if (!waiting) return null;
+  return {
+    id: "people-waiting",
+    text: waiting === 1 ? "Someone is asking to join" : `${waiting} people are asking to join`,
+    href: "/settings?section=account&setting=people",
+  };
+}
+
 /** Only the owner, and only where there is a list to add to. */
 export const managesPeople = (email: string | null | undefined) =>
   parseAllowedEmails(process.env.ALLOWED_EMAILS).length > 0 && isOwner(email);

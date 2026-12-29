@@ -125,7 +125,7 @@ export function ThreadList({
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button
-                        className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100 data-[state=open]:opacity-100"
+                        className="rounded p-1 text-muted-foreground opacity-0 [@media(hover:none)]:opacity-100 transition-opacity hover:text-foreground group-hover:opacity-100 data-[state=open]:opacity-100"
                         title="More"
                         aria-label={`Options for ${t.title}`}
                       >

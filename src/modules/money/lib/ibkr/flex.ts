@@ -7,7 +7,15 @@ import type { Statement } from "@/modules/money/lib/statement";
 
 const BASE = "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService";
 
-export class FlexError extends Error {}
+export class FlexError extends Error {
+  constructor(
+    message: string,
+    /** IBKR's own number for it, when IBKR is who refused. */
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
 
 type Attrs = Record<string, string | undefined>;
 type Node = Record<string, unknown>;
@@ -31,15 +39,24 @@ const REFUSALS: Record<string, string> = {
 /** Busy, still generating, or asked too often: worth another try. */
 const RETRY = new Set(["1001", "1004", "1005", "1006", "1007", "1008", "1009", "1018", "1019", "1021"]);
 
+export type FlexOptions = {
+  get?: typeof fetch;
+  pause?: number;
+  attempts?: number;
+  /** Other days than the report was saved with: a year of them at most. */
+  days?: { from: string; to: string };
+};
+
 export async function fetchStatement(
   token: string,
   queryId: string,
-  { get = fetch, pause = 6_000, attempts = 8 }: { get?: typeof fetch; pause?: number; attempts?: number } = {},
+  { get = fetch, pause = 6_000, attempts = 8, days }: FlexOptions = {},
 ): Promise<FlexStatement[]> {
-  const call = async (path: string, q: string) => {
+  const range = days && { fd: days.from.replaceAll("-", ""), td: days.to.replaceAll("-", "") };
+  const call = async (path: string, q: string, more = {}) => {
     let res: Response;
     try {
-      res = await get(`${BASE}/${path}?${new URLSearchParams({ t: token, q, v: "3" })}`, {
+      res = await get(`${BASE}/${path}?${new URLSearchParams({ t: token, q, ...more, v: "3" })}`, {
         headers: { "User-Agent": "Doppelganger/1.0" },
         signal: AbortSignal.timeout(60_000),
         cache: "no-store",
@@ -55,7 +72,7 @@ export async function fetchStatement(
   let reference: string | null = null;
   for (let i = 0; i < attempts; i++) {
     if (i > 0) await wait(pause);
-    const doc: Node = reference ? await call("GetStatement", reference) : await call("SendRequest", queryId);
+    const doc: Node = reference ? await call("GetStatement", reference) : await call("SendRequest", queryId, range);
     if (doc.FlexQueryResponse) return readStatements(doc);
     const answer = (doc.FlexStatementResponse ?? {}) as Record<string, string | undefined>;
     if (answer.Status === "Success" && answer.ReferenceCode) {
@@ -64,7 +81,7 @@ export async function fetchStatement(
     }
     const code = answer.ErrorCode ?? "";
     if (!RETRY.has(code)) {
-      throw new FlexError(REFUSALS[code] ?? `IBKR refused the request${code ? ` (error ${code})` : ""}.`);
+      throw new FlexError(REFUSALS[code] ?? `IBKR refused the request${code ? ` (error ${code})` : ""}.`, code || undefined);
     }
   }
   throw new FlexError("IBKR's report wasn't ready in time. It will be tried again tomorrow.");

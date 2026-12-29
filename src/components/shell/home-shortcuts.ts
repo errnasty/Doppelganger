@@ -1,5 +1,6 @@
 import {
   CalendarCheck,
+  CalendarDays,
   CalendarRange,
   FileDown,
   Gauge,
@@ -23,6 +24,7 @@ const NAMES: Record<string, string> = { "/body": "Body", "/today": "Daily Brief"
 /** What to do first, then every screen in the menus. The ids are stored, so they stay as they are. */
 export const HOME_SHORTCUTS: HomeShortcut[] = [
   { id: "check-in", tab: "home", label: "Check in", icon: CalendarCheck, href: "/home/check-in" },
+  { id: "day", tab: "home", label: "Your day", icon: CalendarDays, href: "/home/day" },
   { id: "week", tab: "home", label: "Your week", icon: CalendarRange, href: "/home/week" },
   { id: "skill", tab: "home", label: "Add a skill", icon: Plus, href: "/home/skills/new" },
   { id: "workout", tab: "body", label: "Log a workout", icon: Plus, href: "/body/gym/new" },

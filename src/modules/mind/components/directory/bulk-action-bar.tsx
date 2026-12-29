@@ -55,7 +55,7 @@ export function BulkActionBar({
   }
 
   return (
-    <div className="pointer-events-auto fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-border bg-card/95 px-4 py-2 shadow-lg backdrop-blur lg:bottom-6 lg:flex-nowrap lg:rounded-full">
+    <div className="pointer-events-auto fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-border bg-card/95 px-4 py-2 shadow-lg backdrop-blur lg:bottom-6 lg:flex-nowrap lg:rounded-full">
       <span className="text-sm font-medium">
         {count} selected
       </span>
@@ -108,7 +108,7 @@ export function BulkActionBar({
       <span className="h-4 w-px bg-border" />
       <button
         onClick={onClear}
-        className="rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="tap-area tap-area-wide rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
         title="Clear selection"
       >
         <X className="h-3.5 w-3.5" />

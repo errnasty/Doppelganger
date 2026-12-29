@@ -1,4 +1,4 @@
-import { CalendarRange, ChartColumn, Check, SlidersHorizontal, TrendingUp } from "lucide-react";
+import { CalendarDays, CalendarRange, ChartColumn, Check, SlidersHorizontal, TrendingUp } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
@@ -50,8 +50,8 @@ export function HomeScreen({
   const { name, skills, levelUps, confirmed, today, settings, suggestions, extras } = data;
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
   const rows = statRows(data);
-  // Nothing to report yet: rows of dashes would only be in the way of the guide, and of a skill just picked.
-  const empty = Boolean(guide) && !data.cards.total && !data.money?.hasAccounts && rows.every((r) => r.value === null);
+  // No stat has a number yet: their skill leads, and only what has something to say is shown.
+  const starting = Boolean(guide) && rows.every((r) => r.value === null);
   return (
     <Screen wide>
       <LevelUpMoment levels={levelUps} />
@@ -94,11 +94,11 @@ export function HomeScreen({
                 <div
                   className={cn(
                     "max-lg:-mt-2 max-lg:mx-auto max-lg:max-w-md lg:flex lg:flex-col lg:items-stretch lg:gap-6",
-                    empty ? "flex flex-col items-center gap-4 max-lg:[&>figure]:w-56" : "grid grid-cols-[minmax(0,8fr)_minmax(0,5fr)] items-center gap-4",
+                    starting ? "flex flex-col items-center gap-4 max-lg:[&>figure]:w-56" : "grid grid-cols-[minmax(0,8fr)_minmax(0,5fr)] items-center gap-4",
                   )}
                 >
                   <Radar rows={rows} then={longDay(data.then)} />
-                  {empty ? (
+                  {starting ? (
                     <Text color="secondary" className="text-center text-balance">
                       This is your double: three stats, each from 0 to 100. Workouts fill in Strength and Stamina, and flashcards fill in
                       Knowledge.
@@ -111,14 +111,19 @@ export function HomeScreen({
               // One thing to do next is enough, and the guide has it.
               suggestion: guide ? null : <Suggestion items={suggestions} />,
               // Beside the double on a wide screen, where there is nothing else yet.
-              today: empty ? <Skills skills={skills} guided={Boolean(guide)} /> : (
+              today: starting ? (
+                <div className="flex flex-col gap-6">
+                  <Skills skills={skills} guided={Boolean(guide)} />
+                  <TodayList data={data} more={todos} known />
+                </div>
+              ) : (
                 <div className="flex flex-col gap-6">
                   <TodayList data={data} more={todos} />
                   <YearCard today={today} />
                 </div>
               ),
-              daily: empty ? null : <DailyResult data={data} />,
-              skills: empty ? null : <Skills skills={skills} guided={Boolean(guide)} />,
+              daily: <DailyResult data={data} known={starting} />,
+              skills: starting ? null : <Skills skills={skills} guided={Boolean(guide)} />,
               shortcuts: <Shortcuts unavailable={unavailable} />,
               brief: extras.brief === undefined ? undefined : <DailyBriefCard brief={extras.brief} hasFeeds={data.hasFeeds} today={today} />,
               budgets: <Budgets data={data.money} />,
@@ -128,8 +133,9 @@ export function HomeScreen({
             }}
           />
 
-          <div className="flex justify-center gap-2">
-            {!empty && <Button label="Your week" variant="ghost" icon={<CalendarRange className="h-4 w-4" />} href="/home/week" />}
+          <div className="flex flex-wrap justify-center gap-x-2">
+            {!starting && <Button label="Your day" variant="ghost" icon={<CalendarDays className="h-4 w-4" />} href="/home/day" />}
+            {!starting && <Button label="Your week" variant="ghost" icon={<CalendarRange className="h-4 w-4" />} href="/home/week" />}
             <Button label="Edit Home" variant="ghost" icon={<SlidersHorizontal className="h-4 w-4" />} href="/settings?section=home" />
           </div>
         </AmountsProvider>
@@ -153,19 +159,22 @@ function YearCard({ today }: { today: string }) {
   );
 }
 
-/** What went out, and what the investments did. */
-function DailyResult({ data: { money, today } }: { data: Data }) {
+/** What went out, and what the investments did. `known`: only the ones there is something of. */
+function DailyResult({ data: { money, today }, known }: { data: Data; known: boolean }) {
   if (!money) return null;
   const { investments, hasAccounts, spending } = money;
   if (!hasAccounts && !investments.connected && !investments.days.length) return null;
+  const gains = investments.days.length > 0;
+  if (known && !gains && !money.spending.days.some((d) => d.spent)) return null;
+  const only = known && !(gains && hasAccounts);
   return (
     <Section title="Daily result" tab="money" icon={ChartColumn} aside={<AmountsToggle />}>
       <Card padding={4}>
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-5">
-            {investments.days.length > 0 ? (
+          <div className={cn("grid gap-5", !only && "grid-cols-2")}>
+            {gains ? (
               <DailyChart title="Investments" href="/money/investments" bars={gainBars(money, today)} />
-            ) : (
+            ) : only ? null : (
               <Missing
                 title="Investments"
                 href="/money/investments"
@@ -179,7 +188,7 @@ function DailyResult({ data: { money, today } }: { data: Data }) {
                 bars={spendingBars(money, today)}
                 line={spending.allowance ?? undefined}
               />
-            ) : (
+            ) : only ? null : (
               <Missing title="Spending" href="/money/accounts/new" note="Add an account to see what goes out each day." />
             )}
           </div>

@@ -188,6 +188,8 @@ export function DirectoryNav({
     if (folderId) sp.set("folder", folderId);
     else sp.delete("folder");
     sp.delete("item");
+    // On a phone this would keep the folders open over the list just picked.
+    sp.delete("folders");
     // Browsing a folder clears any active tag filter (symmetric with toggleTag,
     // which clears the folder) — otherwise you'd get a confusing folder∩tags view.
     sp.delete("tags");
@@ -211,8 +213,7 @@ export function DirectoryNav({
     if (ids.length) sp.set("tags", ids.join(","));
     else sp.delete("tags");
     // A tag filter spans folders, so drop the folder + open-item scope.
-    sp.delete("folder");
-    sp.delete("item");
+    for (const k of ["folder", "item", "folders"]) sp.delete(k);
     startNav(() => router.push(`/directory?${sp.toString()}`));
   }
   function toggleTag(id: string) {
@@ -518,7 +519,7 @@ export function DirectoryNav({
                         <button
                           onClick={(e) => removeSmartView(v.id, e)}
                           title="Delete view"
-                          className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-background group-hover:opacity-100"
+                          className="rounded p-0.5 text-muted-foreground opacity-0 [@media(hover:none)]:opacity-100 transition-opacity hover:bg-background group-hover:opacity-100"
                         >
                           <BookmarkX className="h-3 w-3" />
                         </button>
@@ -878,7 +879,7 @@ function FolderRow({
             <button
               onClick={(e) => { e.stopPropagation(); onNewSubfolder(); }}
               title="New subfolder inside this folder"
-              className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-background group-hover:opacity-100"
+              className="rounded p-0.5 text-muted-foreground opacity-0 [@media(hover:none)]:opacity-100 transition-opacity hover:bg-background group-hover:opacity-100"
               tabIndex={-1}
             >
               <Plus className="h-3 w-3" />
@@ -888,7 +889,7 @@ function FolderRow({
             <button
               onClick={startRename}
               title="Rename / delete (right-click for menu)"
-              className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-background group-hover:opacity-100"
+              className="rounded p-0.5 text-muted-foreground opacity-0 [@media(hover:none)]:opacity-100 transition-opacity hover:bg-background group-hover:opacity-100"
               tabIndex={-1}
             >
               <MoreHorizontal className="h-3 w-3" />

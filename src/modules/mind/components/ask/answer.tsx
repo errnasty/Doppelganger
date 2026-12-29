@@ -13,11 +13,14 @@ import { usd } from "@/lib/ai/dollars";
 import { toast } from "@/lib/toast";
 import { isStill } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils";
+import { voteOnAnswer } from "@/modules/mind/actions/ask-threads";
 import { createNoteAction } from "@/modules/mind/actions/directory";
 import { createFlashcardAction } from "@/modules/mind/actions/review";
 import type { KeptOffer } from "@/modules/mind/lib/ai/ask/offers";
+import { VOTE_REASONS, type Vote, type VoteReason } from "@/modules/mind/lib/ai/ask/vote";
 import { answerToMarkdown, unsourced, type Message } from "./message";
 import { OfferCard } from "./offer-card";
+import { afterSaving } from "./save-message";
 import { Sources } from "./sources";
 
 /** Only an answer with a chart needs what draws one. */
@@ -26,6 +29,67 @@ const AnswerChart = dynamic(() => import("./answer-chart"), { loading: () => <di
 const ACTION_BTN =
   "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 
+/** Whether it helped. "Not helpful" asks what was wrong, and both are kept with the answer. */
+function Rating({ message }: { message: Message }) {
+  const [said, setSaid] = useState({ vote: message.vote ?? null, reason: message.voteReason ?? null });
+  const [asking, setAsking] = useState(false);
+
+  async function rate(vote: Vote | null, reason: VoteReason | null = null) {
+    const before = said;
+    setSaid({ vote, reason });
+    setAsking(vote === "down" && !reason);
+    try {
+      // It may still be on its way to being saved itself.
+      await afterSaving();
+      const res = await voteOnAnswer({ messageId: message.id, vote, reason });
+      if (res.ok) {
+        if (reason) toast.success("Thanks, that’s noted");
+        return;
+      }
+      toast.error(res.error);
+    } catch (err) {
+      toast.failure(err, "Couldn't save that");
+    }
+    setSaid(before);
+    setAsking(false);
+  }
+
+  return (
+    <>
+      <div className="ml-auto flex items-center gap-0.5">
+        <button
+          onClick={() => rate(said.vote === "up" ? null : "up")}
+          aria-label="Helpful"
+          title="Helpful"
+          aria-pressed={said.vote === "up"}
+          className={cn(ACTION_BTN, "tap-area", said.vote === "up" && "text-brand")}
+        >
+          <ThumbsUp className="h-3 w-3" />
+        </button>
+        <button
+          onClick={() => rate(said.vote === "down" ? null : "down")}
+          aria-label="Not helpful"
+          title="Not helpful"
+          aria-pressed={said.vote === "down"}
+          className={cn(ACTION_BTN, "tap-area", said.vote === "down" && "text-destructive")}
+        >
+          <ThumbsDown className="h-3 w-3" />
+        </button>
+      </div>
+      {asking && (
+        <div role="group" aria-label="What was wrong?" className="flex basis-full flex-wrap items-center gap-1.5 pt-1 motion-safe:animate-appear">
+          <span className="text-xs text-muted-foreground">What was wrong?</span>
+          {Object.entries(VOTE_REASONS).map(([id, label]) => (
+            <button key={id} onClick={() => rate("down", id as VoteReason)} className={cn(ACTION_BTN, "tap-area border border-border")}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Per-message action row: copy, save as note, save as flashcard, feedback. */
 function MessageActions({ message, question }: { message: Message; question?: string }) {
   const [copied, setCopied] = useState(false);
@@ -33,7 +97,6 @@ function MessageActions({ message, question }: { message: Message; question?: st
   const [saved, setSaved] = useState(false);
   const [carding, setCarding] = useState(false);
   const [carded, setCarded] = useState(false);
-  const [vote, setVote] = useState<"up" | "down" | null>(null);
 
   async function saveAsCard() {
     if (carding || carded || !question) return;
@@ -111,24 +174,7 @@ function MessageActions({ message, question }: { message: Message; question?: st
           {carded ? "Card added" : "Make flashcard"}
         </button>
       )}
-      <div className="ml-auto flex items-center gap-0.5">
-        <button
-          onClick={() => setVote((v) => (v === "up" ? null : "up"))}
-          title="Helpful"
-          aria-pressed={vote === "up"}
-          className={cn(ACTION_BTN, vote === "up" && "text-brand")}
-        >
-          <ThumbsUp className="h-3 w-3" />
-        </button>
-        <button
-          onClick={() => setVote((v) => (v === "down" ? null : "down"))}
-          title="Not helpful"
-          aria-pressed={vote === "down"}
-          className={cn(ACTION_BTN, vote === "down" && "text-destructive")}
-        >
-          <ThumbsDown className="h-3 w-3" />
-        </button>
-      </div>
+      <Rating message={message} />
     </div>
   );
 }
@@ -136,6 +182,7 @@ function MessageActions({ message, question }: { message: Message; question?: st
 export const MessageBubble = memo(function MessageBubble({
   message,
   writing,
+  showUse,
   question,
   onOpenSource,
   onOpenPath,
@@ -146,6 +193,8 @@ export const MessageBubble = memo(function MessageBubble({
   message: Message;
   /** This answer is still on its way. */
   writing: boolean;
+  /** What it took, for whoever pays. */
+  showUse: boolean;
   question?: string;
   onOpenSource: (itemId: string, lines?: string) => void;
   onOpenPath: (path: string) => void;
@@ -261,7 +310,7 @@ export const MessageBubble = memo(function MessageBubble({
       {!writing && (
         <Sources answer={content} sources={sources} pages={webSources} open={open} onToggle={(n) => setOpen((was) => (was === n ? null : n))} onOpen={onOpenSource} />
       )}
-      {usage && usage.totalTokens > 0 && (
+      {showUse && usage && usage.totalTokens > 0 && (
         <p className="text-2xs tabular-nums text-muted-foreground">
           {usage.cost ? (
             <Link href="/settings?section=assistant&setting=cost" className="tap-area underline decoration-border underline-offset-4 hover:decoration-current">

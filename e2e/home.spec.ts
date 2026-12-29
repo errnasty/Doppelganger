@@ -51,7 +51,8 @@ test("Home shows the stats and the skills, and the guide can be put away", async
   await expect(main.getByText("−5 in 90 days")).toBeVisible();
   await expect(main.getByText("0 of 10 cards reviewed")).toBeVisible();
   await expect(main.getByText("Good to train")).toBeVisible();
-  await expect(main.getByText("15m to level 1, about 3 days at this pace")).toBeVisible();
+  // One day with hours in it is no pace yet.
+  await expect(main.getByText("15m to level 1", { exact: true })).toBeVisible();
 });
 
 test("the double takes the top half of a phone, and has its numbers under it on a computer", async ({ browser }) => {

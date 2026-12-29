@@ -6,8 +6,9 @@ import type { HomeSectionId } from "@/lib/preferences/schema";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured, vitalsWasLate } from "@/lib/vitals/client";
 import { activitiesSchema, activityLogSchema, bodyDaysSchema, bodyYearSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema } from "@/lib/vitals/types";
-import { followsFeeds, getBriefForHome, getDueCards, getKnowledge, getLastRead, getMindBetween, getMindWeek, getOpenTasks, getReadingDays, getStudyTime, listTags } from "@/modules/mind";
-import { loadDailyMoney, loadMoneyYear, spentByDay } from "@/modules/money";
+import { followsFeeds, getBriefForHome, getDueCards, getKeptOn, getKnowledge, getLastRead, getMindBetween, getMindWeek, getOpenTasks, getReadingDays, getStudyTime, listTags } from "@/modules/mind";
+import { getSettings as getMoneySettings, listCategories, listTransactions, loadDailyMoney, loadMoneyYear, spentByDay } from "@/modules/money";
+import { duration } from "@/modules/home/format";
 import { progress } from "@/modules/home/lib/levels";
 import { daysToGo, PACE_DAYS } from "@/modules/home/lib/pace";
 import { nextWeek } from "@/modules/home/lib/messages";
@@ -120,7 +121,8 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
       level,
       fraction,
       left,
-      days: done && left ? daysToGo(left, done.minutes, done.first, today) : null,
+      // One day says nothing yet about a pace.
+      days: done && left && done.first !== done.last ? daysToGo(left, done.minutes, done.first, today) : null,
       idleDays: done ? daysBetween(done.last, today) : null,
     };
   });
@@ -164,6 +166,69 @@ export async function loadCheckin(userId: string, day: string | null) {
   await count(userId);
   const [{ rows, confirmed }, settings] = await Promise.all([store.getDay(userId, valid), store.getSettings(userId)]);
   return { today, day: valid, rows, confirmed, reminder: settings.reminderMinutes };
+}
+
+/** How far back Body answers for sleep by day. */
+const SLEEP_DAYS = 366;
+
+/** Everything one day held. Each part is what its own tab says for that day. */
+export async function loadDay(userId: string, asked: string | null) {
+  const [today, timezone] = await Promise.all([todayFor(userId), getTimezone(userId)]);
+  const day = asked && asked <= today ? asked : today;
+  const recent = day >= addDays(today, -store.EDITABLE_DAYS);
+  if (recent) await count(userId, patient);
+  const lost = without(userId, "reading a day of Body");
+  const sleep = async () => {
+    if (day === today) {
+      const now = await vitals("/today", { schema: todaySchema, patient });
+      return now.date === today ? (now.headlines.find((h) => h.key === "sleep")?.value ?? null) : null;
+    }
+    // Your week asks for the shorter stretch, so that answer is often at hand.
+    const back = daysBetween(day, today) <= TOGETHER_DAYS ? TOGETHER_DAYS : SLEEP_DAYS;
+    const { days } = await vitals(`/days?days=${back}`, { schema: bodyDaysSchema, patient });
+    const seconds = days.find((d) => d.date === day)?.asleep_s;
+    return seconds ? duration(Math.round(seconds / 60)) : null;
+  };
+  const missing = Symbol();
+  const [asleep, trained, practised, levels, mind, kept, settings, spent, money, payments, categories] = await Promise.all([
+    vitalsConfigured() ? sleep().catch((err) => (lost(err), missing)) : null,
+    vitalsConfigured() ? vitals(`/activities?date=${day}&until=${day}`, { schema: activitiesSchema, patient }).catch((err) => (lost(err), missing)) : null,
+    store.getDay(userId, day),
+    store.levelsBetween(userId, day, day),
+    getMindBetween(userId, day, day, timezone),
+    getKeptOn(userId, day, timezone),
+    store.getSettings(userId),
+    spentByDay(userId, day, day),
+    getMoneySettings(userId),
+    listTransactions(userId, { from: day, to: day }),
+    listCategories(userId),
+  ]);
+  const names = new Map(categories.map((c) => [c.id, c.name]));
+  return {
+    day,
+    today,
+    asleep: typeof asleep === "string" ? asleep : null,
+    activities: trained && typeof trained === "object" ? trained.activities : [],
+    bodyMissing: asleep === missing || trained === missing,
+    practice: practised.rows.filter((r) => r.minutes > 0),
+    confirmed: practised.confirmed,
+    editable: recent,
+    levels,
+    mind,
+    kept,
+    spent: {
+      total: spent.get(day) ?? 0,
+      currency: money.currency,
+      payments: payments.transactions.map((t) => ({
+        id: t.id,
+        name: t.merchant || t.description,
+        category: t.categoryId ? (names.get(t.categoryId) ?? null) : "No category yet",
+        amount: t.amount,
+        currency: t.currency,
+      })),
+    },
+    showAmounts: settings.showAmounts,
+  };
 }
 
 const WEEKS = 12;

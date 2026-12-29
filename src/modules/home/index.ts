@@ -1,5 +1,6 @@
 export { aboutSkills } from "./about";
 export { CheckinScreen } from "./components/checkin-screen";
+export { DayScreen } from "./components/day-screen";
 export { HomeScreen } from "./components/home-screen";
 export { Radar } from "./components/radar";
 export { MessageSettings, type MessageChoices } from "./components/message-settings";
@@ -12,8 +13,9 @@ export { sendMessages } from "./lib/send";
 export { setUp } from "./lib/set-up";
 export type { SkillInput } from "./lib/skill-input";
 export { snapshotEveryone } from "./lib/sync";
-export { loadCheckin, loadHome, loadSkill, loadSkillForm, loadWeek, loadYear } from "./queries";
-export { getSettings, listSkills } from "./store";
+export { loadCheckin, loadDay, loadHome, loadSkill, loadSkillForm, loadWeek, loadYear } from "./queries";
+export { getSettings, hasCheckedIn, listSkills } from "./store";
 export { seedSample } from "./sample";
 export { exportHome } from "./export";
+export { searchSkills } from "./lib/search";
 export { homeSources } from "./lib/source";

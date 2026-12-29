@@ -38,7 +38,7 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
   const changed = Object.entries(edits)
     .filter(([id, m]) => rows.find((r) => r.skillId === id)?.minutes !== m)
     .map(([skillId, minutes]) => ({ skillId, minutes }));
-  const when = day === today ? "Today" : day === addDays(today, -1) ? "Yesterday" : dayLabel(day);
+  const when = day === today ? "today" : day === addDays(today, -1) ? "yesterday" : dayLabel(day);
   const go = (n: number) => router.push(`/home/check-in?day=${addDays(day, n)}`);
 
   if (!rows.length) {
@@ -58,7 +58,7 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
   return (
     <Screen>
       <div className="flex items-center justify-between gap-3">
-        <Heading level={1}>{when}</Heading>
+        <Heading level={1}>Check in: {when}</Heading>
         <div className="flex">
           <IconButton
             label="Day before"
