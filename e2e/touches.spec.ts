@@ -211,10 +211,15 @@ test("the account menu fills the phone's screen, and hands over to what was pick
   await expect(menu).toHaveCount(0);
 });
 
-test("Read's screens are one list behind its name", async () => {
+test("Feeds and the Directory are apart, each with its screens behind its name", async () => {
   await phone.goto("/feeds");
   await phone.getByRole("radio", { name: "Feeds" }).click();
-  await expect(phone.getByRole("menuitem")).toHaveText(["Feeds", "Trending", "Directory", "Documents", "Tags", "Folders and tags"]);
+  await expect(phone.getByRole("menuitem")).toHaveText(["Feeds", "Trending"]);
+  await phone.keyboard.press("Escape");
+  await phone.getByRole("radio", { name: "Directory" }).click();
+  await phone.waitForURL("**/directory");
+  await phone.getByRole("radio", { name: "Directory" }).click();
+  await expect(phone.getByRole("menuitem")).toHaveText(["Directory", "Documents", "Tags", "Folders and tags"]);
   await phone.getByRole("menuitem", { name: "Tags", exact: true }).click();
   await phone.waitForURL("**/tags");
   await expect(phone.getByRole("radio", { name: "Tags" })).toBeChecked();

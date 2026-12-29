@@ -59,8 +59,9 @@ one place and is built around a few ideas:
 ### Mind
 
 - **Today:** a daily brief written from your feeds, with numbered links to the articles behind each line.
-- **Read:** RSS feeds, trending stories, a directory of saved articles, notes and documents, uploads (PDF, ePub, Word,
-  PowerPoint, Excel, Markdown and text) and tags.
+- **Feeds:** RSS feeds and trending stories.
+- **Directory:** saved articles, notes and documents in folders, uploads (PDF, ePub, Word, PowerPoint, Excel, Markdown and
+  text) and tags.
 - **While reading:** full text, summaries, simpler wording, translation, related items and questions about a document.
 - **Study:** flashcards that come back just before you would forget them, quizzes, tasks and a study calendar.
 

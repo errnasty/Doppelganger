@@ -27,6 +27,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-29",
+    date: "December 29, 2026",
+    tag: "improvement",
+    title: "The Directory has a place of its own",
+    summary:
+      "In Mind on your phone, Directory now sits beside Today, Feeds and Study instead of inside the Feeds list. Tap it again for Documents, Tags and your folders.",
+  },
+  {
     id: "2026-12-28-f",
     date: "December 28, 2026",
     tag: "feature",

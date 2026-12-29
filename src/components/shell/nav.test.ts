@@ -66,11 +66,17 @@ describe("navigation", () => {
   });
 
   it("tells Trending from Feeds by the sort", () => {
-    const read = sectionFor(tabFor("/feeds")!, "/feeds")!;
-    expect(activeScreen(read, "/feeds", "trending")?.label).toBe("Trending");
-    expect(activeScreen(read, "/feeds", null)?.label).toBe("Feeds");
-    expect(activeScreen(read, "/feeds", "oldest")?.label).toBe("Feeds");
-    expect(activeScreen(read, "/directory", null)?.label).toBe("Directory");
+    const feeds = sectionFor(tabFor("/feeds")!, "/feeds")!;
+    expect(activeScreen(feeds, "/feeds", "trending")?.label).toBe("Trending");
+    expect(activeScreen(feeds, "/feeds", null)?.label).toBe("Feeds");
+    expect(activeScreen(feeds, "/feeds", "oldest")?.label).toBe("Feeds");
+  });
+
+  it("keeps the Directory apart from Feeds", () => {
+    const at = (path: string) => sectionFor(tabFor(path)!, path)!;
+    expect(at("/feeds").screens!.map((s) => s.label)).toEqual(["Feeds", "Trending"]);
+    for (const path of ["/directory", "/documents", "/documents/abc", "/tags"]) expect(at(path).id, path).toBe("directory");
+    expect(activeScreen(at("/tags"), "/tags", null)?.label).toBe("Tags");
   });
 
   it("only links to pages that exist", () => {
@@ -116,7 +122,7 @@ describe("each person's menus", () => {
     expect(body.href).toBe("/body/gym");
     expect(body.sections!.map((s) => s.id)).toEqual(["gym", "activities", "trends"]);
     const [mind] = menuTabs(layout({ hiddenScreens: ["/feeds"] }), []).filter((t) => t.id === "mind");
-    expect(mind.sections!.find((s) => s.id === "read")!.href).toBe("/feeds?view=all&sort=trending");
+    expect(mind.sections!.find((s) => s.id === "feeds")!.href).toBe("/feeds?view=all&sort=trending");
   });
 
   it("still show the screen someone is on", () => {

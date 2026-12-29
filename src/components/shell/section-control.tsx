@@ -33,7 +33,7 @@ export function SectionControl({ tab, active }: { tab: Tab; active: string | und
   }, [router, sections]);
 
   if (!sections) return null;
-  const listed = sections.find((s) => s.id === value && s.id === active && (s.screens?.length ?? 0) > 1);
+  const listed = sections.find((s) => s.id === value && s.id === active && (s.hasFolders || (s.screens?.length ?? 0) > 1));
   const current = listed && activeScreen(listed, pathname, params.get("sort"));
   return (
     <div className="relative">
@@ -104,14 +104,18 @@ function Screens({
               {s.label}
             </DropdownMenuItem>
           ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem className="min-h-11 gap-3" onSelect={() => setDrawer(true)}>
-            <FolderTree className="h-4 w-4 text-muted-foreground" />
-            Folders and tags
-          </DropdownMenuItem>
+          {section.hasFolders && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="min-h-11 gap-3" onSelect={() => setDrawer(true)}>
+                <FolderTree className="h-4 w-4 text-muted-foreground" />
+                Folders and tags
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <FolderDrawer open={drawer} onClose={() => setDrawer(false)} />
+      {section.hasFolders && <FolderDrawer open={drawer} onClose={() => setDrawer(false)} />}
     </>
   );
 }

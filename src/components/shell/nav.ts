@@ -35,6 +35,8 @@ export type Section = Screen & {
   /** Used where three names must fit across a phone. */
   short?: string;
   screens?: Screen[];
+  /** Its list ends with the panel of folders and tags. */
+  hasFolders?: true;
 };
 
 export type Tab = Screen & {
@@ -77,14 +79,24 @@ export const TABS: Tab[] = [
     sections: [
       { id: "today", label: "Today", href: "/today", icon: Sparkles, match: ["/today"] },
       {
-        id: "read",
-        label: "Read",
+        id: "feeds",
+        label: "Feeds",
         href: "/feeds",
         icon: Rss,
-        match: ["/feeds", "/directory", "/documents", "/tags"],
+        match: ["/feeds"],
         screens: [
           { label: "Feeds", href: "/feeds", icon: Rss },
           { label: "Trending", href: "/feeds?view=all&sort=trending", icon: TrendingUp },
+        ],
+      },
+      {
+        id: "directory",
+        label: "Directory",
+        href: "/directory",
+        icon: Library,
+        match: ["/directory", "/documents", "/tags"],
+        hasFolders: true,
+        screens: [
           { label: "Directory", href: "/directory", icon: Library },
           { label: "Documents", href: "/documents", icon: FileText },
           { label: "Tags", href: "/tags", icon: Tag },

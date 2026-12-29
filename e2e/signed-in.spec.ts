@@ -726,10 +726,9 @@ test.describe("on a phone", () => {
 
     await tabs.getByRole("link", { name: "Mind" }).click();
     await page.waitForURL("**/today");
-    await page.getByRole("radio", { name: "Read" }).click();
-    await page.waitForURL("**/feeds");
     await page.getByRole("radio", { name: "Feeds" }).click();
-    await page.getByRole("menuitem", { name: "Directory" }).click();
+    await page.waitForURL("**/feeds");
+    await page.getByRole("radio", { name: "Directory" }).click();
     await page.waitForURL("**/directory");
     await page.getByRole("button", { name: "New note", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
