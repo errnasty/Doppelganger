@@ -50,6 +50,12 @@ export async function addDevice(userId: string, device: { endpoint: string; p256
     });
 }
 
+/** Whether any phone or computer of theirs takes messages. */
+export async function hasDevice(userId: string): Promise<boolean> {
+  const [any] = await db.select({ id: pushSubscriptions.endpoint }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)).limit(1);
+  return Boolean(any);
+}
+
 // ── skills ──────────────────────────────────────────────────────────────────
 
 export async function listSkills(userId: string): Promise<Skill[]> {

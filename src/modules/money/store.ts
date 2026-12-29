@@ -104,6 +104,22 @@ export async function listAccounts(userId: string): Promise<Account[]> {
   }));
 }
 
+/** Where a payment someone only mentions most likely came from: of the accounts kept by hand, the one used most lately. */
+export async function usualAccount(userId: string, today: string): Promise<Account | null> {
+  const [list, used] = await Promise.all([
+    listAccounts(userId),
+    db
+      .select({ id: transactions.accountId, n: sql<number>`count(*)::int` })
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), gte(transactions.day, addDays(today, -90))))
+      .groupBy(transactions.accountId),
+  ]);
+  const times = new Map(used.map((u) => [u.id, u.n]));
+  return list
+    .filter((a) => !a.closed && !a.fromBroker && (a.kind === "cash" || a.kind === "card"))
+    .sort((a, b) => (times.get(b.id) ?? 0) - (times.get(a.id) ?? 0))[0] ?? null;
+}
+
 export type AccountInput = { name: string; kind: AccountKind; currency: string; last4: string[] };
 
 /** Gives someone without categories the usual ones, so there is something to budget and file under. */

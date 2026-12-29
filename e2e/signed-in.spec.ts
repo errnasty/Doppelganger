@@ -177,7 +177,7 @@ test("when the chosen model refuses, Claude writes the brief and answers in Ask,
     await page.goto("/ask");
     // This account runs the app, so it may choose.
     await expect(page.getByRole("button", { name: "Model: Sonnet 4.6 (OpenRouter)" })).toBeVisible();
-    await page.getByRole("textbox").first().fill("Why do tides come twice a day?");
+    await page.getByRole("textbox", { name: "Your question" }).fill("Why do tides come twice a day?");
     await page.keyboard.press("Enter");
     const note = page.getByText(/Sonnet 4\.6 \(OpenRouter\) didn't answer, so Claude did\. The AI service is out of credit\. Reference \w+\./);
     await expect(note).toBeVisible({ timeout: 20_000 });
@@ -231,7 +231,7 @@ test("notes render as Markdown", async ({ page }) => {
 
 test("Ask streams an answer and renders it", async ({ page }) => {
   await page.goto("/ask");
-  await page.getByRole("textbox").first().fill("What causes spring tides?");
+  await page.getByRole("textbox", { name: "Your question" }).fill("What causes spring tides?");
   await page.keyboard.press("Enter");
   const bold = ANSWER.match(/\*\*(.+?)\*\*/)![1];
   await expect(page.locator("strong", { hasText: bold })).toBeVisible({ timeout: 20_000 });
@@ -274,11 +274,38 @@ test("Ask picks a tool by itself, and saves nothing until its card is tapped", a
   await expect(page.getByText("Stretch for ten minutes").first()).toBeVisible();
 });
 
+test("Ask changes the app and the race goal, once each is tapped", async ({ page }) => {
+  await page.goto("/ask");
+  const ask = async (question: string) => {
+    await page.getByRole("textbox", { name: "Your question" }).fill(question);
+    await page.keyboard.press("Enter");
+  };
+  await ask("Use dark mode");
+  const look = page.getByRole("group", { name: "Change it: Light or dark: Dark" });
+  await expect(look).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await look.getByRole("button", { name: "Change it" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.getByText("Changed: Light or dark: Dark")).toBeVisible();
+
+  await ask("Set my race date to 14 February");
+  const race = page.getByRole("group", { name: /^Set race goal: Half marathon in 1:50:00/ });
+  await race.getByRole("button", { name: "Set race goal" }).click({ timeout: 20_000 });
+  await expect(page.getByText(/^Race goal saved: Half marathon/)).toBeVisible();
+  await page.getByRole("link", { name: "Open", exact: true }).last().click();
+  await page.waitForURL(/\/body$/);
+  await expect(page.getByRole("heading", { name: "Race plan" })).toBeVisible();
+  await expect(page.getByText(/Half marathon in 1:50:00/).first()).toBeVisible();
+
+  // As the other tests expect to find it.
+  await sql`update app.user_settings set settings = settings - 'preferences' where user_id = ${USER.id}`;
+});
+
 test("Ask draws the person's own figures, and what it remembers can be changed", async ({ page }) => {
   await sql`delete from app.ask_memory where user_id = ${USER.id}`;
   await page.goto("/ask");
   const ask = async (question: string) => {
-    await page.getByRole("textbox").first().fill(question);
+    await page.getByRole("textbox", { name: "Your question" }).fill(question);
     await page.keyboard.press("Enter");
   };
   await ask("How has my sleep gone?");
@@ -316,7 +343,7 @@ test("Ask answers about the person, and sends only what the question needs", asy
   const ask = async (question: string) => {
     asked = question;
     const before = await page.getByText("Sources", { exact: true }).or(page.getByText("From your data")).count();
-    await page.getByRole("textbox").first().fill(question);
+    await page.getByRole("textbox", { name: "Your question" }).fill(question);
     await page.keyboard.press("Enter");
     await expect.poll(sent, { timeout: 20_000 }).toContain(question);
     await expect(page.getByText("Sources", { exact: true }).or(page.getByText("From your data"))).not.toHaveCount(before, { timeout: 20_000 });
@@ -352,7 +379,7 @@ test("Ask answers about the person, and sends only what the question needs", asy
 test("Ask says when a message wasn't kept, and when the person is signed out", async ({ page }) => {
   await page.goto("/ask");
   const ask = async (question: string) => {
-    await page.getByRole("textbox").first().fill(question);
+    await page.getByRole("textbox", { name: "Your question" }).fill(question);
     await page.keyboard.press("Enter");
   };
   const bold = page.locator("strong", { hasText: ANSWER.match(/\*\*(.+?)\*\*/)![1] });

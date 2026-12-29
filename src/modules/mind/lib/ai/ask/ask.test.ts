@@ -21,6 +21,15 @@ describe("an offer", () => {
     expect(wording({ id, action: "practice", skillId: id, skill: "Piano", day: "2026-12-27", minutes: 90 })).toMatchObject({ title: "1h 30m of Piano" });
   });
 
+  it("says what a change was worked out to be, and keeps what only the card may show from the model", () => {
+    const payment: KeptOffer = { id, action: "payment", title: "$12.00 to Corner Cafe", detail: "28 Dec 2026 · Food & drink · My bank", accountId: id, day: "2026-12-28", amount: -12, place: "Corner Cafe", categoryId: null };
+    expect(offerSchema.safeParse(payment).success).toBe(true);
+    expect(wording(payment)).toMatchObject({ go: "Add payment", detail: expect.stringContaining("My bank") });
+    expect(withOffers("Ready.", [payment])).not.toContain("My bank");
+    expect(wording({ id, action: "race", title: "Remove your race goal", detail: null, goal: null })).toMatchObject({ go: "Remove goal" });
+    expect(offerSchema.safeParse({ id, action: "setting", title: "x", detail: null, setting: "aiModel", value: "x" }).success).toBe(false);
+  });
+
   it("is refused when it isn't one the app makes", () => {
     expect(offerSchema.safeParse(task).success).toBe(true);
     expect(offerSchema.safeParse({ ...task, due: "tonight" }).success).toBe(false);

@@ -38,8 +38,24 @@ export const aboutLibrary = (question: string) => LIBRARY.test(question);
 export const smallTalk = (question: string) =>
   /^(?:(?:hi|hello|hey|yo|thanks?|thank you|thx|ty|ok(?:ay)?|cool|great|nice|perfect|got it|good (?:morning|afternoon|evening|night)|bye|(?:so|very) much|a lot|there|again)[\s,.!]*)+$/i.test(question.trim());
 /** Asks for something to be done, which the library has no part in unless it's named. */
-const DO = /^(?:please |(?:can|could|would) you (?:please )?|i (?:want|need|would like|['’]d like) (?:you )?to )?(?:add(?! up)|create|remember|remind me|log|forget|delete|remove|move|tag|save(?! (?:up|money|more))|put|make (?:me |up )?(?:an? |some )?(?:\w+ )?(?:note|task|reminder|flash-?cards?|folder|study plan))\b/i;
+const DO = /^(?:please |(?:can|could|would) you (?:please )?|i (?:want|need|would like|['’]d like) (?:you )?to )?(?:add(?! up)|create|remember|remind me|log|forget|delete|remove|move|tag|save(?! (?:up|money|more))|put|make (?:me |up )?(?:an? |some )?(?:\w+ )?(?:note|task|reminder|flash-?cards?|folder|study plan)|set|change|update(?! me)|switch|turn|mark|tick|confirm|follow|subscribe|hide|track(?! my)|start tracking|use (?:the )?(?:dark|light)|make (?:the |my |it |this )?(?:app |text |font |screen |writing )*(?:dark\w*|light\w*|bigger|larger|smaller)|(?:raise|increase|lower|reduce|cut|trim) .*budgets?)\b/i;
 export const asksToDo = (question: string) => DO.test(question.trim());
+/** The kinds of change Ask can offer, each a handful of tools (app/api/ask/changes.ts). */
+export type Change = "body" | "skills" | "money" | "study" | "app";
+const CHANGES: Record<Change, RegExp> = {
+  body: NAMED.body,
+  skills: new RegExp(`${NAMED.skills.source}|\\b(?:notif\\w+|remind\\w*|messages?|alerts?|track\\w*|confirm\\w*)\\b`, "i"),
+  money: new RegExp(`${NAMED.money.source}|[$€£¥]\\s?\\d|\\b(?:sgd|usd|dollars?|bucks|bought|cost)\\b`, "i"),
+  study: new RegExp(`${NAMED.study.source}|https?://|\\b(?:notes?|articles?|documents?|pages?|sites?|websites?|blogs?|feeds?|follow|subscribe|done|finished|completed)\\b`, "i"),
+  app: /\b(?:dark|light|theme|palette|colou?rs?|fonts?|text|bigger|smaller|contrast|motion|animations?|symbols?|corners|spacing|appearance|settings?|home)\b/i,
+};
+/**
+ * Which changes may be meant, so a question about sleep doesn't carry thirty
+ * tools. Everything when they ask for something to be done, whatever its words;
+ * otherwise what the conversation is about: "it's on 14 February".
+ */
+export const changesFor = (question: string, said: string): Change[] =>
+  (Object.keys(CHANGES) as Change[]).filter((c) => asksToDo(question) || CHANGES[c].test(said));
 /** May want something in the library put elsewhere, tagged or deleted. */
 export const mayTidy = (question: string) => LIBRARY.test(question) || /\b(?:mov(?:e|ing)|delet(?:e|ing)|remove|tag\w*|organi[sz]\w+|tidy|sort)\b/i.test(question);
 /** Their own money, even in a question that also names the library. */

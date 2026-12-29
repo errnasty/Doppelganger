@@ -5,6 +5,13 @@ export function localToday(now = new Date()): string {
 }
 
 /** "42:30" or "1:45:00" to seconds; "45" is minutes. Null when it isn't a time. */
+export const RACE_DISTANCES = [
+  { value: "5k", label: "5 km" },
+  { value: "10k", label: "10 km" },
+  { value: "half", label: "Half marathon" },
+  { value: "marathon", label: "Marathon" },
+];
+
 export function parseRaceTime(text: string): number | null {
   const parts = text.trim().split(":");
   if (parts.length > 3 || !parts.every((p) => /^\d{1,3}$/.test(p))) return null;

@@ -2,7 +2,7 @@ import "server-only";
 import { tool, type ToolSet } from "ai";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { AREA_IDS, AREAS, mayTidy, type Area } from "@/lib/about/areas";
+import { AREA_IDS, AREAS, changesFor, mayTidy, type Area } from "@/lib/about/areas";
 import { addDays, fullDay, isDay } from "@/lib/days";
 import { db } from "@/lib/db";
 import { report } from "@/lib/problems/report";
@@ -16,6 +16,7 @@ import { getMemory } from "@/modules/mind/lib/ai/memory";
 import { buildDirectoryMap, fetchItemContents } from "@/modules/mind/lib/ai/rag";
 import { searchLibrary } from "@/modules/mind/lib/ai/retrieval/library";
 import { aboutYou } from "./about-you";
+import { changeTools } from "./changes";
 import { loadChart } from "./charts";
 
 const MOST_SEARCHES = 3;
@@ -254,5 +255,10 @@ export function askTools({ userId, today, question, said, known, areas, sink, on
     }),
   };
 
-  return { ...reading, ...offering, ...(mayTidy(question) ? tidying : {}) };
+  return {
+    ...reading,
+    ...offering,
+    ...(mayTidy(question) ? tidying : {}),
+    ...changeTools({ userId, today, sink, offer, or }, changesFor(question, said)),
+  };
 }

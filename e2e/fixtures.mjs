@@ -37,6 +37,8 @@ export const ANSWER = "Spring tides happen when the sun and moon **line up** [1]
 export const USES_TOOL = {
   "Add a task to stretch tonight": { name: "offer_task", input: { text: "Stretch for ten minutes" }, then: "It's ready to tap." },
   "Remember that I train in the morning": { name: "offer_remember", input: { fact: "Trains in the morning." }, then: "I can keep that." },
+  "Set my race date to 14 February": { name: "offer_race", input: { date: new Date(Date.now() + 47 * 86_400_000).toISOString().slice(0, 10), distance: "half", goal_time: "1:50:00" }, then: "Tap to set it." },
+  "Use dark mode": { name: "offer_setting", input: { setting: "light_or_dark", value: "Dark" }, then: "Tap to change it." },
   "How has my sleep gone?": { name: "show_chart", input: { chart: "sleep" }, then: "A little less than in autumn." },
   "Am I sleeping less than in autumn?": { name: "show_chart", input: { chart: "sleep" }, then: "Yes, by half an hour." },
 };

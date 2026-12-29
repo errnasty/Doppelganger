@@ -3,8 +3,12 @@ import { aiRefusal } from "@/lib/ai/allowance";
 import { aiAvailable } from "@/lib/ai/provider";
 import { requireUser } from "@/lib/auth";
 import { Id } from "@/lib/ids";
+import { fullDay } from "@/lib/days";
+import type { Result } from "@/lib/problems/action";
 import { failed } from "@/lib/problems/report";
 import { todayFor } from "@/lib/profile/timezone";
+import { saveBodySettings, saveWorkout } from "@/modules/body/actions";
+import { confirmDay, saveMessages, saveSkill } from "@/modules/home/actions";
 import { addPractice, HomeError } from "@/modules/home/store";
 import { settleOffer } from "@/modules/mind/actions/ask-threads";
 import {
@@ -13,13 +17,19 @@ import {
   createDirectoryFolderAction,
   createNoteAction,
   deleteDirectoryItemAction,
+  saveUrlToDirectoryAction,
 } from "@/modules/mind/actions/directory";
+import { addFeedAction } from "@/modules/mind/actions/feeds";
 import { createFlashcardAction, generateFlashcardsAction } from "@/modules/mind/actions/review";
 import { keptOffer } from "@/modules/mind/lib/ai/ask/kept-offer";
 import { offerSchema, type Offer } from "@/modules/mind/lib/ai/ask/offer-schema";
+import { toggleTaskAction } from "@/modules/mind/actions/tasks";
 import { addMemory, forgetMemory } from "@/modules/mind/lib/ai/memory";
 import { saveStudyPlan } from "@/modules/mind/lib/ai/save-study-plan";
 import { addTask, addToNote } from "@/modules/mind/lib/tasks/add";
+import { changeBudget, saveGoal, saveTransaction, setBudgets } from "@/modules/money/actions";
+import { money } from "@/modules/money/format";
+import { listCategories } from "@/modules/money/store";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -58,6 +68,9 @@ export async function POST(req: Request) {
     return Response.json({ ok: false, error: await failed("Ask: doing what was offered", err, "Couldn't do that", userId) }, { status: 500 });
   }
 }
+
+/** An action's answer, with where to see what it saved. */
+const to = (href: string, r: Result<unknown>): Applied => (r.ok ? { ok: true, href } : r);
 
 async function apply(userId: string, o: Offer): Promise<Applied> {
   switch (o.action) {
@@ -114,5 +127,57 @@ async function apply(userId: string, o: Offer): Promise<Applied> {
     case "delete":
       await deleteDirectoryItemAction(o.itemId);
       return { ok: true };
+    case "race":
+      return to("/body", await saveBodySettings({ race_distance: o.goal?.distance ?? null, race_target_s: o.goal?.seconds ?? null, race_date: o.goal?.date ?? null }));
+    case "weight":
+      return to("/body", await saveBodySettings({ bodyweight_kg: o.kg }));
+    case "workout": {
+      const r = await saveWorkout(null, { date: o.day, name: o.name, minutes: o.minutes, sets: o.sets });
+      return to(r.ok ? `/body/gym/${r.data.id}` : "", r);
+    }
+    case "skill":
+      return to("/home", await saveSkill(null, { name: o.name, sources: { activities: o.activities, tagIds: [] } }));
+    case "checkin":
+      return to(`/home/check-in?day=${o.day}`, await confirmDay(o.day, []));
+    case "message": {
+      const change = { morning: { morningMinutes: o.minutes }, evening: { reminderMinutes: o.minutes }, after_training: { trainingResult: o.on }, week: { weekMessage: o.on } }[o.message];
+      return to("/settings?section=notifications", await saveMessages(change, null));
+    }
+    case "payment": {
+      const r = await saveTransaction({}, { accountId: o.accountId, day: o.day, amount: o.amount, merchant: o.place, categoryId: o.categoryId, note: null }, false);
+      if (r.ok && r.data.twin) {
+        const { merchant, day, amount, currency } = r.data.twin;
+        return { ok: false, error: `You already have ${money(Math.abs(amount), currency)}, ${merchant}, on ${fullDay(day)}. If this is another one, add it on the Money tab.` };
+      }
+      return to(r.ok ? `/money/transactions/${r.data.added}` : "", r);
+    }
+    case "budget": {
+      const usual = (await listCategories(userId)).find((c) => c.id === o.categoryId)?.monthlyLimit ?? null;
+      const r = o.month && usual !== null ? await changeBudget(o.categoryId, o.month, o.limit - usual) : await setBudgets([{ id: o.categoryId, usual: o.limit }]);
+      return to("/money/budgets", r);
+    }
+    case "saving":
+      return to("/money", await saveGoal(null, { name: o.name, target: o.target, due: o.due, accountId: null, saved: o.saved }));
+    case "finish": {
+      const r = await toggleTaskAction({ id: o.taskId, done: true });
+      return r.ok ? { ok: true, href: "/study?tab=tasks" } : { ok: false, error: "That task isn't there any more." };
+    }
+    case "cards": {
+      const r = await generateFlashcardsAction(o.itemId);
+      return r.ok ? { ok: true, href: "/study" } : r;
+    }
+    case "page": {
+      const r = await saveUrlToDirectoryAction(o.url);
+      return r.ok ? { ok: true, href: toItem(r.itemId) } : r;
+    }
+    case "follow": {
+      const r = await addFeedAction({ url: o.url });
+      return r.ok ? { ok: true, href: `/feeds?feed=${r.feedId}` } : r;
+    }
+    // Changed by the browser, which keeps them (components/ask/change-setting.ts).
+    case "setting":
+      return { ok: true, href: `/settings?section=${o.setting.startsWith("reading") ? "reading" : "appearance"}` };
+    case "section":
+      return { ok: true, href: "/home" };
   }
 }

@@ -27,6 +27,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-29-d",
+    date: "December 29, 2026",
+    tag: "feature",
+    title: "Ask can do much more for you",
+    summary: "Tell Ask what to change, in your own words. It shows a card with the exact change, and nothing happens until you tap it.",
+    items: [
+      "Body: “Set my race date to 14 February”, “I weigh 70 kg now”, or a gym session with its sets and weights.",
+      "Money: “Lunch was $12 at the cafe”, “Lower my food budget by $50 this month”, or a new savings goal.",
+      "Home and Mind: start a skill, confirm your day, tick off a task, save a page or follow a site.",
+      "The app itself: “Use dark mode”, “Make the text bigger”, or show and hide parts of Home.",
+    ],
+  },
+  {
     id: "2026-12-29-c",
     date: "December 29, 2026",
     tag: "improvement",

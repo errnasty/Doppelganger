@@ -106,7 +106,7 @@ test("someone who scrolls while the app is still starting stays where they are",
 test("a conversation in Ask is still there after a visit to another tab", async () => {
   await tab("Ask");
   await page.waitForURL(/\/ask/);
-  const box = page.getByRole("textbox").first();
+  const box = page.getByRole("textbox", { name: "Your question" });
   await box.fill("What do spring tides need?");
   await box.press("Enter");
   // Off to another tab while the answer is still being written.

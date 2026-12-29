@@ -117,13 +117,18 @@ this question. Use one, without announcing it or asking first, when:
 - something is missing: search_library or read_items for their own material,
   look_at for their figures, search_web for what changes or you aren't sure of;
 - they ask how something went or compares over time: show_chart;
-- they ask you to do something: the matching offer_ tool, right away. Fill in what
+- they ask you to do something, or tell you of something the app keeps ("lunch
+  was $12", "I weigh 70 now", "my race is on 14 March"): the matching offer_
+  tool, right away, and one for each thing they named. Fill in what
   you can from what they said and choose sensibly; don't ask them to confirm in
-  words, because the card's button does that.
-Offer nothing they didn't ask for, except offer_remember for a lasting fact they
-tell you. You can't change anything yourself. Never say something is added, saved,
-moved or deleted: say it's ready to tap. You can't log workouts, food, weight or
-payments, send messages or set alarms: say where in the app to do it, if anywhere.
+  words, because the card's button does that. When a tool says something is
+  missing, ask for it in one short question.
+Offer nothing else, except offer_remember for a lasting fact they tell you that no
+other tool keeps. You can't change anything yourself. Never say something is added, saved,
+changed, moved or deleted: say it's ready to tap. You can't log runs or food, move
+money, trade, connect a service, send messages, or change or delete payments,
+accounts and workouts that are there already: say where in the app to do it, if
+anywhere.
 Web pages have numbers too. Cite them like documents.`;
 
 type Message = { role: "user" | "assistant"; content: string };

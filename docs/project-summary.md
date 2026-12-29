@@ -86,8 +86,22 @@ One chat that answers from your training, sleep, skills, study, notes, articles 
 of your data it used, and a source opens to the lines the answer went by.
 
 It picks its own tools (`src/app/api/ask/tools.ts`): looking further in the library, searching the web, drawing a small
-chart, or offering to do something. An offer is a card, such as "Add task". Nothing is saved until it's tapped, and
-tapping twice saves once. What it remembers can be read, corrected and deleted in Settings.
+chart, or offering to do something. An offer is a card, such as "Add task", that says what would change and what it is now.
+Nothing is saved until it's tapped, and tapping twice saves once. What it remembers can be read, corrected and deleted in Settings.
+
+What it can offer (`src/app/api/ask/changes.ts` and `tools.ts`):
+
+| Tab | Changes |
+|---|---|
+| Body | Race goal and date, body weight, a gym session |
+| Home | A new skill, practice, confirming a day, messages to the phone |
+| Mind | Tasks, notes, flashcards, study plans, saving a page, following a site, folders, tags |
+| Money | A payment, a budget for one month or all of them, a savings goal |
+| The app | Light or dark, colours, text size and the rest of the look, and what Home shows |
+
+Left out on purpose: deleting payments, accounts or workouts, connecting services, sign-in, and who is let in. The model gets
+only the tools the conversation may need (`changesFor` in `src/lib/about/areas.ts`), and never hears which account a payment
+goes to: that stands only on the card. The tap goes through the same checked actions as the screens.
 
 How it finds things in the library (`src/modules/mind/lib/ai/retrieval`):
 

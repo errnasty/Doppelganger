@@ -82,6 +82,8 @@ export const loadStat = (name: "strength" | "stamina") =>
 
 export const loadTrends = (days: number) => vitals(`/trends?days=${days}`, { schema: trendsSchema });
 
+export const loadBodySettings = () => vitals("/body/settings", { schema: bodySettingsSchema });
+
 export const loadWorkouts = (before?: string) =>
   vitals(`/gym/workouts?limit=20${before ? `&before=${encodeURIComponent(before)}` : ""}`, {
     schema: workoutsSchema,

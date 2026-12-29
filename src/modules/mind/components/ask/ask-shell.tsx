@@ -22,6 +22,7 @@ import type { AttachableItem } from "@/modules/mind/actions/ask";
 import { createThread, deleteThread, loadThread, renameThread, settleOffer, type ThreadMessage, type ThreadSummary } from "@/modules/mind/actions/ask-threads";
 import { fetchDirectoryItemByIdAction } from "@/modules/mind/actions/directory";
 import type { KeptOffer } from "@/modules/mind/lib/ai/ask/offers";
+import { changeSetting } from "./change-setting";
 import { MessageBubble } from "./answer";
 import { Composer } from "./composer";
 import { historyOf, hydrate, readAnswer, type Message } from "./message";
@@ -344,6 +345,7 @@ export function AskShell({
         const res = await fetch("/api/ask/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messageId, offer }) });
         const said = (await res.json().catch(() => null)) as { ok: true; href?: string } | { ok: false; error: string } | null;
         if (!said?.ok) return said?.error ?? "Couldn't do that. Try again.";
+        changeSetting(offer);
         settle(messageId, offer.id, { settled: "done", href: said.href });
         router.refresh();
         return null;
@@ -520,7 +522,7 @@ function Empty({ suggestions, fresh, onPick }: { suggestions: string[]; fresh: b
       <p className="max-w-md text-sm text-muted-foreground">
         {fresh
           ? "It answers from your training, skills, notes and money, so it knows more with everything you add. Until then, it can help you begin."
-          : "It answers from your training, sleep, skills, notes and articles, and can add tasks and notes for you. For money, it sees monthly totals and budgets, never single payments, account names or what you hold."}
+          : "It answers from your training, sleep, skills, notes and articles, and can change things for you, like a race date, a budget or a payment, once you tap to confirm. For money, it sees monthly totals and budgets, never single payments, account names or what you hold."}
       </p>
       <div className="grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
         {suggestions.map((s) => (

@@ -14,7 +14,7 @@ import { useSave } from "@/components/use-save";
 import { fullDay } from "@/lib/days";
 import type { BodySettings } from "@/lib/vitals/types";
 import { saveBodySettings } from "@/modules/body/actions";
-import { formatRaceTime, parseRaceTime } from "@/modules/body/format";
+import { formatRaceTime, parseRaceTime, RACE_DISTANCES } from "@/modules/body/format";
 
 /** Asked only of people without a scale that reports to Garmin. */
 export function BodyweightForm({ settings }: { settings: BodySettings }) {
@@ -60,13 +60,6 @@ export function BodyweightForm({ settings }: { settings: BodySettings }) {
 
 type IsoDate = NonNullable<DateInputProps["value"]>;
 
-const DISTANCES = [
-  { value: "5k", label: "5 km" },
-  { value: "10k", label: "10 km" },
-  { value: "half", label: "Half marathon" },
-  { value: "marathon", label: "Marathon" },
-];
-
 export function RaceGoalForm({ settings }: { settings: BodySettings }) {
   const [distance, setDistance] = useState<string>(settings.race_distance ?? "10k");
   const [time, setTime] = useState(settings.race_target_s ? formatRaceTime(settings.race_target_s) : "");
@@ -92,7 +85,7 @@ export function RaceGoalForm({ settings }: { settings: BodySettings }) {
         <Text weight="semibold">Race goal</Text>
         {error && <Banner status="error" title={error} />}
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
-          <Selector label="Distance" options={DISTANCES} value={distance} onChange={setDistance} />
+          <Selector label="Distance" options={RACE_DISTANCES} value={distance} onChange={setDistance} />
           <TextInput
             label="Goal time"
             placeholder="45:00"

@@ -12,6 +12,23 @@ export type KeptOffer = Offer & { settled?: (typeof SETTLED)[number]; /** Where 
 const hours = (minutes: number) => [Math.floor(minutes / 60) && `${Math.floor(minutes / 60)}h`, minutes % 60 && `${minutes % 60}m`].filter(Boolean).join(" ");
 const start = (text: string) => (text.length > 160 ? `${text.slice(0, 160).trimEnd()}…` : text);
 
+/** Buttons for the changes whose card was put into words with the change itself. */
+const BUTTONS = {
+  race: ["Set race goal", "Race goal saved"],
+  weight: ["Save weight", "Weight saved"],
+  workout: ["Log workout", "Workout logged"],
+  skill: ["Track it", "Skill added"],
+  checkin: ["Confirm day", "Day confirmed"],
+  message: ["Save", "Saved"],
+  payment: ["Add payment", "Payment added"],
+  budget: ["Set budget", "Budget set"],
+  saving: ["Add goal", "Goal added"],
+  finish: ["Tick it off", "Ticked off"],
+  follow: ["Follow", "Following"],
+  setting: ["Change it", "Changed"],
+  section: ["Change Home", "Home changed"],
+} as const;
+
 /** What an offer's card says: what would happen, its button, and what it says afterwards. */
 export function wording(o: Offer): { title: string; detail?: string; go: string; done: string } {
   switch (o.action) {
@@ -39,6 +56,14 @@ export function wording(o: Offer): { title: string; detail?: string; go: string;
       return { title: `Tag ${o.itemTitle}`, go: "Add tags", done: "Tagged" };
     case "delete":
       return { title: `Delete ${o.itemTitle}`, detail: "This can't be undone.", go: "Delete", done: "Deleted" };
+    case "cards":
+      return { title: `Flashcards from ${o.itemTitle}`, detail: o.replaces ? `Takes the place of the ${o.replaces} it has now, and how well you know them.` : undefined, go: "Make flashcards", done: "Flashcards made" };
+    case "page":
+      return { title: "Save this page", detail: o.url, go: "Save page", done: "Page saved" };
+    default: {
+      const [go, done] = o.action === "race" && !o.goal ? ["Remove goal", "Race goal removed"] : BUTTONS[o.action];
+      return { title: o.title, detail: o.detail ?? undefined, go, done };
+    }
   }
 }
 

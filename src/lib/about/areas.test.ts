@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboutBlock, aboutLibrary, areasFor, asksToDo, smallTalk } from "./areas";
+import { aboutBlock, aboutLibrary, areasFor, asksToDo, changesFor, smallTalk } from "./areas";
 
 const of = (...questions: string[]) => areasFor(questions).join(" ");
 
@@ -85,7 +85,7 @@ describe("what the model reads", () => {
 });
 
 describe("asking for something to be done", () => {
-  it.each(["Add a task to stretch tonight", "Remember that I train in the morning", "Can you make a flashcard about tides?", "make me a study plan for Spanish", "I want to add a note"])("is told from a question: %s", (q) => {
+  it.each(["Add a task to stretch tonight", "Remember that I train in the morning", "Can you make a flashcard about tides?", "make me a study plan for Spanish", "I want to add a note", "Set my race date to 14 February", "Can you lower my food budget by 50?", "Make the text bigger", "Use dark mode", "Turn on the morning message", "Mark the report task as done", "Update my weight to 70"])("is told from a question: %s", (q) => {
     expect(asksToDo(q)).toBe(true);
   });
   it("looks at nothing by itself, and leaves the subject for the next question", () => {
@@ -96,7 +96,17 @@ describe("asking for something to be done", () => {
     expect(of("How many flashcards are due?", "What causes spring tides?")).toBe("");
     expect(of("How much did I run this month?", "What are the totals?")).toBe("body");
   });
-  it.each(["Add up what I spent this month", "Save more or spend more?", "What did I add last week?", "How do I remember names?", "Make sense of my sleep", "Why did my pace move?"])("%s is a question", (q) => {
+  it.each(["Add up what I spent this month", "Save more or spend more?", "What did I add last week?", "How do I remember names?", "Make sense of my sleep", "Why did my pace move?", "Update me on my week", "Reduce my resting heart rate, how?", "Show me how I slept", "Track my progress this month"])("%s is a question", (q) => {
     expect(asksToDo(q)).toBe(false);
+  });
+});
+
+describe("the changes that may be meant", () => {
+  it("are all of them when something is to be done, and otherwise what is talked about", () => {
+    expect(changesFor("Set it to the 14th", "Set it to the 14th")).toEqual(["body", "skills", "money", "study", "app"]);
+    expect(changesFor("I weigh 70 kg now", "I weigh 70 kg now")).toEqual(["body"]);
+    expect(changesFor("Lunch was $12 at the corner cafe", "Lunch was $12 at the corner cafe")).toEqual(["money"]);
+    expect(changesFor("The 14th", "When should I race?\nThe 14th")).toEqual(["body"]);
+    expect(changesFor("What causes spring tides?", "What causes spring tides?")).toEqual([]);
   });
 });

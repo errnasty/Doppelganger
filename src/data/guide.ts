@@ -153,7 +153,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     title: "Ask: questions about you",
     what: "Answers from your training, sleep, skills, study, money totals, notes and articles.",
     why: "One place to ask what is going well, what slipped, and what you read about it.",
-    how: "Ask in your own words. Under each answer you see which of your data it looked at, and numbers open the lines it used. You can also ask it to add a task, a note or a flashcard: it shows a card, and saves only when you tap it.",
+    how: "Ask in your own words. Under each answer you see which of your data it looked at, and numbers open the lines it used. You can also ask it to do things: set a race date, log a gym session or a payment, change a budget, tick off a task or make the text bigger. It shows a card with the exact change, and nothing happens until you tap it.",
     href: "/ask",
   },
   {
