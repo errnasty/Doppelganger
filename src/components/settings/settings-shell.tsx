@@ -20,7 +20,7 @@ import { KeysSetting } from "./keys";
 import { LookPreview, ReadingPreview } from "./preview";
 
 /** The parts that come from the server, or belong to a module. */
-type ServerPart = "people" | "model" | "memory" | "reread" | "study" | "usage" | "reminder" | "profile" | "password" | "sign-out" | "delete" | "guide" | "connections" | "problems";
+type ServerPart = "people" | "model" | "memory" | "reread" | "study" | "usage" | "cost" | "reminder" | "profile" | "password" | "sign-out" | "delete" | "guide" | "connections" | "problems";
 type OwnPart = Exclude<SettingId, ServerPart>;
 
 const OWN: Record<OwnPart, React.ComponentType<{ unavailable: readonly TabId[] }>> = {
@@ -103,7 +103,8 @@ export function SettingsShell({
     if (!target) return;
     setQuery("");
     const row = document.getElementById(`setting-${target}`);
-    row?.scrollIntoView({ block: "center" });
+    // A long one starts at the top, where its name is.
+    row?.scrollIntoView({ block: row.offsetHeight > window.innerHeight / 3 ? "start" : "center" });
     row?.focus({ preventScroll: true });
   }, [target]);
 
@@ -187,7 +188,7 @@ function Parts({ ids, part }: { ids: SettingId[]; part: (id: SettingId) => React
   return (
     <div className="divide-y divide-border">
       {ids.map((id) => (
-        <div key={id} id={`setting-${id}`} tabIndex={-1} className="group/setting scroll-mt-20 outline-none">
+        <div key={id} id={`setting-${id}`} tabIndex={-1} className="scroll-mt-20 group/setting scroll-mt-20 outline-none">
           <div className="-mx-3 rounded-lg px-3 transition-colors group-focus/setting:bg-accent">{part(id)}</div>
         </div>
       ))}

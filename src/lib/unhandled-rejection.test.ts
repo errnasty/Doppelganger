@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 // by default. (Client components are exempt — see the check below.)
 //
 // Most of these helpers swallow their own errors — embedNote, embedDocument,
-// syncWikilinks and recordAiUsage all wrap their bodies in
+// syncWikilinks, recordAiUsage and keepCharge all wrap their bodies in
 // try/catch. autoTagDirectoryItem does not, because it is also awaited
 // elsewhere for its return value, so its `void` call sites need an explicit
 // .catch(). This checks every `void` call either attaches one or names a
@@ -22,6 +22,7 @@ const SELF_HANDLING = new Set([
   "embedDocument",
   "syncWikilinks",
   "recordAiUsage",
+  "keepCharge",
   "report",
   "bustUnreadCounts",
 ]);

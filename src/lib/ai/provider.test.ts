@@ -29,6 +29,9 @@ it("asks for no hidden thinking, and for a host that lets a long answer finish",
   // It may pick a model that can't answer without thinking.
   await generateText({ model: openrouterClient()("openrouter/auto"), prompt: "hi" });
   expect(sent[2]).not.toHaveProperty("reasoning");
+  // Nobody charges more than the model's maker does.
+  expect(sent[0]).toMatchObject({ provider: { max_price: { prompt: 0.15, completion: 0.6 } } });
+  expect(sent[2]).not.toHaveProperty("provider");
 });
 
 it("asks for a shape without being strict about it, from a host that keeps to shapes", async () => {
@@ -38,6 +41,6 @@ it("asks for a shape without being strict about it, from a host that keeps to sh
   expect(object).toEqual({ tag: "run" });
   expect(sent[0]).toMatchObject({
     response_format: { type: "json_schema", json_schema: { strict: false } },
-    provider: { require_parameters: true },
+    provider: { require_parameters: true, max_price: { prompt: 0.15 } },
   });
 });

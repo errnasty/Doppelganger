@@ -1,3 +1,4 @@
+import { spendOn } from "@/lib/ai/spend";
 import { generateText } from "ai";
 import { aiAvailable } from "@/lib/ai/provider";
 import { withLiteModel } from "@/lib/ai/lite";
@@ -80,7 +81,9 @@ type Body = {
   text?: string;
 };
 
-export async function POST(req: Request) {
+export const POST = (req: Request) => spendOn("brief", () => verify(req));
+
+async function verify(req: Request) {
   let auth;
   try {
     auth = await requireUser();

@@ -103,6 +103,11 @@ Left out on purpose: deleting payments, accounts or workouts, connecting service
 only the tools the conversation may need (`changesFor` in `src/lib/about/areas.ts`), and never hears which account a payment
 goes to: that stands only on the card. The tap goes through the same checked actions as the screens.
 
+What the AI costs: OpenRouter names its price in every reply, and `src/lib/ai/spend.ts` reads it at the one place all its
+requests pass, then adds it up by the hour in `app.ai_spend`. Only the owner sees it: under each answer, in Settings →
+Assistant → AI cost with the credit left, and on Home once the credit lasts less than two weeks. No host may charge more than
+the default model's own maker (`MOST_TO_PAY` in `src/lib/ai/provider.ts`). Claude and Voyage are billed elsewhere and aren't counted.
+
 How it finds things in the library (`src/modules/mind/lib/ai/retrieval`):
 
 1. **Look two ways:** by meaning and by words. The two lists are joined by rank (reciprocal rank fusion, Cormack and

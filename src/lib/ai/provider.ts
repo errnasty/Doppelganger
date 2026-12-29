@@ -3,6 +3,7 @@ import { createOpenAI, openai } from "@ai-sdk/openai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import type { wrapLanguageModel } from "ai";
 import { DEFAULT_CHAT_MODEL, FAST_CLAUDE_MODEL } from "./models";
+import { billed } from "./spend";
 
 /** A model that can be asked something. */
 export type AiModel = ReturnType<typeof wrapLanguageModel>;
@@ -78,20 +79,29 @@ export function aiAvailable(): boolean {
  */
 const ROOM = 16_000;
 
+/**
+ * About fifty hosts sell the default model, some for forty times what others
+ * ask, and OpenRouter picks by quality when there are tools. None may charge more than
+ * the model's own maker, in US dollars for a million tokens in and out.
+ */
+const MOST_TO_PAY = { prompt: 0.15, completion: 0.6 };
+
 /** Adds to each request what the clients below have no setting for. */
 const sendWith =
   (quiet: boolean): typeof fetch =>
-  (input, init) => {
+  async (input, init) => {
     const body = JSON.parse(String(init?.body));
     // "Auto" may land on a model that refuses to answer without thinking.
     const more: Record<string, unknown> = quiet && body.model !== "openrouter/auto" ? { reasoning: { enabled: false } } : {};
+    const provider: Record<string, unknown> = body.model === DEFAULT_CHAT_MODEL ? { max_price: MOST_TO_PAY } : {};
     if (body.response_format?.json_schema) {
       // Strict hosts refuse a shape with an optional field in it, and ours have some.
       body.response_format.json_schema.strict = false;
       // A few of this model's hosts take the shape and ignore it.
-      if (body.model === DEFAULT_CHAT_MODEL) more.provider = { require_parameters: true };
+      if (body.model === DEFAULT_CHAT_MODEL) provider.require_parameters = true;
     }
-    return fetch(input, { ...init, body: JSON.stringify({ max_tokens: ROOM, ...more, ...body }) });
+    if (Object.keys(provider).length) more.provider = provider;
+    return billed(await fetch(input, { ...init, body: JSON.stringify({ max_tokens: ROOM, ...more, ...body }) }));
   };
 
 // The OpenAI-compatible client is stateless given its config — building a

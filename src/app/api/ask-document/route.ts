@@ -1,3 +1,4 @@
+import { spendOn } from "@/lib/ai/spend";
 import { anthropic } from "@ai-sdk/anthropic";
 import { streamText } from "ai";
 import { failed } from "@/lib/problems/report";
@@ -73,7 +74,9 @@ type Body = {
   history?: Turn[];
 };
 
-export async function POST(req: Request) {
+export const POST = (req: Request) => spendOn("ask", () => answer(req), { question: true });
+
+async function answer(req: Request) {
   let auth;
   try {
     auth = await requireUser();

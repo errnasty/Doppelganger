@@ -119,11 +119,15 @@ createServer(async (req, res) => {
     return json(200, { data: documents.map((text, index) => ({ index, relevance_score: score(text) })) });
   }
 
+  // Two months' worth at what this key has used.
+  if (url.pathname === "/api/v1/credits") return json(200, { data: { total_credits: 10, total_usage: 5.5 } });
+  if (url.pathname === "/api/v1/key") return json(200, { data: { usage_daily: 0.05, usage_weekly: 0.3, usage_monthly: 1.2, limit_remaining: null } });
+
   if (url.pathname === "/api/v1/chat/completions") {
     const { stream, model, messages, tools } = await body(req);
     if (model !== DEFAULT_MODEL) return json(402, { error: { code: 402, message: "Insufficient credits" } });
     const said = { id: "gen_e2e", created: 1, model };
-    const usage = { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 };
+    const usage = { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30, cost: 0.0004 };
     if (!stream) {
       const choice = { index: 0, message: { role: "assistant", content: ANSWER }, finish_reason: "stop" };
       return json(200, { ...said, object: "chat.completion", choices: [choice], usage });

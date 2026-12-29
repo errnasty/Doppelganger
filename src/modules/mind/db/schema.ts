@@ -874,7 +874,13 @@ export type AskSourceRef = {
   passage?: string;
 };
 export type AskWebSource = { title: string; url: string; /** What it's cited by. */ n?: number };
-export type AskUsage = { promptTokens: number; completionTokens: number; totalTokens: number };
+export type AskUsage = {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  /** What it was charged, in US dollars. Only on the answers of whoever pays. */
+  cost?: number;
+};
 
 export const askThreads = pgTable(
   "ask_threads",

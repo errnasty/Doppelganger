@@ -38,11 +38,14 @@ export function HomeScreen({
   setup,
   guide,
   unavailable,
+  todos,
 }: {
   data: Data;
   setup: SetupItem[];
   guide?: React.ReactNode;
   unavailable: readonly TabId[];
+  /** To-dos from outside Home's own data. */
+  todos: { id: string; text: string; href: string }[];
 }) {
   const { name, skills, levelUps, confirmed, today, settings, suggestions, extras } = data;
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
@@ -110,7 +113,7 @@ export function HomeScreen({
               // Beside the double on a wide screen, where there is nothing else yet.
               today: empty ? <Skills skills={skills} guided={Boolean(guide)} /> : (
                 <div className="flex flex-col gap-6">
-                  <TodayList data={data} />
+                  <TodayList data={data} more={todos} />
                   <YearCard today={today} />
                 </div>
               ),

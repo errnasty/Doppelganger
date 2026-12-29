@@ -1,3 +1,4 @@
+import { spendOn } from "@/lib/ai/spend";
 import { generateObject } from "ai";
 import { z } from "zod";
 import { checkAiBudget } from "@/lib/ai/budget";
@@ -24,7 +25,9 @@ const nothing = () => Response.json({ doubts: [] });
  * back. The items are read again here, whatever the browser sent. Silent when it
  * can't check: the answer is on the screen already.
  */
-export async function POST(req: Request) {
+export const POST = (req: Request) => spendOn("ask", () => verify(req));
+
+async function verify(req: Request) {
   let auth;
   try {
     auth = await requireUser();

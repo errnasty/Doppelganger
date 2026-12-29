@@ -1,3 +1,5 @@
+import { isOwner } from "@/lib/allowed-emails";
+import { spendOn, spentSoFar } from "@/lib/ai/spend";
 import { anthropic } from "@ai-sdk/anthropic";
 import { isStepCount, streamText } from "ai";
 import { tokensUsed } from "@/lib/ai/text-stream";
@@ -139,7 +141,9 @@ function resolveModel(chosen: ChatModel): { model: AiModel; provider: string } {
   return { model: anthropic(chosen.id), provider: "anthropic" };
 }
 
-export async function POST(req: Request) {
+export const POST = (req: Request) => spendOn("ask", () => answer(req), { question: true });
+
+async function answer(req: Request) {
   let auth;
   try {
     auth = await requireUser();
@@ -416,8 +420,10 @@ export async function POST(req: Request) {
           }
         }
         if (!wrote) send(shown ? "Here it is." : "I couldn't put an answer together. Try asking another way.");
-        const payload = await tokensUsed(result);
         await told;
+        // Only whoever pays is told the price, and not when Claude, billed elsewhere, answered instead.
+        const cost = isOwner(auth.user.email) && !told ? spentSoFar() : 0;
+        const payload = { ...(await tokensUsed(result)), ...(cost > 0 && { cost }) };
         void recordAiUsage(userId, payload.totalTokens);
         send(`\n${USAGE_SENTINEL}${JSON.stringify(payload)}`);
       } catch (err) {

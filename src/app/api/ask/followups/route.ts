@@ -1,3 +1,4 @@
+import { spendOn } from "@/lib/ai/spend";
 import { generateObject } from "ai";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
@@ -15,7 +16,9 @@ const Schema = z.object({ followups: z.array(z.string().min(1).max(120)).min(1).
  * questions. Fail-soft: any error (no key, rate limit, model error) → empty
  * list so the UI just hides the chips. Cheap (Haiku) and non-blocking.
  */
-export async function POST(req: Request) {
+export const POST = (req: Request) => spendOn("ask", () => suggest(req));
+
+async function suggest(req: Request) {
   let auth;
   try {
     auth = await requireUser();

@@ -15,6 +15,8 @@ import { ProblemsCard } from "@/components/settings/problems-card";
 import { SignOut } from "@/components/settings/sign-out";
 import { MessageSettings, getSettings as getHomeSettings, pushPublicKey, type MessageChoices } from "@/modules/home";
 import { StartAgain } from "@/modules/start";
+import { AiCost } from "@/components/settings/ai-cost";
+import { openrouterKey } from "@/lib/ai/provider";
 import { AiUsageCard } from "@/components/settings/ai-usage-card";
 import { ChangePassword } from "@/components/settings/change-password";
 import { dailyTokenBudget } from "@/lib/ai/budget";
@@ -64,6 +66,7 @@ export default async function SettingsPage() {
         profile: <ProfileSettings initialName={displayName} initialInterests={settings.interests ?? []} />,
         people: people && <PeopleSetting people={people} needsCode={Boolean(process.env.SIGNUP_INVITE_CODE)} />,
         model: isOwner(user.email) ? <ModelSetting saved={settings.aiModel ?? null} /> : null,
+        cost: isOwner(user.email) && openrouterKey() ? <AiCost userId={user.id} /> : null,
         memory: <MemorySetting facts={facts} />,
         reread: <RereadSetting />,
         study: (

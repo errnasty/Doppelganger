@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { creditTodo } from "@/lib/ai/credit-todo";
+import { isOwner } from "@/lib/allowed-emails";
 import { requireUser } from "@/lib/auth";
 import { hiddenTabs } from "@/lib/flags";
 import { onHome } from "@/lib/preferences/home";
@@ -16,11 +18,12 @@ export default async function HomePage() {
   if (!(await getSettings(user.id)).setUpAt) redirect("/welcome");
   // The frame around this page has read the same settings already.
   const saved = parseRecord((await getUserSettings(user.id)).preferences);
-  const [data, accounts, alerts, money] = await Promise.all([
+  const [data, accounts, alerts, money, credit] = await Promise.all([
     loadHome(user.id, onHome((saved?.preferences ?? DEFAULTS).home)),
     listAccounts(user.id),
     getAlerts(user.id),
     getMoneySettings(user.id),
+    isOwner(user.email) ? creditTodo(user.id) : null,
   ]);
   const guide = await loadGuide(user.id, sampleOf !== null, {
     skill: data.skills.length > 0,
@@ -35,5 +38,5 @@ export default async function HomePage() {
       ? [{ id: "alerts", label: "Forward your bank's alerts", time: "2 minutes", href: "/money/alerts", done: Boolean(alerts?.lastReceivedAt) }]
       : []),
   ];
-  return <HomeScreen data={data} setup={setup} guide={guide && <GuideCard guide={guide} />} unavailable={hiddenTabs()} />;
+  return <HomeScreen data={data} todos={credit ? [credit] : []} setup={setup} guide={guide && <GuideCard guide={guide} />} unavailable={hiddenTabs()} />;
 }

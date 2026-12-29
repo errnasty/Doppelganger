@@ -15,6 +15,8 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  bigint,
+  numeric,
 } from "drizzle-orm/pg-core";
 
 export const profiles = pgTable("profiles", {
@@ -44,6 +46,20 @@ export const people = pgTable("people", {
   letInAt: timestamp("let_in_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/** What OpenRouter charged. See src/lib/ai/spend.ts. */
+export const aiSpend = pgTable(
+  "ai_spend",
+  {
+    hour: timestamp("hour", { withTimezone: true }).notNull(),
+    use: text("use").$type<"ask" | "brief" | "other">().notNull(),
+    questions: integer("questions").notNull().default(0),
+    inputTokens: bigint("input_tokens", { mode: "number" }).notNull().default(0),
+    outputTokens: bigint("output_tokens", { mode: "number" }).notNull().default(0),
+    cost: numeric("cost", { precision: 14, scale: 9, mode: "number" }).notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.hour, t.use] })],
+);
 
 export const rateLimits = pgTable(
   "rate_limits",

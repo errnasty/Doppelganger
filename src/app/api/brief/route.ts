@@ -1,3 +1,4 @@
+import { spendOn } from "@/lib/ai/spend";
 import { streamText } from "ai";
 import type { AiModel } from "@/lib/ai/provider";
 import { aiAvailable } from "@/lib/ai/provider";
@@ -387,7 +388,9 @@ function validCovered(v: unknown): number[] {
     .slice(0, MAX_COVERED_REFS);
 }
 
-export async function POST(req: Request) {
+export const POST = (req: Request) => spendOn("brief", () => write(req));
+
+async function write(req: Request) {
   let auth;
   try {
     auth = await requireUser();

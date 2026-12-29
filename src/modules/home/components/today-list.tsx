@@ -13,12 +13,12 @@ import { Section } from "./section";
 type Data = Awaited<ReturnType<typeof loadHome>>;
 type Row = { tab: TabId; label: string; href: string; value: React.ReactNode; note: React.ReactNode };
 
-/** Four numbers for the day, each opening where it comes from, and any money to-dos. */
-export function TodayList({ data }: { data: Data }) {
+/** Four numbers for the day, each opening where it comes from, and any to-dos. */
+export function TodayList({ data, more }: { data: Data; more: { id: string; text: string; href: string }[] }) {
   const day = [readiness(data), cards(data), ...moneyRows(data)];
   // In the evening, how ready someone was this morning matters least, and what's left to do most.
   const rows = data.evening ? [...moneyRows(data), day[1], day[0]] : day;
-  const todos = data.money?.todos ?? [];
+  const todos = [...more, ...(data.money?.todos ?? [])];
   return (
     <Section title="Today" tab="home" icon={CalendarDays}>
       <Card padding={0}>

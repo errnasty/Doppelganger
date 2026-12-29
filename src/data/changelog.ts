@@ -27,6 +27,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-29-e",
+    date: "December 29, 2026",
+    tag: "feature",
+    title: "See what the AI costs",
+    summary: "For whoever pays for the app's AI: each answer in Ask says what it cost, and Settings → Assistant → AI cost adds it up.",
+    items: [
+      "The credit you have left, and about how long it lasts.",
+      "What you spent today, this week and this month, with a chart by day.",
+      "What an average question costs, and what the Daily Brief and everything else use.",
+      "A line on Home when it's time to top up.",
+    ],
+  },
+  {
     id: "2026-12-29-d",
     date: "December 29, 2026",
     tag: "feature",

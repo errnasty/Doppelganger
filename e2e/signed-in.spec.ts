@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test as base, type Page } from "@playwright/test";
 import postgres from "postgres";
-import { ANSWER, ARTICLE, CARD, NOTE, PASSWORD, STRANGER, USER, MOCK_PORT } from "./fixtures.mjs";
+import { ANSWER, ARTICLE, CARD, MONEY_USER, NOTE, PASSWORD, STRANGER, USER, MOCK_PORT } from "./fixtures.mjs";
 
 /**
  * The signed-in app against a real Postgres, with sign-in and the AI answered
@@ -275,6 +275,34 @@ test("Ask picks a tool by itself, and saves nothing until its card is tapped", a
   await page.getByRole("link", { name: "Open", exact: true }).click();
   await page.waitForURL(/\/directory\?item=/);
   await expect(page.getByText("Stretch for ten minutes").first()).toBeVisible();
+});
+
+test("each answer says what it cost, and Settings adds it up", async ({ page, browser }) => {
+  await page.goto("/ask");
+  await page.getByRole("textbox", { name: "Your question" }).fill("What causes spring tides?");
+  await page.keyboard.press("Enter");
+  await page.getByRole("link", { name: /^Cost 0\.\d+ US cents$/ }).click({ timeout: 20_000 });
+  await page.waitForURL(/\/settings/);
+  const main = page.getByRole("main");
+  await expect(main.getByText("US$4.50", { exact: true })).toBeVisible();
+  await expect(main.getByText(/^Lasts .+ at about .+ a day$/)).toBeVisible();
+  await expect(main.getByText(/^A question costs about 0\.\d+ US cents/)).toBeVisible();
+  await expect(main.getByRole("figure", { name: "AI cost each day" })).toBeVisible();
+  // Someone else's use is paid for by the owner, and none of their business.
+  const context = await browser.newContext({ storageState: undefined });
+  try {
+    const other = await context.newPage();
+    await other.goto("/login");
+    await other.getByLabel("Email").fill(MONEY_USER.email);
+    await other.getByLabel("Password").fill(PASSWORD);
+    await other.getByRole("button", { name: "Sign in" }).click();
+    await other.waitForURL(/\/(home|welcome)/);
+    await other.goto("/settings?section=assistant");
+    await expect(other.getByRole("heading", { name: "What Ask remembers" })).toBeVisible();
+    await expect(other.getByText("AI cost")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
 });
 
 test("Ask changes the app and the race goal, once each is tapped", async ({ page }) => {

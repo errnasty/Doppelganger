@@ -59,6 +59,7 @@ export const SETTINGS = define({
   keys: { section: "shortcuts", title: "Keyboard shortcuts", desc: "Select one, then press the keys you'd like.", words: "hotkeys keybindings" },
 
   model: { section: "assistant", title: "AI model", desc: "Writes your answers in Ask, your brief, quizzes, flashcards, summaries and tags.", words: "claude deepseek openrouter" },
+  cost: { section: "assistant", title: "AI cost", desc: "What your questions cost, and how long your OpenRouter credit lasts.", words: "money price spend spending credit credits balance top up openrouter tokens usage per question per day bill" },
   memory: { section: "assistant", title: "What Ask remembers", desc: "Facts about you it uses in every conversation. It asks before it keeps one.", words: "memory facts forget delete personal know me" },
   reread: { section: "assistant", title: "Read my library again", desc: "Ask reads new notes and articles by itself. Try this when it can't find something you know is there.", words: "refresh memory index search embeddings" },
   study: { section: "assistant", title: "Flashcards and quizzes", words: "difficulty length count questions cards" },

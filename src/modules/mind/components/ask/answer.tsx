@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { memo, useId, useState } from "react";
 import { AlertTriangle, BookmarkPlus, Brain, Check, Copy, CornerDownRight, Info, RefreshCw, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
 import { SymbolArt, useSymbolArt } from "@/components/symbols/symbol-art";
@@ -8,6 +9,7 @@ import { looseTail } from "@/components/symbols/field";
 import { CitedMarkdown } from "@/components/ui/cited-markdown";
 import { Spinner } from "@/components/ui/spinner";
 import { AREAS } from "@/lib/about/areas";
+import { usd } from "@/lib/ai/dollars";
 import { toast } from "@/lib/toast";
 import { isStill } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils";
@@ -261,7 +263,14 @@ export const MessageBubble = memo(function MessageBubble({
       )}
       {usage && usage.totalTokens > 0 && (
         <p className="text-2xs tabular-nums text-muted-foreground">
-          AI use: {usage.totalTokens.toLocaleString()} tokens ({usage.promptTokens.toLocaleString()} in, {usage.completionTokens.toLocaleString()} out)
+          {usage.cost ? (
+            <Link href="/settings?section=assistant&setting=cost" className="tap-area underline decoration-border underline-offset-4 hover:decoration-current">
+              Cost {usd(usage.cost)}
+            </Link>
+          ) : (
+            "AI use"
+          )}
+          : {usage.totalTokens.toLocaleString()} tokens ({usage.promptTokens.toLocaleString()} in, {usage.completionTokens.toLocaleString()} out)
         </p>
       )}
       {content && !writing && <MessageActions message={message} question={question} />}
