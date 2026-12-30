@@ -40,6 +40,7 @@ import { PAST_MONTHS, roundUp, usualOf } from "@/modules/money/lib/baseline";
 import { BILL_DAYS, billMatcher, findBills } from "@/modules/money/lib/bills";
 import { insightsFor, periodOf, type Payment, type Period } from "@/modules/money/lib/insights";
 import { groupReview, type Review } from "@/modules/money/lib/review";
+import { waysToSave } from "@/modules/money/lib/saving";
 
 /** Something the person can put right, worded for them. */
 export class MoneyError extends Error {}
@@ -284,10 +285,7 @@ export async function loadBudgets(userId: string, today: string) {
     db.select().from(budgetChanges).where(and(eq(budgetChanges.userId, userId), inArray(budgetChanges.month, [now, next]))),
     db.select({ day: sql<string | null>`min(${transactions.day})::text` }).from(transactions).where(eq(transactions.userId, userId)),
   ]);
-  // A month without a single payment wasn't recorded, and the first may have been only in part.
-  const partial = first.day && Number(first.day.slice(8)) > FULL_MONTH_FROM ? monthOf(first.day) : null;
-  const known = new Set(moved.map((r) => r.month));
-  const past = Array.from({ length: PAST_MONTHS }, (_, i) => monthOf(monthStart(today, i - PAST_MONTHS))).filter((m) => known.has(m) && m !== partial);
+  const past = fullMonths(today, first.day, new Set(moved.map((r) => r.month)));
 
   const kinds = new Map(cats.map((c) => [c.id, c.kind]));
   const sums = new Map<string, number>();
@@ -333,6 +331,11 @@ export async function loadBudgets(userId: string, today: string) {
 export type Budgets = Awaited<ReturnType<typeof loadBudgets>>;
 /** Payments that begin later than this in a month don't show a whole one. */
 const FULL_MONTH_FROM = 5;
+/** The past months to go by. One without a single payment wasn't recorded, and the first may have been only in part. */
+function fullMonths(today: string, first: string | null, known: Set<string>): string[] {
+  const partial = first && Number(first.slice(8)) > FULL_MONTH_FROM ? monthOf(first) : null;
+  return Array.from({ length: PAST_MONTHS }, (_, i) => monthOf(monthStart(today, i - PAST_MONTHS))).filter((m) => known.has(m) && m !== partial);
+}
 
 /** What categories get every month. Without a budget there is nothing to add to, so its changes go too. */
 export async function setBudgets(userId: string, budgets: { id: string; usual: number | null }[]) {
@@ -1021,11 +1024,8 @@ export async function loadTotals(userId: string, today: string) {
   };
 }
 
-/** What a week, month, quarter or year of payments adds up to, beside the one before it. */
-export async function loadInsights(userId: string, period: Period, today: string) {
-  const before = periodOf(period.by, period.from, -1).from;
-  // What comes back every month is about now, so it goes with the period today is in.
-  const now = period.to >= today;
+/** Payments up to today in the person's own currency, and the bills among them, which take a year to show. */
+async function loadPayments(userId: string, from: string, today: string) {
   const billsFrom = addDays(today, -BILL_DAYS);
   const [settings, rates, cats, [first], rows] = await Promise.all([
     getSettings(userId),
@@ -1046,21 +1046,14 @@ export async function loadInsights(userId: string, period: Period, today: string
       })
       .from(paymentParts)
       .innerJoin(accounts, eq(accounts.id, paymentParts.accountId))
-      .where(
-        and(
-          eq(paymentParts.userId, userId),
-          // Bills show by coming round again, so an earlier month needs what came after it too.
-          gte(paymentParts.day, billsFrom < before ? billsFrom : before),
-          lte(paymentParts.day, today),
-        ),
-      ),
+      .where(and(eq(paymentParts.userId, userId), gte(paymentParts.day, billsFrom < from ? billsFrom : from), lte(paymentParts.day, today))),
   ]);
   const kinds = new Map(cats.map((c) => [c.id, c.kind]));
   const unknown = new Set<string>();
   const payments = rows.flatMap(({ currency, ...row }): (Payment & { accountId: string; paid: number })[] => {
     const amount = convert(row.amount, currency, settings.currency, rates);
     if (amount === null) {
-      if (row.day >= before) unknown.add(currency);
+      if (row.day >= from) unknown.add(currency);
       return [];
     }
     const paid = convert(row.paid, currency, settings.currency, rates)!;
@@ -1070,22 +1063,51 @@ export async function loadInsights(userId: string, period: Period, today: string
   const charged = payments.map((p) => ({ ...p, amount: p.kind === "expense" || p.kind === undefined ? -p.paid : 0 }));
   const bills = findBills(charged.filter((p) => !p.friends), today);
   const ofBills = new Set(charged.filter(billMatcher(bills)).map((p) => p.id));
-  const { bills: inBills, ...insights } = insightsFor(period, payments.filter((p) => p.day >= before), today, first.day, (p) => ofBills.has(p.id));
+  return { settings, cats, first: first.day, payments: payments.filter((p) => p.day >= from), bills, isBill: (p: Payment) => ofBills.has(p.id), unknown: [...unknown] };
+}
+
+/** What a week, month, quarter or year of payments adds up to, beside the one before it. */
+export async function loadInsights(userId: string, period: Period, today: string) {
+  // Bills show by coming round again, so an earlier month needs what came after it too.
+  const { settings, cats, first, payments, bills, isBill, unknown } = await loadPayments(userId, periodOf(period.by, period.from, -1).from, today);
+  const { bills: inBills, ...insights } = insightsFor(period, payments, today, first, isBill);
   return {
     ...insights,
     inBills,
-    bills: now ? bills : [],
+    // What comes back every month is about now, so it goes with the period today is in.
+    bills: period.to >= today ? bills : [],
     period,
     currency: settings.currency,
     names: Object.fromEntries(cats.map((c) => [c.id, c.name])),
     /** Spending and giving, in the person's own order, so each keeps its colour whatever it adds up to. */
     order: cats.filter((c) => c.kind === "expense" || c.kind === "giving").map((c) => c.id),
     /** The first day with a payment; null when there are none at all. */
-    since: first.day,
-    unknownCurrencies: [...unknown],
+    since: first,
+    unknownCurrencies: unknown,
   };
 }
 export type LoadedInsights = Awaited<ReturnType<typeof loadInsights>>;
+
+/** What is kept each month, where more could be, and what it's for. */
+export async function loadSaving(userId: string, today: string) {
+  const [{ settings, cats, first, payments, bills, isBill }, goals] = await Promise.all([
+    loadPayments(userId, monthStart(today, -PAST_MONTHS), today),
+    listGoals(userId, today),
+  ]);
+  const months = fullMonths(today, first, new Set(payments.map((p) => monthOf(p.day))));
+  // What friends owe comes back, so there's nothing to cut.
+  const categories = cats.filter((c) => c.kind === "expense" && c.name !== FRIENDS).map((c) => ({ id: c.id, name: c.name, budget: c.monthlyLimit }));
+  const loose = payments.filter((p) => p.kind === undefined && p.amount < 0 && months.includes(monthOf(p.day)));
+  return {
+    currency: settings.currency,
+    months,
+    goals,
+    ...waysToSave({ months, payments, categories, bills, isBill }),
+    /** Spent in those months without anyone saying on what. */
+    unsorted: loose.reduce((n, p) => n - p.amount, 0),
+  };
+}
+export type Saving = Awaited<ReturnType<typeof loadSaving>>;
 
 /** A year's money in a few figures. Null before the first payment, or when that came later. */
 export async function loadMoneyYear(userId: string, year: number, today: string) {

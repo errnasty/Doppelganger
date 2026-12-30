@@ -77,7 +77,10 @@ export function BudgetsScreen({ data }: { data: Budgets }) {
 
   return (
     <Screen>
-      <Heading level={1}>Budgets</Heading>
+      <div className="flex items-center justify-between gap-3">
+        <Heading level={1}>Budgets</Heading>
+        <Button label="Find savings" variant="ghost" className="-mr-3" href="/money/savings" />
+      </div>
       {error && <Banner status="error" title={error} />}
 
       {budgeted.length > 0 && (

@@ -148,6 +148,17 @@ payment.
 
 Totals read the view `payment_parts`, which has two rows for a split payment. Balances and matching read `transactions`.
 
+## Savings
+
+`/money/savings`, under Insights in the menu, as the budgets are. The sums are in `src/modules/money/lib/saving.ts`, without a database or AI.
+
+- It goes by the same full months as the budgets, six at most, and says nothing before there are three.
+- A category's target is the mean of its best third of months, rounded up as budgets are. Categories bought now and then,
+  small differences, "Split with friends" and giving are left out, and regular bills count as they are.
+- "Once less a week" is only shown for places paid at least four times a month.
+- Bills to look at leave out ones that vary and ones above a tenth of the month's spending, which are rent or a loan.
+- Picking some sets their monthly budgets. Undo puts the old ones back.
+
 ## Insights
 
 `/money/insights?by=week|month|quarter|year&at=<a day in it>`. The sums are in `src/modules/money/lib/insights.ts`, which

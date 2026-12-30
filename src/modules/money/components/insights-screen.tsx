@@ -75,6 +75,11 @@ export function InsightsScreen({ data, today, hasAccounts }: { data: LoadedInsig
     <Screen wide>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Heading level={1}>Insights</Heading>
+        {/* The sidebar has these on wide screens. */}
+        <div className="-mr-3 flex lg:hidden">
+          <Button label="Budgets" variant="ghost" href="/money/budgets" />
+          <Button label="Savings" variant="ghost" href="/money/savings" />
+        </div>
         <RangeControl path="/money/insights" param="by" keep={{ at: period.to < today ? period.from : today }} value={period.by} options={STRETCHES} />
       </div>
       <div className="flex items-center justify-between gap-3">

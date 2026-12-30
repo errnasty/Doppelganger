@@ -27,6 +27,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-30-c",
+    date: "December 30, 2026",
+    tag: "feature",
+    title: "See where you could save each month",
+    summary: "A new Savings screen shows what you keep each month and where you could keep more. Budgets is now in Money's menu too.",
+    items: [
+      "Suggestions come from your own better months, with the places the money goes. Nothing is sent to AI.",
+      "Pick the ones you like and set those budgets in one tap. You can undo it.",
+      "Regular bills are listed by what they cost in a year, including any that went up in price.",
+      "To open them, go to Insights in Money, then tap Budgets or Savings at the top. Tapping Insights again lists them too.",
+    ],
+  },
+  {
     id: "2026-12-30-b",
     date: "December 30, 2026",
     title: "Report a bug or suggest a feature",

@@ -86,6 +86,8 @@ export async function seedSample(userId: string, today: string) {
         source: "file",
       });
 
+    // They ate out less in one of the months, so there is something to learn from it.
+    const thrifty = monthOf(monthStart(today, -2));
     let owed = 0;
     for (const [i, day] of days.entries()) {
       const date = Number(day.slice(8));
@@ -102,7 +104,8 @@ export async function seedSample(userId: string, today: string) {
       }
       for (const [merchant, category, about, every, from] of HABITS) {
         if ((i + from) % every) continue;
-        const amount = cents(about * (0.85 + (((i * 7) % 11) / 11) * 0.35));
+        const less = category === "Food & drink" && monthOf(day) === thrifty ? 0.6 : 1;
+        const amount = cents(about * less * (0.85 + (((i * 7) % 11) / 11) * 0.35));
         add(card.id, day, merchant, category, -amount);
         owed = cents(owed + amount);
       }

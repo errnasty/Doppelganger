@@ -618,7 +618,7 @@ test("a budget starts from the past months, and one month can have more", async 
     await saved;
     await page.reload();
     await expect(box).toContainText("$100");
-    await page.getByRole("radio").nth(1).click();
+    await page.getByRole("main").getByRole("radio").nth(1).click();
     await expect(box).toContainText("$85");
     await expect(box).not.toContainText("+");
 
@@ -634,6 +634,46 @@ test("a budget starts from the past months, and one month can have more", async 
   } finally {
     await sql`delete from app.transactions where merchant = 'Boulder Barn'`;
     await sql`delete from app.categories where name = 'Climbing'`;
+    await sql.end();
+  }
+});
+
+test("Savings finds a better month, and one tap sets it as the budget", async () => {
+  const sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1 });
+  try {
+    const [card] = await sql`select a.id, a.user_id from app.accounts a join app.profiles p on p.id = a.user_id where a.name = 'DBS card' and p.sample_of is null`;
+    const [snacks] = await sql`insert into app.categories (user_id, name, kind, monthly_limit) values (${card.user_id}, 'Snacks', 'expense', 90) returning id`;
+    const [y, m] = now.toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" }).split("-").map(Number);
+    const past = (n: number) => new Date(Date.UTC(y, m - 1 - n, 3)).toISOString().slice(0, 10);
+    await sql`insert into app.transactions ${sql(
+      [[4, 200], [3, 120], [2, 200], [1, 200]].map(([n, amount]) => ({ user_id: card.user_id, account_id: card.id, day: past(n), amount: -amount, merchant: "Crisp Corner", description: "CRISP CORNER", source: "manual", category_id: snacks.id })),
+    )}`;
+    const limit = async () => (await sql`select monthly_limit::float8 as n from app.categories where id = ${snacks.id}`)[0].n;
+
+    await page.goto("/money/budgets");
+    const menu = page.getByRole("radiogroup", { name: "Money sections" });
+    await menu.getByRole("radio", { name: "Budgets" }).click();
+    await page.getByRole("menuitem", { name: "Savings" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Savings" })).toBeVisible();
+    // Its budget is lower than that already.
+    await expect(page.getByText(/Already in your budgets:.*Snacks at \$90/)).toBeVisible();
+
+    await sql`update app.categories set monthly_limit = 250 where id = ${snacks.id}`;
+    await page.reload();
+    const row = page.getByRole("listitem").filter({ has: page.getByRole("checkbox", { name: "Save on Snacks" }) });
+    await expect(row).toContainText("$200 down to $120");
+    if (!(await row.getByText("Crisp Corner").isVisible())) await row.getByRole("button", { name: /^Snacks/ }).click();
+    await expect(row).toContainText(/A usual month is \$200\. You've done it for \$120, in [A-Z]/);
+    for (const box of await page.getByRole("checkbox", { name: /^Save on (?!Snacks)/ }).all()) await box.uncheck();
+    await page.getByRole("button", { name: "Set this budget" }).click();
+    await expect(page.getByText(/Already in your budgets:.*Snacks at \$120/)).toBeVisible();
+    expect(await limit()).toBe(120);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(row).toContainText("$200 down to $120");
+    expect(await limit()).toBe(250);
+  } finally {
+    await sql`delete from app.transactions where merchant = 'Crisp Corner'`;
+    await sql`delete from app.categories where name = 'Snacks'`;
     await sql.end();
   }
 });

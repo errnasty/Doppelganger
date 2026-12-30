@@ -11,6 +11,7 @@ export { InvestmentsScreen } from "./components/investments-screen";
 export { MoomooReturn } from "./components/moomoo-return";
 export { OverviewScreen } from "./components/overview-screen";
 export { ImportScreen } from "./components/import-screen";
+export { SavingsScreen } from "./components/savings-screen";
 export { RulesScreen } from "./components/rules-screen";
 export { TransactionEditor } from "./components/transaction-editor";
 export { TransactionsScreen } from "./components/transactions-screen";
@@ -51,6 +52,7 @@ export {
   loadInsights,
   loadInvestments,
   loadOverview,
+  loadSaving,
   type DailyMoney,
   type MoneyTodo,
 } from "./store";

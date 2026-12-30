@@ -73,6 +73,7 @@ one place and is built around a few ideas:
 
 ### Money
 
+- **Savings:** what is kept in a usual month, where more could be, going by the person's own better months, and regular bills by what they cost a year.
 - **Overview:** net worth (hidden until you tap Show), savings goals, cash flow, spending by category and budgets. A budget has a base, suggested from what a usual month costs, and can be more or less for one month. Tithes and other giving are counted apart from spending.
 - **Payments:** from forwarded DBS and POSB alert emails, from bank CSV files, or typed in. Rules file most of them, and
   the rest wait in Review.

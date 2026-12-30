@@ -7,16 +7,14 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { RangeControl } from "@/components/charts/range-control";
-import { Meter } from "@/components/meter";
 import { Balance } from "@/modules/money/components/balance";
 import { Roll } from "@/components/roll";
 import { SpentBar } from "@/modules/money/components/spent-bar";
 import { Screen } from "@/components/screen";
-import { fullDay } from "@/lib/days";
 import { cn } from "@/lib/utils";
 import { money, monthLabel, signed } from "@/modules/money/format";
-import { paceOf } from "@/modules/money/lib/goals";
-import type { Goal, Overview, SpendRow } from "@/modules/money/store";
+import type { Overview, SpendRow } from "@/modules/money/store";
+import { Goals } from "@/modules/money/components/goal-list";
 import { NetWorth } from "@/modules/money/components/net-worth";
 import { SetupCard, type SetupState } from "@/modules/money/components/setup-card";
 
@@ -74,7 +72,10 @@ export function OverviewScreen({ data, days, today, setup }: { data: Overview; d
             <GivingCard giving={data.giving} into={data.months.at(-1)!.into} currency={currency} />
             {data.months.some((m) => m.into || m.out || m.given) && (
               <section className="flex flex-col gap-3">
-                <Heading level={2}>Cash flow</Heading>
+                <div className="flex items-center justify-between gap-3">
+                  <Heading level={2}>Cash flow</Heading>
+                  <Button label="Save more" variant="ghost" className="-mr-3" href="/money/savings" />
+                </div>
                 <Card padding={4}>
                   <table className="w-full text-sm tabular-nums">
                     <thead>
@@ -156,40 +157,6 @@ export function OverviewScreen({ data, days, today, setup }: { data: Overview; d
         </div>
       )}
     </Screen>
-  );
-}
-
-function Goals({ goals, today }: { goals: Goal[]; today: string }) {
-  return (
-    <Card padding={0}>
-      <ul className="divide-y divide-border">
-        {goals.map((g) => {
-          const pace = paceOf(g, today);
-          const whole = (n: number) => money(n, g.currency, true);
-          const by = g.due && fullDay(g.due);
-          return (
-            <li key={g.id}>
-              <NextLink href={`/money/goals/${g.id}`} className="flex flex-col gap-2 px-4 py-3 -outline-offset-2 hover:bg-accent">
-                <span className="flex items-baseline justify-between gap-3">
-                  <Text maxLines={1}>{g.name}</Text>
-                  <span className="shrink-0">
-                    <Text hasTabularNumbers>
-                      <Balance>{whole(g.saved)}</Balance> of {whole(g.target)}
-                    </Text>
-                  </span>
-                </span>
-                <Meter name={`goal-${g.id}`} label={`${g.name}, saved so far`} value={pace.percent} colour="var(--color-accent)" />
-                <Text type="supporting" color="secondary" hasTabularNumbers>
-                  {!pace.left
-                    ? "All there."
-                    : [`${pace.percent}%`, pace.late ? `was due ${by}` : pace.aMonth !== null ? `${whole(Math.ceil(pace.aMonth))} a month to have it by ${by}` : `${whole(pace.left)} to go`].join(", ")}
-                </Text>
-              </NextLink>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
   );
 }
 

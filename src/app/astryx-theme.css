@@ -83,13 +83,13 @@ body [data-tab] {
 /* The phone's top bar has one line for up to four names, so large text stops
    growing there when the names would no longer fit, and so does the space
    around them. That space comes to 12.5vw, and the longest four names with an
-   arrow to 15.4 times the text size. */
+   arrow to 16.6 times the text size. */
 .section-room { container-type: inline-size; }
 .section-tabs { padding: min(0.25rem, 1vw); gap: min(0.125rem, 0.5vw); }
 .section-tabs .astryx-segmented-control-item {
   flex: 1 1 auto;
   gap: min(0.25rem, 1vw);
-  font-size: min(0.875rem, (100cqi - 13vw) / 16);
+  font-size: min(0.875rem, (100cqi - 13vw) / 17);
   padding-inline: min(0.5rem, 1vw);
 }
 .section-tabs .astryx-segmented-control-item span { font-size: inherit; }

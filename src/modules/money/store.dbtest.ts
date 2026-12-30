@@ -935,6 +935,16 @@ describe("budgets", () => {
     await store.setBudgets(PAM, [{ id: food.id, usual: null }]);
     expect(await row("Food & drink")).toMatchObject({ usual: null, changes: [0, 0] });
   });
+
+  it("could be lower where some months already were", async () => {
+    const saving = await store.loadSaving(PAM, NOW);
+    expect(saving).toMatchObject({ months: ["2026-08", "2026-09", "2026-10"], unsorted: 45, goals: [] });
+    // September's 2,200 on food makes it the exception, and what friends owe is no one's to cut.
+    expect(saving.cuts.map((c) => c.name)).toEqual([]);
+    expect(saving.kept?.map((m) => m.month)).toEqual(["2026-08", "2026-09", "2026-10"]);
+    expect(saving.kept?.[0].amount).toBe(4000 - 380 - 50);
+    expect(await store.loadSaving(randomUUID(), NOW)).toMatchObject({ months: [], cuts: [], bills: [], kept: null, unsorted: 0 });
+  });
 });
 
 describe("insights", () => {

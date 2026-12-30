@@ -21,8 +21,7 @@ export type HomeShortcut = { id: string; tab: TabId; label: string; icon: Lucide
 // "Today" and "Overview" say enough inside their tab, but not on Home.
 const NAMES: Record<string, string> = { "/body": "Body", "/today": "Daily Brief", "/money": "Money", "/feeds?view=all&sort=trending": "Trending" };
 
-/** What to do first, then every screen in the menus. The ids are stored, so they stay as they are. */
-export const HOME_SHORTCUTS: HomeShortcut[] = [
+const TASKS: HomeShortcut[] = [
   { id: "check-in", tab: "home", label: "Check in", icon: CalendarCheck, href: "/home/check-in" },
   { id: "day", tab: "home", label: "Your day", icon: CalendarDays, href: "/home/day" },
   { id: "week", tab: "home", label: "Your week", icon: CalendarRange, href: "/home/week" },
@@ -35,7 +34,18 @@ export const HOME_SHORTCUTS: HomeShortcut[] = [
   { id: "budgets", tab: "money", label: "Budgets", icon: Gauge, href: "/money/budgets" },
   { id: "import", tab: "money", label: "Import payments", icon: FileDown, href: "/money/transactions/import" },
   { id: "ask", tab: "ask", label: "Ask", icon: MessageCircle, href: "/ask" },
-  ...MENU_SCREENS.map((s) => ({ id: s.href, tab: s.tab, label: NAMES[s.href] ?? s.label, icon: s.icon, href: s.href })),
+];
+
+/** What to do first, then every other screen in the menus. The ids are stored, so they stay as they are. */
+export const HOME_SHORTCUTS: HomeShortcut[] = [
+  ...TASKS,
+  ...MENU_SCREENS.filter((s) => !TASKS.some((t) => "href" in t && t.href === s.href)).map((s) => ({
+    id: s.href,
+    tab: s.tab,
+    label: NAMES[s.href] ?? s.label,
+    icon: s.icon,
+    href: s.href,
+  })),
 ];
 
 /** What holding a tab offers: the things to do in it, not its screens, which the menu at the top has. */

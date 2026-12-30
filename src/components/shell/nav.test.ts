@@ -42,8 +42,8 @@ describe("navigation", () => {
     expect(back("/body/activities/123")).toBe("/body/activities");
     expect(back("/money/investments/abc_77")).toBe("/money/investments");
     expect(back("/money/rules")).toBe("/money/transactions");
-    expect(back("/money/budgets")).toBe("/money");
-    for (const p of ["/home", "/home/setup", "/body", "/body/gym", "/body/activities", "/money/transactions", "/money/insights", "/money/investments", "/feeds"]) {
+    expect(back("/money/goals/abc")).toBe("/money");
+    for (const p of ["/home", "/home/setup", "/body", "/body/gym", "/body/activities", "/money/transactions", "/money/insights", "/money/budgets", "/money/savings", "/money/investments", "/feeds"]) {
       expect(back(p), p).toBeUndefined();
     }
   });
@@ -57,7 +57,8 @@ describe("navigation", () => {
     expect(directionOf("/home/skills/abc/edit", "/home/skills/abc")).toBe("back");
     expect(directionOf("/settings", "/home")).toBe("back");
     expect(directionOf("/money", "/settings")).toBe("none");
-    expect(directionOf("/money/budgets", "/money/accounts/abc")).toBe("none");
+    expect(directionOf("/money", "/money/budgets")).toBe("forward");
+    expect(directionOf("/money/goals/abc", "/money/accounts/abc")).toBe("none");
   });
 
   it("matches whole path segments only", () => {
@@ -77,6 +78,14 @@ describe("navigation", () => {
     expect(at("/feeds").screens!.map((s) => s.label)).toEqual(["Feeds", "Trending"]);
     for (const path of ["/directory", "/documents", "/documents/abc", "/tags"]) expect(at(path).id, path).toBe("directory");
     expect(activeScreen(at("/tags"), "/tags", null)?.label).toBe("Tags");
+  });
+
+  it("lists budgets and savings under Insights", () => {
+    const at = (path: string) => sectionFor(tabFor(path)!, path)!;
+    expect(tabFor("/money")!.sections!.map((s) => s.short ?? s.label)).toEqual(["Overview", "Payments", "Insights", "Invest"]);
+    for (const [path, label] of [["/money/insights", "Insights"], ["/money/budgets", "Budgets"], ["/money/savings", "Savings"]]) {
+      expect(activeScreen(at(path), path, null)?.label).toBe(label);
+    }
   });
 
   it("only links to pages that exist", () => {
