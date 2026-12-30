@@ -802,7 +802,8 @@ test.describe("on a phone", () => {
     await page.waitForURL("**/feeds");
     await page.getByRole("radio", { name: "Directory" }).click();
     await page.waitForURL("**/directory");
-    await page.getByRole("button", { name: "New note", exact: true }).click();
+    // Not the list's own button of that name.
+    await tabs.getByRole("button", { name: "New note", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     await tabs.getByRole("link", { name: "Ask" }).click();
