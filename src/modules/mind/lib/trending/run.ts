@@ -16,6 +16,7 @@
  * can be starved by a large neighbour.
  */
 
+import { describe } from "@/lib/problems/describe";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { trendingRuns } from "@/modules/mind/db/schema";
@@ -105,7 +106,7 @@ async function markRun(userId: string, clusters: number, scored: number): Promis
   } catch (err) {
     // If the cursor can't be written the user is simply reprocessed next run —
     // wasteful, but correct. Not worth failing the whole pass over.
-    console.error("[trending] cursor write failed:", err instanceof Error ? err.message : err);
+    console.error("[trending] cursor write failed:", describe(err).detail);
   }
 }
 

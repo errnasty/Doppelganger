@@ -8,6 +8,7 @@
  * get an app blocked from services that are generously not charging for this.
  */
 
+import { describe } from "@/lib/problems/describe";
 import { and, desc, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { externalStories, trendingTerms } from "@/modules/mind/db/schema";
@@ -197,7 +198,7 @@ async function pruneSignals(now: Date): Promise<void> {
         lt(externalStories.fetchedAt, new Date(now.getTime() - STORY_MAX_AGE_HOURS * HOUR_MS)),
       );
   } catch (err) {
-    console.error("[trending] prune failed:", err instanceof Error ? err.message : err);
+    console.error("[trending] prune failed:", describe(err).detail);
   }
 }
 

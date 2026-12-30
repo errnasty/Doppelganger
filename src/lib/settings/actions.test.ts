@@ -25,3 +25,18 @@ it("saves the AI model for the owner only", async () => {
   await updateUserSettingsAction({ aiModel: "claude-opus-4-7" });
   expect(saved).toEqual([{ quizCount: 5 }, { aiModel: "claude-opus-4-7" }]);
 });
+
+it("keeps only the settings a browser may change, at a sensible size", async () => {
+  signedIn.email = "owner@x.com";
+  const save = (patch: object) => updateUserSettingsAction(patch as Parameters<typeof updateUserSettingsAction>[0]);
+  // Each has its own way in, which checks it.
+  await expect(save({ preferences: { any: "thing" } })).rejects.toThrow();
+  await expect(save({ start: {} })).rejects.toThrow();
+  await expect(save({ made: "up" })).rejects.toThrow();
+  await expect(save({ briefInstructions: "x".repeat(10_001) })).rejects.toThrow();
+  await expect(save({ interests: ["x".repeat(500)] })).rejects.toThrow();
+  await expect(save({ quizCount: "5" })).rejects.toThrow();
+  expect(saved).toEqual([]);
+  await save({ interests: ["Tides"], briefLevel: "deep", wipLimits: { inbox: 5 } });
+  expect(saved).toEqual([{ interests: ["Tides"], briefLevel: "deep", wipLimits: { inbox: 5 } }]);
+});

@@ -1,7 +1,9 @@
 import { reportMissing } from "@/lib/problems/report";
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import { ServedAddress } from "@/components/shell/address";
 import { requireUser } from "@/lib/auth";
+import { NONCE_HEADER } from "@/lib/csp";
 import { isOwner } from "@/lib/allowed-emails";
 import { hiddenTabs } from "@/lib/flags";
 import { getUserSettings } from "@/lib/settings/store";
@@ -36,6 +38,7 @@ import { Milestones, SampleBar } from "@/modules/start";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // requireUser() is cached, so this shares the single auth round-trip with the pages below.
   const { user, sampleOf } = await requireUser();
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
 
   // The "What's New" watermark + onboarding state (one settings read) and the
   // masthead display name — independent, so fetched in parallel.
@@ -65,8 +68,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <AccountPreferences userId={user.id} record={preferences}>
-      <script dangerouslySetInnerHTML={{ __html: bootAccount(user.id, preferences) }} />
-      <TabColour />
+      {/* Browsers hide the number from scripts, so React would find it missing. */}
+      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: bootAccount(user.id, preferences) }} />
+      <TabColour nonce={nonce} />
       <AppDialogProvider>
         <AstryxProvider>
           <ServedAddress>

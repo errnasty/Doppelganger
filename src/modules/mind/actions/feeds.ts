@@ -1,5 +1,6 @@
 "use server";
 
+import { describe } from "@/lib/problems/describe";
 import { Id, Ids } from "@/lib/ids";
 import { isDuplicate } from "@/lib/db/errors";
 import { failed, report } from "@/lib/problems/report";
@@ -10,6 +11,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { articles, feeds, folders, storyClusters } from "@/modules/mind/db/schema";
+import { ownFolder } from "@/modules/mind/lib/own-folder";
 import { requireUser } from "@/lib/auth";
 import { fetchAndParseFeed } from "@/modules/mind/lib/rss/parser";
 import { bustUnreadCounts, syncFeed, syncSomeFeeds, syncUserFeeds } from "@/modules/mind/lib/rss/sync";
@@ -53,7 +55,7 @@ export async function addFeedAction(input: { url: string; folderId?: string | nu
         description: meta.description,
         siteUrl: meta.siteUrl,
         iconUrl: meta.iconUrl,
-        folderId: folderId ?? null,
+        folderId: ownFolder(user.id, folderId, folders),
       })
       .onConflictDoNothing({ target: [feeds.userId, feeds.url] })
       .returning({ id: feeds.id });
@@ -77,7 +79,7 @@ export async function addFeedAction(input: { url: string; folderId?: string | nu
     return { ok: true, feedId: inserted.id, inserted: sync.inserted };
   } catch (err) {
     // The site's fault nearly always: no feed there, or it turned us away.
-    console.warn("addFeedAction:", err instanceof Error ? err.message : err);
+    console.warn("addFeedAction:", describe(err).detail);
     return { ok: false, error: "There's no feed at that address. Check it, or search for the site under Find sites to follow." };
   }
 }
@@ -173,7 +175,7 @@ export async function syncAllAction(): Promise<SyncAllResult> {
     // Lock columns missing or DB hiccup — log and proceed without the lock.
     console.warn(
       "Sync lock unavailable, proceeding without it:",
-      err instanceof Error ? err.message : err,
+      describe(err).detail,
     );
   }
 
@@ -275,7 +277,7 @@ export async function moveFeedToFolderAction(feedId: string, folderId: string | 
   const { user } = await requireUser();
   await db
     .update(feeds)
-    .set({ folderId })
+    .set({ folderId: ownFolder(user.id, folderId, folders) })
     .where(and(eq(feeds.id, feedId), eq(feeds.userId, user.id)));
   // Articles carry their own folderId (set to the feed's folder at sync time and
   // used by the folder view's filter). Without re-stamping them here, moving a
@@ -283,7 +285,7 @@ export async function moveFeedToFolderAction(feedId: string, folderId: string | 
   // showed nothing. Keep them in sync with the feed's new home.
   await db
     .update(articles)
-    .set({ folderId })
+    .set({ folderId: ownFolder(user.id, folderId, folders) })
     .where(and(eq(articles.feedId, feedId), eq(articles.userId, user.id)));
   revalidatePath("/feeds");
 }

@@ -1,3 +1,4 @@
+import { describe } from "@/lib/problems/describe";
 import { anthropicRescueModel, openrouterClient, openrouterKey, type AiModel } from "./provider";
 import { userFastModel } from "./user-model";
 
@@ -32,7 +33,7 @@ export async function withLiteModel<T>(fn: (model: AiModel) => Promise<T>): Prom
     } catch (err) {
       console.warn(
         "lite model failed, falling through:",
-        err instanceof Error ? err.message : err,
+        describe(err).detail,
       );
     }
   }
@@ -44,7 +45,7 @@ export async function withLiteModel<T>(fn: (model: AiModel) => Promise<T>): Prom
     if (!rescue) throw err;
     console.warn(
       "fast model failed, rescuing with Anthropic:",
-      err instanceof Error ? err.message : err,
+      describe(err).detail,
     );
     return fn(rescue);
   }

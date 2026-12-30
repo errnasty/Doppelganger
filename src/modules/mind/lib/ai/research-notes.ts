@@ -1,3 +1,5 @@
+import { linkPictures } from "@/lib/ui/link-pictures";
+import { describe } from "@/lib/problems/describe";
 import { RELEVANCE_FLOOR, retrieveFromDirectory } from "@/modules/mind/lib/ai/rag";
 import { webAnswerOnce, plainAnswerOnce, type WebSource } from "@/modules/mind/lib/ai/web-answer";
 import { anthropicWebModel } from "@/lib/ai/user-model";
@@ -30,7 +32,7 @@ async function answer(system: string, userContent: string): Promise<{ text: stri
   try {
     return await webAnswerOnce({ model, system, userContent });
   } catch (webErr) {
-    console.warn("web search failed, falling back to no-web:", webErr instanceof Error ? webErr.message : webErr);
+    console.warn("web search failed, falling back to no-web:", describe(webErr).detail);
     const r = await plainAnswerOnce({ model, system, userContent });
     return { text: r.text, sources: [] };
   }
@@ -70,7 +72,7 @@ export async function buildCurriculumNote(
       ? `\n\n## Further reading\n${sources.map((s) => `- [${s.title}](${s.url})`).join("\n")}`
       : "";
 
-  const r = await createNoteAction({ title: `Curriculum: ${topic}`, content: `${text}${sourcesBlock}`, folderId });
+  const r = await createNoteAction({ title: `Curriculum: ${topic}`, content: linkPictures(`${text}${sourcesBlock}`), folderId });
   if (!r.ok) return { ok: false, error: r.error };
   return { ok: true, itemId: r.itemId };
 }
@@ -91,7 +93,7 @@ export async function buildResearchNote(
   const sourcesBlock =
     sources.length > 0 ? `\n\n## Sources\n${sources.map((s) => `- [${s.title}](${s.url})`).join("\n")}` : "";
 
-  const r = await createNoteAction({ title: `Research: ${topic}`, content: `${text}${sourcesBlock}`, folderId });
+  const r = await createNoteAction({ title: `Research: ${topic}`, content: linkPictures(`${text}${sourcesBlock}`), folderId });
   if (!r.ok) return { ok: false, error: r.error };
   try {
   } catch {

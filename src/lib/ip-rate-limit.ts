@@ -42,6 +42,12 @@ export function checkIpRateLimit(
   return { allowed: existing.count <= limit };
 }
 
+/** Whether they have used up `limit` already, without counting this. For limits on failures only. */
+export function isIpBlocked(key: string, limit: number): boolean {
+  const w = windows.get(key);
+  return !!w && w.resetAt > Date.now() && w.count >= limit;
+}
+
 /**
  * Who is asking, as the host's own proxy saw it. X-Forwarded-For isn't used:
  * a visitor can write whatever they like in it.

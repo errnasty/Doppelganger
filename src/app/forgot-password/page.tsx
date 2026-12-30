@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { AuthAlert, AuthCard } from "@/components/auth/auth-card";
 import { AuthField } from "@/components/auth/auth-field";
+import { sendResetAction } from "@/lib/session/actions";
 import { authProblem, emailError, focusFirst } from "@/lib/auth-errors";
 
 export default function ForgotPasswordPage() {
@@ -23,16 +24,8 @@ export default function ForgotPasswordPage() {
     const email = typed.trim();
     setSubmitting(true);
     try {
-      // supabase-js loads at submit time — it's most of this page's JS.
-      const { createSupabaseBrowserClient } = await import("@/lib/supabase/client");
-      const supabase = createSupabaseBrowserClient();
-      const appUrl =
-        process.env.NEXT_PUBLIC_APP_URL ??
-        (typeof window !== "undefined" ? window.location.origin : "");
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${appUrl}/auth/callback?redirect=/reset-password`,
-      });
-      if (error) throw error;
+      const result = await sendResetAction(email);
+      if (!result.ok) throw new Error(result.error);
       setSent(true);
     } catch (err) {
       setProblem(authProblem("Sending the reset email", err).text);

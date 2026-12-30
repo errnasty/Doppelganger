@@ -1,5 +1,6 @@
 import { parseOffice } from "officeparser";
 import type { Extracted } from "../extract";
+import { openZip } from "../unzip";
 
 /**
  * Extract plain text from .docx or .pptx via officeparser.
@@ -9,6 +10,8 @@ import type { Extracted } from "../extract";
  * plain text, notes included, with nothing drawn to look like the page.
  */
 export async function extractOffice(buffer: Buffer, _kind: "docx" | "pptx"): Promise<Extracted> {
+  // It makes room for what each file inside says it holds, so that is looked at first.
+  await openZip(buffer);
   const ast = await parseOffice(buffer);
   const { value } = await ast.to("text", { includeImages: false, textConfig: { preserveLayout: false } });
   return { text: value.trim() };

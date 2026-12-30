@@ -1,3 +1,4 @@
+import { describe } from "@/lib/problems/describe";
 import { generateObject, generateText, type LanguageModelUsage } from "ai";
 import type { z } from "zod";
 import type { AiModel } from "./provider";
@@ -101,7 +102,7 @@ export async function generateJsonResult<S extends z.ZodType>(
   } catch (err) {
     console.warn(
       "generateJson object pass failed, retrying as text:",
-      err instanceof Error ? err.message : err,
+      describe(err).detail,
     );
   }
   try {
@@ -123,7 +124,7 @@ export async function generateJsonResult<S extends z.ZodType>(
   } catch (err2) {
     console.warn(
       "generateJson text fallback failed:",
-      err2 instanceof Error ? err2.message : err2,
+      describe(err2).detail,
     );
     return { object: null, usage: null };
   }

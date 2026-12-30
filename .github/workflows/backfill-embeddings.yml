@@ -11,6 +11,8 @@ name: Backfill embeddings
 on:
   workflow_dispatch: # manual "Run workflow" button
 
+permissions: {}
+
 jobs:
   backfill:
     runs-on: ubuntu-latest

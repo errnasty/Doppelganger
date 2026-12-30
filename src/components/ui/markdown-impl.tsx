@@ -3,6 +3,22 @@ import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 
 /**
+ * A picture in the text is a link to it, unless the screen says otherwise, as
+ * notes do. Most text here was written by an AI that had read other people's
+ * pages, and loading a picture tells whoever keeps it whatever is in its address.
+ */
+const linked: Components = {
+  img: ({ src, alt }) =>
+    typeof src === "string" && /^https?:/.test(src) ? (
+      <a href={src} target="_blank" rel="noopener noreferrer">
+        {alt || "Picture"}
+      </a>
+    ) : (
+      <>{alt}</>
+    ),
+};
+
+/**
  * The real markdown renderer. Kept in its own module so `markdown.tsx` can
  * lazy-load it: react-markdown + remark-gfm pull the whole unified/micromark
  * pipeline, which must stay out of every route's initial bundle.
@@ -40,7 +56,7 @@ export default function MarkdownImpl({
           },
         ],
       ]}
-      components={components}
+      components={{ ...linked, ...components }}
     >
       {children}
     </ReactMarkdown>

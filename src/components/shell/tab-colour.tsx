@@ -15,10 +15,10 @@ export function colourFor(tab: string) {
  * (preferences.css). On <html>, so that windows and menus drawn outside the
  * page have it too. The script does it before the first paint.
  */
-export function TabColour() {
+export function TabColour({ nonce }: { nonce?: string }) {
   const tab = tabFor(usePathname())?.id ?? "";
   const [first] = useState(tab);
   useLayoutEffect(() => colourFor(tab), [tab]);
   useLayoutEffect(() => () => document.documentElement.removeAttribute("data-tab"), []);
-  return <script dangerouslySetInnerHTML={{ __html: `document.documentElement.setAttribute("data-tab","${first}")` }} />;
+  return <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `document.documentElement.setAttribute("data-tab","${first}")` }} />;
 }

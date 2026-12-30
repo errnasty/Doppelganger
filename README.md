@@ -174,8 +174,11 @@ redirecting a cookieless prober to `/login`.
   every request and forwards the verified user in a stripped-then-set header,
   so server components don't pay a second auth round-trip.
 - **HNSW over IVFFlat** — faster cold queries, no `ANALYZE` seeding step.
-- **CSP is built in `next.config.ts`** from `NEXT_PUBLIC_SUPABASE_URL`, which is
-  why that variable must be present at **build** time, not just runtime.
+- **CSP is built in `src/lib/csp.ts`.** Signed-in pages get their own from
+  `proxy.ts`, with a number that is new on every visit; `next.config.ts` covers the rest.
+- **The session cookie is read by the server only**, so signing in, up and out are
+  actions and a route (`src/lib/session`, `src/app/auth/signout`), and the browser
+  never holds a Supabase client.
 - **Changelog is a shipping step.** User-facing changes prepend an entry to
   `src/data/changelog.ts`; the newest `id` drives the in-app "What's New" panel.
   See [CLAUDE.md](CLAUDE.md).

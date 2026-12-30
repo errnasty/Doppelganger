@@ -1,3 +1,4 @@
+import { describe } from "@/lib/problems/describe";
 import { wrapLanguageModel } from "ai";
 import type { AiModel } from "./provider";
 
@@ -22,7 +23,7 @@ export function withRescue(
         onRescue(err);
         return answer;
       } catch (second) {
-        console.warn("the stand-in model failed too:", second instanceof Error ? second.message : second);
+        console.warn("the stand-in model failed too:", describe(second).detail);
         // The first refusal is the one to fix.
         throw err;
       }

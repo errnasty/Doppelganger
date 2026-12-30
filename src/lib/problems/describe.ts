@@ -20,6 +20,9 @@ export function redact(text: string): string {
   return text
     .replace(/\/\/[^\s/@]+@/g, "//[hidden]@")
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[email]")
+    // A reply that couldn't be read is quoted whole, and may repeat private text.
+    .replace(/(JSON parsing failed: Text: |Value: )[\s\S]*?(?=\.\n?Error message: |$)/g, "$1[hidden]")
+    .replace(/(?:\.\.\.)?"[^\n]*"(?:\.\.\.)? is not valid JSON/g, "[hidden] is not valid JSON")
     // Postgres quotes the value it couldn't read.
     .replace(/(invalid input [^:]*: |out of range[^:]*: )".*"/g, '$1"[hidden]"')
     .replace(/\b(sk|pk|rk)-[\w-]{8,}/g, "[key]")
@@ -41,7 +44,7 @@ export function describe(err: unknown): Description {
     const status = isObject(e) && typeof e.statusCode === "number" ? e.statusCode : null;
     const text = e instanceof Error ? `${e.name}: ${e.message}` : String(isObject(e) ? (e.message ?? "unknown") : e);
     // Drizzle repeats the values it was given after "params:".
-    lines.push([code, status, text.split(/\nparams:/)[0].slice(0, 600)].filter(Boolean).join(" "));
+    lines.push([code, status, redact(text.split(/\nparams:/)[0]).slice(0, 600)].filter(Boolean).join(" "));
     if (isObject(e)) {
       const { table_name: table, column_name: column, constraint_name: constraint } = e;
       const where = Object.entries({ table, column, constraint }).filter(([, v]) => typeof v === "string");

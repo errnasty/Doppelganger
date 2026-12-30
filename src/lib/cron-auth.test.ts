@@ -35,7 +35,7 @@ describe("checkCronAuth", () => {
     const res = checkCronAuth(req("Bearer wrong"));
     expect(res?.status).toBe(401);
     await expect(res?.json()).resolves.toMatchObject({
-      diagnostic: { receivedToken: "5 chars", expectedSecret: "6 chars" },
+      diagnostic: "different",
     });
   });
 
@@ -44,7 +44,7 @@ describe("checkCronAuth", () => {
     const res = checkCronAuth(req());
     expect(res?.status).toBe(401);
     await expect(res?.json()).resolves.toMatchObject({
-      diagnostic: { receivedToken: "missing" },
+      diagnostic: "missing",
     });
   });
 

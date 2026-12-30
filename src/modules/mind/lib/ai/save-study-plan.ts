@@ -1,3 +1,4 @@
+import { linkPictures } from "@/lib/ui/link-pictures";
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { addDays, daysBetween } from "@/lib/days";
@@ -51,5 +52,5 @@ export async function saveStudyPlan(
   }
   const weeks = [...byWeek].map(([week, lines]) => `### Week ${week + 1}\n${lines.join("\n")}`).join("\n\n");
   const milestones = plan.milestones?.length ? `\n\n## Milestones\n${plan.milestones.map((m) => `- ${m.label} — ${dueOn(m.dayOffset)}`).join("\n")}` : "";
-  return createNoteAction({ title: plan.title, content: `${plan.summary}\n\n## Schedule\n\n${weeks}${milestones}\n`, folderId: await studyFolder(userId) });
+  return createNoteAction({ title: plan.title, content: linkPictures(`${plan.summary}\n\n## Schedule\n\n${weeks}${milestones}\n`), folderId: await studyFolder(userId) });
 }

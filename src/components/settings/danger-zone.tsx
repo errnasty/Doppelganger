@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { endSession, forgetPerson } from "@/components/shell/forget-person";
 import { toast } from "@/lib/toast";
 import { deleteAccountAction } from "@/app/(app)/settings/actions";
 
@@ -31,16 +32,12 @@ export function DangerZone() {
       // Best-effort local cleanup; the server has already destroyed the
       // account, so failures here must not block the redirect.
       try {
-        const [{ createSupabaseBrowserClient }, { clearOfflineMirror }] = await Promise.all([
-          import("@/lib/supabase/client"),
-          import("@/modules/mind/lib/offline/db"),
-        ]);
-        await clearOfflineMirror();
+        await forgetPerson();
         const { detachAccount } = await import("@/lib/preferences/store");
         detachAccount();
-        await createSupabaseBrowserClient().auth.signOut();
+        await endSession();
       } catch {
-        // Session is already invalid server-side.
+        // The account and its session are gone either way.
       }
       router.replace("/login");
       router.refresh();

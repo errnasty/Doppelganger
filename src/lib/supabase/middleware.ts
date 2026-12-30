@@ -1,10 +1,18 @@
+import { createHash, randomBytes } from "node:crypto";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { contentPolicy, NONCE_HEADER } from "@/lib/csp";
+import { EARLY_TAPS } from "@/lib/early-taps";
 import { askToBeLetIn, mayUseApp } from "@/lib/people/list";
+import { BOOT } from "@/lib/preferences/boot";
 import { report } from "@/lib/problems/report";
+import { SESSION_COOKIE } from "@/lib/supabase/cookies";
 import { isLooking, whoIsSignedIn } from "@/lib/supabase/verify";
 import { SIGNED_OUT } from "@/lib/ui/said";
 import { VERIFIED_USER_HEADER, vouchFor } from "@/lib/supabase/vouch";
+
+/** The two scripts on every page (app/layout.tsx). They never change, so they are known by what they say. */
+const EVERY_PAGE = [BOOT, EARLY_TAPS].map((script) => `'sha256-${createHash("sha256").update(script).digest("base64")}'`).join(" ");
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -13,6 +21,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions: SESSION_COOKIE,
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -88,7 +97,18 @@ export async function updateSession(request: NextRequest) {
   const forwardedHeaders = new Headers(request.headers);
   forwardedHeaders.delete(VERIFIED_USER_HEADER);
   if (user) forwardedHeaders.set(VERIFIED_USER_HEADER, vouchFor(user));
+  forwardedHeaders.delete(NONCE_HEADER);
+  // A signed-in page runs only scripts with this visit's number, so nothing that
+  // finds its way into the page's text can. Next puts it on its own from this header.
+  let policy: string | null = null;
+  if (user && !isAuthRoute && !pathname.startsWith("/api/") && !request.headers.has("rsc")) {
+    const nonce = randomBytes(16).toString("base64");
+    policy = contentPolicy(`'nonce-${nonce}' ${EVERY_PAGE}`);
+    forwardedHeaders.set(NONCE_HEADER, nonce);
+    forwardedHeaders.set("content-security-policy", policy);
+  }
   const finalResponse = NextResponse.next({ request: { headers: forwardedHeaders } });
+  if (policy) finalResponse.headers.set("content-security-policy", policy);
   for (const cookie of supabaseResponse.cookies.getAll()) {
     finalResponse.cookies.set(cookie);
   }

@@ -32,6 +32,7 @@
  * only the day's tellings keeps yesterday's copies out of today's ranking.
  */
 
+import { describe } from "@/lib/problems/describe";
 import { randomUUID } from "node:crypto";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -389,7 +390,7 @@ async function passOver(userId: string, ids: string[]): Promise<void> {
       .set({ readStatus: "read" })
       .where(and(eq(articles.userId, userId), eq(articles.readStatus, "unread"), inArray(articles.id, ids)));
   } catch (err) {
-    console.error("[trending] marking copies read failed:", err instanceof Error ? err.message : err);
+    console.error("[trending] marking copies read failed:", describe(err).detail);
   }
 }
 
@@ -414,7 +415,7 @@ async function writeClusters(
       .returning({ id: storyClusters.id });
     return inserted.map((r) => r.id);
   } catch (err) {
-    console.error("[trending] cluster write failed:", err instanceof Error ? err.message : err);
+    console.error("[trending] cluster write failed:", describe(err).detail);
     return [];
   }
 }
@@ -458,7 +459,7 @@ async function writeArticleScores(
       `);
       written += batch.length;
     } catch (err) {
-      console.error("[trending] score write failed:", err instanceof Error ? err.message : err);
+      console.error("[trending] score write failed:", describe(err).detail);
     }
   }
   return written;
@@ -516,7 +517,7 @@ export async function decayStaleScores(userId: string, now: Date = new Date()): 
       );
     return stale.length;
   } catch (err) {
-    console.error("[trending] decay failed:", err instanceof Error ? err.message : err);
+    console.error("[trending] decay failed:", describe(err).detail);
     return 0;
   }
 }

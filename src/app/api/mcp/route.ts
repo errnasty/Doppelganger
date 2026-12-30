@@ -2,6 +2,7 @@ import { failed } from "@/lib/problems/report";
 import { and, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { readJson } from "@/lib/net/body";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { directoryItems } from "@/modules/mind/db/schema";
@@ -131,12 +132,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let body: JsonRpcRequest;
-  try {
-    body = (await req.json()) as JsonRpcRequest;
-  } catch {
-    return rpcError(null, -32700, "Parse error");
-  }
+  const body = (await readJson(req, 100_000).catch(() => null)) as JsonRpcRequest | null;
+  if (!body) return rpcError(null, -32700, "Parse error");
 
   const { id, method, params } = body;
 

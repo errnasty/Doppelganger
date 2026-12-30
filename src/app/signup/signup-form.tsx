@@ -1,6 +1,7 @@
 "use client";
 
-import { forgetKept } from "@/lib/ui/kept";
+import { forgetPerson } from "@/components/shell/forget-person";
+import { signInAction, signUpAction } from "@/lib/session/actions";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,50 +44,23 @@ function SignupFormInner({ requiresInvite, approved }: Rules) {
     const email = typed.trim();
     setSubmitting(true);
     try {
-      // Loaded at submit time: supabase-js + dexie are ~half this page's JS
-      // and are needed only once the form is actually posted.
-      const [{ createSupabaseBrowserClient }, { clearOfflineMirror }] = await Promise.all([
-        import("@/lib/supabase/client"),
-        import("@/modules/mind/lib/offline/db"),
-      ]);
-      const supabase = createSupabaseBrowserClient();
-
       if (requiresInvite) {
-        // Server-enforced: the action checks the code and creates the account
-        // (pre-confirmed) with the service role, then we sign in normally.
-        const result = await inviteSignupAction(email, password, inviteCode);
-        if (!result.ok) throw new Error(result.error);
-        const { data: signIn, error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        await clearOfflineMirror(); // fresh account — no stale offline mirror
-        if (signIn.user) {
-          const { setActiveUser } = await import("@/lib/settings");
-          setActiveUser(signIn.user.id); // prefs start scoped to the new account
-        }
-        forgetKept();
-        router.replace("/");
-        router.refresh();
+        // The action checks the code and makes the account, already confirmed.
+        const made = await inviteSignupAction(email, password, inviteCode);
+        if (!made.ok) throw new Error(made.error);
+      }
+      const result = requiresInvite ? await signInAction({ email, password }) : await signUpAction({ email, password });
+      if (!result.ok) throw new Error(result.error);
+      // With email confirmation on, there's no session until the link is opened.
+      if (result.data === null) {
+        setSentTo(email);
         return;
       }
-
-      const { data, error } = await supabase.auth.signUp({ email, password });
-      if (error) throw error;
-
-      // With email confirmation disabled, signUp returns an active session and
-      // we can go straight in. If confirmation is enabled, there's no session
-      // yet — tell the user to check their email.
-      if (data.session) {
-        await clearOfflineMirror(); // fresh account — no stale offline mirror
-        if (data.user) {
-          const { setActiveUser } = await import("@/lib/settings");
-          setActiveUser(data.user.id); // prefs start scoped to the new account
-        }
-        forgetKept();
-        router.replace("/");
-        router.refresh();
-      } else {
-        setSentTo(email);
-      }
+      await forgetPerson();
+      const { setActiveUser } = await import("@/lib/settings");
+      setActiveUser(result.data); // prefs start scoped to the new account
+      router.replace("/");
+      router.refresh();
     } catch (err) {
       setProblem(authProblem("Creating the account", err));
     } finally {

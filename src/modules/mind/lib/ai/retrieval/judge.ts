@@ -1,3 +1,4 @@
+import { describe } from "@/lib/problems/describe";
 import { z } from "zod";
 import { generateJson } from "@/lib/ai/generate-json";
 import { aiAvailable } from "@/lib/ai/provider";
@@ -32,7 +33,7 @@ async function rerank(question: string, passages: Passage[]): Promise<number[] |
     for (const d of data) if (d.index in scores) scores[d.index] = d.relevance_score;
     return scores;
   } catch (err) {
-    console.warn("rerank failed:", err instanceof Error ? err.message : err);
+    console.warn("rerank failed:", describe(err).detail);
     return null;
   }
 }

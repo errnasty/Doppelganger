@@ -7,7 +7,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { AuthAlert, AuthCard } from "@/components/auth/auth-card";
 import { AuthField } from "@/components/auth/auth-field";
-import { forgetKept } from "@/lib/ui/kept";
+import { forgetPerson } from "@/components/shell/forget-person";
+import { signInAction } from "@/lib/session/actions";
 import { authProblem, emailError, focusFirst, type AuthProblem } from "@/lib/auth-errors";
 
 function LoginForm() {
@@ -29,25 +30,13 @@ function LoginForm() {
     if (focusFirst(found)) return;
     setSubmitting(true);
     try {
-      // Loaded at submit time: supabase-js + dexie are ~half this page's JS
-      // and are needed only once credentials are actually posted.
-      const [{ createSupabaseBrowserClient }, { clearOfflineMirror }] = await Promise.all([
-        import("@/lib/supabase/client"),
-        import("@/modules/mind/lib/offline/db"),
-      ]);
-      const supabase = createSupabaseBrowserClient();
-      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      if (error) throw error;
-      // Drop any previous user's offline sidebar mirror so this session never
-      // paints stale cross-account folders/tags.
-      await clearOfflineMirror();
-      forgetKept();
+      const result = await signInAction({ email, password });
+      if (!result.ok) throw new Error(result.error);
+      await forgetPerson();
       // Switch client-side prefs (palette, fonts, model choice) to this
       // account's own scoped keys.
-      if (data.user) {
-        const { setActiveUser } = await import("@/lib/settings");
-        setActiveUser(data.user.id);
-      }
+      const { setActiveUser } = await import("@/lib/settings");
+      setActiveUser(result.data);
       router.replace(redirectTo);
       router.refresh();
     } catch (err) {

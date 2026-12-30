@@ -1,5 +1,5 @@
-import JSZip from "jszip";
 import { xmlParser } from "@/lib/xml";
+import { openZip, textOf } from "../unzip";
 
 const xml = xmlParser({
   ignoreAttributes: false,
@@ -29,12 +29,12 @@ function stripHtml(html: string): string {
  * read the manifest + spine, concatenate text from each XHTML file in spine order.
  */
 export async function extractEpub(buffer: Buffer): Promise<{ text: string; pageCount?: number }> {
-  const zip = await JSZip.loadAsync(buffer);
+  const zip = await openZip(buffer);
 
   // 1) Find the OPF path via META-INF/container.xml
   const containerFile = zip.file("META-INF/container.xml");
   if (!containerFile) throw new Error("Invalid ePub: missing META-INF/container.xml");
-  const containerXml = await containerFile.async("string");
+  const containerXml = await textOf(containerFile);
   const container = xml.parse(containerXml);
   const opfPath: string | undefined =
     container?.container?.rootfiles?.rootfile?.["@_full-path"];
@@ -42,7 +42,7 @@ export async function extractEpub(buffer: Buffer): Promise<{ text: string; pageC
 
   const opfFile = zip.file(opfPath);
   if (!opfFile) throw new Error(`Invalid ePub: missing OPF at ${opfPath}`);
-  const opfXml = await opfFile.async("string");
+  const opfXml = await textOf(opfFile);
   const opf = xml.parse(opfXml);
 
   // 2) Build manifest id -> href
@@ -63,7 +63,7 @@ export async function extractEpub(buffer: Buffer): Promise<{ text: string; pageC
     if (!href) continue;
     const file = zip.file(opfDir + href);
     if (!file) continue;
-    const html = await file.async("string");
+    const html = await textOf(file);
     const text = stripHtml(html);
     if (text) chapters.push(text);
   }

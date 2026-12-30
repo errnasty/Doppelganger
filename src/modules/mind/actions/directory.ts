@@ -18,6 +18,7 @@ import {
   tags,
   type OrganizeJobPayload,
 } from "@/modules/mind/db/schema";
+import { ownFolder } from "@/modules/mind/lib/own-folder";
 import { requireUser } from "@/lib/auth";
 import { aiRefusal } from "@/lib/ai/allowance";
 import { generateTags, tagSlug } from "@/modules/mind/lib/ai/tagging";
@@ -299,7 +300,7 @@ export async function moveDirectoryFolderToParentAction(
 
   await db
     .update(directoryFolders)
-    .set({ parentId })
+    .set({ parentId: ownFolder(user.id, parentId) })
     .where(and(eq(directoryFolders.id, folderId), eq(directoryFolders.userId, user.id)));
   revalidatePath("/directory");
   return { ok: true };
@@ -414,7 +415,7 @@ export async function createNoteAction(input: { title: string; content?: string;
     .insert(directoryItems)
     .values({
       userId: user.id,
-      folderId: parsed.data.folderId ?? null,
+      folderId: ownFolder(user.id, parsed.data.folderId),
       kind: "user_note",
       title: parsed.data.title,
       content: parsed.data.content ?? "",
@@ -457,7 +458,7 @@ export async function updateNoteAction(input: {
   const patch: Record<string, unknown> = { updatedAt: new Date() };
   if (parsed.data.title !== undefined) patch.title = parsed.data.title;
   if (parsed.data.content !== undefined) patch.content = parsed.data.content;
-  if (parsed.data.folderId !== undefined) patch.folderId = parsed.data.folderId;
+  if (parsed.data.folderId !== undefined) patch.folderId = ownFolder(user.id, parsed.data.folderId);
   // If the note text changed, clear the embedding so the next backfill (or
   // embedNote below) re-embeds the new content. Stale embeddings would make
   // Ask retrieve based on outdated text.
@@ -590,7 +591,7 @@ export async function bulkMoveDirectoryItemsAction(itemIds: string[], folderId: 
   if (itemIds.length === 0) return { ok: true as const, count: 0 };
   const result = await db
     .update(directoryItems)
-    .set({ folderId, updatedAt: new Date() })
+    .set({ folderId: ownFolder(user.id, folderId), updatedAt: new Date() })
     .where(and(eq(directoryItems.userId, user.id), inArray(directoryItems.id, itemIds)))
     .returning({ id: directoryItems.id });
   revalidatePath("/directory");
@@ -690,7 +691,7 @@ export async function saveArticleToDirectoryAction(articleId: string, folderId?:
       .insert(directoryItems)
       .values({
         userId: user.id,
-        folderId: folderId ?? null,
+        folderId: ownFolder(user.id, folderId),
         kind: "saved_article",
         title: article.title,
         sourceUrl: article.url,
@@ -777,7 +778,7 @@ export async function saveUrlToDirectoryAction(url: string, folderId?: string | 
       .insert(directoryItems)
       .values({
         userId: user.id,
-        folderId: parsed.data.folderId ?? null,
+        folderId: ownFolder(user.id, parsed.data.folderId),
         kind: "saved_article",
         title,
         sourceUrl: parsed.data.url,
@@ -881,7 +882,7 @@ async function runDirectoryUpload(formData: FormData): Promise<DirectoryUploadRe
       .insert(directoryItems)
       .values({
         userId: user.id,
-        folderId,
+        folderId: ownFolder(user.id, folderId),
         kind: "uploaded_document",
         title,
         documentId: doc.id,

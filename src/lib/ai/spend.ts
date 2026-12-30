@@ -1,3 +1,4 @@
+import { describe } from "@/lib/problems/describe";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 /**
@@ -34,7 +35,7 @@ async function keepCharge(use: Use, charge: Charge, question: boolean) {
     await addSpend(use, charge, question ? 1 : 0);
   } catch (err) {
     // An answer is worth more than its receipt.
-    console.warn("[ai] a charge couldn't be written down:", err instanceof Error ? err.message : err);
+    console.warn("[ai] a charge couldn't be written down:", describe(err).detail);
   }
 }
 

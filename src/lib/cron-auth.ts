@@ -30,20 +30,11 @@ export function checkCronAuth(request: Request): NextResponse | null {
   return NextResponse.json(
     {
       error: "Unauthorized — CRON_SECRET does not match the Authorization header.",
-      // The workflow prints this body, so make one run enough to tell the three
-      // real causes apart without echoing either value:
-      //   "missing"      → the header never arrived. APP_URL points at another
-      //                    deploy, or a cross-host redirect stripped it (curl
-      //                    drops Authorization when -L crosses hosts).
-      //   lengths differ → genuinely different secrets.
-      //   lengths equal  → same-looking values that still differ. Usually the
-      //                    running container booted before the variable was
-      //                    updated; a host that injects env at start (Railway)
-      //                    needs a redeploy to pick a new value up.
-      diagnostic: {
-        receivedToken: token ? `${token.length} chars` : "missing",
-        expectedSecret: `${secret.length} chars`,
-      },
+      // The workflow prints this body in a public log, so it says no more than
+      // which of the two usual causes it is. "missing": the header never arrived;
+      // APP_URL points at another deploy, or a redirect to another host dropped it.
+      // "different": often a container that started before the variable changed.
+      diagnostic: token ? "different" : "missing",
     },
     { status: 401 },
   );

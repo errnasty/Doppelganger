@@ -274,8 +274,7 @@ Output ONLY a JSON object with this shape — no prose, no code fence:
     const { object } = await generateObject({ model, schema, maxOutputTokens: maxTokens, temperature: 0, instructions: system, prompt });
     flat = object.questions;
   } catch (err) {
-    const firstError = err instanceof Error ? err.message : "Quiz generation failed";
-    console.warn("generateQuizBatch generateObject failed, retrying as text:", firstError);
+    console.warn("generateQuizBatch generateObject failed, retrying as text:", describe(err).detail);
     try {
       const { text: reply } = await generateText({
         model,

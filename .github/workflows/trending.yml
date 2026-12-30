@@ -12,6 +12,8 @@ name: Score trending stories
 on:
   workflow_dispatch:          # manual "Run workflow" button
 
+permissions: {}
+
 jobs:
   trending:
     runs-on: ubuntu-latest

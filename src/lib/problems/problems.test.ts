@@ -1,3 +1,4 @@
+import { JSONParseError, TypeValidationError } from "ai";
 import { describe as suite, expect, it } from "vitest";
 import { describe, newCode, redact, UNEXPLAINED } from "./describe";
 import { detailsText, explain, reportFromBrowser } from "./browser";
@@ -92,4 +93,18 @@ it("copies as plain text", () => {
 it("says what a missing setting turns off, never its value", () => {
   expect(missingSettings({ VITALS_API_URL: "https://secret.example" }).join()).not.toContain("secret");
   expect(missingSettings({ VAPID_PUBLIC_KEY: "x", VAPID_SUBJECT: "x" })).toContain("The evening reminder is off: VAPID_PRIVATE_KEY not set");
+});
+
+suite("an AI reply that couldn't be read", () => {
+  const PRIVATE = 'My knee "hurts"\nand rent is 1,234';
+  it("is never repeated, wherever in the error it is", () => {
+    const parse = new JSONParseError({ text: PRIVATE, cause: new SyntaxError(`Unexpected token 'M', "${PRIVATE.slice(0, 10)}"... is not valid JSON`) });
+    const shape = new TypeValidationError({ value: { note: PRIVATE }, cause: new Error("Expected a list") });
+    for (const err of [parse, shape, new Error("No object generated", { cause: parse }), new Error("No object generated", { cause: shape })]) {
+      const { reason, detail } = describe(err);
+      for (const word of ["knee", "hurts", "rent", "1,234"]) expect(reason + detail).not.toContain(word);
+    }
+    // What went wrong is still there.
+    expect(describe(shape).detail).toContain("Expected a list");
+  });
 });

@@ -650,6 +650,9 @@ export function ItemViewer({
 
   // ReactMarkdown link handler: intercept wikilink hrefs and route them in-app.
   const mdComponents = {
+    // Their own notes and files keep their pictures.
+    // eslint-disable-next-line @next/next/no-img-element -- from anywhere, at any size
+    img: ({ src, alt }: React.ImgHTMLAttributes<HTMLImageElement>) => <img src={src} alt={alt ?? ""} loading="lazy" decoding="async" />,
     h1: heading("h1"),
     h2: heading("h2"),
     h3: heading("h3"),

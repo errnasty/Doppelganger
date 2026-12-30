@@ -1,3 +1,4 @@
+import { describe } from "@/lib/problems/describe";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 
@@ -19,6 +20,6 @@ export async function ensureProfile(userId: string, email?: string | null, { aga
     await db.insert(profiles).values({ id: userId, email: email ?? null }).onConflictDoNothing();
     ensured.add(userId);
   } catch (err) {
-    console.warn("ensureProfile failed:", err instanceof Error ? err.message : err);
+    console.warn("ensureProfile failed:", describe(err).detail);
   }
 }

@@ -1,3 +1,4 @@
+import { describe } from "@/lib/problems/describe";
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -102,7 +103,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       target,
     });
   } catch (err) {
-    console.warn("translate chunk failed:", err instanceof Error ? err.message : err);
+    console.warn("translate chunk failed:", describe(err).detail);
     return NextResponse.json(
       { error: "The translation service didn't respond. Try again in a moment." },
       { status: 502 },

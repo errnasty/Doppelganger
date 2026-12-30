@@ -1,3 +1,4 @@
+import { describe } from "@/lib/problems/describe";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { clampForEmbedding, embeddingParam, getEmbeddingsProvider } from "@/modules/mind/lib/embeddings";
@@ -29,7 +30,7 @@ async function rows(run: () => Promise<unknown>): Promise<Row[] | null> {
     return (await run()) as Row[];
   } catch (err) {
     // One search failing leaves the others.
-    console.warn("library search failed (skipping):", err instanceof Error ? err.message : err);
+    console.warn("library search failed (skipping):", describe(err).detail);
     return null;
   }
 }
@@ -120,7 +121,7 @@ async function getVectors(queries: string[]): Promise<number[][] | null> {
   try {
     return await getEmbeddingsProvider().embed(queries.map((q) => clampForEmbedding(q)), "query");
   } catch (err) {
-    console.warn("library: searching by words alone:", err instanceof Error ? err.message : err);
+    console.warn("library: searching by words alone:", describe(err).detail);
     return null;
   }
 }

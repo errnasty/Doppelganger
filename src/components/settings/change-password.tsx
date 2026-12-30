@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { setPasswordAction } from "@/lib/session/actions";
 import { toast } from "@/lib/toast";
 
 /**
  * In-place password change for a signed-in user (the forgot-password flow
  * covers the signed-out case). Supabase only needs an active session for
- * auth.updateUser — no current-password field.
+ * updateUser — no current-password field.
  */
 export function ChangePassword() {
   const [password, setPassword] = useState("");
@@ -29,9 +30,8 @@ export function ChangePassword() {
     }
     setSaving(true);
     try {
-      const { createSupabaseBrowserClient } = await import("@/lib/supabase/client");
-      const { error } = await createSupabaseBrowserClient().auth.updateUser({ password });
-      if (error) throw error;
+      const result = await setPasswordAction(password);
+      if (!result.ok) throw new Error(result.error);
       setPassword("");
       setConfirm("");
       toast.success("Password updated.");

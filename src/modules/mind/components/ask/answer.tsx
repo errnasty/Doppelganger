@@ -1,5 +1,6 @@
 "use client";
 
+import { linkPictures } from "@/lib/ui/link-pictures";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { memo, useId, useState } from "react";
@@ -139,7 +140,7 @@ function MessageActions({ message, question }: { message: Message; question?: st
         .find((l) => l.length > 0) ?? "Saved answer";
     const title = firstLine.length > 80 ? `${firstLine.slice(0, 80)}…` : firstLine;
     try {
-      const res = await createNoteAction({ title, content: answerToMarkdown(message) });
+      const res = await createNoteAction({ title, content: linkPictures(answerToMarkdown(message)) });
       if (res.ok) {
         setSaved(true);
         toast.success("Saved to your notes");

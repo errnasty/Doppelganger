@@ -5,7 +5,8 @@ import { Id } from "@/lib/ids";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { documentChunks, documents } from "@/modules/mind/db/schema";
+import { documentChunks, documents, folders } from "@/modules/mind/db/schema";
+import { ownFolder } from "@/modules/mind/lib/own-folder";
 import { requireUser } from "@/lib/auth";
 import { detectKind, extractByKind } from "@/modules/mind/lib/documents/extract";
 import { chunkText } from "@/modules/mind/lib/documents/chunker";
@@ -18,7 +19,7 @@ export type UploadResult =
 
 export async function uploadDocumentAction(formData: FormData): Promise<UploadResult> {
   const file = formData.get("file");
-  const folderId = (formData.get("folderId") as string | null) || null;
+  const folder = Id.safeParse(formData.get("folderId"));
 
   if (!file || !(file instanceof File)) {
     return { ok: false, error: "No file provided" };
@@ -45,7 +46,7 @@ export async function uploadDocumentAction(formData: FormData): Promise<UploadRe
       .insert(documents)
       .values({
         userId: user.id,
-        folderId,
+        folderId: folder.success ? ownFolder(user.id, folder.data, folders) : null,
         title,
         kind,
         sizeBytes: file.size,

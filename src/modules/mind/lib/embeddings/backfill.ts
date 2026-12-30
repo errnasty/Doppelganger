@@ -1,3 +1,4 @@
+import { describe } from "@/lib/problems/describe";
 import { report } from "@/lib/problems/report";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -324,7 +325,7 @@ export async function expireStaleArticleEmbeddings(
   } catch (err) {
     console.warn(
       "expireStaleArticleEmbeddings skipped:",
-      err instanceof Error ? err.message : err,
+      describe(err).detail,
     );
     return 0;
   }

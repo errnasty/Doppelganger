@@ -1,3 +1,4 @@
+import { describe } from "@/lib/problems/describe";
 import { checkAiBudget, dailyTokenBudget } from "@/lib/ai/budget";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -15,7 +16,7 @@ export async function AiUsageCard({ userId }: { userId: string }) {
   try {
     ({ used } = await checkAiBudget(userId));
   } catch (err) {
-    console.error("AiUsageCard: checkAiBudget failed:", err instanceof Error ? err.message : err);
+    console.error("AiUsageCard: checkAiBudget failed:", describe(err).detail);
     return null;
   }
   const pct = Math.min(100, Math.round((used / budget) * 100));

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { STATES } from "@/lib/feedback/db";
 import { pictureResponse } from "@/lib/feedback/picture-response";
 import { allReports, answerReport, ownerOfKey, pictureOf } from "@/lib/feedback/store";
+import { readJson } from "@/lib/net/body";
 import { failed } from "@/lib/problems/report";
 
 export const runtime = "nodejs";
@@ -44,7 +45,7 @@ export const GET = (request: NextRequest) =>
 
 export const POST = (request: NextRequest) =>
   withKey(request, async () => {
-    const answer = Answer.safeParse(await request.json().catch(() => null));
+    const answer = Answer.safeParse(await readJson(request, 10_000).catch(() => null));
     if (!answer.success) return NextResponse.json({ error: answer.error.issues[0].message }, { status: 400 });
     const { id, state, reply } = answer.data;
     if (!(await answerReport(id, state, reply))) return NextResponse.json({ error: "No such report" }, { status: 404 });

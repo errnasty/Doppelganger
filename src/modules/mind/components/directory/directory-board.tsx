@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { markdownPreview } from "@/lib/ui/plain-markdown";
 import { useEffect, useMemo, useState } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
@@ -56,7 +57,7 @@ export function DirectoryBoard({
     if (value && value > 0) next[columnId] = value;
     else delete next[columnId];
     setLimits(next);
-    void updateUserSettingsAction({ wipLimits: next });
+    updateUserSettingsAction({ wipLimits: next }).catch((err) => toast.failure(err, "Couldn't save that limit"));
   }
 
   // Apply pending optimistic moves so a just-dropped card shows in its target

@@ -27,6 +27,13 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-30-d",
+    date: "December 30, 2026",
+    tag: "improvement",
+    title: "Pictures in answers are links",
+    summary: "When Ask, your Daily Brief or a note written for you mentions a picture, you now get a link to open it. Your own notes and articles still show theirs, and a file that's too big to read now tells you so.",
+  },
+  {
     id: "2026-12-30-c",
     date: "December 30, 2026",
     tag: "feature",

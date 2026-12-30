@@ -1,3 +1,4 @@
+import { linkPictures } from "@/lib/ui/link-pictures";
 import { z } from "zod";
 import { aiRefusal } from "@/lib/ai/allowance";
 import { aiAvailable } from "@/lib/ai/provider";
@@ -83,7 +84,7 @@ async function apply(userId: string, o: Offer): Promise<Applied> {
       return r.ok ? { ok: true, href: toItem(o.itemId) } : r;
     }
     case "note": {
-      const r = await createNoteAction({ title: o.title, content: o.content });
+      const r = await createNoteAction({ title: o.title, content: linkPictures(o.content) });
       return r.ok ? { ok: true, href: toItem(r.itemId) } : r;
     }
     case "card": {

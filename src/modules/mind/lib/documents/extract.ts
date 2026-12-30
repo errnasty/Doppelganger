@@ -3,6 +3,7 @@ import { extractText } from "./parsers/text";
 import { extractPdf } from "./parsers/pdf";
 import { extractEpub } from "./parsers/epub";
 import { extractOffice } from "./parsers/office";
+import { TooMuchInsideError } from "./unzip";
 
 export type DocKind = (typeof docKindEnum.enumValues)[number];
 
@@ -31,7 +32,16 @@ export function detectKind(filename: string, mimeType?: string): DocKind | null 
   return null;
 }
 
+/** About ten long novels. Everything after this point works on all of it at once. */
+const MOST_LETTERS = 10_000_000;
+
 export async function extractByKind(kind: DocKind, buffer: Buffer): Promise<Extracted> {
+  const found = await read(kind, buffer);
+  if (found.text.length > MOST_LETTERS) throw new TooMuchInsideError();
+  return found;
+}
+
+async function read(kind: DocKind, buffer: Buffer): Promise<Extracted> {
   switch (kind) {
     case "pdf":
       return extractPdf(buffer);

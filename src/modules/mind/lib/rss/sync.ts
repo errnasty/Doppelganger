@@ -1,3 +1,4 @@
+import { describe } from "@/lib/problems/describe";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
@@ -275,7 +276,7 @@ export async function purgeOldReadArticles(userId?: string): Promise<void> {
     `);
   } catch (err) {
     // Never let cleanup break a sync.
-    console.warn("purgeOldReadArticles skipped:", err instanceof Error ? err.message : err);
+    console.warn("purgeOldReadArticles skipped:", describe(err).detail);
   }
 }
 

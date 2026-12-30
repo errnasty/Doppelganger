@@ -6,6 +6,7 @@ import { AuthAlert, AuthCard } from "@/components/auth/auth-card";
 import { AuthField } from "@/components/auth/auth-field";
 import { Button } from "@/components/ui/button";
 import { authProblem, confirmError, focusFirst, passwordError } from "@/lib/auth-errors";
+import { setPasswordAction } from "@/lib/session/actions";
 import { toast } from "@/lib/toast";
 
 /** Sets a new password in the session that the emailed link opened, so the old one isn't asked for. */
@@ -25,11 +26,8 @@ export function ResetForm() {
     if (focusFirst(found)) return;
     setSubmitting(true);
     try {
-      // supabase-js loads at submit time — it's most of this page's JS.
-      const { createSupabaseBrowserClient } = await import("@/lib/supabase/client");
-      const supabase = createSupabaseBrowserClient();
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
+      const result = await setPasswordAction(password);
+      if (!result.ok) throw new Error(result.error);
       toast.success("Password updated. You're signed in.");
       router.replace("/");
       router.refresh();

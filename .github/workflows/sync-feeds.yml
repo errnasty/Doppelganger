@@ -8,6 +8,8 @@ name: Sync RSS feeds
 on:
   workflow_dispatch:         # manual "Run workflow" button
 
+permissions: {}
+
 jobs:
   sync:
     runs-on: ubuntu-latest

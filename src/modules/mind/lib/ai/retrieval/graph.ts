@@ -1,3 +1,4 @@
+import { describe } from "@/lib/problems/describe";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 
@@ -117,7 +118,7 @@ async function safeRows(run: () => Promise<unknown>): Promise<EdgeRow[]> {
   try {
     return (await run()) as unknown as EdgeRow[];
   } catch (err) {
-    console.warn("graph edge query failed (skipping):", err instanceof Error ? err.message : err);
+    console.warn("graph edge query failed (skipping):", describe(err).detail);
     return [];
   }
 }

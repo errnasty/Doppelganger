@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { equalsConstantTime } from "@/lib/cron-auth";
+import { BodyTooLargeError, readJson } from "@/lib/net/body";
 import { report } from "@/lib/problems/report";
 import { ingestEmail, readInbound } from "@/modules/money";
 
@@ -26,10 +27,13 @@ export async function POST(request: NextRequest) {
   if (secret.length < 16 || !equalsConstantTime(presented(request), secret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BYTES) {
-    return NextResponse.json({ error: "Too large" }, { status: 413 });
+  let body: unknown = null;
+  try {
+    body = await readJson(request, MAX_BYTES);
+  } catch (err) {
+    if (err instanceof BodyTooLargeError) return NextResponse.json({ error: "Too large" }, { status: 413 });
   }
-  const email = readInbound(await request.json().catch(() => null));
+  const email = readInbound(body);
   if (!email) return NextResponse.json({ error: "Not an email" }, { status: 400 });
   try {
     const outcome = await ingestEmail(email);

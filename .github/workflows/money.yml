@@ -6,6 +6,8 @@ name: Update money
 on:
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   money:
     runs-on: ubuntu-latest
