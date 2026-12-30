@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { CopyDetails } from "@/components/copy-details";
 import { useTimezone } from "@/components/shell/timezone";
 import { useSave } from "@/components/use-save";
+import { openFeedback } from "@/lib/feedback/open";
 import { clearProblemsAction } from "@/lib/problems/actions";
 import { detailsText, type Details } from "@/lib/problems/browser";
 
@@ -37,7 +38,12 @@ export function ProblemsList({ problems }: { problems: Problem[] }) {
               <p className="break-words text-sm">{p.message.replace(/ Reference \w+\.$/, "")}</p>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">Reference {p.code}</span>
-                <CopyDetails text={() => detailsText(p)} />
+                <span className="flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => openFeedback({ kind: "bug", code: p.code })}>
+                    Report
+                  </Button>
+                  <CopyDetails text={() => detailsText(p)} />
+                </span>
               </div>
               {p.detail && (
                 <details className="text-xs">

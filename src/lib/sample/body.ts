@@ -608,7 +608,10 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
     case "GET /activities/log": {
       const [type, before] = [query.get("type"), query.get("before")];
       const all = activities(today);
-      const some = all.filter((a) => (!type || a.type === type) && (!before || a.started_at < before));
+      const lifts = new Map(workouts(now).map((w) => [w.date, w.volume_kg]));
+      const some = all
+        .filter((a) => (!type || a.type === type) && (!before || a.started_at < before))
+        .map((a) => (a.type === "strength_training" ? { ...a, volume_kg: lifts.get(a.date) ?? null } : a));
       const types = [...Map.groupBy(all, (a) => a.type)].map(([t, list]) => ({ type: t, label: LABELS[t], count: list.length }));
       return { data: { activities: some.slice(0, 50), more: some.length > 50, types } };
     }

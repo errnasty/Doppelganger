@@ -7,6 +7,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   BookOpen,
   Brain,
+  Bug,
   CalendarDays,
   ChartColumn,
   ChartLine,
@@ -21,6 +22,7 @@ import {
   Hash,
   HeartPulse,
   House,
+  Lightbulb,
   ListChecks,
   MessageCircle,
     Newspaper,
@@ -43,6 +45,7 @@ import { useAllPreferences } from "@/lib/preferences/react";
 import { setPreferences } from "@/lib/preferences/store";
 import { cn } from "@/lib/utils";
 import { isComposing, isEnter } from "@/lib/ui/keys";
+import { openFeedback } from "@/lib/feedback/open";
 import { searchEverything } from "@/components/shell/search-actions";
 import type { FoundHit } from "@/lib/search/hit";
 import type { GlobalSearchHit } from "@/modules/mind/actions/search";
@@ -70,6 +73,18 @@ const ACTIONS: ActionCommand[] = [
     icon: <Gift className="h-4 w-4" />,
     keywords: "changelog updates release notes recent changes news",
     run: () => window.dispatchEvent(new CustomEvent("open-whats-new")),
+  },
+  {
+    label: "Report a bug",
+    icon: <Bug className="h-4 w-4" />,
+    keywords: "feedback problem broken wrong error issue help contact",
+    run: () => openFeedback({ kind: "bug" }),
+  },
+  {
+    label: "Suggest a feature",
+    icon: <Lightbulb className="h-4 w-4" />,
+    keywords: "feedback idea request improve wish contact",
+    run: () => openFeedback({ kind: "idea" }),
   },
 ];
 

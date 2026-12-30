@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newBest } from "./sets";
+import { newBest, volumeNote, volumeOf, type Block } from "./sets";
 
 const lift = (best: string | null, last: string | null, record = true) => ({ best, record, last: last ? { workout_id: "1", date: "2026-12-20", best: last } : null });
 
@@ -19,4 +19,22 @@ describe("newBest", () => {
     ["they can't be compared", lift("60 kg × 5", "12 reps")],
     ["nothing was recorded", lift(null, "60 kg × 5")],
   ])("shows nothing when %s", (_, e) => expect(newBest(e)).toBeNull());
+});
+
+describe("total volume", () => {
+  const block = (exercise: string, sets: [number | null, number | null][]) => ({ exercise, sets: sets.map(([weight, reps]) => ({ weight, reps })) }) as Block;
+  it("is weight times reps, twice for a pair of dumbbells", () => {
+    const known = [{ exercise: "PRESS", pair: false }, { exercise: "DUMBBELL_CURL", pair: true }];
+    expect(volumeOf([block("PRESS", [[60, 5], [62.5, 5], [null, 12]]), block("DUMBBELL_CURL", [[10, 10]])], known)).toBe(813);
+    expect(volumeOf([], known)).toBe(0);
+  });
+  it("says what it couldn't count", () => {
+    const set = (weight_kg: number | null, reps: number | null) => ({ weight_kg, reps }) as Parameters<typeof volumeNote>[0][number];
+    expect(volumeNote([set(60, 5)])).toBeNull();
+    expect(volumeNote([set(60, 5), set(null, 8)])).toBe("1 set without a weight isn't counted");
+    expect(volumeNote([set(60, 5), set(null, 8), set(null, 8)])).toBe("2 sets without a weight aren't counted");
+    expect(volumeNote([set(null, 8)])).toBe("No weights entered");
+    // A plank has no reps, so there's nothing it could have added.
+    expect(volumeNote([set(60, 5), set(null, null)])).toBeNull();
+  });
 });

@@ -117,6 +117,8 @@ const SCHEMA = {
     leading: within(RANGES.readingLeading, 100),
     paper: oneOf(PAPERS, "theme"),
     markReadOnScroll: flag(false),
+    /** Articles on the same news as one row, with who else ran it. */
+    groupStories: flag(true),
   },
   layout: {
     /** The screen the app opens on: an address from START_SCREENS (components/shell/menu.ts). */

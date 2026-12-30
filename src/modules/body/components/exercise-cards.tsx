@@ -6,7 +6,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { SymbolArt } from "@/components/symbols/symbol-art";
 import { fullDay } from "@/lib/days";
 import type { WorkoutDetail } from "@/lib/vitals/types";
-import { describeSet, newBest } from "@/modules/body/sets";
+import { describeSet, kilos, newBest } from "@/modules/body/sets";
 import { sentence } from "./muscles";
 
 /** Each exercise of a session: its sets, and how the best one compares with last time. */
@@ -58,7 +58,7 @@ export function ExerciseCards({ id, exercises }: { id: string; exercises: Workou
                   <Text type="supporting" color="secondary" hasTabularNumbers>
                     {[
                       e.one_rep_max_kg !== null && `About ${Math.round(e.one_rep_max_kg)} kg for a single rep`,
-                      e.volume_kg > 0 && `${e.volume_kg.toLocaleString("en-GB")} kg lifted`,
+                      e.volume_kg > 0 && `${kilos(e.volume_kg)} volume`,
                     ]
                       .filter(Boolean)
                       .join(" · ")}

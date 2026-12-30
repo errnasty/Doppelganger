@@ -10,7 +10,7 @@ import { Arrivals } from "@/components/arrivals";
 import { Screen } from "@/components/screen";
 import type { NextSession as Next, Workout } from "@/lib/vitals/types";
 import { dayLabel } from "@/lib/days";
-import { summarise, toBlocks } from "@/modules/body/sets";
+import { kilos, summarise, toBlocks } from "@/modules/body/sets";
 import { PartDot, partName, partsOf } from "./body-figure";
 import { NextSession } from "./next-session";
 
@@ -60,7 +60,7 @@ export function GymScreen({ workouts, more, next }: { workouts: Workout[]; more:
                 {[
                   dayLabel(w.date),
                   w.minutes ? `${w.minutes} min` : null,
-                  w.volume_kg ? `${w.volume_kg.toLocaleString("en-GB")} kg` : null,
+                  w.volume_kg ? `${kilos(w.volume_kg)} total volume` : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}

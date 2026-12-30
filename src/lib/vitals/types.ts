@@ -40,6 +40,8 @@ export const activitySchema = z.object({
   duration: z.string(),
   distance: z.string().nullable(),
   avg_hr: z.string().nullable(),
+  /** All the weight moved in a gym session. Only the list of activities has it. */
+  volume_kg: z.number().nullish(),
 });
 export const activitiesSchema = z.object({ activities: z.array(activitySchema) });
 export type Activity = z.infer<typeof activitySchema>;
@@ -314,6 +316,8 @@ export const exerciseSchema = z.object({
   exercise: z.string(),
   label: z.string(),
   bodyweight: z.boolean(),
+  /** Entered as the weight of one dumbbell, and both are lifted. */
+  pair: z.boolean().optional(),
   last_reps: z.number().nullable(),
   last_weight_kg: z.number().nullable(),
 });

@@ -27,6 +27,37 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-30-b",
+    date: "December 30, 2026",
+    title: "Report a bug or suggest a feature",
+    tag: "feature",
+    summary: "Tell us what's broken or missing without leaving the screen you're on. Open the account menu and tap Send feedback.",
+    items: [
+      "Write one line, and add a screenshot if it helps. The app adds the screen, your device and any recent errors.",
+      "Error messages have a Report button that fills in what went wrong.",
+      "See what became of everything you sent under Settings, Help, Feedback.",
+    ],
+  },
+  {
+    id: "2026-12-30-a",
+    date: "December 30, 2026",
+    title: "The same news once",
+    tag: "improvement",
+    summary: "When several sites cover the same story, Feeds shows it once and names the others underneath. Reading it counts for all of them.",
+    items: [
+      "Tap the line below a story to see the other versions.",
+      "Copies that arrive after you've read a story are marked as read too.",
+      "Prefer the full list? Turn off Same news once in the feed's sort menu, or in Settings under Reading.",
+    ],
+  },
+  {
+    id: "2026-12-30",
+    date: "December 30, 2026",
+    title: "Total volume for every gym session",
+    tag: "improvement",
+    summary: "All the weight you moved in a session now comes first when you open it. It's also in your list of activities, and adds up as you log your sets.",
+  },
+  {
     id: "2026-12-29-f",
     date: "December 29, 2026",
     title: "Your day on one page, and search that finds everything",

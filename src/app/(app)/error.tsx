@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 import { CopyDetails } from "@/components/copy-details";
 import { useRecovery } from "@/components/use-recovery";
+import { openFeedback } from "@/lib/feedback/open";
 import { detailsHere, reportFromBrowser, type Known } from "@/lib/problems/browser";
 
 const WORDS = {
@@ -22,7 +23,7 @@ const WORDS = {
   },
   fault: {
     title: "Something went wrong",
-    text: "This page couldn't be shown. Your data is safe. Try again; if it keeps happening, copy the details and send them on.",
+    text: "This page couldn't be shown. Your data is safe. Try again; if it keeps happening, report it.",
   },
 };
 
@@ -71,6 +72,11 @@ export default function AppError({
           <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
           {why ? "Reload" : "Try again"}
         </Button>
+        {!why && code && (
+          <Button size="sm" variant="outline" onClick={() => openFeedback({ kind: "bug", code })}>
+            Report it
+          </Button>
+        )}
         {!why && code && <CopyDetails text={() => detailsHere("Opening a page", error, code, known)} />}
       </div>
     </div>

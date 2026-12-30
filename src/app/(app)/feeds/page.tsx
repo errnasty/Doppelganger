@@ -16,9 +16,6 @@ type Search = Promise<{
   folder?: string;
   view?: "unread" | "all" | "starred" | "readlater";
   sort?: FeedSort;
-  // Read client-side only (ArticleList) — collapsing into stories happens
-  // there, so the server render doesn't depend on it.
-  dedupe?: string;
   // `article` is intentionally NOT read here — selection lives in client state
   // (FeedsShell) so opening an article doesn't trigger a server re-render.
 }>;

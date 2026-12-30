@@ -21,12 +21,8 @@ import { jaccard, titleWords } from "@/modules/mind/lib/trending/cluster";
  *
  * ## Why the list needs its own answer at all
  *
- * The list used to have only (3), and only in its strictest form: exact string
- * equality after lowercasing and stripping punctuation. That catches a wire
- * report syndicated verbatim and almost nothing else, which is why collapsing
- * looked broken — most rows fall outside the trending pass's window or arrive
- * before the hourly cron has scored them, and every one of those fell back to a
- * comparison that essentially never fired.
+ * The trending pass only compares the last two days, and a new article waits up
+ * to an hour for it. Until then, and for anything older, this is all there is.
  *
  * ## What this deliberately does NOT do
  *
@@ -54,6 +50,8 @@ export type StoryItem = {
   clusterId?: string | null;
   /** The article link, when the caller has one. Used for syndication matching. */
   url?: string | null;
+  feedTitle?: string | null;
+  publishDate?: Date | string | null;
 };
 
 export type StoryGrouping<T extends StoryItem> = {
@@ -188,20 +186,27 @@ export function titlesMatch(a: string, b: string): boolean {
   return shared / small.size >= TITLE_CONTAINMENT_THRESHOLD;
 }
 
-type Lead<T> = {
-  item: T;
-  clusterId: string | null;
-  words: Set<string>;
-};
+/** Further apart than this, the same headline is a column that comes round again, not one story. */
+const SAME_NEWS_HOURS = 72;
+/** One site running the same headline twice in a day has updated it. Later, it's a regular column. */
+const SAME_SITE_HOURS = 12;
+
+function closeInTime(a: StoryItem, b: StoryItem): boolean {
+  if (!a.publishDate || !b.publishDate) return true;
+  const apart = Math.abs(new Date(a.publishDate).getTime() - new Date(b.publishDate).getTime()) / 3_600_000;
+  return apart <= (a.feedTitle && a.feedTitle === b.feedTitle ? SAME_SITE_HOURS : SAME_NEWS_HOURS);
+}
+
+type Lead<T> = { item: T; clusterId: string | null; words: Set<string> };
 
 /**
  * Group a list into stories.
  *
  * The FIRST row of a story leads it, which matters because the list arrives
- * already sorted: under the trending sort every telling of a story shares its
- * score and they sort adjacently, so the lead is the newest telling of the
- * hottest story rather than an arbitrary one. Order is otherwise untouched —
- * collapsing must never reorder a list the reader has just sorted.
+ * already sorted: the lead is the newest telling, or the hottest, whichever the
+ * reader asked for. Order is otherwise untouched: collapsing must never reorder
+ * a list the reader has just sorted. Only an opened story's other tellings move,
+ * to right under their lead.
  *
  * With `collapse` off this returns the input unchanged and an empty map, so
  * the caller can render one code path either way.
@@ -212,9 +217,8 @@ export function groupStories<T extends StoryItem>(
 ): StoryGrouping<T> {
   if (!opts.collapse) return { visible: items, tellings: new Map() };
 
-  const expanded = opts.expanded ?? new Set<string>();
   const tellings = new Map<string, T[]>();
-  const visible: T[] = [];
+  const leads: T[] = [];
 
   const byCluster = new Map<string, Lead<T>>();
   const byUrl = new Map<string, Lead<T>>();
@@ -223,64 +227,63 @@ export function groupStories<T extends StoryItem>(
   // near-match pass off an O(n²) comparison of every row against every lead.
   const byWord = new Map<string, Lead<T>[]>();
 
-  const join = (lead: Lead<T>, item: T) => {
-    tellings.get(lead.item.id)?.push(item);
-    // An expanded story shows its tellings in place, immediately after the
-    // lead — which they already are, since the list is in story order.
-    if (expanded.has(lead.item.id)) visible.push(item);
-  };
-
   for (const item of items) {
     const clusterId = item.clusterId ?? null;
     const url = canonicalUrl(item.url);
     const normalized = normalizeTitle(item.title);
+    const words = new Set(titleWords(normalized));
 
-    let match: Lead<T> | undefined;
-
-    if (clusterId) {
-      // The trending pass has ruled on this row. Its verdict is the only one
-      // that applies: a row it placed in cluster X must never be merged into a
-      // row it placed in cluster Y on the strength of a weaker lexical guess.
-      match = byCluster.get(clusterId);
-    } else {
-      match = (url ? byUrl.get(url) : undefined) ?? byTitle.get(normalized);
-      if (!match) {
-        const words = new Set(titleWords(normalized));
-        const seen = new Set<Lead<T>>();
-        for (const w of words) {
-          for (const candidate of byWord.get(w) ?? []) {
-            if (seen.has(candidate)) continue;
-            seen.add(candidate);
-            if (titlesMatch(item.title, candidate.item.title)) {
-              match = candidate;
-              break;
-            }
-          }
-          if (match) break;
+    /** Alike in words. Only a guess, so it never overrules two rows the trending pass has told apart. */
+    const alike = () => {
+      const seen = new Set<Lead<T>>();
+      for (const w of words) {
+        for (const lead of byWord.get(w) ?? []) {
+          if (seen.has(lead)) continue;
+          seen.add(lead);
+          if (clusterId && lead.clusterId) continue;
+          if (closeInTime(item, lead.item) && titlesMatch(item.title, lead.item.title)) return lead;
         }
       }
-    }
+    };
+    const sameTitle = byTitle.get(normalized);
+    const match =
+      (clusterId ? byCluster.get(clusterId) : undefined) ??
+      (url ? byUrl.get(url) : undefined) ??
+      (sameTitle && closeInTime(item, sameTitle.item) ? sameTitle : undefined) ??
+      alike();
 
+    const lead: Lead<T> = match ?? { item, clusterId, words };
     if (match) {
-      join(match, item);
-      continue;
+      tellings.get(match.item.id)!.push(item);
+      // A row that had just come in leads one that's been compared: what's known of that one holds for both.
+      match.clusterId ??= clusterId;
+    } else {
+      tellings.set(item.id, []);
+      leads.push(item);
+      for (const w of words) {
+        const bucket = byWord.get(w);
+        if (bucket) bucket.push(lead);
+        else byWord.set(w, [lead]);
+      }
     }
-
-    const lead: Lead<T> = { item, clusterId, words: new Set(titleWords(normalized)) };
-    tellings.set(item.id, []);
-    visible.push(item);
-
-    if (clusterId) byCluster.set(clusterId, lead);
+    if (clusterId && !byCluster.has(clusterId)) byCluster.set(clusterId, lead);
     if (url && !byUrl.has(url)) byUrl.set(url, lead);
     if (normalized && !byTitle.has(normalized)) byTitle.set(normalized, lead);
-    for (const w of lead.words) {
-      const bucket = byWord.get(w);
-      if (bucket) bucket.push(lead);
-      else byWord.set(w, [lead]);
-    }
   }
 
-  return { visible, tellings };
+  const { expanded } = opts;
+  return {
+    visible: expanded?.size ? leads.flatMap((l) => (expanded.has(l.id) ? [l, ...tellings.get(l.id)!] : [l])) : leads,
+    tellings,
+  };
+}
+
+/** Who else ran it: "BBC News, CNA and 2 more". Null when it's all from the lead's own site. */
+export function alsoFrom(lead: StoryItem, others: StoryItem[]): string | null {
+  const sites = [...new Set(others.map((o) => o.feedTitle).filter((f): f is string => !!f && f !== lead.feedTitle))];
+  if (!sites.length) return null;
+  if (sites.length <= 2) return sites.join(" and ");
+  return `${sites[0]}, ${sites[1]} and ${sites.length - 2} more`;
 }
 
 /**

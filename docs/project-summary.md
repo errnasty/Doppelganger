@@ -128,6 +128,8 @@ The cut-offs are in `passages.ts`. Each search logs its scores, never the questi
 - **Settings:** looks, colours, fonts, text size, spacing, corners, which tabs and Home cards show and in what order,
   and keyboard shortcuts. They follow your account to other devices.
 - **Getting started:** a short welcome, an optional account full of made-up data, and a first-steps list that ticks itself off.
+- **Feedback:** anyone can report a bug or suggest a feature from any screen, and see what became of it. The owner sees
+  them all, and can give Claude a key to read them (`docs/feedback.md`).
 - **Problems:** every unexpected error gets a short code, kept for 30 days in Settings with details that can be copied.
 - **Offline:** screens you have already opened still load, and flashcard answers are saved until you are back online.
 

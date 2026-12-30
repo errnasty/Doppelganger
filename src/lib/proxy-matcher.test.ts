@@ -33,6 +33,7 @@ const TOKEN_AUTHED = [
   "/api/cron/trending",
   "/api/embeddings/cron-backfill",
   "/api/inbound/email",
+  "/api/inbound/feedback",
   "/api/inbound/health",
   "/api/mcp",
 ];

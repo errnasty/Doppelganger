@@ -148,6 +148,19 @@ export function cosine(a: number[], b: number[]): number {
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
 }
 
+/** Scaled to length one, so that comparing two is a single sum. */
+function unit(v: number[] | null | undefined): Float32Array | null {
+  const length = v?.length ? Math.hypot(...v) : 0;
+  return length ? Float32Array.from(v!, (x) => x / length) : null;
+}
+
+function dot(a: Float32Array, b: Float32Array): number {
+  if (a.length !== b.length) return 0;
+  let sum = 0;
+  for (let i = 0; i < a.length; i += 1) sum += a[i] * b[i];
+  return sum;
+}
+
 /** Union-find with path compression — the merge structure for both passes. */
 class DisjointSet {
   private parent: number[];
@@ -187,21 +200,23 @@ function withinWindow(a: ClusterableArticle, b: ClusterableArticle): boolean {
  * Cluster a window of articles into stories.
  *
  * O(n²) in the window size, which is fine and deliberate: the window is capped
- * by the caller at a few hundred recent articles, and 200² = 40k cheap
- * comparisons is microseconds. Swapping in an approximate-neighbour index here
+ * by the caller at about a thousand recent articles, which takes around a second. Swapping in an approximate-neighbour index here
  * would trade real accuracy for time we are not short of.
  *
  * Single-article clusters are returned too — a story only one outlet carried is
  * still a story, it just scores low on corroboration.
  */
-export function clusterArticles(items: ClusterableArticle[]): Cluster[] {
+export async function clusterArticles(items: ClusterableArticle[]): Promise<Cluster[]> {
   const n = items.length;
   if (n === 0) return [];
 
   const shingles = items.map((a) => titleShingles(a.title));
+  const vectors = items.map((a) => unit(a.embedding));
   const ds = new DisjointSet(n);
 
   for (let i = 0; i < n; i += 1) {
+    // The same server answers everyone's pages, so let those through now and then.
+    if (i % 20 === 19) await new Promise((next) => setImmediate(next));
     for (let j = i + 1; j < n; j += 1) {
       if (!withinWindow(items[i], items[j])) continue;
 
@@ -211,9 +226,10 @@ export function clusterArticles(items: ClusterableArticle[]): Cluster[] {
         continue;
       }
 
-      const ea = items[i].embedding;
-      const eb = items[j].embedding;
-      if (ea && eb && cosine(ea, eb) >= SIMILARITY_THRESHOLD) {
+      const ea = vectors[i];
+      const eb = vectors[j];
+      // Rounding can land a hair under the line that two equal articles sit on.
+      if (ea && eb && dot(ea, eb) >= SIMILARITY_THRESHOLD - 1e-6) {
         ds.union(i, j);
       }
     }

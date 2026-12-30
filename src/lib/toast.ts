@@ -1,17 +1,22 @@
 import { toast as sonner, type ExternalToast } from "sonner";
+import { openFeedback } from "@/lib/feedback/open";
 import { explain, reportFromBrowser } from "@/lib/problems/browser";
 
 type Message = Parameters<typeof sonner.error>[0];
 
 /** Long enough to read a code, or copy it. */
 const LONG = 10_000;
-const withCode = (title: string, reason: string | null, code: string | null, options?: ExternalToast) =>
-  sonner.error(title, {
+const withCode = (title: string, reason: string | null, code: string | null, options?: ExternalToast) => {
+  // The server puts its code in the message.
+  const about = code ?? /\bReference (\w+)/.exec(title)?.[1];
+  return sonner.error(title, {
     description: [reason, code && `Reference ${code}.`].filter(Boolean).join(" ") || undefined,
     duration: LONG,
     closeButton: true,
+    ...(about && { action: { label: "Report", onClick: () => openFeedback({ kind: "bug", code: about }) } }),
     ...options,
   });
+};
 
 /** Sonner's own. */
 const USUAL = 4000;

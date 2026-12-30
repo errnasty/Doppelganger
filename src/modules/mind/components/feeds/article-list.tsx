@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlignJustify, ArrowDownUp, Bookmark, Check, CheckCheck, ChevronLeft, Copy, Inbox, MoreVertical, Search, Star, X } from "lucide-react";
+import { AlignJustify, ArrowDownUp, Bookmark, Check, CheckCheck, ChevronDown, ChevronLeft, Copy, Inbox, MoreVertical, Search, Star, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FeedsBulkBar } from "@/modules/mind/components/feeds/feeds-bulk-bar";
 import {
@@ -47,7 +47,7 @@ import {
   parseFeedSort,
   type FeedSort,
 } from "@/modules/mind/lib/feeds/sort";
-import { groupStories, storyReadTargets } from "@/modules/mind/lib/feeds/stories";
+import { alsoFrom, groupStories, storyReadTargets } from "@/modules/mind/lib/feeds/stories";
 import { resolveVirtualRows } from "@/lib/ui/virtual-rows";
 import { trendReason } from "@/modules/mind/lib/feeds/trend-reason";
 
@@ -201,7 +201,7 @@ export function ArticleList({
   // a flick down the list would otherwise clear what was never read. Both are in
   // Settings as well.
   const { compactLists: compact } = usePreferences("layout");
-  const { markReadOnScroll: autoReadOnScroll } = usePreferences("reading");
+  const { markReadOnScroll: autoReadOnScroll, groupStories: oncePerStory } = usePreferences("reading");
   const toggleCompact = () => setPreferences("layout", { compactLists: !compact });
   function toggleAutoReadOnScroll() {
     setPreferences("reading", { markReadOnScroll: !autoReadOnScroll });
@@ -247,7 +247,9 @@ export function ArticleList({
 
   function bulkSetStatus(status: ArticleListItem["readStatus"], verb: string) {
     if (selectedIds.length === 0) return;
-    const ids = selectedIds;
+    // A story's other copies go with it, and aren't counted: nobody saw them.
+    const ids = [...new Set(selectedIds.flatMap((id) => storyTargetsRef.current(id)))];
+    const chosen = selectedIds.length;
     const prior = ids.map((id) => ({
       id,
       status: optimistic.find((it) => it.id === id)?.readStatus ?? "unread",
@@ -259,7 +261,7 @@ export function ArticleList({
         error: explainFailure("Marking articles", err),
       }));
       if (res.ok) {
-        toast.success(`${verb} ${ids.length} article${ids.length === 1 ? "" : "s"}`, {
+        toast.success(`${verb} ${chosen} article${chosen === 1 ? "" : "s"}`, {
           action: { label: "Undo", onClick: () => restoreStatuses(prior) },
         });
         clearSelection();
@@ -295,7 +297,7 @@ export function ArticleList({
   const autoReadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onAutoRead = useCallback(
     (ids: string[]) => {
-      const fresh = ids.filter((id) => !autoReadPending.current.has(id));
+      const fresh = ids.flatMap((id) => storyTargetsRef.current(id)).filter((id) => !autoReadPending.current.has(id));
       if (fresh.length === 0) return;
       startTransition(() => {
         fresh.forEach((id) => {
@@ -339,12 +341,14 @@ export function ArticleList({
   }
 
   function setRead(id: string, read: boolean) {
+    const ids = storyTargetsRef.current(id);
+    const show = (readStatus: "read" | "unread") => ids.forEach((articleId) => applyOptimistic({ id: articleId, readStatus }));
     startTransition(async () => {
-      applyOptimistic({ id, readStatus: read ? "read" : "unread" });
+      show(read ? "read" : "unread");
       try {
-        await setReadStatusAction({ articleIds: [id], status: read ? "read" : "unread" });
+        await setReadStatusAction({ articleIds: ids, status: read ? "read" : "unread" });
       } catch (err) {
-        applyOptimistic({ id, readStatus: read ? "unread" : "read" });
+        show(read ? "unread" : "read");
         toast.failure(err, read ? "Couldn't mark it read" : "Couldn't mark it unread");
       }
     });
@@ -425,7 +429,8 @@ export function ArticleList({
   // rows already on screen rather than done in SQL, so it applies uniformly to
   // the first page, every appended page and the optimistic patches on top of
   // them — and so the tellings it hides stay available to expand.
-  const collapseStories = params.get("dedupe") === "1";
+  // What someone picked out by hand is shown as they picked it.
+  const collapseStories = oncePerStory && (view === "unread" || view === "all");
   const [expandedStories, setExpandedStories] = useState<Set<string>>(new Set());
   const grouping = useMemo(
     () => groupStories(loaded, { collapse: collapseStories, expanded: expandedStories }),
@@ -821,6 +826,7 @@ function VirtualizedArticleList({
           const isSelected = selectedId === item.id;
           const reason = trendReason(item);
           const otherTellings = tellings.get(item.id)?.length ?? 0;
+          const others = otherTellings ? alsoFrom(item, tellings.get(item.id)!) : null;
           const storyOpen = expandedStories.has(item.id);
           const rowMenu = (prims: MenuPrimitives) => (
             <ArticleRowMenuItems
@@ -987,14 +993,14 @@ function VirtualizedArticleList({
                     e.stopPropagation();
                     onToggleStory(item.id);
                   }}
+                  aria-expanded={storyOpen}
                   className={cn(
-                    "-mt-1 mb-2 block text-left text-2xs text-muted-foreground transition-colors hover:text-foreground",
+                    "tap-area -mt-1 mb-3 flex max-w-full items-center gap-1 pr-4 text-left text-xs text-muted-foreground transition-colors hover:text-foreground",
                     selected.size > 0 ? "pl-icon-lg" : "pl-4",
                   )}
                 >
-                  {storyOpen
-                    ? "− hide other tellings"
-                    : `+ ${otherTellings} more ${otherTellings === 1 ? "telling" : "tellings"}`}
+                  <ChevronDown aria-hidden className={cn("h-3.5 w-3.5 shrink-0 transition-transform", storyOpen && "rotate-180")} />
+                  <span className="truncate">{others ? `Also in ${others}` : `${otherTellings} more like this`}</span>
                 </button>
               )}
               {/* Read Later toggle */}
@@ -1089,7 +1095,7 @@ function SortControls({
   const router = useRouter();
   const params = useSearchParams();
   const sort = parseFeedSort(params.get("sort") ?? undefined);
-  const dedupe = params.get("dedupe") === "1";
+  const { groupStories: once } = usePreferences("reading");
 
   function setParam(key: string, value: string | null) {
     const sp = new URLSearchParams(params.toString());
@@ -1110,7 +1116,6 @@ function SortControls({
         >
           <ArrowDownUp className="h-3.5 w-3.5" />
           {FEED_SORT_LABELS[sort]}
-          {dedupe && <span className="text-muted-foreground">· grouped</span>}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
@@ -1130,11 +1135,11 @@ function SortControls({
         ))}
         <DropdownMenuSeparator />
         <DropdownMenuCheckboxItem
-          checked={dedupe}
-          onCheckedChange={(c) => setParam("dedupe", c ? "1" : null)}
+          checked={once}
+          onCheckedChange={(groupStories) => setPreferences("reading", { groupStories })}
         >
           <Copy className="mr-2 h-3.5 w-3.5" />
-          Group by story
+          Same news once
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem checked={compact} onCheckedChange={onToggleCompact}>
           <AlignJustify className="mr-2 h-3.5 w-3.5" />

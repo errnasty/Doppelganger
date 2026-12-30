@@ -337,6 +337,15 @@ export function PaperSetting() {
   );
 }
 
+export function GroupStoriesSetting() {
+  const { groupStories } = usePreferences("reading");
+  return (
+    <Setting id="group-stories">
+      <Switch label={SETTINGS["group-stories"].title} isLabelHidden value={groupStories} onChange={(groupStories) => read({ groupStories })} />
+    </Setting>
+  );
+}
+
 export function MarkReadSetting() {
   const { markReadOnScroll } = usePreferences("reading");
   return (

@@ -1,16 +1,49 @@
-import { devices, expect, test } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 import { PASSWORD, UPLOAD_USER } from "./fixtures.mjs";
 
 test.skip(!process.env.E2E_DATABASE_URL, "needs E2E_DATABASE_URL");
 const { defaultBrowserType: _, ...phone } = devices["Pixel 7"];
 test.use(phone);
 
-test("a feed that stopped says why, and can be pointed at its new address or left", async ({ page }) => {
+async function signIn(page: Page) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(UPLOAD_USER.email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/\/home$/);
+}
+
+test("the same news from two sites is one row, and both count as read", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/feeds");
+  await expect(page.getByText("Council approves new tram line")).toBeVisible();
+  await expect(page.getByText("Council approves the new tram line")).toHaveCount(0);
+  const more = page.getByRole("button", { name: "Also in Busy Site" });
+  await more.click();
+  await expect(page.getByText("Council approves the new tram line")).toBeVisible();
+  await more.click();
+
+  // Someone who wants every copy can have them.
+  const once = async () => {
+    await page.getByRole("button", { name: "Trending", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Same news once" }).click();
+  };
+  await once();
+  await expect(page.getByText("Council approves the new tram line")).toBeVisible();
+  await expect(more).toHaveCount(0);
+  await once();
+  await expect(more).toBeVisible();
+
+  await page.getByText("Council approves new tram line").click();
+  await page.waitForURL(/article=|\/feeds\/|\/articles?\//);
+  await expect(async () => {
+    await page.goto("/feeds");
+    await expect(page.getByText("tram line")).toHaveCount(0, { timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+});
+
+test("a feed that stopped says why, and can be pointed at its new address or left", async ({ page }) => {
+  await signIn(page);
 
   // Where Settings > Connections leads.
   await page.goto("/feeds?fix");

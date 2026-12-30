@@ -32,6 +32,7 @@
  * only the day's tellings keeps yesterday's copies out of today's ranking.
  */
 
+import { randomUUID } from "node:crypto";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles, storyClusters } from "@/modules/mind/db/schema";
@@ -62,11 +63,10 @@ export const WINDOW_HOURS = 48;
  * leans on. A story would look like a singleton purely because the rest of it
  * fell off the end of the query.
  *
- * 600 covers a genuinely heavy list across the full 48-hour window, at roughly
- * 180k pair comparisons — around a second of CPU, which is nothing against a
- * minutes-long budget on a persistent server and was impossible on a ~10s one.
+ * Raised again from 600, which a list of ninety sites filled every time: what
+ * fell off the end was never matched with its copies.
  */
-export const MAX_ARTICLES = 600;
+export const MAX_ARTICLES = 1200;
 
 /** User material sampled to build the interest centroid. */
 const INTEREST_SAMPLE = 200;
@@ -116,6 +116,8 @@ type ArticleRow = {
   starred: boolean;
   feed_title: string | null;
   embedding: string | null;
+  cluster_id: string | null;
+  read_status: "unread" | "read" | "archived";
 };
 
 type WindowArticle = ClusterableArticle & {
@@ -123,6 +125,9 @@ type WindowArticle = ClusterableArticle & {
   excerpt: string | null;
   feedTitle: string | null;
   starred: boolean;
+  /** The story it was in last time. Null when it's new. */
+  before: string | null;
+  unread: boolean;
 };
 
 function asDate(v: Date | string | null): Date | null {
@@ -146,7 +151,7 @@ async function fetchWindow(userId: string, now: Date): Promise<WindowArticle[]> 
   const since = new Date(now.getTime() - WINDOW_HOURS * HOUR_MS);
   const res = (await db.execute(sql`
     select
-      a.id, a.title, a.url, a.excerpt, a.feed_id, a.publish_date, a.starred,
+      a.id, a.title, a.url, a.excerpt, a.feed_id, a.publish_date, a.starred, a.cluster_id, a.read_status,
       f.title as feed_title,
       e.embedding::text as embedding
     from articles a
@@ -169,6 +174,8 @@ async function fetchWindow(userId: string, now: Date): Promise<WindowArticle[]> 
     excerpt: r.excerpt,
     feedTitle: r.feed_title,
     starred: r.starred,
+    before: r.cluster_id,
+    unread: r.read_status === "unread",
   }));
 }
 
@@ -234,7 +241,8 @@ export async function computeTrendingForUser(
   if (window.length === 0) return { articles: 0, clusters: 0, scored: 0 };
 
   const byId = new Map(window.map((a) => [a.id, a]));
-  const clusters = clusterArticles(window);
+  const clusters = await clusterArticles(window);
+  const ids = keepIds(clusters.map((c) => c.articleIds.map((id) => byId.get(id)!.before)));
 
   const clusterRows: (typeof storyClusters.$inferInsert)[] = [];
   // article id → the score and cluster it ends up with.
@@ -293,6 +301,7 @@ export async function computeTrendingForUser(
     const best = members.find((m) => m.title === title) ?? members[0];
 
     clusterRows.push({
+      id: ids[index],
       userId,
       title,
       url: best.url,
@@ -331,8 +340,57 @@ export async function computeTrendingForUser(
 
   const clusterIds = await writeClusters(userId, clusterRows);
   const scored = await writeArticleScores(userId, assignments, clusterIds, now);
+  await passOver(userId, clusters.flatMap((c) => alreadyRead(c.articleIds.map((id) => byId.get(id)!))));
 
   return { articles: window.length, clusters: clusterRows.length, scored };
+}
+
+/**
+ * An id for each story: the one most of its articles had last time, or a new one.
+ * A copy that has left the window keeps its story's id, so without this the
+ * list would show it apart from the ones still in here.
+ */
+export function keepIds(before: (string | null)[][]): string[] {
+  const claims = before.flatMap((ids, story) => {
+    const votes = new Map<string, number>();
+    for (const id of ids) if (id) votes.set(id, (votes.get(id) ?? 0) + 1);
+    return [...votes].map(([id, count]) => ({ story, id, count }));
+  });
+  const kept = new Map<number, string>();
+  const taken = new Set<string>();
+  for (const { story, id } of claims.sort((a, b) => b.count - a.count)) {
+    if (kept.has(story) || taken.has(id)) continue;
+    kept.set(story, id);
+    taken.add(id);
+  }
+  return before.map((_, story) => kept.get(story) ?? randomUUID());
+}
+
+/** A story moves on. After this long, another article on it may well say something new. */
+const OLD_NEWS_HOURS = 24;
+
+/**
+ * New copies of a story that has been read already. Only those seen for the first
+ * time, so one that's marked unread again stays that way.
+ */
+export function alreadyRead(story: Pick<WindowArticle, "id" | "before" | "unread" | "publishDate" | "starred">[]): string[] {
+  const read = story.filter((a) => !a.unread && a.publishDate).map((a) => a.publishDate!.getTime());
+  return story
+    .filter((a) => a.unread && !a.before && !a.starred && a.publishDate)
+    .filter((a) => read.some((at) => Math.abs(at - a.publishDate!.getTime()) <= OLD_NEWS_HOURS * HOUR_MS))
+    .map((a) => a.id);
+}
+
+async function passOver(userId: string, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  try {
+    await db
+      .update(articles)
+      .set({ readStatus: "read" })
+      .where(and(eq(articles.userId, userId), eq(articles.readStatus, "unread"), inArray(articles.id, ids)));
+  } catch (err) {
+    console.error("[trending] marking copies read failed:", err instanceof Error ? err.message : err);
+  }
 }
 
 /**

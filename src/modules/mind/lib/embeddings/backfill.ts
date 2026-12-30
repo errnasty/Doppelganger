@@ -140,6 +140,45 @@ export type BackfillResult = {
  *  can keep the connection alive past the proxy inactivity timeout. */
 export type BackfillProgress = (msg: string) => void;
 
+/** Makes a vector for each article without one, newest first. `since` leaves out what was published before it. */
+export async function embedArticles(
+  userId: string,
+  { limit, since, progress = () => {}, signal }: { limit: number; since?: Date; progress?: BackfillProgress; signal?: AbortSignal },
+): Promise<{ embedded: number; failed: number }> {
+  type ArticleRow = { id: string; title: string; excerpt: string | null; full_text: string | null };
+  const articleRows = (await db.execute(sql`
+    select a.id, a.title, a.excerpt, a.full_text
+    from articles a
+    left join article_embeddings e on e.article_id = a.id
+    where a.user_id = ${userId}
+      and e.id is null
+      and ${deservesEmbeddingSql("a")}
+      ${since ? sql`and a.publish_date >= ${since.toISOString()}` : sql``}
+    order by a.publish_date desc nulls last
+    limit ${limit}
+  `)) as unknown as ArticleRow[];
+
+  return embedAndWrite(
+    articleRows,
+    (a) => clampForEmbedding(`${a.title}\n\n${a.excerpt ?? a.full_text?.slice(0, 800) ?? ""}`.trim()),
+    async (rows) => {
+      const values = sql.join(
+        rows.map((x) => sql`(${x.item.id}::uuid, ${userId}::uuid, 0, ${embeddingParam(x.vec)})`),
+        sql`, `,
+      );
+      await db.execute(sql`
+        insert into article_embeddings (article_id, user_id, chunk_index, embedding)
+        values ${values}
+        on conflict (article_id, chunk_index) do nothing
+      `);
+    },
+    getEmbeddingsProvider(),
+    "Articles",
+    progress,
+    signal,
+  );
+}
+
 export async function backfillEmbeddings(
   userId: string,
   limit = 500,
@@ -167,37 +206,7 @@ export async function backfillEmbeddings(
   // Whole phase wrapped so a missing column on the SELECT can't kill the
   // other phases (articles can still index even if notes can't, etc.).
   try {
-    type ArticleRow = { id: string; title: string; excerpt: string | null; full_text: string | null };
-    const articleRows = (await db.execute(sql`
-      select a.id, a.title, a.excerpt, a.full_text
-      from articles a
-      left join article_embeddings e on e.article_id = a.id
-      where a.user_id = ${userId}
-        and e.id is null
-        and ${deservesEmbeddingSql("a")}
-      order by a.publish_date desc nulls last
-      limit ${limit}
-    `)) as unknown as ArticleRow[];
-
-    const r = await embedAndWrite(
-      articleRows,
-      (a) => clampForEmbedding(`${a.title}\n\n${a.excerpt ?? a.full_text?.slice(0, 800) ?? ""}`.trim()),
-      async (rows) => {
-        const values = sql.join(
-          rows.map((x) => sql`(${x.item.id}::uuid, ${userId}::uuid, 0, ${embeddingParam(x.vec)})`),
-          sql`, `,
-        );
-        await db.execute(sql`
-          insert into article_embeddings (article_id, user_id, chunk_index, embedding)
-          values ${values}
-          on conflict (article_id, chunk_index) do nothing
-        `);
-      },
-      provider,
-      "Articles",
-      progress,
-      signal,
-    );
+    const r = await embedArticles(userId, { limit, progress, signal });
     articlesEmbedded += r.embedded;
     failed += r.failed;
   } catch (err) {

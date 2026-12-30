@@ -68,9 +68,9 @@ export async function refuseInSample() {
 
 /** Same as requireUser but returns a JSON-shaped error for API routes (no redirect). */
 export async function getApiUser() {
-  const { user, supabase } = await getAuthOnce();
+  const { user, supabase, sampleOf } = await getAuthOnce();
   if (!user) {
-    return { user: null as null, supabase, error: { status: 401, message: "Unauthorized" } };
+    return { user: null as null, supabase, sampleOf: null, error: { status: 401, message: "Unauthorized" } };
   }
-  return { user, supabase, error: null };
+  return { user, supabase, sampleOf, error: null };
 }

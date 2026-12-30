@@ -42,6 +42,7 @@ export const SETTINGS = define({
   "reading-size": { section: "reading", title: "Reading size", desc: "On top of the app's text size.", words: "font bigger smaller" },
   "reading-leading": { section: "reading", title: "Line spacing", words: "line height leading" },
   paper: { section: "reading", title: "Paper", desc: "The page behind articles and documents.", words: "sepia background" },
+  "group-stories": { section: "reading", title: "Show the same news once", desc: "Articles from different sites on one story share a row. Reading it counts for all of them.", words: "feeds duplicates duplicate group stories sources repeat articles" },
   "mark-read": { section: "reading", title: "Mark read while scrolling", desc: "In the unread list, articles you scroll past count as read.", words: "feeds automatic" },
 
   start: { section: "layout", title: "Open the app on", desc: "The first screen after signing in or tapping the icon.", words: "default landing view start page" },
@@ -73,6 +74,7 @@ export const SETTINGS = define({
   "sign-out": { section: "account", title: "Sign out", words: "log out session" },
   delete: { section: "account", title: "Delete account", words: "danger erase data remove" },
 
+  feedback: { section: "help", title: "Feedback", desc: "Report something that's broken, or suggest something new. You can see what became of it.", words: "bug report feature idea suggestion request contact broken" },
   guide: { section: "help", title: "Getting started", desc: "The first steps, the tips and the sample data, whenever you want them again.", words: "tutorial onboarding tour replay reset guide sample demo tips what's new" },
   connections: { section: "help", title: "Connections", desc: "What brings your data in, and when each last worked.", words: "sync status garmin bank alerts ibkr tiger moomoo apple health feeds import health" },
   problems: { section: "help", title: "Problems", words: "errors reference debug" },

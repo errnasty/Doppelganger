@@ -98,6 +98,7 @@ export function settingCommands(now: Preferences, unavailable: readonly TabId[])
     ...step("reading", "size", -1, "reading-size"),
     ...pick("reading", "paper", "paper", PAPER_CHOICES),
     flip("reading", "markReadOnScroll", "mark-read"),
+    flip("reading", "groupStories", "group-stories"),
     flip("layout", "sidebarCollapsed", "sidebar"),
     flip("layout", "tabLabels", "tab-labels"),
     flip("layout", "compactLists", "list-compact"),

@@ -11,6 +11,7 @@ import { DangerZone } from "@/components/settings/danger-zone";
 import { ConnectionsLink } from "@/components/settings/connections";
 import { PeopleSetting } from "@/components/settings/people-setting";
 import { listPeople, managesPeople, type Person } from "@/lib/people/list";
+import { FeedbackSetting } from "@/components/settings/feedback-setting";
 import { ProblemsCard } from "@/components/settings/problems-card";
 import { SignOut } from "@/components/settings/sign-out";
 import { MessageSettings, getSettings as getHomeSettings, pushPublicKey, type MessageChoices } from "@/modules/home";
@@ -84,6 +85,7 @@ export default async function SettingsPage() {
         password: <ChangePassword />,
         "sign-out": <SignOut />,
         delete: <DangerZone />,
+        feedback: <FeedbackSetting />,
         guide: <div className="py-4"><StartAgain sample={sampleOf !== null} /></div>,
         connections: <ConnectionsLink />,
         problems: <div className="py-4"><ProblemsCard /></div>,

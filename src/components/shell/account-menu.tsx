@@ -4,12 +4,13 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "@/lib/preferences/react";
-import { BookOpen, CircleUserRound, Gift, LogOut, Moon, NotebookPen, Settings, Sun, Triangle, X, type LucideIcon } from "lucide-react";
+import { BookOpen, CircleUserRound, Gift, LogOut, MessageSquarePlus, Moon, NotebookPen, Settings, Sun, Triangle, X, type LucideIcon } from "lucide-react";
 import { Dialog } from "@astryxdesign/core/Dialog";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { FRONT_PAGE } from "@/components/shell/nav";
 import { useSignOut } from "@/components/shell/use-sign-out";
+import { openFeedback } from "@/lib/feedback/open";
 import { isStill } from "@/lib/ui/motion";
 import "./account-menu.css";
 
@@ -26,6 +27,7 @@ function useLines(): Line[] {
     { label: "New note", icon: NotebookPen, act: open("open-quick-capture") },
     { label: dark ? "Light mode" : "Dark mode", icon: dark ? Sun : Moon, act: () => setTheme(dark ? "light" : "dark") },
     { label: "What's new", icon: Gift, act: open("open-whats-new") },
+    { label: "Send feedback", icon: MessageSquarePlus, act: () => openFeedback({ kind: "bug" }) },
     { label: "Guide", icon: BookOpen, href: "/guide" },
     { label: "Front page", icon: Triangle, href: FRONT_PAGE },
     { label: "Settings", icon: Settings, href: "/settings" },

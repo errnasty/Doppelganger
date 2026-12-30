@@ -17,6 +17,7 @@ import { DeleteUpload } from "@/modules/body/components/delete-upload";
 import { ExerciseCards } from "@/modules/body/components/exercise-cards";
 import { Muscles } from "@/modules/body/components/muscles";
 import { RouteMap, RouteNote } from "@/modules/body/components/route-map";
+import { kilos, volumeNote } from "@/modules/body/sets";
 
 type Props =
   | { activity: ActivityDetail; workout: WorkoutDetail | null }
@@ -90,8 +91,10 @@ function figures(activity: ActivityDetail | null, workout: WorkoutDetail | null)
     note: f.usual ? `usually ${f.usual}` : null,
   }));
   return [
+    ...(workout?.sets.length
+      ? [{ label: "Total volume", value: workout.volume_kg ? kilos(workout.volume_kg) : "–", note: volumeNote(workout.sets) }]
+      : []),
     ...(recorded ?? (workout?.minutes ? [{ label: "Time", value: `${workout.minutes} min` }] : [])),
-    ...(workout?.volume_kg ? [{ label: "Lifted in total", value: `${workout.volume_kg.toLocaleString("en-GB")} kg` }] : []),
     ...(workout ? [{ label: "Sets", value: String(workout.sets.length) }] : []),
   ];
 }

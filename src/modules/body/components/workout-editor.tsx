@@ -30,7 +30,9 @@ import {
   fromBlocks,
   isComplete,
   isTimed,
+  kilos,
   toBlocks,
+  volumeOf,
   type Block,
   type SetRow,
 } from "@/modules/body/sets";
@@ -191,6 +193,7 @@ export function WorkoutEditor({
     );
   }
 
+  const volume = volumeOf(blocks, exercises);
   return (
     <Screen>
       <div className="flex items-center justify-between gap-3">
@@ -342,6 +345,14 @@ export function WorkoutEditor({
         }}
       />
 
+      {volume > 0 && (
+        <div className="flex items-baseline justify-between gap-3">
+          <Text color="secondary">Total volume</Text>
+          <Text type="large" hasTabularNumbers>
+            {kilos(volume)}
+          </Text>
+        </div>
+      )}
       {error && <Banner status="error" title={error} />}
       {/* Never disabled: a number field only commits when it loses focus. */}
       <SaveButton

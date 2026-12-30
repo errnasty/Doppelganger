@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  alsoFrom,
   canonicalUrl,
   groupStories,
   normalizeTitle,
@@ -174,15 +175,50 @@ describe("groupStories — matching beyond the cluster id", () => {
   });
 
   // The trending pass compared embeddings; a lexical guess must not overrule it.
-  it("never merges rows the trending pass put in different clusters", () => {
+  it("never merges rows the trending pass told apart on their words alone", () => {
+    const rows = [
+      { id: "c1a", title: "Fed holds rates steady", clusterId: "c1" },
+      { id: "c2a", title: "Fed holds rates steady as inflation cools", clusterId: "c2" },
+    ];
+    expect(groupStories(rows, { collapse: true }).visible).toHaveLength(2);
+    // The very same headline or link is no guess.
+    expect(groupStories([rows[0], { ...rows[0], id: "again", clusterId: "c3" }], { collapse: true }).visible).toHaveLength(1);
+  });
+
+  it("lets a scored row join a story that a newer, unscored one leads, and brings the rest of it", () => {
     const g = groupStories(
       [
-        { id: "c1a", title: "Fed holds rates steady", clusterId: "c1" },
-        { id: "c2a", title: "Fed holds rates steady", clusterId: "c2" },
+        { id: "fresh", title: "Quake hits southern Japan | NHK" },
+        { id: "scored", title: "Quake hits southern Japan", clusterId: "c9" },
+        { id: "reworded", title: "Tremor felt across Kyushu", clusterId: "c9" },
       ],
       { collapse: true },
     );
-    expect(g.visible.map((i) => i.id)).toEqual(["c1a", "c2a"]);
+    expect(g.tellings.get("fresh")?.map((i) => i.id)).toEqual(["scored", "reworded"]);
+  });
+
+  it("keeps a regular column's days apart", () => {
+    const on = (day: number, feedTitle: string) => ({ id: `${feedTitle}${day}`, title: "Your morning market wrap", feedTitle, publishDate: new Date(Date.UTC(2026, 0, day)) });
+    expect(groupStories([on(3, "A"), on(2, "A"), on(1, "A")], { collapse: true }).visible).toHaveLength(3);
+    expect(groupStories([on(9, "A"), on(1, "B")], { collapse: true }).visible).toHaveLength(2);
+    expect(groupStories([on(3, "A"), on(2, "B")], { collapse: true }).visible).toHaveLength(1);
+  });
+
+  it("puts an opened story's others right under it, however the list is sorted", () => {
+    const rows = [
+      { id: "a", title: "One", clusterId: "1" },
+      { id: "b", title: "Two", clusterId: "2" },
+      { id: "a2", title: "Uno", clusterId: "1" },
+    ];
+    expect(groupStories(rows, { collapse: true, expanded: new Set(["a"]) }).visible.map((i) => i.id)).toEqual(["a", "a2", "b"]);
+  });
+
+  it("names who else ran it", () => {
+    const from = (...sites: string[]) => alsoFrom({ id: "x", title: "", feedTitle: "Own" }, sites.map((feedTitle) => ({ id: feedTitle, title: "", feedTitle })));
+    expect(from("BBC")).toBe("BBC");
+    expect(from("BBC", "CNA", "Own", "BBC")).toBe("BBC and CNA");
+    expect(from("BBC", "CNA", "NHK", "DW")).toBe("BBC, CNA and 2 more");
+    expect(from("Own")).toBeNull();
   });
 
   it("lets an unscored row join the story a scored row already leads", () => {

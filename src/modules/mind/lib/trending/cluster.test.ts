@@ -69,77 +69,77 @@ describe("cosine", () => {
 });
 
 describe("clusterArticles", () => {
-  it("returns nothing for an empty window", () => {
-    expect(clusterArticles([])).toEqual([]);
+  it("returns nothing for an empty window", async () => {
+    expect(await clusterArticles([])).toEqual([]);
   });
 
-  it("merges syndicated copy on headline overlap alone, with no embeddings", () => {
+  it("merges syndicated copy on headline overlap alone, with no embeddings", async () => {
     const items = [
       article("a", "Fed holds interest rates steady in July", "reuters"),
       article("b", "Fed holds interest rates steady in July meeting", "ft", { at: 1 }),
       article("c", "Fed holds interest rates steady, citing inflation", "bbc", { at: 2 }),
     ];
-    const clusters = clusterArticles(items);
+    const clusters = await clusterArticles(items);
     expect(clusters).toHaveLength(1);
     expect(clusters[0].distinctFeeds).toBe(3);
     expect(clusters[0].articleIds.sort()).toEqual(["a", "b", "c"]);
   });
 
   // The case title overlap can never catch — different words, same story.
-  it("merges differently-worded tellings via embeddings", () => {
+  it("merges differently-worded tellings via embeddings", async () => {
     const items = [
       article("a", "Fed holds interest rates steady", "reuters", { embedding: vec(0) }),
       article("b", "No change from the FOMC this month", "ft", { at: 1, embedding: vec(0, 0.05) }),
     ];
-    const clusters = clusterArticles(items);
+    const clusters = await clusterArticles(items);
     expect(clusters).toHaveLength(1);
     expect(clusters[0].distinctFeeds).toBe(2);
   });
 
-  it("keeps unrelated stories apart", () => {
+  it("keeps unrelated stories apart", async () => {
     const items = [
       article("a", "Fed holds interest rates steady", "reuters", { embedding: vec(0) }),
       article("b", "Volcano erupts in southern Iceland", "bbc", { embedding: vec(1) }),
     ];
-    expect(clusterArticles(items)).toHaveLength(2);
+    expect(await clusterArticles(items)).toHaveLength(2);
   });
 
   // One outlet posting five follow-ups is not five independent sources — this
   // is the property the whole corroboration model rests on.
-  it("counts distinct feeds, not articles", () => {
+  it("counts distinct feeds, not articles", async () => {
     const items = [
       article("a", "Fed holds interest rates steady in July", "reuters"),
       article("b", "Fed holds interest rates steady in July again", "reuters", { at: 1 }),
       article("c", "Fed holds interest rates steady in July still", "reuters", { at: 2 }),
     ];
-    const [cluster] = clusterArticles(items);
+    const [cluster] = await clusterArticles(items);
     expect(cluster.articleIds).toHaveLength(3);
     expect(cluster.distinctFeeds).toBe(1);
   });
 
-  it("refuses to merge the same subject across a long time gap", () => {
+  it("refuses to merge the same subject across a long time gap", async () => {
     const items = [
       article("a", "Fed holds interest rates steady in July", "reuters", { at: 0 }),
       article("b", "Fed holds interest rates steady in July", "ft", {
         at: CLUSTER_WINDOW_HOURS + 5,
       }),
     ];
-    expect(clusterArticles(items)).toHaveLength(2);
+    expect(await clusterArticles(items)).toHaveLength(2);
   });
 
-  it("tracks first and last sighting across members", () => {
+  it("tracks first and last sighting across members", async () => {
     const items = [
       article("a", "Fed holds interest rates steady in July", "reuters", { at: 0 }),
       article("b", "Fed holds interest rates steady in July meeting", "ft", { at: 5 }),
     ];
-    const [cluster] = clusterArticles(items);
+    const [cluster] = await clusterArticles(items);
     expect(cluster.firstSeen.toISOString()).toBe(at(0).toISOString());
     expect(cluster.lastSeen.toISOString()).toBe(at(5).toISOString());
   });
 
   // Transitivity through union-find: a~b and b~c must put all three together
   // even when a and c never match each other directly.
-  it("chains transitive matches into one cluster", () => {
+  it("chains transitive matches into one cluster", async () => {
     const items = [
       article("a", "Fed holds rates steady in July", "reuters", { embedding: vec(0) }),
       article("b", "Fed holds rates steady in July decision", "ft", {
@@ -148,30 +148,30 @@ describe("clusterArticles", () => {
       }),
       article("c", "Central bank keeps rates unchanged", "bbc", { at: 2, embedding: vec(1, 0.05) }),
     ];
-    const clusters = clusterArticles(items);
+    const clusters = await clusterArticles(items);
     expect(clusters).toHaveLength(1);
     expect(clusters[0].distinctFeeds).toBe(3);
   });
 
-  it("keeps a story only one outlet carried", () => {
-    const [cluster] = clusterArticles([article("a", "A quiet local story", "blog")]);
+  it("keeps a story only one outlet carried", async () => {
+    const [cluster] = await clusterArticles([article("a", "A quiet local story", "blog")]);
     expect(cluster.articleIds).toEqual(["a"]);
     expect(cluster.distinctFeeds).toBe(1);
   });
 
-  it("handles undated articles without throwing", () => {
+  it("handles undated articles without throwing", async () => {
     const items: ClusterableArticle[] = [
       { id: "a", title: "Fed holds interest rates steady", feedId: "r", publishDate: null },
       { id: "b", title: "Fed holds interest rates steady today", feedId: "f", publishDate: null },
     ];
-    const clusters = clusterArticles(items);
+    const clusters = await clusterArticles(items);
     expect(clusters).toHaveLength(1);
     expect(clusters[0].firstSeen).toBeInstanceOf(Date);
   });
 });
 
 describe("representativeTitle", () => {
-  it("prefers the shared substance over one outlet's editorialising", () => {
+  it("prefers the shared substance over one outlet's editorialising", async () => {
     const best = representativeTitle([
       "Fed holds interest rates steady",
       "Fed holds interest rates steady in July",
@@ -180,13 +180,13 @@ describe("representativeTitle", () => {
     expect(best).toContain("Fed holds interest rates steady");
   });
 
-  it("breaks ties towards the shorter headline", () => {
+  it("breaks ties towards the shorter headline", async () => {
     expect(
       representativeTitle(["Fed holds rates steady", "Fed holds rates steady after meeting"]),
     ).toBe("Fed holds rates steady");
   });
 
-  it("handles empty and single-item input", () => {
+  it("handles empty and single-item input", async () => {
     expect(representativeTitle([])).toBe("");
     expect(representativeTitle(["Only one"])).toBe("Only one");
   });

@@ -21,7 +21,8 @@ import { db } from "@/lib/db";
 import { trendingRuns } from "@/modules/mind/db/schema";
 import { getUserSettings } from "@/lib/settings/store";
 import { normalizeCustomDesks, type CustomDesk } from "@/modules/mind/lib/today/topics";
-import { computeTrendingForUser, decayStaleScores } from "./compute";
+import { embedArticles } from "@/modules/mind/lib/embeddings/backfill";
+import { computeTrendingForUser, decayStaleScores, MAX_ARTICLES, WINDOW_HOURS } from "./compute";
 import { refreshSignals, signalsAreStale } from "./signals";
 
 /**
@@ -161,6 +162,11 @@ export async function runTrending(now: Date = new Date()): Promise<TrendingRunSu
     }
     try {
       const prefs = await deskPrefs(userId);
+      // Reworded headlines only match by meaning, and the job that prepares it
+      // for everything else comes round every six hours. Without it, words do.
+      await embedArticles(userId, { limit: MAX_ARTICLES, since: new Date(now.getTime() - WINDOW_HOURS * 3_600_000) }).catch((err) =>
+        errors.push(`comparing by meaning: ${err instanceof Error ? err.message : String(err)}`),
+      );
       const result = await computeTrendingForUser(userId, { ...prefs, now });
       summary.clusters += result.clusters;
       summary.scored += result.scored;

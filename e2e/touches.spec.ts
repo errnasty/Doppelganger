@@ -194,7 +194,7 @@ test("the account menu fills the phone's screen, and hands over to what was pick
   const button = phone.getByRole("button", { name: "Account" });
   const menu = phone.getByRole("dialog", { name: "Account" });
   await button.click();
-  await expect(menu.getByRole("listitem")).toHaveText(["New note", "Dark mode", "What's new", "Guide", "Front page", "Settings", "Sign out"]);
+  await expect(menu.getByRole("listitem")).toHaveText(["New note", "Dark mode", "What's new", "Send feedback", "Guide", "Front page", "Settings", "Sign out"]);
   expect(await menu.evaluate((el) => el.getBoundingClientRect().width)).toBe(390);
   await phone.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);

@@ -18,7 +18,7 @@ export default async function ProblemsPage() {
             Problems
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            To get one fixed, copy its details and send them on. They leave out what you typed, and your passwords.
+            To get one fixed, tap Report. The details leave out what you typed, and your passwords.
           </p>
         </header>
         <ProblemsList problems={problems} />

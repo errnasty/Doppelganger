@@ -79,6 +79,25 @@ export const addSet = (block: Block): Block => ({
 export const isComplete = (blocks: Block[]) =>
   blocks.length > 0 && blocks.every((b) => b.sets.every((s) => (isTimed(b) ? s.seconds : s.reps)));
 
+export const kilos = (kg: number) => `${kg.toLocaleString("en-GB")} kg`;
+
+/** Counted sets with no weight: body weight, or one nobody filled in. They add nothing to a total. */
+const unweighed = (sets: Workout["sets"]) => sets.filter((s) => s.reps && !s.weight_kg).length;
+
+/** What's missing from a session's total volume, if anything. */
+export function volumeNote(sets: Workout["sets"]): string | null {
+  const without = unweighed(sets);
+  if (!without) return null;
+  if (without === sets.length) return "No weights entered";
+  return without === 1 ? "1 set without a weight isn't counted" : `${without} sets without a weight aren't counted`;
+}
+
+/** All the weight moved so far, as the server will count it: weight × reps, twice for a pair of dumbbells. */
+export function volumeOf(blocks: Block[], exercises: Pick<Exercise, "exercise" | "pair">[]): number {
+  const pairs = new Set(exercises.filter((e) => e.pair).map((e) => e.exercise));
+  return Math.round(blocks.reduce((sum, b) => sum + (pairs.has(b.exercise ?? "") ? 2 : 1) * b.sets.reduce((n, s) => n + (s.weight ?? 0) * (s.reps ?? 0), 0), 0));
+}
+
 /** "60 kg × 5", "12 reps" or "45 sec". */
 export function describeSet(s: Workout["sets"][number]): string {
   const did = s.reps ? (s.weight_kg ? `× ${s.reps}` : `${s.reps} reps`) : s.duration_s ? `${Math.round(s.duration_s)} sec` : null;

@@ -67,6 +67,11 @@ export async function seed(url) {
       await tx`insert into feeds (user_id, title, url, site_url, last_error) values
                (${UPLOAD_USER.id}, 'Harbour News', ${`${SITE}/old-feed`}, ${`${SITE}/news`}, 'Status code 404'),
                (${UPLOAD_USER.id}, 'Busy Site', ${`${SITE}/busy`}, null, 'Status code 429')`;
+      // Both ran the same story, in their own words.
+      await tx`insert into articles (user_id, feed_id, guid, title, url, publish_date)
+               select user_id, id, 'tram', case title when 'Busy Site' then 'Council approves the new tram line | Busy Site' else 'Council approves new tram line' end,
+                      url || '/tram', now() - case title when 'Busy Site' then interval '2 hours' else interval '1 hour' end
+               from feeds where user_id = ${UPLOAD_USER.id}`;
     });
   } finally {
     await sql.end();
