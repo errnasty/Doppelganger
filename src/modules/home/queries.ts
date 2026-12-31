@@ -7,9 +7,10 @@ import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured, vitalsWasLate } from "@/lib/vitals/client";
 import { activitiesSchema, activityLogSchema, bodyDaysSchema, bodyYearSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema, worldSchema } from "@/lib/vitals/types";
 import { plannedOn, planIsWaiting } from "@/modules/body";
-import { followsFeeds, getBriefForHome, getDueCards, getKeptOn, getKnowledge, getLastRead, getMindBetween, getMindWeek, getOpenTasks, getReadingDays, getStudyHabit, getStudyTime, listTags } from "@/modules/mind";
+import { followsFeeds, getBriefForHome, getDueCards, getKeptOn, getLastRead, getMindBetween, getMindWeek, getOpenTasks, getReadingDays, getStudyHabit, getStudyTime, listTags } from "@/modules/mind";
 import { getSettings as getMoneySettings, listCategories, listTransactions, loadDailyMoney, loadHomeInvestments, loadMoneyYear, spentByDay } from "@/modules/money";
 import { duration } from "@/modules/home/format";
+import { knowledgeOf } from "@/modules/home/lib/knowledge";
 import { progress } from "@/modules/home/lib/levels";
 import { daysToGo, PACE_DAYS } from "@/modules/home/lib/pace";
 import { nextWeek } from "@/modules/home/lib/messages";
@@ -73,7 +74,10 @@ async function rankAmong({ birthYear, sex, rankSeen }: Pick<store.Settings, "bir
   if (!birthYear || !sex) return null;
   const [body, study] = await Promise.all([
     vitalsConfigured() ? vitals("/world", { schema: worldSchema, patient }).catch(without(userId, "reading the figures for the world rank")) : null,
-    getStudyHabit(userId, { from: addDays(today, 1 - HABIT_DAYS), to: today, timezone }).catch(without(userId, "reading study habits")),
+    store
+      .studyByDay(userId)
+      .then((logged) => getStudyHabit(userId, { from: addDays(today, 1 - HABIT_DAYS), to: today, timezone, logged }))
+      .catch(without(userId, "reading study habits")),
   ]);
   const person = { age: ageIn(birthYear, today), sex };
   return { person, birthYear, body, seen: rankSeen, ...compare(person, body, study) };
@@ -119,7 +123,7 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
     getDisplayName(userId),
     getTimezone(userId),
     loadBody(userId, then, today),
-    getKnowledge(userId),
+    knowledgeOf(userId),
     store.snapshotAt(userId, then),
     store.getSettings(userId),
     getDueCards(userId),
@@ -376,7 +380,7 @@ export async function loadYear(userId: string, asked: number | null) {
     loadMoneyYear(userId, year, today).catch(without(userId, "adding up the year's money")),
     store.getSettings(userId),
     // As Home says it: a snapshot is from last night.
-    year === thisYear ? getKnowledge(userId) : null,
+    year === thisYear ? knowledgeOf(userId) : null,
   ]);
   const [then, now] = [statValues(was, null), statValues(is, null)];
   return {

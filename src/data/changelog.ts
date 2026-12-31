@@ -27,6 +27,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31-i",
+    date: "December 31, 2026",
+    tag: "improvement",
+    title: "Fairer Strength and Mind ranks",
+    summary: "Your world rank now looks at more of your lifts, and at the reading hours you log yourself.",
+    items: [
+      "Strength also counts dumbbell presses, overhead presses, rows, pulldowns and pull-ups, and shows which lifts have no figure yet.",
+      "Mind counts the hours you log on a reading or study skill.",
+      "Reading now adds a little to Knowledge, up to 10 points.",
+    ],
+  },
+  {
     id: "2026-12-31-h",
     date: "December 31, 2026",
     tag: "feature",

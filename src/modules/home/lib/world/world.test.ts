@@ -6,7 +6,7 @@ import { LIFTED, VO2MAX } from "./norms";
 import { arrivalOf, nextAfter, placeOf, RANKS, rankOf, TOP_PLACE, topPeople, topShare } from "./ranks";
 
 const MAN: Person = { age: 25, sex: "male" };
-const NOTHING: World = { today: "2026-12-01", vo2max: null, resting_hr: null, active_minutes: null, five_km: null, longest_run_m: null, lifts: [], needs_weight: false, pull_ups: null, gym_days: null };
+const NOTHING: World = { today: "2026-12-01", vo2max: null, resting_hr: null, active_minutes: null, five_km: null, longest_run_m: null, lifts: [], other_lifts: [], needs_weight: false, pull_ups: null, gym_days: null };
 const lift = (key: "squat" | "bench" | "deadlift", ratio: number) => ({ key, ratio, weight_kg: ratio * 80, date: "2026-11-20" });
 const shareOf = (person: Person, body: Partial<World>, id: string) =>
   compare(person, { ...NOTHING, ...body }, null).parts.flatMap((p) => p.measures).find((m) => m.id === id)!.share!;
@@ -107,6 +107,18 @@ describe("comparing someone", () => {
         last = share;
       }
     }
+  });
+
+  it("compares a press and a pull through the bench, for less than a lift people compete in", () => {
+    const other = (key: "press" | "pull", ratio: number) => ({ key, ratio, label: "Row", weight_kg: ratio * 80, date: "2026-11-20" });
+    const strength = (body: Partial<World>) => compare(MAN, { ...NOTHING, ...body }, null).parts[1];
+    const bench = strength({ lifts: [lift("bench", 1.26)] });
+    expect(strength({ other_lifts: [other("press", 1.26 * 0.63)] }).share).toBeCloseTo(bench.share!, 6);
+    expect(strength({ other_lifts: [other("pull", 1.26)] }).measures[0]).toMatchObject({ id: "pull", estimated: true });
+    const weak = { lifts: [lift("bench", 0.2)] };
+    const [alone, withPull, withSquat] = [strength(weak), strength({ ...weak, other_lifts: [other("pull", 1.3)] }), strength({ lifts: [...weak.lifts, lift("squat", 1.9)] })];
+    expect(withPull.share!).toBeLessThan(alone.share!);
+    expect(withSquat.share!).toBeLessThan(withPull.share!);
   });
 
   it("says nothing it can't know", () => {

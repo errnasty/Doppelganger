@@ -4,7 +4,7 @@ Home → the line under the name. It estimates where someone stands among the wo
 
 ## How it is worked out
 
-1. Vitals answers `GET /world` with figures only: VO2 max, best 5 km, resting heart rate, active minutes, longest run, best lifts and gym days (`api/routers/world.py` there). Mind adds days and minutes of reading and flashcards over the last 28 days.
+1. Vitals answers `GET /world` with figures only: VO2 max, best 5 km, resting heart rate, active minutes, longest run, best lifts and gym days (`api/routers/world.py` there). Mind adds days and minutes of reading and flashcards over the last 28 days, or since the first of them but no less than 14. Hours logged on a reading or study skill count too; on a day with both, the larger counts.
 2. Each figure becomes the share of adults of the same sex, and where the study allows the same age, who do at least as well (`src/modules/home/lib/world`).
 3. Within Stamina, Strength and Mind the figures are averaged on the normal curve, each by its weight. The overall rank is the plain average of the parts that have one, and needs at least two.
 4. The share times 5.8 billion adults is the number shown, in two figures.
@@ -14,7 +14,7 @@ An average of several figures comes out nearer the middle than someone who is st
 | Part | Weights | Needs |
 |---|---|---|
 | Stamina | VO2 max 5, 5 km 2, active minutes 1.5, resting heart rate 1.5 | VO2 max or a 5 km |
-| Strength | Squat, bench press and deadlift 3 each, gym days 1 | One lift and a body weight |
+| Strength | Squat, bench press and deadlift 3 each, overhead press and row, pulldown or pull-up 1.5 each, gym days 1 | One lift and a body weight |
 | Mind | Days 6, minutes 4 | One day of reading or flashcards |
 
 The weights are this app's own choice. Longest run, pull-ups and flashcards are shown without a comparison, because no fair study was found.
@@ -46,6 +46,12 @@ Each has three steps, III to I, by equal factors.
 | Adults | 8.23 billion people less 2.41 billion under 18 ([UN, 2025](https://www.unfpa.org/data/world-population/WORLD)) | |
 
 No study says what everyone can lift. So everyone who trains twice a week is taken to be as strong as people who compete, and below the weakest tenth of those the share runs in a straight line to nothing. That ranks lifters lower than they probably are.
+
+No study or competition covers overhead presses, rows, pulldowns or pull-ups either. They are compared as the bench press that usually goes with them: a press is taken as 0.63 of a bench press and a pull as the same as one. Those are this app's own ratios, the ones behind the Strength stat, so they count half as much and are marked as estimated.
+
+Both dumbbells of a dumbbell press count. A bench or overhead press that the watch didn't name, with less than 15 kg, is lighter than an empty bar, so it is taken as a dumbbell in each hand.
+
+A skill counts as reading when it is linked to a tag in Mind, or when its name says so ("Reading", "Study", "Books") and it isn't linked to a sport (`src/modules/home/lib/feeds.ts`).
 
 Mind measures how steadily someone reads and studies, not how clever they are, and says so.
 

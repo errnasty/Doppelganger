@@ -10,7 +10,8 @@ import { vitals, vitalsAsService, vitalsConfigured, VitalsError } from "@/lib/vi
 import { activitiesSchema, bodySettingsSchema, statsSchema, type BodyStats } from "@/lib/vitals/types";
 import { WakingError } from "@/lib/vitals/memory";
 import { homeSettings } from "@/modules/home/db/schema";
-import { getKnowledge, getStudyTime } from "@/modules/mind";
+import { getStudyTime } from "@/modules/mind";
+import { knowledgeOf } from "@/modules/home/lib/knowledge";
 import * as store from "@/modules/home/store";
 import { detect } from "./detect";
 
@@ -111,7 +112,7 @@ export async function snapshotEveryone(at = new Date()): Promise<{ people: numbe
               return without(userId, "reading body stats")(err);
             })
           : null,
-        getKnowledge(userId),
+        knowledgeOf(userId),
       ]);
       await store.saveSnapshot(userId, dayIn(timezone, at), statValues(body, knowledge));
     } catch (err) {

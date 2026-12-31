@@ -424,6 +424,9 @@ export const worldSchema = z.object({
   five_km: z.object({ seconds: z.number(), source: z.enum(["run", "prediction"]), date: z.string() }).nullable(),
   longest_run_m: z.number().nullable(),
   lifts: z.array(z.object({ key: z.enum(["squat", "bench", "deadlift"]), weight_kg: z.number(), ratio: z.number(), date: z.string() })),
+  other_lifts: z
+    .array(z.object({ key: z.enum(["press", "pull"]), label: z.string(), weight_kg: z.number(), ratio: z.number(), date: z.string() }))
+    .default([]),
   needs_weight: z.boolean(),
   pull_ups: z.object({ reps: z.number(), date: z.string() }).nullable(),
   gym_days: z.number().nullable(),

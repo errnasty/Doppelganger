@@ -46,6 +46,13 @@ const lifted = ({ age, sex }: Person, lift: LiftKey): Curve => {
   return (ratio) =>
     zOfTop(ratio >= weakest ? trains * (1 - below(along(points, ratio))) : 1 - (1 - trains * 0.9) * Math.max(0, ratio / weakest));
 };
+/**
+ * No study and no competition says what people press overhead, row or pull up,
+ * so these are compared as the bench press that usually goes with them. The
+ * ratios are this app's own, the ones behind the Strength stat.
+ */
+const OF_A_BENCH = { press: 0.63, pull: 1 } as const;
+export type OtherLift = keyof typeof OF_A_BENCH;
 /** Studies stop at "twice a week or more", so more than that counts the same. */
 const gymDays = ({ sex }: Person): Curve => (days) => zOfTop(1 - (1 - TRAINS_TWICE[sex]) * Math.min(1, days / 2));
 const readingDays: Curve = (days) => zOfTop(along(READS_DAYS, Math.min(7, days)));
@@ -55,12 +62,14 @@ const readingMinutes: Curve = (minutes) => {
   return minutes <= 0 ? -Infinity : Math.log(minutes / half) / Math.sqrt(2 * Math.log(average / half));
 };
 
-export type MeasureId = "vo2max" | "five_km" | "resting_hr" | "active_minutes" | "longest_run" | LiftKey | "gym_days" | "pull_ups" | "days" | "minutes" | "cards";
+export type MeasureId = "vo2max" | "five_km" | "resting_hr" | "active_minutes" | "longest_run" | LiftKey | OtherLift | "gym_days" | "pull_ups" | "days" | "minutes" | "cards";
 export type Measure = {
   id: MeasureId;
   value: number;
   /** The share of adults at or ahead. Null when no study says. */
   share: number | null;
+  /** Compared through another lift, for want of a study. */
+  estimated?: boolean;
 };
 export type PartId = "stamina" | "strength" | "mind";
 export type Part = {
@@ -72,12 +81,12 @@ export type Part = {
   next: { rank: Rank; id: MeasureId; value: number } | null;
 };
 
-type Compared = { id: MeasureId; value: number | null | undefined; weight: number; curve: Curve; aim: { step: number; furthest: number } };
+type Compared = { id: MeasureId; value: number | null | undefined; weight: number; curve: Curve; aim: { step: number; furthest: number }; estimated?: boolean };
 
 /** Adds up a part's figures, each by how much it says. */
 function part(id: PartId, compared: Compared[], shown: Measure[] = [], enough: (ids: MeasureId[]) => boolean = () => true): Part {
   const known = compared.flatMap((c) => (c.value == null ? [] : [{ ...c, value: c.value }]));
-  const measures = [...known.map((c) => ({ id: c.id, value: c.value, share: ahead(c.curve(c.value)) })), ...shown];
+  const measures = [...known.map((c) => ({ id: c.id, value: c.value, share: ahead(c.curve(c.value)), estimated: c.estimated })), ...shown];
   if (!known.length || !enough(known.map((k) => k.id))) return { id, measures, share: null, rank: null, next: null };
   const total = known.reduce((sum, k) => sum + k.weight, 0);
   const zWith = (instead?: { id: MeasureId; value: number }) =>
@@ -129,9 +138,17 @@ export function compare(person: Person, body: World | null, study: Study | null)
     curve: lifted(person, id),
     aim: { step: 0.05, furthest: 5 },
   });
+  const other = (id: OtherLift): Compared => ({
+    id,
+    value: body?.other_lifts.find((l) => l.key === id)?.ratio,
+    weight: 1.5,
+    curve: (ratio) => lifted(person, "bench")(ratio / OF_A_BENCH[id]),
+    aim: { step: 0.05, furthest: 3 },
+    estimated: true,
+  });
   const strength = part(
     "strength",
-    [lift("squat"), lift("bench"), lift("deadlift"), { id: "gym_days", value: body?.gym_days, weight: 1, curve: gymDays(person), aim: { step: 0.5, furthest: 2 } }],
+    [lift("squat"), lift("bench"), lift("deadlift"), other("press"), other("pull"), { id: "gym_days", value: body?.gym_days, weight: 1, curve: gymDays(person), aim: { step: 0.5, furthest: 2 } }],
     only("pull_ups", body?.pull_ups?.reps),
     (ids) => ids.some((id) => id !== "gym_days"),
   );

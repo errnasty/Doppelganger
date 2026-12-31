@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import type { World } from "@/lib/vitals/types";
 import type { Part } from "@/modules/home/lib/world/compare";
 import { topShare } from "@/modules/home/lib/world/ranks";
-import { missing, PARTS, say } from "@/modules/home/lib/world/words";
+import { labelOf, LIFTS, missing, PARTS, say } from "@/modules/home/lib/world/words";
 import { RankBadge } from "./rank-badge";
 
 /** One of the three parts: its rank, and when opened every figure behind it. */
@@ -19,6 +19,7 @@ export function RankPart({ part, body }: { part: Part; body: World | null }) {
   const { rank, share, measures, next } = part;
   const lacking = rank ? null : missing(part.id, body);
   const goal = next && say(next, body);
+  const unlogged = part.id === "strength" && rank ? LIFTS.filter((id) => !measures.some((m) => m.id === id)) : [];
   return (
     <li>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="group flex min-h-[4.5rem] w-full items-center gap-3 px-4 py-2 text-left">
@@ -57,11 +58,17 @@ export function RankPart({ part, body }: { part: Part; body: World | null }) {
                     </dt>
                     <dd className="flex shrink-0 flex-col items-end">
                       <Text weight="semibold" hasTabularNumbers>{value}</Text>
-                      <Text type="supporting" color="secondary" hasTabularNumbers>{m.share === null ? "Not compared" : topShare(m.share)}</Text>
+                      <Text type="supporting" color="secondary" hasTabularNumbers>{m.share === null ? "Not compared" : `${topShare(m.share)}${m.estimated ? ", estimated" : ""}`}</Text>
                     </dd>
                   </div>
                 );
               })}
+              {unlogged.map((id) => (
+                <div key={id} className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt><Text color="secondary">{labelOf(id)}</Text></dt>
+                  <dd className="shrink-0"><Text type="supporting" color="secondary">None in 12 weeks</Text></dd>
+                </div>
+              ))}
             </dl>
           )}
           {goal && (

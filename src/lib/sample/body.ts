@@ -583,12 +583,18 @@ function worldOf(now: Now): World {
   const since = (days: number) => addDays(now.today, 1 - days);
   const runs = activities(now.today).filter((a) => a.type === "running" && a.date <= now.today);
   const gym = workouts(now).filter((w) => w.date > since(28 + 1) && w.date <= now.today);
-  const best = (["squat", "bench", "deadlift"] as const).flatMap((key) => {
-    const { exercise } = EXERCISES.find((e) => e.label.toLowerCase().includes(key))!;
+  const bestOf = (exercise: string) => {
     const done = workouts(now).flatMap((w) => (w.date < since(84) ? [] : w.sets.filter((s) => s.exercise === exercise && s.weight_kg && s.reps).map((s) => ({ date: w.date, kg: s.weight_kg! * (1 + s.reps! / 30) }))));
     if (!done.length) return [];
     const top = done.reduce((a, b) => (b.kg > a.kg ? b : a));
-    return [{ key, weight_kg: top.kg, ratio: top.kg / (settingsOf(now).bodyweight_kg ?? BODYWEIGHT), date: top.date }];
+    return [{ weight_kg: top.kg, ratio: top.kg / (settingsOf(now).bodyweight_kg ?? BODYWEIGHT), date: top.date }];
+  };
+  const best = (["squat", "bench", "deadlift"] as const).flatMap((key) =>
+    bestOf(EXERCISES.find((e) => e.label.toLowerCase().includes(key))!.exercise).map((l) => ({ key, ...l })),
+  );
+  const others = ([["press", /overhead press/i], ["pull", /row$/i]] as const).flatMap(([key, name]) => {
+    const found = EXERCISES.find((e) => name.test(e.label));
+    return found ? bestOf(found.exercise).map((l) => ({ key, label: found.label, ...l })) : [];
   });
   return {
     today: now.today,
@@ -598,6 +604,7 @@ function worldOf(now: Now): World {
     five_km: { seconds: 1460, source: "run", date: since(20) },
     longest_run_m: Math.max(0, ...runs.filter((r) => r.date >= since(30)).map(metres)) || null,
     lifts: best,
+    other_lifts: others,
     needs_weight: false,
     pull_ups: null,
     gym_days: new Set(gym.map((w) => w.date)).size / 4,

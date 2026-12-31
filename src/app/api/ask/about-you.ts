@@ -4,7 +4,7 @@ import { dayLabel } from "@/lib/days";
 import { report } from "@/lib/problems/report";
 import { todayFor } from "@/lib/profile/timezone";
 import { aboutBody } from "@/modules/body";
-import { aboutSkills } from "@/modules/home";
+import { aboutSkills, studyByDay } from "@/modules/home";
 import { aboutStudy } from "@/modules/mind";
 import { aboutMoney } from "@/modules/money";
 import { withTimeout } from "./validate";
@@ -12,7 +12,7 @@ import { withTimeout } from "./validate";
 const READ: Record<Area, (userId: string) => Promise<AboutSection[]>> = {
   body: aboutBody,
   skills: aboutSkills,
-  study: aboutStudy,
+  study: async (userId) => aboutStudy(userId, await studyByDay(userId)),
   money: aboutMoney,
 };
 /** Vitals may be waking up; an answer shouldn't wait longer than this for it. */

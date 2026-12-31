@@ -6,6 +6,7 @@ import { profiles } from "@/lib/db/schema";
 import { addDays, dayIn } from "@/lib/days";
 import { directoryFlashcards, flashcardReviews, readingSessions } from "@/modules/mind/db/schema";
 import { getStudyHabit } from "./habit";
+import { getKnowledge } from "./knowledge";
 
 const [ADA, BOB] = [randomUUID(), randomUUID()];
 const ZONE = "Asia/Singapore";
@@ -42,5 +43,15 @@ describe("study habit", () => {
     // Three days in four weeks: 20, 20 and 40 minutes.
     expect(await getStudyHabit(ADA, month)).toEqual({ days: 0.8, minutes: 27, cards: 0.75 });
     expect(await getStudyHabit(BOB, month)).toEqual({ days: 0, minutes: null, cards: null });
+  });
+
+  it("counts hours logged on a skill, and the same day only once", async () => {
+    // Two hours today hold the twenty minutes the app saw; three days ago the app saw more.
+    const logged = new Map([[TODAY, 120], [addDays(TODAY, -3), 10], [addDays(TODAY, -1), 60]]);
+    expect(await getStudyHabit(ADA, { ...month, logged })).toEqual({ days: 1, minutes: 60, cards: 0.75 });
+    // Bob began yesterday: measured over two weeks, not four.
+    expect(await getStudyHabit(BOB, { ...month, logged: new Map([[TODAY, 30], [addDays(TODAY, -1), 30]]) })).toEqual({ days: 1, minutes: 30, cards: null });
+    expect((await getKnowledge(BOB)).value).toBeNull();
+    expect((await getKnowledge(BOB, { logged: new Map([[TODAY, 480], [addDays(TODAY, -1), 480]]) })).value).toBe(4);
   });
 });

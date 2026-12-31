@@ -12,6 +12,7 @@ import {
   statSnapshots,
 } from "@/modules/home/db/schema";
 import { DAILY_CAP, type Sources } from "@/modules/home/lib/detect";
+import { type Feeds, feedsOf } from "@/modules/home/lib/feeds";
 import { levelAt } from "@/modules/home/lib/levels";
 
 // Every function takes the owner's ID, which callers read from the session.
@@ -192,13 +193,10 @@ export type CheckinRow = {
   name: string;
   hasSource: boolean;
   /** The stat this kind of practice belongs with. Null for one that's only entered by hand. */
-  feeds: "strength" | "stamina" | "knowledge" | null;
+  feeds: Feeds;
   minutes: number;
   detected: number;
 };
-
-const feeds = ({ activities, tagIds }: Sources): CheckinRow["feeds"] =>
-  activities.includes("strength") ? "strength" : activities.length ? "stamina" : tagIds.length ? "knowledge" : null;
 
 export async function getDay(userId: string, day: string): Promise<{ rows: CheckinRow[]; confirmed: boolean }> {
   const [skills, rows] = await Promise.all([
@@ -213,7 +211,7 @@ export async function getDay(userId: string, day: string): Promise<{ rows: Check
         skillId: s.id,
         name: s.name,
         hasSource: s.sources.activities.length + s.sources.tagIds.length > 0,
-        feeds: feeds(s.sources),
+        feeds: feedsOf(s.name, s.sources),
         minutes: row?.minutes ?? 0,
         detected: row?.detectedMinutes ?? 0,
       };
@@ -279,6 +277,27 @@ export async function minutesBetween(userId: string, from: string, to: string): 
     .where(and(eq(skillCheckins.userId, userId), gte(skillCheckins.day, from), lte(skillCheckins.day, to)))
     .groupBy(skillCheckins.skillId);
   return new Map(rows.map((r) => [r.skillId, r.minutes]));
+}
+
+/** Minutes a day put into reading and studying skills, those no longer tracked included. */
+export async function studyByDay(userId: string): Promise<Map<string, number>> {
+  const [skills, sources] = await Promise.all([
+    db.select({ id: masterySkills.id, name: masterySkills.name }).from(masterySkills).where(eq(masterySkills.userId, userId)),
+    db.select().from(skillSources).where(eq(skillSources.userId, userId)),
+  ]);
+  const ids = skills
+    .filter((s) => {
+      const mine = sources.filter((x) => x.skillId === s.id);
+      return feedsOf(s.name, { activities: mine.flatMap((x) => x.activity ?? []), tagIds: mine.flatMap((x) => x.tagId ?? []) }) === "knowledge";
+    })
+    .map((s) => s.id);
+  if (!ids.length) return new Map();
+  const rows = await db
+    .select({ day: skillCheckins.day, minutes: sql<number>`least(${DAILY_CAP}::int, sum(${skillCheckins.minutes}))::int` })
+    .from(skillCheckins)
+    .where(and(eq(skillCheckins.userId, userId), inArray(skillCheckins.skillId, ids), gt(skillCheckins.minutes, 0)))
+    .groupBy(skillCheckins.day);
+  return new Map(rows.map((r) => [r.day, r.minutes]));
 }
 
 export type Practice = { minutes: number; first: string; last: string };

@@ -7,7 +7,9 @@ import { getTimezone } from "@/lib/profile/timezone";
 import { directoryItems, directoryTasks } from "@/modules/mind/db/schema";
 import { getDueCards } from "@/modules/mind/lib/activity/due";
 import { getKnowledge } from "@/modules/mind/lib/activity/knowledge";
+import type { Logged } from "@/modules/mind/lib/activity/logged";
 import { getMindWeek } from "@/modules/mind/lib/activity/week";
+import { READING_POINTS } from "@/modules/mind/lib/srs/knowledge";
 
 const WEEKS = 4;
 const MOST_TASKS = 15;
@@ -18,12 +20,12 @@ const KINDS: Record<string, string> = {
 };
 
 /** Reading, flashcards and tasks, as sentences. What the library says is found separately. */
-export async function aboutStudy(userId: string): Promise<AboutSection[]> {
+export async function aboutStudy(userId: string, logged?: Logged): Promise<AboutSection[]> {
   const timezone = await getTimezone(userId);
   const today = dayIn(timezone);
   const ends = Array.from({ length: WEEKS }, (_, i) => addDays(today, -7 * i));
   const [knowledge, cards, weeks, tasks, kept] = await Promise.all([
-    getKnowledge(userId),
+    getKnowledge(userId, { logged }),
     getDueCards(userId),
     Promise.all(ends.map((end) => getMindWeek(userId, end, timezone))),
     db
@@ -46,7 +48,7 @@ export async function aboutStudy(userId: string): Promise<AboutSection[]> {
       lines: [
         knowledge.value === null
           ? `Knowledge: not enough reviews for a score yet (${knowledge.progress})`
-          : `Knowledge: ${knowledge.value} out of 100, from what the flashcards say is still remembered`,
+          : `Knowledge: ${knowledge.value} out of 100, from what the flashcards say is still remembered and, for ${READING_POINTS} points at most, from hours of reading`,
         `Flashcards: ${cards.total} in all, ${cards.due} due now`,
       ],
     },

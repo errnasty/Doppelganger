@@ -11,6 +11,14 @@ describe("Knowledge", () => {
     const few = [...cards(9, { stability: 60, lastReviewedAt: NOW }), ...cards(50, {})];
     expect(scoreKnowledge(few, NOW)).toEqual({ value: null, coverage: 0.9, trusted: false, progress: "9 of 10 cards reviewed" });
   });
+  it("grows a little with hours of reading, and never by more than ten", () => {
+    const learned = cards(250, { stability: 60, lastReviewedAt: NOW });
+    expect([0, 1, 25, 100, 5000].map((hours) => scoreKnowledge(learned, NOW, hours * 60).value)).toEqual([50, 51, 55, 60, 60]);
+    expect(scoreKnowledge(cards(2000, { stability: 60, lastReviewedAt: NOW }), NOW, 6000).value).toBe(100);
+    // Someone who only reads.
+    expect(scoreKnowledge([], NOW, 9 * 60)).toMatchObject({ value: null, coverage: 0.9 });
+    expect(scoreKnowledge([], NOW, 16 * 60)).toMatchObject({ value: 4, trusted: true });
+  });
   it("runs from nothing to 100", () => {
     const at = (n: number) => scoreKnowledge(cards(n, { stability: 60, lastReviewedAt: NOW }), NOW).value;
     expect([at(10), at(250), at(1000), at(5000)]).toEqual([10, 50, 100, 100]);

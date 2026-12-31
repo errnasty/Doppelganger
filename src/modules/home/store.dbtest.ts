@@ -178,6 +178,27 @@ describe("stats and reminders", () => {
   });
 });
 
+describe("hours that count as study", () => {
+  it("are those of reading skills, tracked or not, and only this person's", async () => {
+    const [EVE, SAM] = [randomUUID(), randomUUID()];
+    await db.insert(profiles).values([{ id: EVE }, { id: SAM }]);
+    try {
+      expect((await store.studyByDay(EVE)).size).toBe(0);
+      const add = (user: string, name: string, activities: string[] = []) => store.saveSkill(user, null, { name, sources: { activities, tagIds: [] } }, []);
+      const [reading, books, cello, run] = [await add(EVE, "Reading"), await add(EVE, "Old books"), await add(EVE, "Cello"), await add(EVE, "Book club run", ["running"])];
+      await store.addPractice(EVE, reading, TODAY, TODAY, 90);
+      await store.addPractice(EVE, books, TODAY, TODAY, 30);
+      for (const other of [cello, run]) await store.addPractice(EVE, other, addDays(TODAY, -1), TODAY, 60);
+      await store.addPractice(SAM, await add(SAM, "Reading"), TODAY, TODAY, 45);
+      await store.archiveSkill(EVE, books);
+      expect([...(await store.studyByDay(EVE))]).toEqual([[TODAY, 120]]);
+      expect((await store.getDay(EVE, TODAY)).rows.map((r) => [r.name, r.feeds])).toEqual([["Reading", "knowledge"], ["Cello", null], ["Book club run", "stamina"]]);
+    } finally {
+      await db.delete(profiles).where(inArray(profiles.id, [EVE, SAM]));
+    }
+  });
+});
+
 describe("what Ask reads", () => {
   it("says each skill's level, hours and pace, and only this person's", async () => {
     const EVE = randomUUID();

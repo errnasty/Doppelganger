@@ -148,7 +148,7 @@ The cut-offs are in `passages.ts`. Each search logs its scores, never the questi
 |---|---|---|
 | **Strength** | 75% best lifts of the last 12 weeks against body weight, 25% weekly volume over 4 weeks | Five weeks with training in them, covering three main kinds of lift |
 | **Stamina** | 50% VO2max, 30% training over the last 42 days, 20% predicted time against your race goal | About five weeks of data |
-| **Knowledge** | How many flashcards you still remember; 1,000 well-learned cards make 100 | 10 reviewed cards |
+| **Knowledge** | How many flashcards you still remember; 1,000 well-learned cards make 100. Hours of reading add up to 10 points, all of them at 100 hours | 10 reviewed cards, or 10 hours of reading |
 
 **Skills:** a level is the square root of the hours practised, so level 1 takes 1 hour, level 10 takes 100 and level 100
 takes 10,000. Ranks run from Novice to Master, and a skill counts at most eight hours a day.
