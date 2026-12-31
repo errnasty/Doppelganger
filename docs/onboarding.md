@@ -8,7 +8,7 @@ What someone sees in their first minutes, where it is kept, and how to change it
 | --- | --- | --- |
 | Welcome (`/welcome`) | What the app is, and two ways on: sample data or their own. Skippable. The menus work all the while. | `src/modules/start/components/welcome.tsx` |
 | Sample data | An account full of made-up data, kept apart from their own. A bar at the top leaves it. | `src/modules/start/sample.ts`, `src/lib/sample/` |
-| Start here, on Home | Pictures of the first things to do. A tap on one starts its lesson. They tick themselves. | `src/modules/start/steps.ts`, `components/guide-card.tsx` |
+| Getting started, on Home | The next thing to do, with one picture and one button that starts its lesson. The rest is a list, folded away. They tick themselves. | `src/modules/start/steps.ts`, `components/guide-card.tsx` |
 | The tour | A ring around the real control and two to five words beside it. Doing it moves it on. | `components/tour.tsx`, `components/coach.tsx` |
 | Lessons | What the tour points at, in order. The cards, the Guide and the pictures all come from this one list. | `src/modules/start/lessons.ts` |
 | Pictures | Real screens with rings and numbers, for phone and computer, light and dark. | `src/modules/start/shots/`, drawn by `components/shot.tsx` |

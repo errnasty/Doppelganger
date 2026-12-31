@@ -43,5 +43,6 @@ export default async function HomePage() {
       ? [{ id: "alerts", label: "Forward your bank's alerts", time: "2 minutes", href: "/money/alerts", done: Boolean(alerts?.lastReceivedAt) }]
       : []),
   ];
-  return <HomeScreen data={data} todos={[waiting, reports, credit].filter((t) => !!t)} setup={setup} guide={guide && <GuideCard guide={guide} pictures={Object.fromEntries(guide.cards.map((c) => [c.id, <Shot key={c.id} lesson={c.id} small />]))} />} unavailable={hiddenTabs()} />;
+  const step = guide?.cards.find((c) => !c.done)?.id;
+  return <HomeScreen data={data} todos={[waiting, reports, credit].filter((t) => !!t)} setup={setup} guide={guide && <GuideCard guide={guide} picture={step && <Shot lesson={step} small />} />} unavailable={hiddenTabs()} />;
 }

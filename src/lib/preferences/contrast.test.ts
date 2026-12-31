@@ -113,6 +113,8 @@ function faint(all: Tokens): string[] {
         ...low(`a softened ${name} on its circle`, contrast(over(colour(all, name), ICON, colour(all, "--muted-foreground")), circle), MIN_DRAWN),
       ];
     }),
+    // The line of a budget that is nearly used up.
+    ...PAGES.flatMap((surface) => low(`--star on ${surface}`, contrast(colour(all, "--star"), colour(all, surface)), MIN_DRAWN)),
     ...PAGES.flatMap((surface) => low(`--stamina on ${surface}`, contrast(colour(all, "--stamina"), colour(all, surface)), MIN_DRAWN)),
   ];
 }

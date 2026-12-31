@@ -17,6 +17,8 @@ const GLIDE_MS = 280;
 const PATIENCE_MS = 6000;
 /** How long the page that the last tap leads to may take. */
 const LANDS_MS = 2500;
+/** What's above it can still grow while a page fills in, so its place is looked at again. */
+const LOOKS_MS = [0, 500, 1000, 1800];
 /** A pause in the typing that means they are done. */
 const TYPED_MS = 900;
 const WIDE = "(min-width: 1024px)";
@@ -175,6 +177,9 @@ export default function Coach({ place, sample, done, onStep, onStart, onClose }:
     let frame = 0;
     let found: HTMLElement | null = null;
     let since = performance.now();
+    let [foundAt, looks] = [0, 0];
+    // Where they scroll to themselves is where it stays.
+    const theirs = () => (looks = LOOKS_MS.length);
     let glide: { from: Box; at: number } | null = last.current && !isStill() ? { from: last.current, at: since } : null;
 
     const follow = (now: number) => {
@@ -199,14 +204,18 @@ export default function Coach({ place, sample, done, onStep, onStart, onClose }:
       }
       if (el !== found) {
         found = el;
+        [foundAt, looks] = [now, 0];
         // Above whatever opened since.
         raise();
+        handFocus(el, step);
+      }
+      if (now - foundAt >= LOOKS_MS[looks]) {
+        looks++;
         const box = boxOf(el);
         const [ceiling, floor] = room(el);
         if (box.top < ceiling || box.top + box.height > floor) {
           el.scrollIntoView({ block: box.height > (floor - ceiling) / 2 ? "start" : "center", behavior: isStill() ? "instant" : "smooth" });
         }
-        handFocus(el, step);
       }
       since = now;
       const target = boxOf(el);
@@ -218,7 +227,13 @@ export default function Coach({ place, sample, done, onStep, onStart, onClose }:
       put(ring.current, tag.current, arrow.current, box, room(el), (step.clear && document.querySelector(step.clear)) || null);
     };
     frame = requestAnimationFrame(follow);
-    return () => cancelAnimationFrame(frame);
+    window.addEventListener("wheel", theirs, { passive: true });
+    window.addEventListener("touchmove", theirs, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("wheel", theirs);
+      window.removeEventListener("touchmove", theirs);
+    };
   }, [step, at, ended, host, lesson, next, onStart, raise]);
 
   if (!lesson) return null;
@@ -343,10 +358,11 @@ function put(ring: HTMLElement, tag: HTMLElement, arrow: HTMLElement, at: Box, [
   const within = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
   // Beside something small at the left, such as the sidebar, so that what's below it stays in sight.
   const beside = keep.r - keep.l < 320 && keep.r < (left + right) / 2 && keep.r + GAP + w < right - EDGE && matchMedia(WIDE).matches;
-  const side = beside ? "right" : keep.t - GAP - h > top + EDGE ? "above" : keep.b + GAP + h < bottom - EDGE ? "below" : "over";
-  const x = side === "right" ? keep.r + GAP : within(midX - w / 2, left + EDGE, right - EDGE - w);
+  const side = beside ? "right" : keep.t - GAP - h > top + EDGE ? "above" : keep.b + GAP + h < bottom - EDGE ? "below" : keep.l - GAP - w > left + EDGE ? "left" : "over";
+  const level = side === "right" || side === "left";
+  const x = side === "right" ? keep.r + GAP : side === "left" ? keep.l - GAP - w : within(midX - w / 2, left + EDGE, right - EDGE - w);
   const y =
-    side === "right"
+    level
       ? within(midY - h / 2, top + EDGE, bottom - EDGE - h)
       : side === "above"
         ? keep.t - GAP - h
@@ -355,5 +371,5 @@ function put(ring: HTMLElement, tag: HTMLElement, arrow: HTMLElement, at: Box, [
           : bottom - EDGE * 2 - h;
   tag.dataset.side = side;
   tag.style.translate = `${x}px ${y}px`;
-  Object.assign(arrow.style, side === "right" ? { left: "", top: `${within(midY - y, 18, h - 18)}px` } : { left: `${within(midX - x, 22, w - 22)}px`, top: "" });
+  Object.assign(arrow.style, level ? { left: "", top: `${within(midY - y, 18, h - 18)}px` } : { left: `${within(midX - x, 22, w - 22)}px`, top: "" });
 }

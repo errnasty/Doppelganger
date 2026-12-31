@@ -27,11 +27,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31-b",
+    date: "December 31, 2026",
+    title: "Budget lines that warn you",
+    tag: "improvement",
+    summary: "A budget's line turns yellow once 90% of it is used, and red when you go over.",
+  },
+  {
     id: "2026-12-31-a",
     date: "December 31, 2026",
     title: "Learn the app by tapping it",
     tag: "feature",
-    summary: "Pictures on Home now start a short tour that points at the real button and moves on when you press it.",
+    summary: "A small card on Home starts a short tour that points at the real button and moves on when you press it.",
     items: [
       "Skip it at any moment with the cross or Escape.",
       "Play any part again from Settings, under Help.",

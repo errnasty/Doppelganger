@@ -107,6 +107,9 @@
 .coach-tag[data-side="right"] .coach-arrow {
   left: 0 !important;
 }
+.coach-tag[data-side="left"] .coach-arrow {
+  left: 100% !important;
+}
 .coach-tag[data-side="over"] .coach-arrow {
   display: none;
 }
@@ -195,4 +198,8 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+/* Room for the ring when what it's around is brought to the top. A screen that needs more says so itself. */
+:where([data-touring] [data-tour]) {
+  scroll-margin-block: 0.75rem;
 }

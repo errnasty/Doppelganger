@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import NextLink from "next/link";
-import { ArrowRight, Check, Dumbbell, EllipsisVertical, Play, Rss, Share, Smartphone, SquarePlus, Wallet, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Dumbbell, EllipsisVertical, Play, Rss, Share, Smartphone, SquarePlus, Wallet, X, type LucideIcon } from "lucide-react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -14,131 +14,109 @@ import { startTour } from "@/lib/start/tour";
 import { cn } from "@/lib/utils";
 import { hideGuide } from "@/modules/start/actions";
 import type { Guide } from "@/modules/start/queries";
-import type { Card, Extra } from "@/modules/start/steps";
+import type { Extra } from "@/modules/start/steps";
 import { useSample } from "./use-sample";
 
 const ICONS: Record<Extra["id"], LucideIcon> = { workout: Dumbbell, site: Rss, account: Wallet, install: Smartphone };
 
-/** Pictures of the first things to do. A tap on one points the way on the screen itself; doing it ticks it off. */
-export function GuideCard({ guide: { sample, cards, extras }, pictures }: { guide: Guide; pictures: Record<string, React.ReactNode> }) {
+/** The next thing to do, with one picture and one button. The rest is a plain list, folded away. */
+export function GuideCard({ guide: { sample, cards, extras }, picture }: { guide: Guide; picture?: React.ReactNode }) {
   const { error, pending, save } = useSave();
   const own = useSample();
+  const [all, setAll] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const strip = useRef<HTMLUListElement>(null);
   const done = cards.filter((c) => c.done).length;
-  const next = cards.find((c) => !c.done)?.id;
+  const next = cards.find((c) => !c.done);
   const failed = error ?? own.error;
   const install = extras.find((e) => e.id === "install");
 
-  // The next one is in sight, however many came before it.
-  useEffect(() => {
-    const card = strip.current?.querySelector<HTMLElement>("[data-next]");
-    if (card) strip.current!.scrollLeft = card.offsetLeft - strip.current!.offsetLeft;
-  }, [next]);
-
   return (
-    <section aria-label="Getting started" className="flex flex-col gap-3">
+    <section aria-label="Getting started" className="flex flex-col rounded-xl border border-border bg-card p-3">
+      {failed && <Banner status="error" title={failed} />}
       <div className="flex items-center gap-3">
-        <Heading level={2} className="shrink-0 whitespace-nowrap">
-          {next ? (sample ? "Try these" : "Start here") : "All done"}
-        </Heading>
-        <span className="flex min-w-0 flex-1 items-center gap-1" role="img" aria-label={`${done} of ${cards.length} done`}>
-          {(next ? cards : []).map((c) => (
-            <i key={c.id} className={cn("h-1.5 w-4 rounded-full transition-colors duration-300", c.done ? "bg-brand" : "bg-border")} />
-          ))}
-        </span>
-        {!next && sample && <Button label="Use my own data" variant="primary" size="sm" isLoading={own.busy} onClick={own.close} />}
+        {picture && <span className="block w-24 shrink-0 [@media(max-width:22rem)]:hidden">{picture}</span>}
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+          <Heading level={2}>{next?.label ?? "All done"}</Heading>
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+            {next ? (
+              <Button label="Show me" variant="primary" size="sm" icon={<Play className="h-3 w-3 fill-current" />} onClick={() => startTour(next.id)} />
+            ) : (
+              sample && <Button label="Use my own data" variant="primary" size="sm" isLoading={own.busy} onClick={own.close} />
+            )}
+            <Button
+              label={`${done} of ${cards.length}`}
+              aria-label={`${done} of ${cards.length} done. ${all ? "Hide" : "Show"} them all`}
+              aria-expanded={all}
+              variant="ghost"
+              size="sm"
+              endContent={<ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-200", all && "rotate-180")} />}
+              onClick={() => setAll(!all)}
+            />
+          </div>
+        </div>
         <IconButton
           label={next ? "Hide the getting-started guide" : "Close the getting-started guide"}
           variant="ghost"
-          className="-mr-2"
+          className="-mr-1 -mt-1 self-start"
           icon={<X className="h-4 w-4" />}
           isDisabled={pending}
           onClick={() => save(hideGuide)}
         />
       </div>
-      {failed && <Banner status="error" title={failed} />}
-      <ul
-        ref={strip}
-        className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 pt-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-6 lg:overflow-visible lg:px-0"
-      >
-        {cards.map((c) => (
-          <li key={c.id} data-next={c.id === next || undefined} className="w-40 shrink-0 snap-start lg:w-auto">
-            <Lesson card={c} next={c.id === next} picture={pictures[c.id]} />
-          </li>
-        ))}
-      </ul>
-      {extras.length > 0 && (
-        <ul className="grid auto-cols-fr grid-flow-col gap-2">
-          {extras.map((e) => (
-            <li key={e.id} className="flex">
-              <ExtraTile extra={e} open={installing} onInstall={() => setInstalling(!installing)} />
-            </li>
+      <Collapse open={all}>
+        <ul className="grid gap-x-6 pt-3 sm:grid-cols-2">
+          {cards.map((c) => (
+            <Line key={c.id} label={c.label} done={c.done} icon={Play} onClick={() => startTour(c.id)} />
           ))}
+          {extras.map((e) =>
+            e.href ? (
+              <Line key={e.id} label={e.label} done={e.done} icon={ICONS[e.id]} href={e.href} />
+            ) : (
+              <Line key={e.id} label={e.label} done={e.done} icon={ICONS[e.id]} open={installing} onClick={() => setInstalling(!installing)} />
+            ),
+          )}
         </ul>
-      )}
-      {install && !install.done && (
-        <Collapse open={installing}>
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-lg bg-muted p-4 text-sm font-medium">
-            <Tap icon={install.on === "iphone" ? Share : EllipsisVertical} says={install.on === "iphone" ? "Share" : "Menu"} />
-            <ArrowRight aria-label="then" className="h-4 w-4 text-muted-foreground" />
-            <Tap icon={install.on === "iphone" ? SquarePlus : Smartphone} says={install.on === "iphone" ? "Add to Home Screen" : "Install app"} />
-            <Button label="I’ve done this" size="sm" isLoading={pending} onClick={() => save(() => tickStep("install"))} />
-          </div>
-        </Collapse>
-      )}
+        {install && !install.done && (
+          <Collapse open={installing}>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-lg bg-muted p-4 text-sm font-medium">
+              <Tap icon={install.on === "iphone" ? Share : EllipsisVertical} says={install.on === "iphone" ? "Share" : "Menu"} />
+              <ArrowRight aria-label="then" className="h-4 w-4 text-muted-foreground" />
+              <Tap icon={install.on === "iphone" ? SquarePlus : Smartphone} says={install.on === "iphone" ? "Add to Home Screen" : "Install app"} />
+              <Button label="I’ve done this" size="sm" isLoading={pending} onClick={() => save(() => tickStep("install"))} />
+            </div>
+          </Collapse>
+        )}
+      </Collapse>
     </section>
   );
 }
 
-function Lesson({ card, next, picture }: { card: Card; next: boolean; picture: React.ReactNode }) {
-  return (
-    <button type="button" onClick={() => startTour(card.id)} className="group flex w-full flex-col gap-2 rounded-xl text-left text-sm font-medium">
-      <span className={cn("block w-full rounded-xl transition-opacity", next && "ring-2 ring-brand ring-offset-2 ring-offset-background", card.done && "opacity-45")}>
-        {picture}
-      </span>
-      <span className="flex w-full items-center gap-2">
-        <span
-          aria-hidden
-          className={cn(
-            "grid h-5 w-5 shrink-0 place-items-center rounded-full transition-transform duration-150 ease-settle motion-safe:group-active:scale-90",
-            card.done ? "bg-success text-background" : next ? "bg-brand text-brand-foreground" : "bg-muted text-foreground",
-          )}
-        >
-          {card.done ? <Check className="h-3 w-3" strokeWidth={3} /> : <Play className="ml-px h-2.5 w-2.5 fill-current" />}
-        </span>
-        <span className="min-w-0 leading-tight">
-          {card.label}
-          {card.done && <span className="sr-only">, done</span>}
-        </span>
-      </span>
-    </button>
-  );
-}
+type LineProps = { label: string; done: boolean; icon: LucideIcon; href?: string; open?: boolean; onClick?: () => void };
 
-function ExtraTile({ extra, open, onInstall }: { extra: Extra; open: boolean; onInstall: () => void }) {
-  const Icon = extra.done ? Check : ICONS[extra.id];
+function Line({ label, done, icon, href, open, onClick }: LineProps) {
+  const Icon = done ? Check : icon;
+  const look = "flex min-h-11 w-full items-center gap-3 rounded-lg px-1 text-left text-sm font-medium hover:bg-accent";
   const inside = (
     <>
-      <Icon aria-hidden className={cn("h-5 w-5 shrink-0", extra.done ? "text-success" : "text-muted-foreground")} />
-      <span className="text-balance leading-tight">
-        {extra.label}
-        {extra.done && <span className="sr-only">, done</span>}
+      <Icon aria-hidden className={cn("h-4 w-4 shrink-0", done ? "text-success" : "text-muted-foreground")} />
+      <span className={cn(done && "text-muted-foreground")}>
+        {label}
+        {done && <span className="sr-only">, done</span>}
       </span>
     </>
   );
-  const look =
-    "flex min-h-16 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-border px-1 py-2 text-center text-xs font-medium hover:bg-accent sm:min-h-11 sm:flex-row sm:text-sm";
-  if (extra.href)
-    return (
-      <NextLink href={extra.href} className={look}>
-        {inside}
-      </NextLink>
-    );
   return (
-    <button type="button" aria-expanded={extra.done ? undefined : open} disabled={extra.done} onClick={onInstall} className={look}>
-      {inside}
-    </button>
+    <li>
+      {href ? (
+        <NextLink href={href} className={look}>
+          {inside}
+        </NextLink>
+      ) : (
+        <button type="button" aria-expanded={open} onClick={onClick} className={look}>
+          {inside}
+        </button>
+      )}
+    </li>
   );
 }
 

@@ -7,7 +7,7 @@ import "./shot.css";
 type Props = {
   lesson: LessonId;
   n?: number;
-  /** For a card: closer to what the picture is about, so that it can still be made out. */
+  /** For a card: closer to what the picture is about, and ringed without numbers. */
   small?: boolean;
   className?: string;
 };
@@ -22,6 +22,12 @@ function pinAt(mark: Mark, all: Mark[]) {
   if (mark.w <= 30) return all.length > 3 ? "top" : "beside";
   if (all.some((other) => holds(mark, other))) return "middle";
   return mark.h < 25 ? "end" : "corner";
+}
+
+/** One ring for them all, where the picture is too small to tell them apart. */
+function around(marks: Mark[]): Mark {
+  const [x, y] = [Math.min(...marks.map((m) => m.x)), Math.min(...marks.map((m) => m.y))];
+  return { n: 1, x, y, w: Math.max(...marks.map((m) => m.x + m.w)) - x, h: Math.max(...marks.map((m) => m.y + m.h)) - y };
 }
 
 /** How much of a computer's screen a small picture shows, in the screen's own pixels. */
@@ -56,15 +62,14 @@ export function Shot({ lesson, n = 0, small = false, className }: Props) {
           <span key={device} className={device === "phone" ? "lg:hidden" : "max-lg:hidden"} style={small ? closer(shot[device]) : undefined}>
             <Image src={light} alt="" unoptimized className="dark:hidden" />
             <Image src={dark} alt="" unoptimized className="hidden dark:block" />
-            {marks.map((mark) => (
+            {(small ? [around(marks)] : marks).map((mark) => (
               <span
                 key={mark.n}
                 className="shot-ring"
                 data-pin={pinAt(mark, marks)}
                 style={{ left: `${mark.x}%`, top: `${mark.y}%`, width: `${mark.w}%`, height: `${mark.h}%` }}
               >
-                {/* A list of rows this small has no room for its numbers. */}
-                {!(small && device === "wide" && marks.length > 3) && <b>{mark.n}</b>}
+                {!small && <b>{mark.n}</b>}
               </span>
             ))}
           </span>

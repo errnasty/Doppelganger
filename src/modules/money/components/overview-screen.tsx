@@ -7,6 +7,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { RangeControl } from "@/components/charts/range-control";
+import { budgetColour } from "@/lib/ui/budget";
 import { Balance } from "@/modules/money/components/balance";
 import { Roll } from "@/components/roll";
 import { SpentBar } from "@/modules/money/components/spent-bar";
@@ -238,7 +239,11 @@ function Spending({ rows, currency }: { rows: SpendRow[]; currency: string }) {
             </div>
             {(r.limit !== null || !budgeted) && (
               <div aria-hidden className={cn("relative h-2 overflow-hidden rounded-r-sm", budgeted && "bg-foreground/10")}>
-                <SpentBar name={`spent-share-${r.categoryId}`} share={Math.min(1, budgeted ? r.spent / Math.max(r.limit!, 1) : r.spent / most)} />
+                <SpentBar
+                  name={`spent-share-${r.categoryId}`}
+                  share={Math.min(1, budgeted ? r.spent / Math.max(r.limit!, 1) : r.spent / most)}
+                  colour={r.limit === null ? undefined : budgetColour(r.spent, r.limit)}
+                />
               </div>
             )}
             {over && (

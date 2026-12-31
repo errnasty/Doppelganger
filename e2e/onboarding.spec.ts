@@ -22,7 +22,8 @@ async function arrive(browser: Browser, who: number, options = {}) {
 }
 
 const guide = (page: Page, name = "") => page.getByRole("main").getByRole("region", { name: "Getting started" }).filter({ hasText: name });
-/** Whether a card is ticked. */
+/** Opens the list of everything, and says whether one is ticked. */
+const openList = (page: Page) => page.getByRole("button", { name: /done\. Show them all$/ }).click();
 const ticked = (page: Page, title: string) => guide(page, "").getByRole("listitem").filter({ hasText: title }).getByText(", done");
 const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "Main" }).filter({ visible: true }).getByRole("link", { name, exact: true });
 
@@ -42,7 +43,7 @@ for (const [device, options, who] of [["phone", PHONE, 0], ["computer", {}, 1]] 
     await expect(page.getByRole("heading", { name: "Sam Sample" })).toBeVisible();
     // Under a minute to something worth seeing, with a lot to spare.
     expect(Date.now() - began).toBeLessThan(15_000);
-    await expect(guide(page, "Try these")).toBeVisible();
+    await expect(guide(page, "Look around")).toBeVisible();
 
     // Full, not empty, wherever they look.
     await page.goto("/body/activities");
@@ -55,6 +56,7 @@ for (const [device, options, who] of [["phone", PHONE, 0], ["computer", {}, 1]] 
     await expect(page.getByRole("complementary", { name: "Tip" })).toBeVisible();
 
     await page.goto("/home");
+    await openList(page);
     await expect(ticked(page, "Open a workout")).toHaveCount(1);
     await expect(ticked(page, "Follow your money")).toHaveCount(1);
     await expect(ticked(page, "Try flashcards")).toHaveCount(0);
@@ -90,6 +92,7 @@ for (const [device, options, who] of [["phone", PHONE, 2], ["computer", {}, 3]] 
     await expect(page.getByText("No number yet")).toHaveCount(0);
 
     // There's a skill already, so the card for it is about today's hours. Doing it without the tour ticks it too.
+    await openList(page);
     await expect(guide(page).getByRole("button", { name: "Add a skill" })).toHaveCount(0);
     await expect(ticked(page, "Log practice")).toHaveCount(0);
     await page.goto("/home/check-in");
@@ -98,6 +101,7 @@ for (const [device, options, who] of [["phone", PHONE, 2], ["computer", {}, 3]] 
     await page.getByRole("button", { name: "Confirm" }).click();
     await expect(page.getByRole("main").getByText("Day confirmed")).toBeVisible();
     await page.goto("/home");
+    await openList(page);
     await expect(ticked(page, "Log practice")).toHaveCount(1);
     await expect(ticked(page, "Write a note")).toHaveCount(0);
     await page.keyboard.press("c");
@@ -106,6 +110,7 @@ for (const [device, options, who] of [["phone", PHONE, 2], ["computer", {}, 3]] 
     await page.keyboard.press("ControlOrMeta+Enter");
     await expect(capture).toHaveCount(0);
     await page.goto("/home");
+    await openList(page);
     await expect(ticked(page, "Write a note")).toHaveCount(1);
     await page.keyboard.press("ControlOrMeta+K");
     await expect(page.getByText("Found search")).toBeVisible();
@@ -128,6 +133,7 @@ for (const [device, options, who] of [["phone", PHONE, 2], ["computer", {}, 3]] 
 
     // Following a site opens the finder itself.
     await page.goto("/home");
+    await openList(page);
     await expect(ticked(page, "Find anything")).toHaveCount(1);
     await expect(ticked(page, "Pick your look")).toHaveCount(1);
     await guide(page).getByRole("link", { name: "Follow a site" }).click();
@@ -148,6 +154,7 @@ for (const [device, options, who] of [["phone", PHONE, 2], ["computer", {}, 3]] 
     await page.waitForURL(/\/home$/);
     await expect(guide(page)).toBeVisible();
     await page.getByRole("button", { name: "Skip the tour" }).click();
+    await openList(page);
     // What their data shows is still done; what was only looked at starts over.
     await expect(ticked(page, "Write a note")).toHaveCount(1);
     await expect(ticked(page, "Find anything")).toHaveCount(0);
@@ -159,8 +166,8 @@ test("skipping lands on a Home that says what to do, and the welcome doesn't ret
   const page = await arrive(browser, 4);
   await page.getByRole("button", { name: "Skip" }).click();
   await page.waitForURL(/\/home$/);
-  await expect(guide(page, "Start here")).toBeVisible();
-  await expect(guide(page).getByRole("button", { name: "Look around" })).toBeInViewport();
+  await expect(guide(page, "Look around")).toBeVisible();
+  await expect(guide(page).getByRole("button", { name: "Show me" })).toBeInViewport();
   await page.goto("/welcome");
   await page.waitForURL(/\/home$/);
 

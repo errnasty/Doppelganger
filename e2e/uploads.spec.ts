@@ -148,6 +148,8 @@ test("an iPhone sends by itself with a key, until it's disconnected", async ({ r
   await page.reload();
   await expect(page.getByText(/^Last received /)).toBeVisible();
   await expect(page.getByText(key!)).toHaveCount(0);
+  // A tap in the page's first instant isn't heard yet.
+  await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Disconnect" }).click();
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Disconnect" }).click();
   await expect(page.getByRole("button", { name: "Set up my iPhone" })).toBeVisible();

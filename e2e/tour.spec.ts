@@ -32,6 +32,7 @@ async function says(page: Page, words: string) {
 }
 const cards = (page: Page) => page.getByRole("region", { name: "Getting started" });
 const card = (page: Page, name: string) => cards(page).getByRole("listitem").filter({ hasText: name });
+const openList = (page: Page) => page.getByRole("button", { name: /done\. Show them all$/ }).click();
 const tab = (page: Page, name: string) => page.getByRole("navigation", { name: /^(Main|Tabs)$/ }).filter({ visible: true }).getByRole("link", { name, exact: true });
 
 for (const [device, options, who] of [["phone", PHONE, 12], ["computer", {}, 13]] as const) {
@@ -39,11 +40,11 @@ for (const [device, options, who] of [["phone", PHONE, 12], ["computer", {}, 13]
     test.setTimeout(120_000);
     const page = await arrive(browser, who, options);
     // It waits to be asked.
-    await expect(cards(page)).toContainText("Start here");
+    await expect(cards(page)).toContainText("Look around");
     await expect(tour(page)).toHaveCount(0);
 
     // Tab by tab, over a page that loads anew halfway.
-    await card(page, "Look around").getByRole("button").click();
+    await cards(page).getByRole("button", { name: "Show me" }).click();
     for (const [words, name] of [["Tap for workouts", "Body"], ["Tap for reading", "Mind"]]) {
       await says(page, words);
       await tab(page, name).click();
@@ -76,6 +77,7 @@ for (const [device, options, who] of [["phone", PHONE, 12], ["computer", {}, 13]
 
     // Both are ticked, and still are on the next visit.
     await page.reload();
+    await openList(page);
     for (const name of ["Look around", "Log practice"]) await expect(card(page, name)).toContainText(", done");
     await expect(card(page, "Find anything")).not.toContainText(", done");
 

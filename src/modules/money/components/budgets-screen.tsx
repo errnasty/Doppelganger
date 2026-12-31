@@ -22,6 +22,7 @@ import { Button as IconButton } from "@/components/ui/button";
 import { useSave } from "@/components/use-save";
 import { explainFailure } from "@/lib/problems/browser";
 import { sayWithUndo } from "@/lib/ui/undo";
+import { budgetColour } from "@/lib/ui/budget";
 import { cn } from "@/lib/utils";
 import { addCategory, changeBudget, deleteCategory, saveCurrency, setBudgets } from "@/modules/money/actions";
 import { CURRENCIES, money, monthLabel, monthName, signed } from "@/modules/money/format";
@@ -106,7 +107,7 @@ export function BudgetsScreen({ data }: { data: Budgets }) {
                     name="budget-total"
                     label="Of this month's budget used"
                     value={total > 0 ? Math.min(100, (spent / total) * 100) : 100}
-                    colour={spent > total ? "hsl(var(--warning))" : "var(--color-accent)"}
+                    colour={budgetColour(spent, total)}
                   />
                   <Text type="supporting" color="secondary" hasTabularNumbers>
                     {whole(spent)} spent, {whole(Math.abs(total - spent))} {spent > total ? "over" : "left"}
