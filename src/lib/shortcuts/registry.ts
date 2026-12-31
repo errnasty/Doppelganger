@@ -38,6 +38,7 @@ export const SHORTCUTS = [
   go("go-home", "Home", "h", "/home"),
   go("go-check-in", "Check in", "i", "/home/check-in"),
   go("go-body", "Body", "b", "/body"),
+  go("go-plan", "Training plan", "p", "/body/plan"),
   go("go-gym", "Gym log", "l", "/body/gym"),
   go("go-money", "Money", "m", "/money"),
   go("go-today", "Today's brief", "t", "/today"),

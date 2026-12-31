@@ -123,6 +123,8 @@ export const trainingPlanSchema = z.object({
       race: z.boolean(),
       /** The recording that did it. */
       activity_id: z.string().nullable(),
+      /** Garmin's number for it, by which one the plan sent there is known. */
+      workout_id: z.string().nullish(),
     }),
   ),
 });
@@ -133,7 +135,8 @@ export const morningSchema = z.object({
   date: z.string(),
   readiness: z.number().nullable(),
   readiness_coming: z.boolean(),
-  planned: trainingPlanSchema.shape.workouts.element.nullable(),
+  /** What Garmin still has for the day. */
+  workouts: trainingPlanSchema.shape.workouts.default([]),
 });
 
 /** Nights and training by day. A night is filed under the morning it ended on. */
@@ -289,17 +292,6 @@ export type WorkoutDetail = z.infer<typeof workoutDetailSchema>;
 export const workoutsSchema = z.object({ workouts: z.array(workoutSchema), more: z.boolean() });
 export type Workout = z.infer<typeof workoutSchema>;
 
-/** Whose turn it is among the sessions someone repeats. Null when nothing is repeated yet. */
-export const nextSessionSchema = z
-  .object({
-    like_date: z.string(),
-    /** Several sessions take turns, and this is the one not done for longest. */
-    turns: z.boolean(),
-    exercises: z.array(z.object({ label: z.string(), sets: z.array(setSchema), why: z.string() })),
-  })
-  .nullable();
-export type NextSession = z.infer<typeof nextSessionSchema>;
-
 /** Sets done lately, by what they train. Null for someone with no gym sessions these two months. */
 export const trainedSchema = z
   .object({
@@ -318,6 +310,8 @@ export const exerciseSchema = z.object({
   bodyweight: z.boolean(),
   /** Entered as the weight of one dumbbell, and both are lifted. */
   pair: z.boolean().optional(),
+  /** What it mainly trains. Null for something the watch didn't recognise. */
+  part: z.enum(PARTS).nullish(),
   last_reps: z.number().nullable(),
   last_weight_kg: z.number().nullable(),
 });
@@ -358,6 +352,51 @@ export const raceSchema = z
   })
   .nullable();
 export type Race = NonNullable<z.infer<typeof raceSchema>>;
+
+/** A reading's average over the last 7 days, against the person's own normal range. */
+const usualSchema = z.object({ now: z.number(), low: z.number(), high: z.number(), state: z.enum(["low", "usual", "high"]) });
+
+/** Everything the training plan is made from: this week and the next in Garmin's plan, and what was done. */
+export const planningSchema = z.object({
+  today: z.string(),
+  /** What Garmin's plan is called. */
+  name: z.string().nullable(),
+  garmin: trainingPlanSchema.shape.workouts,
+  /** The last four weeks and this one, newest first. A gym session is "gym" and any run is "run". */
+  done: z.array(
+    z.object({
+      date: z.string(),
+      kind: z.string(),
+      name: z.string(),
+      minutes: z.number().nullable(),
+      distance_km: z.number().nullable(),
+      parts: z.array(z.enum(PARTS)),
+      workout_id: z.string().nullable(),
+      activity_id: z.string().nullable(),
+    }),
+  ),
+  readiness: z.object({ date: z.string(), value: z.number() }).nullable(),
+  /** What their body is used to, and how it is coping. The plan's limits come from these. */
+  load: z.object({
+    longest_run_km: z.number().nullable(),
+    longest_run_min: z.number().nullable(),
+    run_km: z.array(z.number()),
+    easy_share: z.number().nullable(),
+    sets: z.partialRecord(z.enum(PARTS), z.number()),
+    usual_sets: z.partialRecord(z.enum(PARTS), z.number()),
+    one_rep_max: z.record(z.string(), z.number()),
+    hrv: usualSchema.nullable(),
+    resting_hr: usualSchema.nullable(),
+    sleep_h: z.number().nullable(),
+  }),
+  race: raceSchema,
+  exercises: z.array(exerciseSchema),
+  /** The sentences Ask is given, for the model that writes the plan. */
+  about: z.array(z.object({ title: z.string(), lines: z.array(z.string()) })),
+});
+export type Planning = z.infer<typeof planningSchema>;
+
+export const watchSchema = z.object({ state: z.enum(["sent", "removed", "not_connected", "failed"]), workout_id: z.string().nullable() });
 
 /** One year of training, added up. */
 export const bodyYearSchema = z.object({

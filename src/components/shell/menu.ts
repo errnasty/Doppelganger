@@ -40,7 +40,7 @@ export function arrange(tab: Tab, layout: Layout, pathname?: string): Tab {
     // A section opens on its first screen that's still there.
     return [{ ...s, screens, href: gone(s.href) ? screens[0].href : s.href }];
   });
-  // So does a tab: hiding Today makes Body open on the gym log.
+  // So does a tab: hiding Today makes Body open on the plan.
   const lands = tab.sections.find((s) => s.href === tab.href);
   const href = lands && gone(tab.href) && sections[0] ? sections[0].href : tab.href;
   return { ...tab, href, sections };

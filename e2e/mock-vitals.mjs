@@ -11,6 +11,17 @@ const WORKED = {
 };
 const LABELS = { BARBELL_BENCH_PRESS: "Bench press", BARBELL_BACK_SQUAT: "Back squat" };
 
+const EXERCISES = [
+  { category: "BENCH_PRESS", exercise: "BARBELL_BENCH_PRESS", label: "Bench press", part: "chest", bodyweight: false, last_reps: 5, last_weight_kg: 62.5 },
+  { category: "SQUAT", exercise: "BARBELL_BACK_SQUAT", label: "Back squat", part: "legs", bodyweight: false, last_reps: null, last_weight_kg: null },
+  { category: "PUSH_UP", exercise: "PUSH_UP", label: "Push-up", part: "chest", bodyweight: true, last_reps: null, last_weight_kg: null },
+];
+/** Garmin's plan. Today's run is recorded already, and the 8 km is a big step from the 6 km run before it. */
+const plannedRuns = () => {
+  const planned = (ago, name, more) => ({ date: day(ago), name, type: "running", duration: "45m", distance: null, rest: false, race: false, activity_id: null, workout_id: null, ...more });
+  return [planned(0, "Easy run", { activity_id: "1" }), planned(-1, null, { rest: true, duration: null }), planned(-3, "Tempo run", { distance: "8.0 km" }), planned(-5, "Club 10K", { race: true, distance: "10.0 km", duration: null })];
+};
+
 const settings = {
   timezone: "UTC",
   race_distance: null,
@@ -255,6 +266,7 @@ export function mockVitals(method, path, body, query, noWatch = null) {
     complete.add(activity);
     return [200, { state: "fetched" }];
   }
+  if (method === "DELETE" && path.startsWith("/garmin/workouts/")) return [200, { state: "removed", workout_id: null }];
   switch (`${method} ${path}`) {
     case "GET /garmin/status":
       return [
@@ -364,13 +376,36 @@ export function mockVitals(method, path, body, query, noWatch = null) {
     case "GET /trends":
       return [200, garmin ? trends(Number(query?.get?.("days") ?? 90)) : { days: 90, highlights: [], training: null, trends: [] }];
     // Today's run is recorded already, so Home has nothing to say about the plan.
-    case "GET /training-plan": {
-      const planned = (ago, name, more) => ({ date: day(ago), name, type: "running", duration: "45m", distance: null, rest: false, race: false, activity_id: null, ...more });
-      const workouts = garmin
-        ? [planned(0, "Easy run", { activity_id: "1" }), planned(-1, null, { rest: true, duration: null }), planned(-2, "Tempo run", { distance: "8.0 km" }), planned(-5, "Club 10K", { race: true, distance: "10.0 km", duration: null })]
-        : [];
-      return [200, { today: day(), name: garmin ? "10K plan" : null, workouts }];
-    }
+    case "GET /training-plan":
+      return [200, { today: day(), name: garmin ? "10K plan" : null, workouts: garmin ? plannedRuns() : [] }];
+    case "GET /planning":
+      return [
+        200,
+        {
+          today: day(),
+          name: garmin ? "10K plan" : null,
+          garmin: garmin ? plannedRuns() : [],
+          done: garmin ? [{ date: day(), kind: "run", name: "Easy run", minutes: 45, distance_km: 8.2, parts: [], workout_id: null, activity_id: "1" }] : [],
+          readiness: garmin ? { date: day(), value: 72 } : null,
+          load: {
+            longest_run_km: garmin ? 6 : null,
+            longest_run_min: garmin ? 45 : null,
+            run_km: garmin ? [18, 20, 21, 19] : [0, 0, 0, 0],
+            easy_share: garmin ? 64 : null,
+            sets: garmin ? { chest: 6, legs: 3 } : {},
+            usual_sets: garmin ? { chest: 9, legs: 8.5 } : {},
+            one_rep_max: { BARBELL_BENCH_PRESS: 72.9 },
+            hrv: garmin ? { now: 54, low: 50, high: 61, state: "usual" } : null,
+            resting_hr: garmin ? { now: 51, low: 48, high: 52, state: "usual" } : null,
+            sleep_h: garmin ? 7.1 : null,
+          },
+          race: null,
+          exercises: EXERCISES,
+          about: garmin ? [{ title: "Sleep", lines: ["Slept 7.1 hours a night in the last week."] }] : [],
+        },
+      ];
+    case "POST /garmin/workouts":
+      return [200, garmin ? { state: "sent", workout_id: `sent-${body.date}` } : { state: "not_connected", workout_id: null }];
     case "GET /race": {
       const { race_distance, race_target_s, race_date } = settings;
       if (!race_distance) return [200, null];
@@ -410,20 +445,6 @@ export function mockVitals(method, path, body, query, noWatch = null) {
     }
     case "GET /gym/trained":
       return [200, garmin ? { days: 14, parts: { chest: 6, shoulders: 0, arms: 0, core: 0, back: 3, legs: 9 }, unknown: 2 } : null];
-    case "GET /gym/next":
-      if (!garmin) return [200, null];
-      return [
-        200,
-        {
-          like_date: day(10),
-          turns: true,
-          exercises: [
-            { label: "Bench press", why: "You finished every set, so 2.5 kg more.", sets: view("", { sets: [bench(5, 65), bench(5, 65), bench(5, 65)] }).sets },
-            { label: "Back squat", why: "Last time was 5, 5, 3. Stay at 80 kg and aim for 5 every set.", sets: view("", { sets: [1, 2, 3].map(() => ({ ...bench(5, 80), category: "SQUAT", exercise: "BARBELL_BACK_SQUAT" })) }).sets },
-          ],
-        },
-      ];
-    // Training every other day or so brings half an hour more sleep.
     case "GET /days":
       if (!garmin) return [200, { days: [] }];
       return [
@@ -452,13 +473,7 @@ export function mockVitals(method, path, body, query, noWatch = null) {
       return [201, made];
     }
     case "GET /gym/exercises":
-      return [
-        200,
-        [
-          { category: "BENCH_PRESS", exercise: "BARBELL_BENCH_PRESS", label: "Bench press", bodyweight: false, last_reps: 5, last_weight_kg: 62.5 },
-          { category: "SQUAT", exercise: "BARBELL_BACK_SQUAT", label: "Back squat", bodyweight: false, last_reps: null, last_weight_kg: null },
-        ],
-      ];
+      return [200, EXERCISES];
     // The first pull finds a session on the watch; later ones say it was recent.
     case "POST /sync/today": {
       const state = synced ? "recent" : "fetched";

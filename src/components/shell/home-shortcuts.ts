@@ -19,7 +19,7 @@ import { MENU_SCREENS } from "./menu";
 export type HomeShortcut = { id: string; tab: TabId; label: string; icon: LucideIcon } & ({ href: string } | { event: string });
 
 // "Today" and "Overview" say enough inside their tab, but not on Home.
-const NAMES: Record<string, string> = { "/body": "Body", "/today": "Daily Brief", "/money": "Money", "/feeds?view=all&sort=trending": "Trending" };
+const NAMES: Record<string, string> = { "/body": "Body", "/body/plan": "Training plan", "/body/plan/goals": "Training goals", "/today": "Daily Brief", "/money": "Money", "/feeds?view=all&sort=trending": "Trending" };
 
 const TASKS: HomeShortcut[] = [
   { id: "check-in", tab: "home", label: "Check in", icon: CalendarCheck, href: "/home/check-in" },

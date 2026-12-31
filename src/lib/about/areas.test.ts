@@ -106,6 +106,7 @@ describe("the changes that may be meant", () => {
     expect(changesFor("Set it to the 14th", "Set it to the 14th")).toEqual(["body", "skills", "money", "study", "app"]);
     expect(changesFor("I weigh 70 kg now", "I weigh 70 kg now")).toEqual(["body"]);
     expect(changesFor("Lunch was $12 at the corner cafe", "Lunch was $12 at the corner cafe")).toEqual(["money"]);
+    expect(changesFor("Push and legs tomorrow, in 1h 15m", "Push and legs tomorrow, in 1h 15m")).toContain("body");
     expect(changesFor("The 14th", "When should I race?\nThe 14th")).toEqual(["body"]);
     expect(changesFor("What causes spring tides?", "What causes spring tides?")).toEqual([]);
   });

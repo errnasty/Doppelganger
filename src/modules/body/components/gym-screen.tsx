@@ -8,13 +8,12 @@ import { Text } from "@astryxdesign/core/Text";
 import { Blank } from "@/components/blank";
 import { Arrivals } from "@/components/arrivals";
 import { Screen } from "@/components/screen";
-import type { NextSession as Next, Workout } from "@/lib/vitals/types";
+import type { Workout } from "@/lib/vitals/types";
 import { dayLabel } from "@/lib/days";
 import { kilos, summarise, toBlocks } from "@/modules/body/sets";
 import { PartDot, partName, partsOf } from "./body-figure";
-import { NextSession } from "./next-session";
 
-export function GymScreen({ workouts, more, next }: { workouts: Workout[]; more: boolean; next: Next }) {
+export function GymScreen({ workouts, more }: { workouts: Workout[]; more: boolean }) {
   // Years of imported sessions don't each need checking; this week's do.
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
   return (
@@ -24,7 +23,7 @@ export function GymScreen({ workouts, more, next }: { workouts: Workout[]; more:
         {/* Phones have the action button instead. */}
         {workouts.length > 0 && (
           <div className="hidden lg:block">
-            <Button label="Log a workout" variant={next ? "secondary" : "primary"} href="/body/gym/new" />
+            <Button label="Log a workout" variant="primary" href="/body/gym/new" />
           </div>
         )}
       </div>
@@ -37,7 +36,6 @@ export function GymScreen({ workouts, more, next }: { workouts: Workout[]; more:
           action={<Button label="Log a workout" variant="primary" href="/body/gym/new" />}
         />
       )}
-      {next && <NextSession next={next} />}
       {workouts.map((w) => (
         <ClickableCard key={w.id} data-row={w.id} label={`${w.name}, ${dayLabel(w.date)}`} href={`/body/gym/${w.id}`} padding={4}>
           <div className="flex flex-col gap-2">

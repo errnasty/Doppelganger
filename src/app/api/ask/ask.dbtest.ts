@@ -14,10 +14,37 @@ import { POST } from "./apply/route";
 import * as money from "@/modules/money/store";
 import { homeSettings, pushSubscriptions } from "@/modules/home/db/schema";
 import { listSkills } from "@/modules/home/store";
-import { matchExercise, settingFrom } from "./changes";
+import { matchExercise } from "@/modules/body/lib/plan/match";
+import { sessionsBetween } from "@/modules/body/lib/plan/store";
+import { settingFrom } from "./changes";
 import { askTools } from "./tools";
 
 const EXERCISES = [["BENCH_PRESS", "BARBELL_BENCH_PRESS", "Bench press"], ["SQUAT", "BARBELL_BACK_SQUAT", "Back squat"], ["SQUAT", "BARBELL_FRONT_SQUAT", "Front squat"], ["PULL_UP", "PULL_UP", "Pull-up"], ["PLANK", "PLANK", "Plank"]].map(([category, exercise, label]) => ({ category, exercise, label }));
+const PLANNING = {
+  today: "2026-12-28",
+  name: null,
+  garmin: [],
+  done: [],
+  readiness: null,
+  load: { longest_run_km: null, longest_run_min: null, run_km: [0, 0, 0, 0], easy_share: null, sets: {}, usual_sets: {}, one_rep_max: {}, hrv: null, resting_hr: null, sleep_h: null },
+  race: null,
+  exercises: EXERCISES.map((e) => ({ ...e, part: null, bodyweight: false, last_reps: 5, last_weight_kg: 60 })),
+  about: [],
+};
+vi.mock("@/modules/body/lib/plan/planner", async (original) => {
+  const { changesFrom } = await import("@/modules/body/lib/plan/rules");
+  return {
+    ...(await original<object>()),
+    // What the AI would write, held to the real rules.
+    propose: async (_: string, planning: typeof PLANNING) => ({
+      answer: "Your chest is behind.",
+      ...changesFrom(
+        { answer: "x", days: [{ day: "2026-12-29", kind: "gym", title: "Push", exercises: [{ name: "Bench press", sets: 3, reps: 5, weight_kg: 90 }] }] },
+        { today: planning.today, known: planning.exercises, garmin: [], now: new Map(), longest: 60, load: planning.load, readiness: null, events: [] },
+      ),
+    }),
+  };
+});
 const [ADA, BOB, NOTE, THEIRS, SKILL] = Array.from({ length: 5 }, () => randomUUID());
 const who = vi.hoisted(() => ({ id: "" }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ user: { id: who.id } }), getApiUser: async () => ({ user: { id: who.id } }), refuseInSample: async () => {} }));
@@ -27,6 +54,7 @@ vi.mock("@/lib/vitals/client", async (original) => ({
   vitals: async (path: string, { method = "GET", body: given }: { method?: string; body?: object }) => {
     if (method !== "GET") body.sent.push({ path, body: given });
     if (path === "/gym/exercises") return EXERCISES;
+    if (path === "/planning") return PLANNING;
     if (path.startsWith("/gym/workouts")) return method === "GET" ? { workouts: [{ date: "2026-12-27" }], more: false } : { id: "w1" };
     return Object.assign(body.settings, given);
   },
@@ -174,6 +202,17 @@ it("draws nothing about money, and can't ask to read it, unless the question is 
   expect(charts).toEqual([]);
   expect(tools.look_at.description).not.toContain("money");
   expect(await use("look_at", { areas: ["skills"] })).toContain("Piano");
+});
+
+it("changes the training plan with the same limits, once it's tapped", async () => {
+  const { use, offers } = setUp("Push tomorrow");
+  expect(await use("offer_training", { request: "Push tomorrow" })).toContain("Your chest is behind.");
+  expect(offers[0]).toMatchObject({ action: "training", title: "Push, tomorrow" });
+  expect((offers[0] as { detail: string }).detail).toBe("Tomorrow: Push, 11m\nBench press 3 × 5 · 62.5 kg");
+  expect(await sessionsBetween(ADA, "2026-12-28", "2027-01-10")).toEqual([]);
+  expect(await apply(offers[0])).toMatchObject({ ok: true, href: "/body/plan" });
+  expect(await sessionsBetween(ADA, "2026-12-28", "2027-01-10")).toMatchObject([{ day: "2026-12-29", title: "Push" }]);
+  expect(await sessionsBetween(BOB, "2026-12-28", "2027-01-10")).toEqual([]);
 });
 
 it("changes the race with only what was said, and asks for what a goal can't do without", async () => {

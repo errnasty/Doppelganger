@@ -24,10 +24,16 @@ describe("navigation", () => {
     expect([at("/body"), at("/body/stats/strength"), at("/body/gym/new"), at("/body/activities"), at("/body/trends")]).toEqual([
       "today",
       "today",
-      "gym",
+      "plan",
       "activities",
       "trends",
     ]);
+  });
+
+  it("tells a section's screens apart when one is inside another", () => {
+    const plan = sectionFor(tabFor("/body")!, "/body/plan/goals")!;
+    const at = (p: string) => activeScreen(plan, p, null)?.label;
+    expect([at("/body/plan"), at("/body/plan/goals"), at("/body/gym/abc")]).toEqual(["Plan", "Goals", "Gym log"]);
   });
 
   it("knows where Back leads", () => {
@@ -43,7 +49,7 @@ describe("navigation", () => {
     expect(back("/money/investments/abc_77")).toBe("/money/investments");
     expect(back("/money/rules")).toBe("/money/transactions");
     expect(back("/money/goals/abc")).toBe("/money");
-    for (const p of ["/home", "/home/setup", "/body", "/body/gym", "/body/activities", "/money/transactions", "/money/insights", "/money/budgets", "/money/savings", "/money/investments", "/feeds"]) {
+    for (const p of ["/home", "/home/setup", "/body", "/body/plan", "/body/plan/goals", "/body/gym", "/body/activities", "/money/transactions", "/money/insights", "/money/budgets", "/money/savings", "/money/investments", "/feeds"]) {
       expect(back(p), p).toBeUndefined();
     }
   });
@@ -128,8 +134,8 @@ describe("each person's menus", () => {
 
   it("leave out a screen, and open the tab on the next one", () => {
     const [body] = menuTabs(layout({ hiddenScreens: ["/body"] }), []).filter((t) => t.id === "body");
-    expect(body.href).toBe("/body/gym");
-    expect(body.sections!.map((s) => s.id)).toEqual(["gym", "activities", "trends"]);
+    expect(body.href).toBe("/body/plan");
+    expect(body.sections!.map((s) => s.id)).toEqual(["plan", "activities", "trends"]);
     const [mind] = menuTabs(layout({ hiddenScreens: ["/feeds"] }), []).filter((t) => t.id === "mind");
     expect(mind.sections!.find((s) => s.id === "feeds")!.href).toBe("/feeds?view=all&sort=trending");
   });

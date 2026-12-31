@@ -17,6 +17,7 @@ const BUTTONS = {
   race: ["Set race goal", "Race goal saved"],
   weight: ["Save weight", "Weight saved"],
   workout: ["Log workout", "Workout logged"],
+  training: ["Use this", "Plan changed"],
   skill: ["Track it", "Skill added"],
   checkin: ["Confirm day", "Day confirmed"],
   message: ["Save", "Saved"],

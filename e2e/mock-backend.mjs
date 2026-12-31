@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { createMoomoo } from "./mock-moomoo.mjs";
 import { createTiger } from "./mock-tiger.mjs";
 import { mockVitals } from "./mock-vitals.mjs";
-import { ABOUT_WEEK, ANSWER, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, STRANGER, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY, USES_TOOL } from "./fixtures.mjs";
+import { ABOUT_WEEK, ANSWER, planReply, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, STRANGER, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY, USES_TOOL } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
@@ -33,6 +33,13 @@ const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, TABS_USER, STRANGER,
 const tiger = createTiger();
 const moomoo = createMoomoo();
 const prompts = [];
+/** What isn't streamed: the training plan, or the usual answer. */
+function written(asked, model) {
+  const prompt = JSON.stringify(asked);
+  if (!prompt.includes("one person's training plan")) return ANSWER;
+  prompts.push({ prompt, model });
+  return JSON.stringify(planReply());
+}
 /** Everyone else has a watch. */
 const noWatch = new Set([UPLOAD_USER, ...NEWCOMERS].map((u) => u.id));
 const watchless = (id) => (noWatch.has(id) ? id : null);
@@ -129,7 +136,8 @@ createServer(async (req, res) => {
     const said = { id: "gen_e2e", created: 1, model };
     const usage = { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30, cost: 0.0004 };
     if (!stream) {
-      const choice = { index: 0, message: { role: "assistant", content: ANSWER }, finish_reason: "stop" };
+      const content = written({ messages }, model);
+      const choice = { index: 0, message: { role: "assistant", content }, finish_reason: "stop" };
       return json(200, { ...said, object: "chat.completion", choices: [choice], usage });
     }
     prompts.push({ prompt: JSON.stringify(messages), model });
@@ -150,7 +158,7 @@ createServer(async (req, res) => {
   }
 
   if (url.pathname === "/v1/messages") {
-    const { stream, model, messages } = await body(req);
+    const { stream, model, messages, system } = await body(req);
     // For tests that check what leaves the app. Only streamed answers: Ask's.
     if (stream) prompts.push({ prompt: JSON.stringify(messages), model });
     const message = {
@@ -166,7 +174,7 @@ createServer(async (req, res) => {
     if (!stream) {
       return json(200, {
         ...message,
-        content: [{ type: "text", text: ANSWER }],
+        content: [{ type: "text", text: written({ messages, system }, model) }],
         stop_reason: "end_turn",
       });
     }

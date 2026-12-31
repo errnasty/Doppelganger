@@ -11,7 +11,7 @@ import {
   bodySettingsSchema,
   exerciseSchema,
   garminStatusSchema,
-  nextSessionSchema,
+  planningSchema,
   statDetailSchema,
   statsSchema,
   todaySchema,
@@ -20,12 +20,21 @@ import {
   trainingPlanSchema,
   trendsSchema,
   uploadsHeldSchema,
+  type Activity,
+  type TrainingPlan,
+  type Workout,
   workoutDetailSchema,
   workoutsSchema,
 } from "@/lib/vitals/types";
+import { addDays } from "@/lib/days";
 import { getTimezone } from "@/lib/profile/timezone";
 import { activityId } from "@/modules/body/activity-id";
+import { kindOf, type Kind } from "@/modules/body/lib/activity-kind";
 import { phoneLink } from "@/modules/body/lib/apple/phone";
+import { awardName, points } from "@/modules/body/lib/plan/ippt";
+import { layOut } from "@/modules/body/lib/plan/rules";
+import { getGoals, getPlan, sessionOn } from "@/modules/body/lib/plan/store";
+import { isTimed } from "@/modules/body/sets";
 
 /** Everything here reads the signed-in user's own data; Vitals checks the token. */
 
@@ -37,6 +46,17 @@ const orWithout = <T>(what: string, asked: Promise<T>): Promise<T | null> =>
     report(`Body: ${what}`, err, { userId: user.id });
     return null;
   });
+
+/** The plan for today and tomorrow, as Body's first screen shows it. */
+async function loadAhead(garmin: TrainingPlan, activities: Activity[]) {
+  const { user } = await requireUser();
+  const { today, workouts } = garmin;
+  const { sessions, sent, suggestion } = await getPlan(user.id, today);
+  const done = activities.map((a) => ({ date: a.date, kind: DONE_AS[kindOf(a.type)] ?? "other", name: a.name, minutes: null, distance_km: null, parts: [], workout_id: null, activity_id: a.id }));
+  const days = layOut({ today, garmin: workouts, done, sessions, sent });
+  return { today, days: days.filter((d) => d.day === today || d.day === addDays(today, 1)), waiting: suggestion !== null };
+}
+const DONE_AS: Partial<Record<Kind, string>> = { run: "run", lift: "gym" };
 
 /** Opens with the last answers while the server wakes, or says that it's waking. */
 export async function loadToday() {
@@ -50,7 +70,8 @@ export async function loadToday() {
     orWithout("counting your sets", vitals("/gym/trained", { schema: trainedSchema, patient: false })),
     orWithout("reading the race ahead", vitals("/race", { schema: raceSchema, patient: false })),
   ]);
-  return { garmin, today, stats, activities: activities.activities, settings, plan, trained, race, late: vitalsWasLate() };
+  const ahead = plan && (await orWithout("reading the plan", loadAhead(plan, activities.activities)));
+  return { garmin, today, stats, activities: activities.activities, settings, plan: ahead, trained, race, late: vitalsWasLate() };
 }
 
 export async function loadUploads() {
@@ -89,9 +110,6 @@ export const loadWorkouts = (before?: string) =>
     schema: workoutsSchema,
   });
 
-/** What to do at the gym next. Null without a routine to go by. */
-export const loadNextSession = () => orWithout("reading the next gym session", vitals("/gym/next", { schema: nextSessionSchema }));
-
 /** Every kind of activity, newest first. `before` is when the last one shown started. */
 export function loadActivities({ type, before }: { type?: string; before?: string }) {
   const query = new URLSearchParams({ limit: "50", ...(type && { type }), ...(before && { before }) });
@@ -127,6 +145,50 @@ export async function loadSession(from: { workout: string } | { activity: string
 }
 
 export const loadExercises = () => vitals("/gym/exercises", { schema: z.array(exerciseSchema) });
+
+/** The plan's two weeks, what they train for and what their body is used to. */
+export async function loadPlan() {
+  const { user } = await requireUser();
+  const [planning, watch] = await Promise.all([
+    vitals("/planning", { schema: planningSchema, patient: false }),
+    vitals("/garmin/status", { schema: garminStatusSchema, patient: false }),
+  ]);
+  const { today, garmin, done, load, race } = planning;
+  const { goals, saved, sessions, sent, suggestion } = await getPlan(user.id, today);
+  const { ipptTarget: target, ipptAge: age, pushUps, sitUps, runS } = goals;
+  const known = age !== null && pushUps !== null && sitUps !== null && runS !== null;
+  return {
+    today,
+    days: layOut({ today, garmin, done, sessions, sent }),
+    load,
+    hasWatch: watch.connected,
+    goals: {
+      saved,
+      race: race && (race.days_left ?? 0) >= 0 ? race : null,
+      ippt: target ? { name: awardName(target), target, now: known ? points({ age, pushUps, sitUps, runS }).total : null } : null,
+    },
+    suggestion,
+    late: vitalsWasLate(),
+  };
+}
+export type PlanPage = Awaited<ReturnType<typeof loadPlan>>;
+
+export async function loadGoals() {
+  const { user } = await requireUser();
+  const [{ goals }, settings] = await Promise.all([getGoals(user.id), vitals("/body/settings", { schema: bodySettingsSchema })]);
+  return { goals, settings };
+}
+
+/** One of the plan's sessions as sets to log. Null when there's none that day, or it's a run. */
+export async function loadPlannedSets(day: string): Promise<Workout["sets"] | null> {
+  const { user } = await requireUser();
+  const session = await sessionOn(user.id, day);
+  if (!session?.exercises.length) return null;
+  return session.exercises.flatMap((e) =>
+    // One done for time is still logged by how many, except where only the time counts.
+    Array.from({ length: e.sets }, () => ({ category: e.category, exercise: e.exercise, label: e.label, part: e.part, reps: e.reps, weight_kg: e.weight_kg, duration_s: isTimed(e) ? e.seconds : null })),
+  );
+}
 
 /** What a new workout needs: the exercises, and whether there's a watch to ask about today. */
 export async function loadNewWorkout() {

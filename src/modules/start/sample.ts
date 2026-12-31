@@ -11,6 +11,7 @@ import { sampleIdFor } from "@/lib/sample/account";
 import { getUserSettings } from "@/lib/settings/store";
 import { FRESH_START } from "@/lib/start/state";
 import { changeStart, getStart } from "@/lib/start/store";
+import { seedSample as seedBody } from "@/modules/body";
 import { seedSample as seedHome } from "@/modules/home";
 import { seedSample as seedMind } from "@/modules/mind";
 import { seedSample as seedMoney } from "@/modules/money";
@@ -36,7 +37,7 @@ export async function makeSample(ownId: string): Promise<string> {
         start: FRESH_START,
       },
     });
-    const [spanish] = await Promise.all([seedMind(id, today), seedMoney(id, today)]);
+    const [spanish] = await Promise.all([seedMind(id, today), seedMoney(id, today), seedBody(id, today)]);
     await seedHome(id, today, spanish);
   } catch (err) {
     await db.delete(profiles).where(isTheirs(ownId));

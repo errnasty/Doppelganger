@@ -39,7 +39,7 @@ export async function GET() {
       // A report belongs to the person, also while they look at sample data.
       account: { profile, settings: rowsOf(userSettings, userId), feedback: rowsOf(feedback, sampleOf ?? userId, ["picture"]) },
       home: exportHome(userId),
-      ...(hiddenTabs().includes("body") ? {} : { body: exportBody() }),
+      ...(hiddenTabs().includes("body") ? {} : { body: exportBody(userId) }),
       mind: exportMind(userId),
       money: exportMoney(userId),
     },

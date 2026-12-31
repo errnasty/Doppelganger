@@ -20,7 +20,7 @@ import { kindOf, type Kind } from "@/modules/body/lib/activity-kind";
 type Icon = React.ComponentType<{ className?: string }>;
 
 /** Someone mid-stride, drawn to sit beside the other icons, which have no runner. */
-function Runner({ className }: { className?: string }) {
+export function Runner({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
       <circle cx="15.5" cy="4" r="1.75" />

@@ -243,12 +243,12 @@ function Selector({ tabs, open, className }: { tabs: Tab[]; open: number; classN
   );
 }
 
-/** The tab's one main action. Hidden while reading and on screens with a task of their own. */
+/** The tab's one main action. Hidden while reading and on screens with a task of their own, such as the plan, which is asked for changes there. */
 function ActionButton({ action }: { action: Action | undefined }) {
   const router = useRouter();
   const { pathname, params } = useAddress();
   const button = useMakesWay(pathname);
-  if (!action || ("href" in action && pathname === action.href) || parentOf(pathname) || isReading(params)) return null;
+  if (!action || ("href" in action && pathname === action.href) || parentOf(pathname) || pathname.startsWith("/body/plan") || isReading(params)) return null;
   const Icon = action.icon;
   return (
     <div

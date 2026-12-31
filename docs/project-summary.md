@@ -55,9 +55,11 @@ one place and is built around a few ideas:
 - **Muscles trained:** a figure with the parts of the body that got work in the last 14 days, and the sets for each.
 - **Activities:** every run, ride and session. Open one for its route, laps, heart rate, pace and zones, or for the muscles a gym session worked.
 - **Race plan:** the days left to your race, this week's running against your plan or your usual week, and whether Garmin's prediction is on its way to your goal time.
-- **Training plan:** the coming days of the plan you follow in Garmin, ticked off by what you did.
+- **Plan:** Garmin's runs, with gym, home and extra running sessions made around them by the AI for your race, your IPPT and
+  anything else you train for. Ask for a change in your own words; nothing changes until you accept it. The app holds every
+  session to limits worked out from your own figures ([how](training-plan.md)). A session can be sent to a Garmin watch.
 - **Gym log:** sets are filled in from the watch, so you only correct the weights. Open a session to compare it with the
-  last one. **Next session** suggests exercises and weights from what you lifted last time.
+  last one.
 - **Trends:** what has changed and whether that is good, training week by week, then sleep, heart rate, fitness and lifts against your usual.
 - **Where the data comes from:** Garmin, Apple Health, a Strava export, or FIT, GPX and TCX files from another watch app.
 
@@ -219,6 +221,7 @@ Normalised and calculated data can be rebuilt from what was stored at any time.
 |---|---|
 | **Home** | Skills and their sources, check-ins, nightly stat records, level-ups |
 | **Mind** | Feeds, articles, documents, directory, tags, flashcards, reviews, quizzes, reading time, briefs, Ask chats |
+| **Body** | Training goals, planned sessions, a suggested change waiting for an answer |
 | **Money** | Accounts, balances, transactions, categories with budgets, savings goals, rules, imports, holdings, trades, exchange rates |
 | **Shared** | Profiles, settings, problem reports, job records |
 | **Vitals** | Raw data, activities, gym workouts, training plans, sleep, daily readings, calculated figures, goals |
@@ -231,6 +234,7 @@ The web app starts its own jobs. Garmin has its own schedule on Railway.
 |---|---|
 | Evening reminder | Checks every 5 minutes for anyone whose chosen time has come |
 | Morning, after-training and Sunday messages | Checks every 5 minutes; looks at Garmin once an hour in the daytime for whoever wants training results |
+| Training plan | Checks every 30 minutes: drafts the next week on Sunday from 17:00, and looks over the week once a day, each in your own time zone |
 | Trending stories | Every hour |
 | RSS feeds | Every 2 hours |
 | Preparing new items for search | Every 6 hours |

@@ -41,7 +41,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   [sent, asked] = [[], []];
-  body = { morning: { date: TODAY, readiness: 82, readiness_coming: false, planned: null }, activities: [] };
+  body = { morning: { date: TODAY, readiness: 82, readiness_coming: false, workouts: [] }, activities: [] };
   await db.delete(pushMessages).where(inArray(pushMessages.userId, [ADA, BOB]));
   await db.delete(homeSettings).where(inArray(homeSettings.userId, [ADA, BOB]));
 });
@@ -63,7 +63,7 @@ it("sends the morning once, at its time, only to whoever wants it", async () => 
 
 it("waits an hour for last night's figures, then goes without", async () => {
   await store.saveSettings(ADA, { morningMinutes: 8 * 60 });
-  body.morning = { date: TODAY, readiness: null, readiness_coming: true, planned: { name: "Easy run", distance: "6.0 km", duration: null } };
+  body.morning = { date: TODAY, readiness: null, readiness_coming: true, workouts: [{ date: TODAY, name: "Easy run", type: "running", distance: "6.0 km", duration: null, rest: false, race: false, activity_id: null }] };
   await go(at("08:30"));
   expect(sent).toHaveLength(0);
   await go(at("09:00"));

@@ -9,6 +9,7 @@ import type { Result } from "@/lib/problems/action";
 import { failed } from "@/lib/problems/report";
 import { todayFor } from "@/lib/profile/timezone";
 import { saveBodySettings, saveWorkout } from "@/modules/body/actions";
+import { putPlan } from "@/modules/body/plan-actions";
 import { confirmDay, saveMessages, saveSkill } from "@/modules/home/actions";
 import { addPractice, HomeError } from "@/modules/home/store";
 import { settleOffer } from "@/modules/mind/actions/ask-threads";
@@ -130,6 +131,8 @@ async function apply(userId: string, o: Offer): Promise<Applied> {
       return { ok: true };
     case "race":
       return to("/body", await saveBodySettings({ race_distance: o.goal?.distance ?? null, race_target_s: o.goal?.seconds ?? null, race_date: o.goal?.date ?? null }));
+    case "training":
+      return to("/body/plan", await putPlan(o.changes));
     case "weight":
       return to("/body", await saveBodySettings({ bodyweight_kg: o.kg }));
     case "workout": {

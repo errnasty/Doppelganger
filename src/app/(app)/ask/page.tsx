@@ -2,6 +2,7 @@ import { userModelChoice } from "@/lib/ai/user-model";
 import { isOwner } from "@/lib/allowed-emails";
 import { requireUser } from "@/lib/auth";
 import { getStart } from "@/lib/start/store";
+import { plannedOn } from "@/modules/body";
 import { listSkills } from "@/modules/home";
 import { MOST_STARTERS, starters } from "@/lib/about/starters";
 import { todayFor } from "@/lib/profile/timezone";
@@ -42,7 +43,7 @@ async function suggest(userId: string, sample: boolean): Promise<{ suggestions: 
     getStart(userId),
   ]);
   const score = day?.date === today && day.score?.trusted ? day.score.value : null;
-  const planned = plan?.today === today ? plan.workouts.find((w) => w.date === today && !w.rest && !w.activity_id) : undefined;
+  const planned = await orNot(plannedOn(userId, today, plan?.today === today ? plan.workouts : [], async () => []));
   const has = { body: Boolean(day?.date), skills: skills.length > 0, money: accounts.length > 0, library: begun.kept };
   const fresh = !sample && start.on && !Object.values(has).some(Boolean);
   if (fresh) return { suggestions: BEGIN, fresh };

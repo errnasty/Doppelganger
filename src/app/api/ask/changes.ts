@@ -9,7 +9,13 @@ import { isOnHome } from "@/lib/preferences/home";
 import * as options from "@/lib/preferences/options";
 import { DEFAULTS, HOME_SECTIONS, parseRecord, RANGES } from "@/lib/preferences/schema";
 import { getUserSettings } from "@/lib/settings/store";
+import { vitals } from "@/lib/vitals/client";
+import { planningSchema } from "@/lib/vitals/types";
 import { formatRaceTime, parseRaceTime, RACE_DISTANCES } from "@/modules/body/format";
+import { matchExercise, words } from "@/modules/body/lib/plan/match";
+import { PlanError, propose } from "@/modules/body/lib/plan/planner";
+import { getPlan } from "@/modules/body/lib/plan/store";
+import { amount, lasting, whenIs } from "@/modules/body/lib/plan/words";
 import { loadBodySettings, loadExercises, loadWorkouts } from "@/modules/body/queries";
 import { clock, duration } from "@/modules/home/format";
 import { ACTIVITY_OPTIONS, activityLabel } from "@/modules/home/lib/activities";
@@ -37,16 +43,6 @@ type Context = {
 const day = z.string().refine(isDay).describe("YYYY-MM-DD");
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const kg = (n: number) => `${Math.round(n * 10) / 10} kg`;
-
-/** "Pull-ups" and "pull up" are one exercise. */
-const words = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => w.replace(/(?<=[a-z][^s])s$/, ""));
-export function matchExercise<T extends { label: string }>(all: T[], name: string): T | null {
-  const wanted = words(name).join(" ");
-  const exact = all.find((e) => words(e.label).join(" ") === wanted);
-  if (exact) return exact;
-  const near = all.filter((e) => words(name).every((w) => words(e.label).includes(w)));
-  return near.length === 1 ? near[0] : null;
-}
 
 const SETTING_LABELS: Record<SettingName, string> = {
   light_or_dark: "Light or dark",
@@ -132,6 +128,35 @@ export function changeTools({ userId, today, sink, offer, or }: Context, kinds: 
           const on = date ?? now.race_date;
           if (date && (date < today || daysBetween(today, date) > 3 * 366)) return `That day is over or too far off. Today is ${fullDay(today)}.`;
           return offer({ action: "race", title: say(to, seconds, on), detail: was && `Now: ${was}`, goal: { distance: to, seconds, date: on } });
+        }),
+    }),
+    offer_training: tool({
+      description:
+        "Offer to make or change their training plan: gym sessions, workouts at home and extra runs on the days of this week and the next, around Garmin's runs. For anything like planning a week, moving a session, making one for the time they have, or going easier after a bad night. It knows their figures and the safe limits, so pass on what they said and choose no exercises yourself.",
+      inputSchema: z.object({ request: z.string().min(3).max(1500).describe("What they want, in their words, with any day, time or complaint they mentioned") }),
+      execute: ({ request }) =>
+        or("changing the training plan", async () => {
+          const planning = await vitals("/planning", { schema: planningSchema, timeoutMs: 30_000 });
+          const { sessions } = await getPlan(userId, planning.today);
+          let found;
+          try {
+            found = await propose(userId, planning, { text: request, reason: "asked" });
+          } catch (err) {
+            if (err instanceof PlanError) return err.message;
+            throw err;
+          }
+          const { answer, changes, limits } = found;
+          const held = limits.length ? ` Limits kept to: ${limits.join(" ")}` : "";
+          if (!changes.length) return `Nothing to change. ${answer}${held}`;
+          const was = new Map(sessions.map((s) => [s.day, s]));
+          const lines = changes.map(({ day: d, session }) => {
+            const before = was.get(d);
+            const what = session ? `${session.title}, ${lasting(session.minutes)}` : "Rest";
+            const how = session?.exercises.length ? `\n${session.exercises.map((e) => `${e.label} ${amount(e)}`).join("\n")}` : "";
+            return `${whenIs(d, planning.today)}: ${what}${before ? ` (was ${before.title}, ${lasting(before.minutes)})` : ""}${how}`;
+          });
+          const title = changes.length === 1 && changes[0].session ? `${changes[0].session.title}, ${whenIs(changes[0].day, planning.today).toLowerCase()}` : "Change your training plan";
+          return `${offer({ action: "training", title, detail: [...lines, ...limits].join("\n\n").slice(0, 2000), changes })} The reason, to pass on in one or two sentences: ${answer}${held}`;
         }),
     }),
     offer_weight: tool({

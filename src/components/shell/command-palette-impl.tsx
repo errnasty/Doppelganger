@@ -8,6 +8,7 @@ import {
   BookOpen,
   Brain,
   Bug,
+  CalendarCheck,
   CalendarDays,
   ChartColumn,
   ChartLine,
@@ -39,6 +40,7 @@ import {
   Triangle,
   Wallet,
   Watch,
+  Target,
 } from "lucide-react";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -107,6 +109,8 @@ const NAV: NavCommand[] = [
   { label: "Your year", href: "/home/year", icon: <CalendarDays className="h-4 w-4" />, keywords: "yearly review summary" },
   { label: "Add a skill", href: "/home/skills/new", icon: <Plus className="h-4 w-4" />, keywords: "master level new" },
   { label: "Body", href: "/body", icon: <HeartPulse className="h-4 w-4" />, keywords: "garmin readiness sleep recovery health" },
+  { label: "Training plan", href: "/body/plan", icon: <CalendarCheck className="h-4 w-4" />, keywords: "workout program coach week gym run schedule ai next session" },
+  { label: "Training goals", href: "/body/plan/goals", icon: <Target className="h-4 w-4" />, keywords: "ippt race marathon push-ups sit-ups equipment" },
   { label: "Gym log", href: "/body/gym", icon: <Dumbbell className="h-4 w-4" />, keywords: "workouts weights lifting training" },
   { label: "Log a workout", href: "/body/gym/new", icon: <Plus className="h-4 w-4" />, keywords: "gym weights sets add" },
   { label: "Activities", href: "/body/activities", icon: <Watch className="h-4 w-4" />, keywords: "garmin runs rides swims walks history all" },

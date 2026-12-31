@@ -27,6 +27,22 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31-d",
+    date: "December 31, 2026",
+    title: "A training plan made for you",
+    tag: "feature",
+    summary:
+      "Body has a Plan screen. It keeps your Garmin runs as they are and plans gym, home and extra running sessions around them, for your race, your IPPT and whatever else you train for.",
+    items: [
+      "Say what you want in your own words, such as “Push and legs tomorrow, in 1h 15m”. You see what would change, and nothing does until you tap Use this. Ask can do it too.",
+      "On Sunday evening it suggests the week ahead. After a missed session, a bad night or a change in Garmin, it suggests a fix.",
+      "Limits worked out from your own figures keep runs, weights and leg sets from going up too fast. They’re under Training load, with the studies behind them.",
+      "Goals shows your IPPT points and what would make up the rest.",
+      "Send to watch puts a session on your Garmin. It never changes Garmin’s own plan.",
+      "Gym log and Goals are now under Plan: tap Plan again to see them.",
+    ],
+  },
+  {
     id: "2026-12-31-c",
     date: "December 31, 2026",
     tag: "feature",

@@ -223,7 +223,7 @@ export function WorkoutEditor({
         />
       )}
       {planned.length > 0 && !source && !resumed && (
-        <Text color="secondary">Filled in from your next session. Change what went differently, then save.</Text>
+        <Text color="secondary">Filled in from your plan. Change what went differently, then save.</Text>
       )}
       {source?.from_garmin && !source.reviewed && (
         <Banner status="info" title="Filled in from your watch" description="Fix any weights, then save." />

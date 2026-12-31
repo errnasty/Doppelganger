@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Brain,
+  CalendarCheck,
   ChartColumn,
   ChartLine,
   Dumbbell,
@@ -18,6 +19,7 @@ import {
   Rss,
   Sparkles,
   Tag,
+  Target,
   TrendingUp,
   Wallet,
   Watch,
@@ -69,7 +71,18 @@ export const TABS: Tab[] = [
     match: ["/body"],
     sections: [
       { id: "today", label: "Today", href: "/body", icon: HeartPulse, match: ["/body", "/body/stats"] },
-      { id: "gym", label: "Gym log", href: "/body/gym", icon: Dumbbell, match: ["/body/gym"] },
+      {
+        id: "plan",
+        label: "Plan",
+        href: "/body/plan",
+        icon: CalendarCheck,
+        match: ["/body/plan", "/body/gym"],
+        screens: [
+          { label: "Plan", href: "/body/plan", icon: CalendarCheck },
+          { label: "Gym log", href: "/body/gym", icon: Dumbbell },
+          { label: "Goals", href: "/body/plan/goals", icon: Target },
+        ],
+      },
       { id: "activities", label: "Activities", short: "Activity", href: "/body/activities", icon: Watch, match: ["/body/activities"] },
       { id: "trends", label: "Trends", href: "/body/trends", icon: TrendingUp, match: ["/body/trends"] },
     ],
@@ -167,7 +180,7 @@ export const TABS: Tab[] = [
 const owns = (paths: string[], pathname: string) =>
   paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
-/** The most specific match wins: /body/gym is the gym log, not Today. */
+/** The most specific match wins: /body/gym is under Plan, not Today. */
 export function sectionFor(tab: Tab, pathname: string): Section | undefined {
   let best: { section: Section; length: number } | undefined;
   for (const section of tab.sections ?? []) {
@@ -246,6 +259,7 @@ export function activeScreen(
   pathname: string,
   sort: string | null,
 ): Screen | undefined {
-  const matches = section.screens?.filter((s) => owns([s.href.split("?")[0]], pathname));
+  const path = (s: Screen) => s.href.split("?")[0];
+  const matches = section.screens?.filter((s) => owns([path(s)], pathname)).sort((a, b) => path(b).length - path(a).length);
   return matches?.find((s) => s.href.includes(`sort=${sort}`)) ?? matches?.[0];
 }

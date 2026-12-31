@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "@/lib/days";
-import { PARTS, type Activity, type ActivityDetail, type BodyDay, type BodySettings, type BodyStats, type BodyYear, type Exercise, type Muscle, type NextSession, type Part, type Race, type Stat, type StatDetail, type Trained, type TrainingPlan, type Trend, type Trends, type Workout, type WorkoutDetail } from "@/lib/vitals/types";
+import { PARTS, type Activity, type ActivityDetail, type BodyDay, type BodySettings, type BodyStats, type BodyYear, type Exercise, type Muscle, type Planning, type Part, type Race, type Stat, type StatDetail, type Trained, type TrainingPlan, type Trend, type Trends, type Workout, type WorkoutDetail } from "@/lib/vitals/types";
 
 /**
  * The body data of a sample account. Real body data lives in Vitals, which must
@@ -203,44 +203,75 @@ function trained(now: Now): Trained {
   };
 }
 
-/** The gym day not done for longest, a step heavier. */
-function nextSession(now: Now): NextSession {
-  const latest = [...Map.groupBy(workouts(now).filter((w) => w.from_garmin && w.sets.length), (w) => w.name).values()].map(([w]) => w);
-  const like = latest.at(-1);
-  if (!like) return null;
-  return {
-    like_date: like.date,
-    turns: latest.length > 1,
-    exercises: [...Map.groupBy(like.sets, (s) => s.label)].map(([label, sets]) => {
-      const top = heaviest(sets).weight_kg;
-      if (!top) return { label, sets, why: "The same as last time." };
-      return {
-        label,
-        sets: sets.map((s) => (s.weight_kg === top ? { ...s, weight_kg: top + 2.5 } : s)),
-        why: "You finished every set, so 2.5 kg more.",
-      };
-    }),
-  };
-}
-
-/** The usual week again, as a plan for the days ahead. */
-const trainingPlan = (today: string): TrainingPlan => ({
-  today,
-  name: "Half marathon plan",
-  workouts: Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((date) => {
+/** The usual runs again, as Garmin's plan. What was run on its day counts as done. */
+const plannedRuns = (today: string, from: string, count: number): TrainingPlan["workouts"] =>
+  Array.from({ length: count }, (_, i) => addDays(from, i)).flatMap((date) => {
     const s = sessionOn(date);
+    if (s?.type !== "running") return [];
     return {
       date,
-      name: s?.name ?? null,
-      type: s?.type ?? null,
-      duration: s && long(Math.round(s.seconds / 300) * 300),
-      distance: s?.km ? `${Math.round(s.km)}.0 km` : null,
-      rest: !s,
+      name: s.name,
+      type: s.type,
+      duration: long(Math.round(s.seconds / 300) * 300),
+      distance: `${Math.round(s.km!)}.0 km`,
+      rest: false,
       race: false,
-      activity_id: null,
+      activity_id: date < today ? String(numberOf(date)) : null,
+      workout_id: `sample-${numberOf(date)}`,
     };
-  }),
-});
+  });
+const PLAN_NAME = "Half marathon plan";
+const trainingPlan = (today: string): TrainingPlan => ({ today, name: PLAN_NAME, workouts: plannedRuns(today, today, 7) });
+
+const partOf = (exercise: string | null): Part | null => byKey(exercise)?.part ?? null;
+function planning(now: Now): Planning {
+  const { today } = now;
+  const monday = addDays(today, -((weekdayOf(today) + 6) % 7));
+  const gym = new Map(workouts(now).map((w) => [w.date, w]));
+  const recent = activities(today, 35);
+  const runs = recent.filter((a) => a.type === "running");
+  const month = runs.filter((a) => daysBetween(a.date, today) < 30);
+  const far = (a: Activity) => parseFloat(a.distance ?? "0");
+  const sets = workouts(now).flatMap((w) => w.sets.map((s) => ({ ...s, ago: daysBetween(w.date, today) })));
+  const count = (part: Part, from: number, to: number) => sets.filter((s) => s.part === part && s.ago >= from && s.ago < to).length;
+  return {
+    today,
+    name: PLAN_NAME,
+    garmin: plannedRuns(today, monday, 14),
+    done: recent.map((a) => {
+      const lifted = a.type === "strength_training" ? gym.get(a.date) : undefined;
+      return {
+        date: a.date,
+        kind: a.type === "running" ? "run" : a.type === "strength_training" ? "gym" : a.type,
+        name: a.name,
+        minutes: Math.round(a.seconds / 60),
+        distance_km: a.distance ? far(a) : null,
+        parts: [...new Set((lifted?.sets ?? []).flatMap((s) => partOf(s.exercise) ?? []))],
+        workout_id: lifted?.id ?? null,
+        activity_id: a.id,
+      };
+    }),
+    readiness: { date: today, value: readinessOn(today, today) },
+    load: {
+      longest_run_km: Math.max(0, ...month.map(far)) || null,
+      longest_run_min: Math.max(0, ...month.map((a) => Math.round(a.seconds / 60))) || null,
+      run_km: [4, 3, 2, 1].map((w) => {
+        const start = addDays(monday, -7 * w);
+        return Math.round(runs.filter((a) => a.date >= start && a.date < addDays(start, 7)).reduce((sum, a) => sum + far(a), 0) * 10) / 10;
+      }),
+      easy_share: 74,
+      sets: Object.fromEntries(PARTS.map((p) => [p, count(p, 0, 7)])),
+      usual_sets: Object.fromEntries(PARTS.map((p) => [p, count(p, 7, 35) / 4])),
+      one_rep_max: Object.fromEntries(EXERCISES.map((e) => [e.exercise, Math.max(0, ...sets.filter((s) => s.exercise === e.exercise && s.ago < 56).map((s) => oneRep(s) ?? 0))])),
+      hrv: { now: 54, low: 50, high: 61, state: "usual" },
+      resting_hr: { now: 51, low: 50, high: 53, state: "usual" },
+      sleep_h: 7.2,
+    },
+    race: raceAhead(now),
+    exercises: exercises(now),
+    about: about(today).sections,
+  };
+}
 
 const bodyDays = (today: string, back: number): BodyDay[] =>
   days(today, Math.min(back, HISTORY_DAYS))
@@ -548,6 +579,23 @@ function yearOf(year: number, now: Now): BodyYear {
   };
 }
 
+/** Done with nothing but the floor, so nothing to remember a weight for. */
+const BODYWEIGHT_ONLY = [
+  { category: "PUSH_UP", exercise: "PUSH_UP", label: "Push-up", part: "chest" },
+  { category: "SIT_UP", exercise: "SIT_UP", label: "Sit-up", part: "core" },
+  { category: "PLANK", exercise: "PLANK", label: "Plank", part: "core" },
+  { category: "LUNGE", exercise: "LUNGE", label: "Lunge", part: "legs" },
+] as const;
+function exercises(now: Now): Exercise[] {
+  const all = workouts(now);
+  const lifts = EXERCISES.map(({ category, exercise, label, part }): Exercise => {
+    const last = all.find((w) => w.sets.some((s) => s.exercise === exercise));
+    const top = last && heaviest(last.sets.filter((s) => s.exercise === exercise));
+    return { category, exercise, label, part, bodyweight: false, last_reps: top?.reps ?? null, last_weight_kg: top?.weight_kg ?? null };
+  });
+  return [...lifts, ...BODYWEIGHT_ONLY.map((e): Exercise => ({ ...e, bodyweight: true, last_reps: null, last_weight_kg: null }))];
+}
+
 /** Answers as Vitals would. Undefined means the sample has nothing to do that with. */
 export function answerAsSample({ method, path: asked, body }: Ask, now: Now): Answer | undefined {
   const { today, changes } = now;
@@ -632,8 +680,8 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
       return { data: yearOf(Number(query.get("year")), now) };
     case "GET /gym/trained":
       return { data: trained(now) };
-    case "GET /gym/next":
-      return { data: nextSession(now) };
+    case "GET /planning":
+      return { data: planning(now) };
     case "GET /body/settings":
       return { data: settingsOf(now) };
     case "PUT /body/settings": {
@@ -651,16 +699,8 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
       const saved = { ...changes, workouts: [...changes.workouts, made] };
       return { data: workouts({ ...now, changes: saved }).find((w) => w.id === made.id), changes: saved };
     }
-    case "GET /gym/exercises": {
-      const all = workouts(now);
-      return {
-        data: EXERCISES.map(({ category, exercise, label }): Exercise => {
-          const last = all.find((w) => w.sets.some((s) => s.exercise === exercise));
-          const top = last && heaviest(last.sets.filter((s) => s.exercise === exercise));
-          return { category, exercise, label, bodyweight: false, last_reps: top?.reps ?? null, last_weight_kg: top?.weight_kg ?? null };
-        }),
-      };
-    }
+    case "GET /gym/exercises":
+      return { data: exercises(now) };
     case "GET /uploads":
       return { data: { starts: [] } };
     case "POST /sync/today":

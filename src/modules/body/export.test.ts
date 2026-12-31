@@ -15,7 +15,7 @@ it("reads every page of activities", async () => {
     const rest = all.filter((a) => !before || a.started_at < before);
     return { activities: rest.slice(0, 2), more: rest.length > 2 };
   });
-  expect(await exportBody().activities()).toEqual(all);
+  expect(await exportBody("someone").activities()).toEqual(all);
 });
 
 it("reads every gym session once, and stops if a page repeats", async () => {
@@ -24,7 +24,7 @@ it("reads every gym session once, and stops if a page repeats", async () => {
     const rest = all.filter((w) => !before || w.date < before);
     return { workouts: rest.slice(0, 3), more: rest.length > 3 };
   });
-  expect(await exportBody().gymSessions()).toEqual(all);
+  expect(await exportBody("someone").gymSessions()).toEqual(all);
   loadWorkouts.mockReset().mockResolvedValue({ workouts: all.slice(0, 1), more: true });
-  expect(await exportBody().gymSessions()).toHaveLength(1);
+  expect(await exportBody("someone").gymSessions()).toHaveLength(1);
 });

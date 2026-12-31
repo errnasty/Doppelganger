@@ -151,7 +151,7 @@ base.describe("sign-in", () => {
 
 test("every tab and screen opens without errors", async ({ page }) => {
   const errors = watchErrors(page);
-  for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/activities", "/body/activities/1", "/body/activities/2", "/body/activities/4", "/body/activities/upload", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/savings", "/money/investments", "/money/investments/ibkr", "/settings", "/settings/problems"]) {
+  for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/plan", "/body/plan/goals", "/body/gym", "/body/activities", "/body/activities/1", "/body/activities/2", "/body/activities/4", "/body/activities/upload", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/savings", "/money/investments", "/money/investments/ibkr", "/settings", "/settings/problems"]) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     await expect(page.locator("main"), path).not.toBeEmpty();
@@ -520,33 +520,98 @@ test("a session from the watch is corrected and saved", async ({ page }) => {
   await expect(page.getByText(/^Best set .* from 60 kg × 5 on /)).toBeVisible();
 });
 
-test("the next gym session is worked out, and starts filled in", async ({ page }) => {
-  await page.goto("/body/gym");
-  const next = page.getByRole("region", { name: "Next session" });
-  await expect(next).toContainText("the one you haven’t done for longest");
-  await expect(next).toContainText("3 × 5 · 65 kg");
-  await expect(next).toContainText("You finished every set, so 2.5 kg more.");
-  await next.getByRole("link", { name: "Start with this" }).click();
-  await expect(page.getByText("Filled in from your next session.")).toBeVisible();
-  const squat = page.getByRole("region", { name: "Back squat" });
-  await expect(squat.getByLabel("Set 3 weight")).toHaveValue(/80/);
-  // Garmin's answer arrives while someone may already be lifting; it changes nothing by itself.
-  await expect(page.getByText("Checking Garmin")).toHaveCount(0);
+test("the plan changes when asked, only once it's accepted, and goes to the watch", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/body/plan");
+  await page.waitForLoadState("networkidle");
+  const week = page.getByRole("region", { name: "This week" }).or(page.getByRole("region", { name: "Next week" }));
+  await expect(week.getByRole("button", { name: /Easy run, done$/ })).toBeVisible();
+  await page.getByLabel("Change the plan").fill("Push and legs tomorrow, in 1h 15m");
+  await page.getByLabel("Change the plan").press("Enter");
+  const offer = page.getByRole("group", { name: "Suggested changes" });
+  await expect(offer).toContainText("Tomorrow: Push and legs");
+  // The stand-in AI asks for 90 kg and two hours. A step up from 62.5 kg is all it gets, and a tenth more than 45 minutes.
+  await expect(offer).toContainText("3 × 5 · 65 kg");
+  await expect(offer).toContainText("49m");
+  await expect(page.getByRole("list", { name: "Safety limits" })).toContainText("Run kept to 49 min");
+  await offer.getByRole("button", { name: "Use this" }).click();
+  await expect(page.getByText("Plan changed")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Push and legs" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Send to watch" }).click();
+  await expect(page.getByText("On your watch")).toBeVisible();
+  await page.getByRole("link", { name: "Start", exact: true }).click();
+  await expect(page.getByText("Filled in from your plan.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Bench press" }).getByLabel("Set 1 weight")).toHaveValue(/65/);
   // Nothing was typed, so there is nothing unsaved to come back to.
   await page.goto("/body/gym/new");
   await expect(page.getByText("These sets aren't saved yet.")).toHaveCount(0);
+
+  // Body's first screen has today's and tomorrow's.
+  await page.goto("/body");
+  const ahead = page.locator("section").filter({ has: page.getByRole("heading", { name: "Plan", exact: true }) }).last();
+  await expect(ahead.getByRole("listitem")).toHaveText([/Easy run.*Today · Done/, /Push and legs.*Tomorrow/]);
+
+  // Asked again, it can be left as it was, or undone.
+  await page.goto("/body/plan");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "I slept badly, make it easier" }).click();
+  await expect(page.getByText("Push joins legs tomorrow")).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
-test("Garmin's training plan is on Body, ticked off by what was done", async ({ page }) => {
-  await page.goto("/body");
-  const plan = page.locator("section").filter({ has: page.getByRole("heading", { name: "Training plan" }) }).last();
-  await expect(plan).toContainText("10K plan, from Garmin");
-  await expect(plan).toContainText("8.0 km");
-  await expect(plan).not.toContainText("Rest day");
-  await expect(plan.getByRole("listitem").filter({ hasText: "Club 10K" })).toContainText("Race");
-  await plan.getByRole("link", { name: /Easy run.*Done/ }).click();
-  await page.waitForURL(/\/body\/activities\/1$/);
+test("Garmin's runs are in the plan as they are, with a warning before a big step", async ({ page }) => {
+  await page.goto("/body/plan");
+  await page.waitForLoadState("networkidle");
+  const tempo = page.getByRole("button", { name: /: .*Tempo run/ });
+  if (!(await tempo.count())) await page.getByRole("button", { name: "Next week" }).click();
+  await tempo.click();
+  await expect(page.getByRole("heading", { name: "Tempo run" })).toBeVisible();
+  await expect(page.getByText(/^33% longer than your longest run/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send to watch" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Limits and sources" }).click();
+  await expect(page.getByRole("link", { name: /^Frandsen 2025/ })).toBeVisible();
+});
+
+test("goals work out the IPPT points still missing", async ({ page }) => {
+  await page.goto("/body/plan/goals");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("radio", { name: "Plan" }).or(page.getByRole("link", { name: "Goals" })).first()).toBeVisible();
+  await page.getByRole("combobox", { name: "Award" }).click();
+  await page.getByRole("option", { name: "Gold, 85 points" }).click();
+  await page.getByLabel("Age on the day").fill("28");
+  await page.getByLabel("2.4 km").fill("11:00");
+  await page.getByLabel("Push-ups, 1 min").fill("44");
+  await page.getByLabel("Sit-ups, 1 min").fill("42");
+  await page.getByLabel("Sit-ups, 1 min").press("Tab");
+  await expect(page.getByText("81 of 85")).toBeVisible();
+  await expect(page.getByText(/^Enough for 85: \d+ push-ups/)).toBeVisible();
+  await page.getByLabel("Goals, injuries and preferences").fill("Half marathon in spring, and a left knee to be careful with.");
+  await page.getByRole("button", { name: "Save goals" }).click();
+  await page.waitForURL("**/body/plan");
+  await expect(page.getByText("81 of 85 points")).toBeVisible();
+  // What was written is told to the AI with the next request.
+  await page.getByLabel("Change the plan").fill("Something short");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Push joins legs tomorrow")).toBeVisible();
+  const { prompt } = await (await fetch(`http://localhost:${MOCK_PORT}/last-prompt?asked=Something+short`)).json();
+  expect(prompt).toContain("a left knee to be careful with");
+  expect(prompt).toContain("Now 81 points");
+});
+
+test("Ask changes the plan too, with a card to accept", async ({ page }) => {
+  const sql = postgres(DB!, { max: 1 });
+  await sql`delete from app.training_sessions where user_id = ${USER.id}`;
+  await sql.end();
+  await page.goto("/ask");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("textbox").last().fill("Push and legs tomorrow please");
+  await page.keyboard.press("Enter");
+  const use = page.getByRole("button", { name: "Use this" });
+  await expect(use).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/Tomorrow: Push and legs/)).toBeVisible();
+  await use.click();
+  await expect(page.getByText("Plan changed").first()).toBeVisible();
 });
 
 test("Your week says what goes together", async ({ page }) => {
@@ -812,7 +877,7 @@ test.describe("on a phone", () => {
   });
 
   test("no screen scrolls sideways", async ({ page }) => {
-    for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/gym", "/body/gym/new", "/body/activities", "/body/activities/1", "/body/activities/2", "/body/activities/4", "/body/activities/upload", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money", "/money/transactions", "/money/budgets", "/money/savings", "/money/rules", "/money/alerts", "/money/investments", "/money/investments/ibkr"]) {
+    for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/plan", "/body/plan/goals", "/body/gym", "/body/gym/new", "/body/activities", "/body/activities/1", "/body/activities/2", "/body/activities/4", "/body/activities/upload", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money", "/money/transactions", "/money/budgets", "/money/savings", "/money/rules", "/money/alerts", "/money/investments", "/money/investments/ibkr"]) {
       await page.goto(path);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,

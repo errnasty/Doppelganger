@@ -15,7 +15,7 @@ const has = (words: string) => new RegExp(`\\b(?:${words})\\b`, "i");
 
 const NAMED: Record<Area, RegExp> = {
   body: has(
-    "runs?|ran|running|runner|jog\\w*|walk\\w*|hik(?:e|es|ed|ing)|rid(?:e|es|ing)|rode|cycl\\w+|bik(?:e|es|ing)|sw[iau]m\\w*|gym|lift\\w*|squats?|bench|deadlifts?|reps?|workouts?|work(?:ed|ing)? out|exercis\\w+|train(?:ed|ing)?|fit(?:ness|ter)?|strength|strong(?:er|est)?|stamina|endurance|rac(?:e|es|ing)|marathon|pace|kms?|kilomet\\w+|sle(?:ep|eping|pt)|rest(?:ed|ing)?|tired|recover\\w*|readiness|heart|pulse|hrv|vo2\\w*|weigh\\w*|body|health\\w*|steps?|injur\\w+|garmin|strava|activit(?:y|ies)",
+    "runs?|ran|running|runner|jog\\w*|walk\\w*|hik(?:e|es|ed|ing)|rid(?:e|es|ing)|rode|cycl\\w+|bik(?:e|es|ing)|sw[iau]m\\w*|gym|lift\\w*|squats?|bench|deadlifts?|reps?|workouts?|work(?:ed|ing)? out|exercis\\w+|train(?:ed|ing)?|fit(?:ness|ter)?|strength|strong(?:er|est)?|stamina|endurance|rac(?:e|es|ing)|marathon|pace|kms?|kilomet\\w+|sle(?:ep|eping|pt)|rest(?:ed|ing)?|tired|recover\\w*|readiness|heart|pulse|hrv|vo2\\w*|weigh\\w*|body|health\\w*|steps?|injur\\w+|garmin|strava|activit(?:y|ies)|ippt|(?:push|pull|sit|chin)-?ups?",
   ),
   skills: has("skills?|levels?|level(?:led|ing)? up|practi[sc]\\w+|hours?|check-?ins?|ranks?|master\\w*"),
   study: has("flash-?cards?|cards? (?:due|to review)|quiz\\w*|stud(?:y|ied|ies|ying)|learn\\w*|revis(?:e|ed|ing|ion)|review(?:ed|ing)?|knowledge|tasks?|to-?dos?|reading (?:time|habit)|read(?:ing)? (?:more|less|enough|much)"),
@@ -43,7 +43,8 @@ export const asksToDo = (question: string) => DO.test(question.trim());
 /** The kinds of change Ask can offer, each a handful of tools (app/api/ask/changes.ts). */
 export type Change = "body" | "skills" | "money" | "study" | "app";
 const CHANGES: Record<Change, RegExp> = {
-  body: NAMED.body,
+  // "Push and legs tomorrow", "make it easier", "I missed yesterday's session".
+  body: new RegExp(`${NAMED.body.source}|\\b(?:push|pull|legs?|chest|sessions?|easier|harder|missed|(?:upper|lower) body)\\b`, "i"),
   skills: new RegExp(`${NAMED.skills.source}|\\b(?:notif\\w+|remind\\w*|messages?|alerts?|track\\w*|confirm\\w*)\\b`, "i"),
   money: new RegExp(`${NAMED.money.source}|[$€£¥]\\s?\\d|\\b(?:sgd|usd|dollars?|bucks|bought|cost)\\b`, "i"),
   study: new RegExp(`${NAMED.study.source}|https?://|\\b(?:notes?|articles?|documents?|pages?|sites?|websites?|blogs?|feeds?|follow|subscribe|done|finished|completed)\\b`, "i"),

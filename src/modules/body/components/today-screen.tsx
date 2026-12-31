@@ -9,11 +9,11 @@ import { WhenBodyWakes } from "@/components/when-body-wakes";
 import { ActivityList } from "@/modules/body/components/activity-list";
 import { WaysIn } from "@/modules/body/components/ways-in";
 import { GarminConnect } from "@/modules/body/components/garmin-connect";
+import { PlanAhead } from "@/modules/body/components/plan-ahead";
 import { RaceAhead } from "@/modules/body/components/race-ahead";
 import { StatList } from "@/modules/body/components/stat-list";
 import { TimezoneSync } from "@/modules/body/components/timezone-sync";
 import { Trained } from "@/modules/body/components/trained";
-import { TrainingPlan } from "@/modules/body/components/training-plan";
 import { dayLabel } from "@/lib/days";
 import { hasBodyData } from "@/lib/vitals/types";
 import type { loadToday } from "@/modules/body/queries";
@@ -24,8 +24,6 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
   const again = Boolean(garmin.last_success_at ?? (today.date && !garmin.uploads && !garmin.apple_at));
   // Nothing has ever come in, so there is one thing to do here.
   const begin = garmin.needs_login && !again && !garmin.awaiting_mfa && !hasBodyData(garmin);
-  // Rest days only say so on the day itself, when it matters.
-  const ahead = plan?.workouts.filter((w) => !w.rest || w.date === plan.today) ?? [];
   const beats = parseFloat(today.headlines.find((h) => h.key === "resting_hr")?.value ?? "");
   const loading = garmin.connected && garmin.history && !garmin.history.done;
   return (
@@ -98,10 +96,10 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
               </Card>
             </section>
           )}
+          {!begin && plan && <PlanAhead {...plan} />}
           {trained && <Trained trained={trained} />}
           <StatList stats={stats} />
           {race && <RaceAhead race={race} />}
-          {ahead.length > 0 && <TrainingPlan plan={plan!} workouts={ahead} />}
 
         {!begin && (
           <section className="flex flex-col gap-3">

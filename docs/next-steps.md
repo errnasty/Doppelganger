@@ -37,7 +37,9 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 - [ ] moomoo's sign-in works, and its holdings, costs and first dividend match the moomoo app.
 - [ ] An OCBC file shows who was paid, not only the kind of payment.
 - [ ] The first automatic delivery from an iPhone is read.
-- [ ] Your Garmin training plan shows on Body, after the first Garmin sync on the new version.
+- [ ] Your Garmin runs show under Body → Plan.
+- [ ] Send to watch puts a session on your watch, and changing that session replaces it there.
+- [ ] On Sunday evening, a plan for the next week waits under Body → Plan.
 
 If one fails, copy it from Settings → Problems (`docs/problems.md`) and send it to Claude.
 

@@ -8,6 +8,7 @@ import { report } from "@/lib/problems/report";
 import { vitalsAsService, vitalsConfigured, VitalsError } from "@/lib/vitals/client";
 import { activitiesSchema, morningSchema } from "@/lib/vitals/types";
 import { homeSettings, pushSubscriptions } from "@/modules/home/db/schema";
+import { plannedOn } from "@/modules/body";
 import { getDueCards } from "@/modules/mind";
 import * as store from "@/modules/home/store";
 import { isKind } from "./activities";
@@ -53,7 +54,8 @@ async function morning(p: Person, day: string, now: Date, ask: Ask, send: Send):
   if (body?.readiness_coming && late < WAIT) return false;
   const message = morningMessage({
     readiness: body?.readiness ?? null,
-    planned: body?.planned ? { name: body.planned.name ?? "A workout", size: body.planned.distance ?? body.planned.duration } : null,
+    // Nothing is done yet this early.
+    planned: await plannedOn(p.userId, day, body?.workouts ?? [], async () => []),
     cards: await getDueCards(p.userId),
   });
   return sayOnce({ userId: p.userId, kind: "morning", key: day, day }, message && note(message, "morning", 3), send);

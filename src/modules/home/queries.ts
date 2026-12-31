@@ -6,6 +6,7 @@ import type { HomeSectionId } from "@/lib/preferences/schema";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured, vitalsWasLate } from "@/lib/vitals/client";
 import { activitiesSchema, activityLogSchema, bodyDaysSchema, bodyYearSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema } from "@/lib/vitals/types";
+import { plannedOn, planIsWaiting } from "@/modules/body";
 import { followsFeeds, getBriefForHome, getDueCards, getKeptOn, getKnowledge, getLastRead, getMindBetween, getMindWeek, getOpenTasks, getReadingDays, getStudyTime, listTags } from "@/modules/mind";
 import { getSettings as getMoneySettings, listCategories, listTransactions, loadDailyMoney, loadHomeInvestments, loadMoneyYear, spentByDay } from "@/modules/money";
 import { duration } from "@/modules/home/format";
@@ -28,7 +29,7 @@ const EVENING = 18;
 const patient = false;
 
 /** Body's side of Home. Null when Vitals can't be reached; Home still opens. */
-async function loadBody(userId: string, then: string) {
+async function loadBody(userId: string, then: string, today: string) {
   if (!vitalsConfigured()) return null;
   try {
     const { settings, answers } = await withBodySettings(userId, patient, () =>
@@ -51,7 +52,11 @@ async function loadBody(userId: string, then: string) {
       before: before?.as_of === then ? before : null,
       readiness: day?.score && day.date ? { ...day.score, date: day.date } : null,
       lastGym: gym?.workouts[0]?.date ?? null,
-      planned: plan?.workouts.find((w) => w.date === plan.today && !w.rest && !w.activity_id) ?? null,
+      planned: await plannedOn(userId, today, plan?.today === today ? plan.workouts : [], async () => {
+        if (gym?.workouts[0]?.date === today) return ["strength_training"];
+        return (await vitals(`/activities?date=${today}`, { schema: activitiesSchema, patient })).activities.map((a) => a.type);
+      }).catch(without(userId, "reading today's plan")),
+      waiting: await planIsWaiting(userId, today).catch(() => false),
     };
   } catch (err) {
     return without(userId, "reading Strength and Stamina")(err);
@@ -91,7 +96,7 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
   const [name, timezone, body, knowledge, snapshot, settings, cards, money, hasFeeds, extras] = await Promise.all([
     getDisplayName(userId),
     getTimezone(userId),
-    loadBody(userId, then),
+    loadBody(userId, then, today),
     getKnowledge(userId),
     store.snapshotAt(userId, then),
     store.getSettings(userId),
@@ -130,11 +135,12 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
       idleDays: done ? daysBetween(done.last, today) : null,
     };
   });
-  const { readiness, lastGym, planned } = body ?? { readiness: null, lastGym: null, planned: null };
+  const { readiness, lastGym, planned, waiting } = body ?? { readiness: null, lastGym: null, planned: null, waiting: false };
   const suggestions = suggest({
     readiness: readiness?.trusted && readiness.date === today ? readiness.value : null,
     daysSinceGym: lastGym ? daysBetween(lastGym, today) : null,
-    planned: planned && { name: planned.name ?? "a workout", size: planned.distance ?? planned.duration },
+    planned,
+    waiting,
     cards,
     toSort: money?.toSort ?? 0,
     hasFeeds,

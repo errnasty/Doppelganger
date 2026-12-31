@@ -30,6 +30,7 @@ const TOKEN_AUTHED = [
   "/api/cron/money",
   "/api/cron/snapshot",
   "/api/cron/sync-feeds",
+  "/api/cron/training",
   "/api/cron/trending",
   "/api/embeddings/cron-backfill",
   "/api/inbound/email",

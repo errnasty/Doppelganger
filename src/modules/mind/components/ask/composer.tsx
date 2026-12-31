@@ -1,41 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { ArrowUp, Check, ChevronDown, Cpu, Mic, Paperclip, Square, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { useDictation } from "@/components/use-dictation";
 import { CHAT_MODELS, getChatModel } from "@/lib/ai/models";
-import { toast } from "@/lib/toast";
 import { isEnter } from "@/lib/ui/keys";
 import { cn } from "@/lib/utils";
 import { searchAttachableItemsAction, type AttachableItem } from "@/modules/mind/actions/ask";
 import { KindIcon } from "./sources";
-
-// ── Voice input — Web Speech API, browser-only, feature-detected ────────
-type SpeechResultLike = { 0: { transcript: string }; isFinal: boolean };
-type SpeechEventLike = { results: ArrayLike<SpeechResultLike> };
-type SpeechRecognitionLike = {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  onresult: ((e: SpeechEventLike) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-};
-function getSpeechRecognition(): (new () => SpeechRecognitionLike) | null {
-  if (typeof window === "undefined") return null;
-  const w = window as unknown as {
-    SpeechRecognition?: new () => SpeechRecognitionLike;
-    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-  };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
-
-const never = () => () => {};
 
 /** Where a question is typed or spoken, with anything it should read beside it. Ask picks its tools by itself. */
 export function Composer({
@@ -64,43 +40,12 @@ export function Composer({
   contextItems: AttachableItem[];
   setContextItems: (change: (was: AttachableItem[]) => AttachableItem[]) => void;
 }) {
-  const [listening, setListening] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const voiceBaseRef = useRef("");
-  // The server can't know, and says no.
-  const canListen = useSyncExternalStore(never, () => getSpeechRecognition() !== null, () => false);
-  useEffect(() => () => recognitionRef.current?.stop(), []);
-
-  const toggleVoice = useCallback(() => {
-    if (listening) {
-      recognitionRef.current?.stop();
-      return;
-    }
-    const Ctor = getSpeechRecognition();
-    if (!Ctor) {
-      toast.warning("Voice input isn't supported in this browser");
-      return;
-    }
-    const rec = new Ctor();
-    recognitionRef.current = rec;
-    rec.lang = "en-US";
-    rec.interimResults = true;
-    rec.continuous = false;
-    voiceBaseRef.current = input ? input.trimEnd() + " " : "";
-    rec.onresult = (e) => {
-      let transcript = "";
-      for (let i = 0; i < e.results.length; i++) transcript += e.results[i][0].transcript;
-      setInput(voiceBaseRef.current + transcript);
-    };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
-    rec.start();
-    setListening(true);
-  }, [listening, input, setInput]);
+  const { canListen, listening, toggleVoice } = useDictation(input, setInput);
 
   return (
         <div
+          data-composer
           className="border-t border-border bg-accent/20 px-4 pt-3 sm:px-6"
           style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
         >

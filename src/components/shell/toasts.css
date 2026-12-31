@@ -30,6 +30,10 @@ html [data-sonner-toast][data-x-position="right"] {
   html [data-sonner-toaster] {
     width: auto;
   }
+  /* Clear of the box to type in, where a screen ends in one. */
+  html:has([data-composer]) [data-sonner-toaster] {
+    bottom: calc(10.25rem + env(safe-area-inset-bottom)) !important;
+  }
   html [data-sonner-toast][data-x-position="right"] {
     inset-inline: 0;
     margin-inline: auto;

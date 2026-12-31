@@ -134,7 +134,7 @@ export async function vitals<S extends z.ZodTypeAny>(
 
 export async function vitalsAsService<S extends z.ZodTypeAny>(
   userId: string,
-  path: "/stats" | "/morning" | "/sync/today" | `/activities?${string}` | "/apple-health",
+  path: "/stats" | "/morning" | "/planning" | "/sync/today" | `/activities?${string}` | "/apple-health",
   schema: S,
   /** Sent, rather than read. */
   body?: unknown,
