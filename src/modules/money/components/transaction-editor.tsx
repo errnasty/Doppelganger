@@ -14,7 +14,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
-import { deleteTransaction, dismissEmail, saveTransaction } from "@/modules/money/actions";
+import { deleteTransaction, dismissEmail, moveMoney, saveTransaction } from "@/modules/money/actions";
 import { amountText, money, signed } from "@/modules/money/format";
 import { categoryOptions } from "@/modules/money/components/category-options";
 import { fullDay } from "@/lib/days";
@@ -22,6 +22,8 @@ import { Resumed } from "@/components/resumed";
 import { useDraft } from "@/components/use-draft";
 import { SaveButton } from "@/components/save-button";
 import { useSave } from "@/components/use-save";
+import { movable } from "@/modules/money/components/movable";
+import { MoveNote, type MoveState } from "@/modules/money/components/transfer-rows";
 import { SplitDialog, type Splitting } from "@/modules/money/components/split-dialog";
 import { sayWithNote } from "@/modules/money/components/say-undo";
 import { arrive } from "@/lib/ui/arrivals";
@@ -53,6 +55,7 @@ export function TransactionEditor({
   beside = false,
   canUndo = false,
   split = null,
+  move = null,
 }: {
   /** What is being saved: nothing yet, a transaction, or a waiting email. */
   from: { transaction?: string; email?: string };
@@ -69,6 +72,8 @@ export function TransactionEditor({
   canUndo?: boolean;
   /** The payment as it's saved, when it can be split. */
   split?: Splitting | null;
+  /** Where the other side is, for money moved between the person's own accounts. */
+  move?: MoveState | null;
 }) {
   const [splitting, setSplitting] = useState(false);
   const confirm = useConfirm();
@@ -84,7 +89,12 @@ export function TransactionEditor({
     setTwin(null);
     setValue((v) => ({ ...v, ...change }));
   };
-  const currency = accounts.find((a) => a.id === value.accountId)?.currency;
+  const account = accounts.find((a) => a.id === value.accountId);
+  const currency = account?.currency;
+  /** Between two accounts of their own, by hand. */
+  const [moving, setMoving] = useState(false);
+  const [to, setTo] = useState("");
+  const places = account ? movable(accounts, account) : [];
 
   // Only one added by hand is kept: the others are already stored somewhere.
   const byHand = !from.transaction && !from.email;
@@ -116,6 +126,19 @@ export function TransactionEditor({
 
   function submit(anyway = false) {
     if (!size) return setError("Enter an amount.");
+    if (moving) {
+      if (!places.some((a) => a.id === to)) return setError("Pick the account it went to.");
+      return save(
+        () => moveMoney({ from: value.accountId, to, day: value.day, amount: size, note: value.note }, anyway),
+        ({ twin, added }) => {
+          if (twin) return setTwin(twin);
+          dropDraft(TRANSACTION);
+          if (added) arrive(added);
+          return back;
+        },
+        { tick: true },
+      );
+    }
     save(
       async () => {
         const send = () => saveTransaction({ ...from, anyway }, { ...value, amount: out ? -size : size }, always);
@@ -172,24 +195,30 @@ export function TransactionEditor({
         }}
         className="flex flex-col gap-4"
       >
-        <SegmentedControl label="Direction" value={out ? "out" : "in"} onChange={(v) => {
+        <SegmentedControl label="Direction" value={moving ? "move" : out ? "out" : "in"} onChange={(v) => {
             setTwin(null);
-            setOut(v === "out");
+            setError(null);
+            setMoving(v === "move");
+            // Money rarely leaves a card for another account.
+            const cash = accounts.find((a) => a.kind === "cash");
+            if (v === "move" && account?.kind !== "cash" && cash) set({ accountId: cash.id });
+            if (v !== "move") setOut(v === "out");
           }} layout="fill">
           <SegmentedControlItem value="out" label="Money out" />
           <SegmentedControlItem value="in" label="Money in" />
+          {byHand && accounts.length > 1 && <SegmentedControlItem value="move" label="Transfer" />}
         </SegmentedControl>
         <NumberInput label="Amount" size="lg" units={currency} min={0} step={0.01} formatValue={(n) => amountText(n, currency ?? "SGD")} value={size} onChange={(n) => {
             setTwin(null);
             setSize(n);
           }} />
-        <TextInput
+        {!moving && <TextInput
           label={out ? "Paid to" : "From"}
           size="lg"
           value={value.merchant}
           onChange={(merchant) => set({ merchant })}
-        />
-        <Selector
+        />}
+        {!moving && <Selector
           label="Category"
           size="lg"
           hasSearch
@@ -197,8 +226,8 @@ export function TransactionEditor({
           options={categoryOptions(categories)}
           value={value.categoryId ?? ""}
           onChange={(categoryId) => set({ categoryId })}
-        />
-        {bankText && value.categoryId && (
+        />}
+        {bankText && value.categoryId && !move?.other && (
           <CheckboxInput
             label="Always use this name and category"
             description={`For anything your bank calls “${bankText}”.`}
@@ -208,12 +237,25 @@ export function TransactionEditor({
         )}
         <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 max-[430px]:grid-cols-1">
           <Selector
-            label="Account"
+            label={moving ? "From" : "Account"}
             placeholder="Pick one"
             options={accounts.map((a) => ({ value: a.id, label: a.name }))}
             value={value.accountId}
             onChange={(accountId) => set({ accountId })}
           />
+          {moving && (
+            <Selector
+              label="To"
+              placeholder={places.length ? "Pick one" : `No other account in ${currency}`}
+              isDisabled={!places.length}
+              options={places.map((a) => ({ value: a.id, label: a.name }))}
+              value={to}
+              onChange={(id) => {
+                setTwin(null);
+                setTo(id);
+              }}
+            />
+          )}
           <DateInput label="Date" width="100%" format={fullDay} value={value.day as IsoDate} max={today as IsoDate} onChange={(day) => day && set({ day })} />
         </div>
         <TextInput label="Note" isOptional value={value.note ?? ""} onChange={(note) => set({ note })} />
@@ -246,6 +288,7 @@ export function TransactionEditor({
           <Button label={split.friendsPart === null ? "Split" : "Change"} isDisabled={pending} onClick={() => setSplitting(true)} />
         </div>
       )}
+      {move && <MoveNote move={move} open={move.other && (beside ? `/money/transactions?open=${move.other.id}` : `/money/transactions/${move.other.id}`)} />}
       {split && splitting && <SplitDialog payment={split} onClose={() => setSplitting(false)} />}
       {from.transaction && (
         <div className="flex items-center justify-between gap-3">

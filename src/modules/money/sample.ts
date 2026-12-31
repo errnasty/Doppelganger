@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays, daysBetween, monthOf, monthStart } from "@/lib/days";
@@ -75,6 +76,7 @@ export async function seedSample(userId: string, today: string) {
     const rows: Row[] = [];
     const add = (accountId: string, day: string, merchant: string, category: string | null, amount: number) =>
       rows.push({
+        id: randomUUID(),
         userId,
         accountId,
         day,
@@ -85,6 +87,12 @@ export async function seedSample(userId: string, today: string) {
         needsReview: category === null,
         source: "file",
       });
+    /** The last two are the two sides of one move. */
+    const pair = () => {
+      const [a, b] = rows.slice(-2);
+      a.pairId = b.id;
+      b.pairId = a.id;
+    };
 
     // They ate out less in one of the months, so there is something to learn from it.
     const thrifty = monthOf(monthStart(today, -2));
@@ -95,11 +103,13 @@ export async function seedSample(userId: string, today: string) {
       if (date === 26) {
         add(everyday.id, day, "To savings", "Transfer", -900);
         add(savings.id, day, "From everyday account", "Transfer", 900);
+        pair();
         add(everyday.id, day, "To investments", "Transfer", -500);
       }
       if (date === 20 && owed) {
         add(everyday.id, day, "Card payment", "Transfer", -owed);
         add(card.id, day, "Payment received", "Transfer", owed);
+        pair();
         owed = 0;
       }
       for (const [merchant, category, about, every, from] of HABITS) {

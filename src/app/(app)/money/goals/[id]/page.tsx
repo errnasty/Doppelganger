@@ -11,5 +11,5 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
   const [goals, accounts] = await Promise.all([listGoals(user.id, today), listAccounts(user.id)]);
   const goal = goals.find((g) => g.id === id);
   if (!goal) notFound();
-  return <GoalForm key={id} goal={goal} accounts={accounts} currency={goal.currency} today={today} />;
+  return <GoalForm key={id} goal={goal} others={goals.filter((g) => g !== goal)} accounts={accounts} currency={goal.currency} today={today} />;
 }

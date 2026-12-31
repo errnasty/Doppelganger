@@ -139,6 +139,16 @@ export function OverviewScreen({ data, days, today, setup }: { data: Overview; d
                       </NextLink>
                     </li>
                   ))}
+                  {data.onTheWay > 0 && (
+                    <li className="flex min-h-12 items-center justify-between gap-3 px-4 py-3">
+                      <Text color="secondary">On its way between accounts</Text>
+                      <span className="shrink-0">
+                        <Text color="secondary" hasTabularNumbers>
+                          <Balance>{money(data.onTheWay, currency)}</Balance>
+                        </Text>
+                      </span>
+                    </li>
+                  )}
                 </ul>
               </Card>
             </section>

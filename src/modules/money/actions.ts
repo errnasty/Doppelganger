@@ -18,6 +18,7 @@ import { readStatement, StatementError } from "@/modules/money/lib/bank-file/rea
 import * as filing from "@/modules/money/lib/filing";
 import * as moomoo from "@/modules/money/lib/moomoo/sync";
 import * as tiger from "@/modules/money/lib/tiger/sync";
+import * as transfers from "@/modules/money/lib/transfers/link";
 import * as undo from "@/modules/money/lib/undo";
 import * as store from "@/modules/money/store";
 
@@ -66,6 +67,8 @@ export async function updateAccount(
       .parse(input);
     const { balance, ...rest } = change;
     await store.updateAccount(userId, id.parse(accountId), rest);
+    // An ending added now may say where past moves went.
+    if (rest.last4.length) await transfers.linkTransfers(userId);
     if (balance !== null) await store.setBalance(userId, accountId, balance, await todayFor(userId));
     return null;
   });
@@ -146,6 +149,7 @@ export async function saveTransaction(
         categoryId: values.categoryId,
       });
     }
+    if (!twin) await transfers.linkNew(userId, [from.transaction ?? added]);
     return { twin, added: from.transaction || twin ? null : added, undo: was };
   });
 }
@@ -179,6 +183,7 @@ export async function fileTransactions(transactionIds: string[], categoryId: str
     const ids = z.array(id).min(1).max(1000).parse(transactionIds);
     const was = await undo.writeDown(userId, ids);
     await store.fileTransactions(userId, ids, id.parse(categoryId));
+    await transfers.linkNew(userId, ids);
     return { undo: was };
   });
 }
@@ -187,7 +192,74 @@ export async function setCategory(transactionId: string, categoryId: string) {
   return run("save the category", async (userId) => {
     const was = await undo.writeDown(userId, [id.parse(transactionId)]);
     await store.setCategory(userId, transactionId, id.parse(categoryId));
+    await transfers.linkNew(userId, [transactionId]);
     return { undo: was };
+  });
+}
+
+/** Two payments that are one move between the person's own accounts. */
+export async function joinPayments(out: string, into: string) {
+  return run("link the transfer", async (userId) => {
+    const ids = [id.parse(out), id.parse(into)];
+    const was = await undo.writeDown(userId, ids);
+    await transfers.joinPayments(userId, ids[0], ids[1]);
+    return { undo: was };
+  });
+}
+
+/** Which of the person's accounts a payment went to or came from. */
+export async function setOtherAccount(transactionId: string, accountId: string) {
+  return run("link the transfer", async (userId) => {
+    const was = await undo.writeDown(userId, [id.parse(transactionId)]);
+    await transfers.setOtherAccount(userId, transactionId, id.parse(accountId));
+    return { undo: was };
+  });
+}
+
+/** Those payments have no other side in the app. */
+export async function keepApart(transactionIds: string[]) {
+  return run("save that", async (userId) => {
+    await transfers.keepApart(userId, z.array(id).min(1).max(2).parse(transactionIds));
+    return null;
+  });
+}
+
+/** What looked like a move wasn't one. */
+export async function separatePayments(transactionId: string) {
+  return run("separate the payments", async (userId) => {
+    const was = await undo.writeDown(userId, [id.parse(transactionId)]);
+    await transfers.separate(userId, transactionId);
+    return { undo: was };
+  });
+}
+
+const moveInput = z
+  .object({
+    from: z.string().uuid("Pick the account it left."),
+    to: z.string().uuid("Pick the account it went to."),
+    day,
+    amount: amount.refine((n) => n > 0, "Enter an amount."),
+    note: z.string().trim().max(500).nullable().transform((n) => n || null),
+  })
+  .refine((m) => m.from !== m.to, "Pick two different accounts.");
+
+/** Adds a move between two accounts by hand: one payment in each. */
+export async function moveMoney(input: z.input<typeof moveInput>, anyway = false) {
+  return run("save the transfer", async (userId) => {
+    const move = moveInput.parse(input);
+    if (move.day > addDays(await todayFor(userId), 1)) throw new store.MoneyError("That date hasn't happened yet.");
+    const [from, to] = await Promise.all([store.assertAccount(userId, move.from), store.assertAccount(userId, move.to)]);
+    if (from.currency !== to.currency) {
+      throw new store.MoneyError(`${from.name} is in ${from.currency} and ${to.name} in ${to.currency}. Add what left and what arrived as two payments.`);
+    }
+    const added = randomUUID();
+    const twin = await store.addTransaction(
+      userId,
+      { accountId: from.id, day: move.day, amount: -move.amount, merchant: `To ${to.name}`, categoryId: await transfers.moveCategory(userId), note: move.note },
+      { anyway: anyway === true, id: added },
+    );
+    if (!twin) await transfers.setOtherAccount(userId, added, to.id);
+    return { twin, added: twin ? null : added };
   });
 }
 

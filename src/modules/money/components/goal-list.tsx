@@ -34,6 +34,9 @@ export function Goals({ goals, today }: { goals: Goal[]; today: string }) {
                     ? "All there."
                     : [`${pace.percent}%`, pace.late ? `was due ${by}` : pace.aMonth !== null ? `${whole(Math.ceil(pace.aMonth))} a month to have it by ${by}` : `${whole(pace.left)} to go`].join(", ")}
                 </Text>
+                <Text type="supporting" color="secondary" maxLines={1}>
+                  {g.account ? `Follows ${g.account}` : "You update this one yourself. Connect an account"}
+                </Text>
               </NextLink>
             </li>
           );

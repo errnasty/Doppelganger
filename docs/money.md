@@ -186,9 +186,32 @@ has no database in it; `loadInsights` hands it the period's payments and those o
 Net worth starts hidden each time Overview opens, chart included; **Show** reveals it until you leave. It hides the
 total from someone looking over your shoulder and isn't a lock. Account balances stay visible.
 
-A goal has a name, an amount and, if you like, a date. It follows either an amount you update yourself or everything in
-one account, in that account's currency. `lib/goals.ts` works out what is left and what that is a month. Deleting the
-account keeps the goal and starts it at zero, by hand.
+A goal has a name, an amount and, if you like, a date. It follows either an amount you update yourself or one account, in
+that account's currency. Goals on the same account share what's in it, so nothing counts twice: the one due first fills up
+first, and the last keeps what's over (`shareOut` in `lib/goals.ts`, which also works out what is left and what that is a
+month). Deleting the account keeps the goal and starts it at zero, by hand.
+
+## Transfers between your own accounts
+
+A move is two payments, one in each account, and each has the other in `pair_id`. Both are filed under a category of the
+kind "transfer", so they are in no spending. `lib/transfers/match.ts` decides and `lib/transfers/link.ts` reads and
+writes; no AI is involved. It looks when an email, a file or a payment comes in, and once a day.
+
+- **Certain:** the same amount in the same currency, at most 3 days apart, and either the bank named the other account, one
+  side is already filed as a transfer, or it paid off a card. These are linked.
+- **Only the amount and days fit,** or two accounts fit equally well: Review asks. "No" is remembered (`apart`).
+- **Never touched:** what its owner filed as something else.
+- **Only one side was seen:** when the bank named the other account, the app writes the other side down itself (source
+  `transfer`). DBS does so in its "Funds Transfer to own account" email, and a file does by the account number. The other
+  account's own file or email later matches that payment and isn't added again. An account whose file already covers those
+  days is left alone.
+- **An own-account email still waiting** is read again once a day, in case its account has been added since (`rereadMoves`).
+- **The bank named an account the app doesn't know:** Review asks which one it is and saves its ending, so the next one
+  needs nobody.
+- Filing one side as something else, or **Not a transfer**, ends the link and removes a side the app wrote down.
+
+Net worth counts money that has left one account and isn't in the other yet. For a broker, that is until its report
+counts the deposit, or a week if it never does.
 
 ## Tithes and other giving
 

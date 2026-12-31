@@ -13,6 +13,8 @@ import {
   keptSplit,
 } from "@/modules/money/db/schema";
 import { classifier } from "@/modules/money/lib/filing";
+import { linkTransfers } from "@/modules/money/lib/transfers/link";
+import { report } from "@/lib/problems/report";
 import { assertAccount, MoneyError } from "@/modules/money/store";
 import { alreadyHere, type Held } from "./match";
 import type { Statement, StatementRow } from "./read";
@@ -25,6 +27,8 @@ export type Imported = {
   toReview: number;
   /** Filed by the app's own rules. */
   filed: number;
+  /** Moves between the person's own accounts that were found. */
+  moves: number;
   /** The balance the file set, when it knew one. */
   balance: { day: string; amount: number } | null;
   /** Endings the account learned, so alerts for them find it. */
@@ -54,7 +58,7 @@ export async function importStatement(userId: string, accountId: string, file: S
   const keys = keysFor(accountId, file.rows);
   const days = file.rows.map((r) => r.day).sort();
 
-  return db.transaction(async (tx) => {
+  const done = await db.transaction(async (tx) => {
     // One file at a time for an account, so two taps can't both add it.
     await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, accountId)).for("update");
     const near = and(
@@ -153,10 +157,29 @@ export async function importStatement(userId: string, accountId: string, file: S
       here: file.rows.length - values.length,
       toReview: values.filter((v) => v.needsReview).length,
       filed: values.filter((v) => v.filedByApp).length,
+      moves: 0,
       balance,
       endings,
     };
   });
+  if (!done.id) return done;
+  try {
+    const moves = await linkTransfers(userId, days[0], days.at(-1)!);
+    if (!moves) return done;
+    // A move needs no category from its owner any more.
+    const [left] = await db
+      .select({
+        toReview: sql<number>`(count(*) filter (where ${transactions.needsReview}))::int`,
+        filed: sql<number>`(count(*) filter (where ${transactions.filedByApp}))::int`,
+      })
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), eq(transactions.importId, done.id), eq(transactions.source, "file")));
+    return { ...done, ...left, moves };
+  } catch (err) {
+    // The payments are in. The daily look finds the moves later.
+    report("Linking a file's transfers", err);
+    return done;
+  }
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -212,7 +235,7 @@ export async function listImports(userId: string) {
     })
     .from(statementImports)
     .innerJoin(accounts, eq(accounts.id, statementImports.accountId))
-    .innerJoin(transactions, eq(transactions.importId, statementImports.id))
+    .innerJoin(transactions, and(eq(transactions.importId, statementImports.id), eq(transactions.source, "file")))
     .where(eq(statementImports.userId, userId))
     .groupBy(statementImports.id, accounts.name)
     .orderBy(desc(statementImports.createdAt))

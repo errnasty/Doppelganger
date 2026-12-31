@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31",
+    date: "December 31, 2026",
+    tag: "feature",
+    title: "Savings goals that follow your account, and transfers that track themselves",
+    summary:
+      "Connect a savings goal to the account you save in and it goes up and down by itself. Money you move between your own accounts is now recognised, and both sides are kept.",
+    items: [
+      "Open a goal and pick the account under \"Where are you saving it?\". Goals on the same account share what's in it.",
+      "When your bank's email or file names both of your accounts, both balances change.",
+      "The app asks when it isn't sure, remembers the answer, and lets you undo it.",
+      "Adding a payment by hand? Pick Transfer to move money between two accounts.",
+      "Your net worth no longer dips while money is on its way from one account to another.",
+    ],
+  },
+  {
     id: "2026-12-30-d",
     date: "December 30, 2026",
     tag: "improvement",

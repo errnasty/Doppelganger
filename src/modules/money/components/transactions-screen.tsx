@@ -14,12 +14,14 @@ import { dayLabel } from "@/lib/days";
 import { categoryOptions } from "@/modules/money/components/category-options";
 import { FileWaiting } from "@/modules/money/components/file-waiting";
 import { PlaceRow, ReviewRow, WaitingRow } from "@/modules/money/components/review-rows";
+import { HalfMoveRow, MaybeRow } from "@/modules/money/components/transfer-rows";
 import { SwipeList } from "@/modules/money/components/swipe-list";
 import { SwipeRow } from "@/modules/money/components/swipe-row";
 import { TransactionFilters } from "@/modules/money/components/transaction-filters";
 import { money, signed } from "@/modules/money/format";
 import { FRIENDS } from "@/modules/money/lib/bank-file/guess";
 import type { Review } from "@/modules/money/lib/review";
+import type { listHalfMoves, MaybeMove } from "@/modules/money/lib/transfers/link";
 import type { Account, Category, Transaction, TransactionFilter, WaitingEmail } from "@/modules/money/store";
 
 export function TransactionsScreen({
@@ -27,6 +29,8 @@ export function TransactionsScreen({
   spent,
   waiting,
   review,
+  moves,
+  halves,
   toReview,
   fileable,
   filed,
@@ -41,6 +45,9 @@ export function TransactionsScreen({
   spent: { currency: string; days: Record<string, number> } | null;
   waiting: WaitingEmail[];
   review: Review | null;
+  /** Payments that may be one transfer, and transfers whose other account isn't known. */
+  moves: MaybeMove[];
+  halves: Awaited<ReturnType<typeof listHalfMoves>>;
   toReview: number;
   /** How many of those the app could file by itself. */
   fileable: number;
@@ -94,6 +101,12 @@ export function TransactionsScreen({
         )}
         {waiting.map((w) => (
           <WaitingRow key={w.id} email={w} />
+        ))}
+        {halves.map((m) => (
+          <HalfMoveRow key={m.id} move={m} accounts={accounts} />
+        ))}
+        {moves.map((m) => (
+          <MaybeRow key={m.out.id} move={m} names={accountName} />
         ))}
         {review.places.map((p) => (
           <PlaceRow key={`${p.merchant}-${p.total > 0}-${p.currency}`} place={p} categories={categories} />
@@ -167,7 +180,7 @@ export function TransactionsScreen({
                   .filter((t) => t.day === day)
                   .map((t) => (
                     <li key={t.id} data-row={t.id}>
-                      <SwipeRow id={t.id} name={t.merchant} category={t.categoryId} split={t.amount < 0 ? { paid: -t.amount, currency: t.currency, friendsPart: t.friendsPart } : null}>
+                      <SwipeRow id={t.id} name={t.merchant} category={t.categoryId} split={t.amount < 0 && !t.pairId ? { paid: -t.amount, currency: t.currency, friendsPart: t.friendsPart } : null}>
                         <NextLink
                           href={`/money/transactions/${t.id}`}
                           className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 -outline-offset-2 hover:bg-accent"
@@ -175,7 +188,16 @@ export function TransactionsScreen({
                           <span className="flex min-w-0 flex-col">
                             <span className="truncate">{t.merchant}</span>
                             <span className="truncate text-sm text-muted-foreground">
-                              {[t.categoryId ? categoryName.get(t.categoryId) : "No category", accountName.get(t.accountId), t.note]
+                              {[
+                                // "Everyday to Savings" says it's a transfer.
+                                t.otherAccount ? null : t.categoryId ? categoryName.get(t.categoryId) : "No category",
+                                t.otherAccount && t.amount < 0
+                                  ? `${accountName.get(t.accountId)} to ${t.otherAccount}`
+                                  : t.otherAccount
+                                    ? `${t.otherAccount} to ${accountName.get(t.accountId)}`
+                                    : accountName.get(t.accountId),
+                                t.note,
+                              ]
                                 .filter(Boolean)
                                 .join(" · ")}
                             </span>

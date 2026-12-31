@@ -1,7 +1,8 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { canSeal, open, seal } from "@/lib/secrets";
 import { categories, emailIngestLog, transactions } from "@/modules/money/db/schema";
+import { letGo } from "@/modules/money/lib/transfers/link";
 import { MoneyError } from "@/modules/money/store";
 
 /**
@@ -21,7 +22,8 @@ const contextOf = (userId: string) => `undo-payments:${userId}`;
 export async function writeDown(userId: string, ids: string[]): Promise<string | null> {
   if (!canSeal() || ids.length > MOST) return null;
   const [rows, emails] = await Promise.all([
-    db.select().from(transactions).where(and(eq(transactions.userId, userId), inArray(transactions.id, ids))),
+    // The other side of a move changes with it.
+    db.select().from(transactions).where(and(eq(transactions.userId, userId), or(inArray(transactions.id, ids), inArray(transactions.pairId, ids)))),
     db
       .select({ id: emailIngestLog.id, transactionId: emailIngestLog.transactionId })
       .from(emailIngestLog)
@@ -43,6 +45,8 @@ export async function putBack(userId: string, note: string): Promise<string[]> {
     const there = wanted.length
       ? await tx.select({ id: categories.id }).from(categories).where(and(eq(categories.userId, userId), inArray(categories.id, wanted)))
       : [];
+    const all = kept.rows.map((r) => r.id);
+    await letGo(tx, userId, all);
     const still = (id: string | null) => (there.some((c) => c.id === id) ? id : null);
     for (const { id, userId: _, createdAt, ...was } of kept.rows) {
       // A category may have been deleted since, and a split needs its own.
@@ -52,6 +56,7 @@ export async function putBack(userId: string, note: string): Promise<string[]> {
         categoryId: still(was.categoryId),
         friendsCategoryId,
         friendsPart: friendsCategoryId ? was.friendsPart : null,
+        pairId: was.pairId && all.includes(was.pairId) ? was.pairId : null,
       };
       const done = await tx
         .insert(transactions)

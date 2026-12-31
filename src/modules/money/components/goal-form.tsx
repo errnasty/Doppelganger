@@ -6,7 +6,9 @@ import { Button } from "@astryxdesign/core/Button";
 import { DateInput, type DateInputProps } from "@astryxdesign/core/DateInput";
 import { Heading } from "@astryxdesign/core/Heading";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
-import { Selector } from "@astryxdesign/core/Selector";
+import { Link } from "@astryxdesign/core/Link";
+import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
+import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useConfirm } from "@/components/ui/app-dialogs";
 import { Screen } from "@/components/screen";
@@ -22,7 +24,20 @@ type IsoDate = NonNullable<DateInputProps["value"]>;
 const BY_HAND = "hand";
 
 /** Adds a savings goal, or changes one. */
-export function GoalForm({ goal, accounts, currency, today }: { goal: Goal | null; accounts: Account[]; currency: string; today: string }) {
+export function GoalForm({
+  goal,
+  others,
+  accounts,
+  currency,
+  today,
+}: {
+  goal: Goal | null;
+  /** The person's other goals, which may share an account. */
+  others: Goal[];
+  accounts: Account[];
+  currency: string;
+  today: string;
+}) {
   const confirm = useConfirm();
   const { error, pending, saved: done, save } = useSave();
   const [name, setName] = useState(goal?.name ?? "");
@@ -33,6 +48,7 @@ export function GoalForm({ goal, accounts, currency, today }: { goal: Goal | nul
   const holds = accounts.filter((a) => a.id === goal?.accountId || (!a.closed && !isOwed(a.kind)));
   const account = holds.find((a) => a.id === from);
   const units = account?.currency ?? currency;
+  const sharing = account ? others.filter((g) => g.accountId === account.id).map((g) => g.name) : [];
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -73,13 +89,28 @@ export function GoalForm({ goal, accounts, currency, today }: { goal: Goal | nul
             onChange={(v) => setDue(v ?? null)}
           />
         </div>
-        {holds.length > 0 && (
-          <Selector
-            label="Count"
-            description={account ? "Everything in this account counts towards the goal." : undefined}
-            options={[{ value: BY_HAND, label: "An amount I update myself" }, ...holds.map((a) => ({ value: a.id, label: `What's in ${a.name}` }))]}
+        {holds.length > 0 ? (
+          <RadioList
+            label="Where are you saving it?"
+            description="Connect an account and the goal goes up and down with it: from bank alerts, files you import and transfers."
             value={from}
             onChange={setFrom}
+          >
+            {holds.map((a) => (
+              <RadioListItem key={a.id} value={a.id} label={a.name} />
+            ))}
+            <RadioListItem value={BY_HAND} label="Somewhere else" description="You type in how much there is." />
+          </RadioList>
+        ) : (
+          <Text color="secondary">
+            <Link href="/money/accounts/new">Add the account</Link> you save in, and the goal can follow it by itself.
+          </Text>
+        )}
+        {sharing.length > 0 && (
+          <Banner
+            status="info"
+            title={`${sharing.join(" and ")} ${sharing.length === 1 ? "uses" : "use"} this account too`}
+            description="They share what's in it, so nothing counts twice. The one due first fills up first."
           />
         )}
         {!account && <NumberInput label="Saved so far" units={units} hasClear min={0} step={0.01} value={saved} placeholder="0" onChange={setSaved} />}

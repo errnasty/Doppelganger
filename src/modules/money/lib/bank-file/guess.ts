@@ -28,6 +28,9 @@ const WORDS: [category: string, words: RegExp][] = [
 ];
 /** Money moving between a person's own places, whichever way it goes. */
 const OWN = /^(interactive br|ibkr\b|tiger brokers|moomoo|syfe|endowus|stashaway|send back from paylah|top-?up to paylah)/i;
+/** Brokers and wallets, which report for themselves or aren't in the app. */
+export const isAway = (place: string) => OWN.test(place);
+export const isBroker = (place: string) => /^(interactive br|ibkr\b|tiger brokers|moomoo)/i.test(place);
 const CODES: Record<string, string> = { SAL: "Salary", INT: "Other income" };
 
 export const FRIENDS = "Split with friends";

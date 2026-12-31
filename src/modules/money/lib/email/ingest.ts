@@ -1,13 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gte, inArray, isNotNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays } from "@/lib/days";
 import { accounts, emailIngestLog, inboundAddresses, transactions } from "@/modules/money/db/schema";
 import { twinOf } from "@/modules/money/lib/bank-file/match";
 import { convert, loadRates } from "@/modules/money/lib/fx";
 import { addressTokens, TEST_MINUTES, type InboundEmail } from "@/modules/money/lib/email/message";
-import { gmailConfirmation, insideForward, isBank, readAlert } from "@/modules/money/lib/email/parsers";
+import { gmailConfirmation, insideForward, isBank, readAlert, type ParsedAlert } from "@/modules/money/lib/email/parsers";
 import { classify } from "@/modules/money/lib/filing";
+import { linkNew, moveCategory } from "@/modules/money/lib/transfers/link";
 
 export type Outcome = "booked" | "waiting" | "here" | "ignored" | "duplicate" | "code" | "test" | "unknown-address";
 
@@ -49,7 +50,8 @@ export async function ingestEmail(email: InboundEmail): Promise<Outcome> {
   const booking = reading.kind === "alert" ? await prepare(userId, reading.alert) : null;
   const fingerprint = reading.kind === "other" ? null : fingerprintOf(email);
 
-  return db.transaction(async (tx) => {
+  let added: string | null = null;
+  const outcome = await db.transaction(async (tx): Promise<Outcome> => {
     // One of a person's emails at a time, so two copies can't both be the first.
     await tx.select({ userId: inboundAddresses.userId }).from(inboundAddresses).where(eq(inboundAddresses.userId, userId)).for("update");
     const [repeat] = fingerprint
@@ -90,12 +92,16 @@ export async function ingestEmail(email: InboundEmail): Promise<Outcome> {
         .values({ userId, ...booking, source: "email", externalId: `email:${email.messageId}` })
         .returning({ id: transactions.id });
       await tx.update(emailIngestLog).set({ transactionId: id }).where(eq(emailIngestLog.id, fresh.id));
+      added = id;
     }
     return status;
   });
+  if (added) await linkNew(userId, [added]);
+  return outcome;
 }
 
-const CLOCK = /\b\d{1,2}:\d{2}\b/;
+/** Also "31 Dec10:36", as DBS runs them together. */
+const CLOCK = /(?<!\d)\d{1,2}:\d{2}(?!\d)/;
 
 /** The email's words, whatever was done to the spaces between them on the way. */
 const fingerprintOf = (email: InboundEmail) =>
@@ -138,6 +144,57 @@ async function findTwin(tx: Tx, userId: string, b: Booking, subject: string) {
   return twinOf({ day: b.day, amount: b.amount, original, merchant: b.merchant, subject }, held);
 }
 
+/**
+ * Reads again the emails that wait although their bank said they were a move
+ * between own accounts: one the app has since learned to read, or whose account
+ * has been added since. Anything else that waits is for its owner to answer.
+ */
+export async function rereadMoves(): Promise<number> {
+  const waiting = await db
+    .select()
+    .from(emailIngestLog)
+    .where(and(eq(emailIngestLog.status, "waiting"), isNull(emailIngestLog.transactionId), sql`${emailIngestLog.excerpt} ~* ${"own\\s+account"}`));
+  let booked = 0;
+  for (const w of waiting) {
+    const reading = readAlert({
+      to: [],
+      from: w.sender,
+      subject: w.subject,
+      messageId: w.messageId,
+      sent: w.receivedAt.toISOString().slice(0, 10),
+      text: w.excerpt ?? "",
+    });
+    if (reading.kind !== "alert" || !reading.alert.own) continue;
+    const booking = await prepare(w.userId, reading.alert);
+    if (!booking) {
+      // Neither account is known. What was read helps its owner to say.
+      await db.update(emailIngestLog).set({ parsed: reading.alert }).where(and(eq(emailIngestLog.id, w.id), eq(emailIngestLog.status, "waiting")));
+      continue;
+    }
+    const added = await db.transaction(async (tx) => {
+      const twin = await findTwin(tx, w.userId, booking, w.subject);
+      if (twin && !twin.sure) return null;
+      const [mine] = await tx
+        .update(emailIngestLog)
+        .set({ status: twin ? "here" : "booked", parsed: reading.alert, excerpt: null, transactionId: twin?.id ?? null })
+        .where(and(eq(emailIngestLog.id, w.id), eq(emailIngestLog.status, "waiting")))
+        .returning({ id: emailIngestLog.id });
+      if (!mine || twin) return null;
+      const [{ id }] = await tx
+        .insert(transactions)
+        // As of when it came: a balance set since has counted it.
+        .values({ userId: w.userId, ...booking, source: "email", externalId: `email:${w.messageId}`, createdAt: w.receivedAt })
+        .returning({ id: transactions.id });
+      await tx.update(emailIngestLog).set({ transactionId: id }).where(eq(emailIngestLog.id, w.id));
+      return id;
+    });
+    if (!added) continue;
+    await linkNew(w.userId, [added]);
+    booked++;
+  }
+  return booked;
+}
+
 /** Days an email's words, and what was read from them, are kept. */
 export const KEEP_EMAIL_DAYS = 30;
 
@@ -157,26 +214,22 @@ export async function forgetOldEmails(): Promise<number> {
 }
 
 /** The transaction an alert becomes, or null when no account clearly matches. */
-async function prepare(userId: string, alert: Extract<ReturnType<typeof readAlert>, { kind: "alert" }>["alert"]) {
-  if (!alert.last4) return null;
-  const matches = await db
-    .select({ id: accounts.id, currency: accounts.currency })
-    .from(accounts)
-    .where(
-      and(
-        eq(accounts.userId, userId),
-        eq(accounts.closed, false),
-        sql`${alert.last4} = any(${accounts.last4})`,
-      ),
-    );
-  if (matches.length !== 1) return null;
-  const [account] = matches;
+async function prepare(userId: string, told: ParsedAlert) {
+  const mine = await accountFor(userId, told.last4);
+  // Only the account it went to may be in the app. It's the same move from there.
+  const there = !mine && told.own ? await accountFor(userId, told.other4 ?? null) : null;
+  const account = mine ?? there;
+  if (!account) return null;
+  const alert = there ? { ...told, amount: -told.amount, description: `From the account ending ${told.last4 ?? "?"}` } : told;
   const foreign = alert.currency !== account.currency;
   const amount = foreign
     ? convert(alert.amount, alert.currency, account.currency, await loadRates())
     : alert.amount;
   if (amount === null) return null;
-  const { merchant, categoryId, guessed } = await classify(userId, alert.description, alert.amount, alert.paynow);
+  const said = await classify(userId, alert.description, alert.amount, alert.paynow);
+  const { merchant } = said;
+  // The bank itself says it's a move between the person's own accounts.
+  const categoryId = alert.own ? await moveCategory(userId) : said.categoryId;
   return {
     accountId: account.id,
     day: alert.day,
@@ -188,8 +241,24 @@ async function prepare(userId: string, alert: Extract<ReturnType<typeof readAler
     categoryId,
     // A converted amount is an estimate: the bank's own rate differs a little.
     needsReview: foreign || !categoryId,
-    filedByApp: guessed && !foreign,
+    filedByApp: !alert.own && said.guessed && !foreign,
   };
+}
+
+/** The one open account a card or account ending belongs to. */
+async function accountFor(userId: string, last4: string | null) {
+  if (!last4) return null;
+  const matches = await db
+    .select({ id: accounts.id, currency: accounts.currency })
+    .from(accounts)
+    .where(
+      and(
+        eq(accounts.userId, userId),
+        eq(accounts.closed, false),
+        sql`${last4} = any(${accounts.last4})`,
+      ),
+    );
+  return matches.length === 1 ? matches[0] : null;
 }
 
 /** This person's forwarding address, or null when the server has none set up. */

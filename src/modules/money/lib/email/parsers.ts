@@ -12,6 +12,9 @@ export type ParsedAlert = {
   description: string;
   /** Sent or received by PayNow, so the other side may be a person. */
   paynow?: boolean;
+  /** A move to another account of the same person, whose ending is `other4`. */
+  own?: boolean;
+  other4?: string | null;
 };
 
 /**
@@ -67,6 +70,8 @@ const dbs: Parser = {
     const when = sentence?.[5] ?? field(text, "Date & Time") ?? text.match(/\breceived\b.{0,80}?\bon\s+(\d{1,2} [A-Za-z]{3}(?: \d{4})?)/i)?.[1];
     const day = dayFrom(when ?? "", email.sent);
     const value = Number(amount[2].replace(/,/g, ""));
+    // "Your Funds Transfer to own account dated 31 Dec has been completed."
+    const own = /\btransfer\s+to\s+(?:your\s+)?own\s+account\b/i.test(text);
     const alert: ParsedAlert = {
       bank: dbs.bank,
       day: day ?? email.sent,
@@ -74,8 +79,9 @@ const dbs: Parser = {
       currency: amount[1].toUpperCase(),
       last4: mine?.match(ENDING)?.[1] ?? null,
       // "A SHOP (UEN ending 123A)": the part in brackets is no name.
-      description: other?.replace(/\s*\([^()]*\bending\b[^()]*\)\s*$/i, "").trim().slice(0, 200) || email.subject || "Bank alert",
+      description: other?.replace(/\s*\([^()]*\bending\b[^()]*\)\s*$/i, "").replace(/\s+A\/C ending.*$/i, "").trim().slice(0, 200) || email.subject || "Bank alert",
       ...(/\bpaynow\b/i.test(text) ? { paynow: true } : {}),
+      ...(own ? { own, other4: other?.match(ENDING)?.[1] ?? null } : {}),
     };
     // A card that was declined or refunded reads much like one that was charged.
     const odd = /declined|unsuccessful|not (?:been )?(?:approved|completed)|revers|refund|cancel/i.test(text);
@@ -133,9 +139,9 @@ function field(text: string, label: string): string | undefined {
   return value?.trim() || undefined;
 }
 
-/** "10 MAY 19:21 (SGT)" has no year: it is the latest such day by `sent`. */
+/** "10 MAY 19:21 (SGT)", or "31 Dec10:36", has no year: it is the latest such day by `sent`. */
 function dayFrom(text: string, sent: string): string | null {
-  const m = text.match(/\b(\d{1,2})\s+([A-Za-z]{3})[a-z]*(?:\s+(\d{4}))?\b/);
+  const m = text.match(/\b(\d{1,2})\s+([A-Za-z]{3})[a-z]*(?:\s+(\d{4})\b)?/);
   const month = m ? MONTHS.indexOf(m[2].toLowerCase()) : -1;
   if (!m || month < 0) return null;
   const on = (year: number) => `${year}-${String(month + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`;

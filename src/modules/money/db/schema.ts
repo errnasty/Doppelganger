@@ -114,7 +114,8 @@ export const transactions = pgTable("transactions", {
   merchant: text("merchant").notNull(),
   categoryId: uuid("category_id"),
   note: text("note"),
-  source: text("source").$type<"manual" | "email" | "file">().notNull(),
+  /** "transfer": the app wrote down the other side of a move between accounts. */
+  source: text("source").$type<"manual" | "email" | "file" | "transfer">().notNull(),
   externalId: text("external_id"),
   needsReview: boolean("needs_review").default(false).notNull(),
   importId: uuid("import_id"),
@@ -123,6 +124,10 @@ export const transactions = pgTable("transactions", {
   /** What friends owe of it, and the category that counts in. */
   friendsPart: money("friends_part"),
   friendsCategoryId: uuid("friends_category_id"),
+  /** The same money in the account it went to or came from. Each side knows the other. */
+  pairId: uuid("pair_id"),
+  /** Its owner said it has no other side here. */
+  apart: boolean("apart").default(false).notNull(),
   createdAt: when("created_at").defaultNow().notNull(),
 });
 

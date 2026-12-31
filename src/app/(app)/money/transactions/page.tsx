@@ -10,6 +10,8 @@ import {
   listAccounts,
   listCategories,
   listDaySpending,
+  listHalfMoves,
+  listMaybe,
   listReview,
   listTransactions,
   listWaitingEmails,
@@ -37,12 +39,14 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         from: day(q.from),
         to: day(q.to),
       };
+  const moves = review ? await listMaybe(user.id) : [];
   const page = Math.min(1000, Math.max(0, Math.trunc(Number(text(q.page)) || 0)));
-  const [{ transactions, more }, spent, waitingFor, waiting, toReview, fileable, filed, accounts, categories, today] = await Promise.all([
+  const [{ transactions, more }, spent, waitingFor, waiting, halves, toReview, fileable, filed, accounts, categories, today] = await Promise.all([
     review ? { transactions: [], more: false } : listTransactions(user.id, filter, page),
     review ? null : listDaySpending(user.id, filter),
-    review ? listReview(user.id) : null,
+    review ? listReview(user.id, moves.flatMap((m) => [m.out.id, m.into.id])) : null,
     review ? listWaitingEmails(user.id) : [],
+    review ? listHalfMoves(user.id) : [],
     countToReview(user.id),
     review ? countFileable(user.id) : 0,
     countFiled(user.id),
@@ -57,6 +61,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       spent={spent}
       waiting={waiting}
       review={waitingFor}
+      moves={moves}
+      halves={halves}
       toReview={toReview}
       fileable={fileable}
       filed={filed}

@@ -41,7 +41,8 @@ export default async function NewTransactionPage({ searchParams }: { searchParam
         day: parsed?.day ?? today,
         amount: parsed && !foreign ? parsed.amount : null,
         merchant: known?.merchant ?? "",
-        categoryId: known?.categoryId ?? null,
+        // The bank said it was a move between the person's own accounts.
+        categoryId: (parsed?.own && categories.find((c) => c.kind === "transfer")?.id) || (known?.categoryId ?? null),
         note: null,
       }}
       bankText={null}

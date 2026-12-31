@@ -6,6 +6,7 @@ import { accounts, categories, transactions } from "@/modules/money/db/schema";
 import { guessCategory, type Guessable } from "@/modules/money/lib/bank-file/guess";
 import { groupFiled } from "@/modules/money/lib/review";
 import { matchRule, tidyMerchant } from "@/modules/money/lib/rules";
+import { settleMoves } from "@/modules/money/lib/transfers/link";
 import { assertCategory, listRules, MoneyError } from "@/modules/money/store";
 
 export type Filed = { merchant: string; categoryId: string | null; /** Nobody has said this before. */ guessed: boolean };
@@ -139,6 +140,7 @@ export async function refile(userId: string, ids: string[], categoryId: string) 
     .where(and(byApp(userId), inArray(transactions.id, ids)))
     .returning({ id: transactions.id });
   if (!done.length) throw new MoneyError("Those have already been checked or changed.");
+  await settleMoves(db, userId, done.map((d) => d.id));
 }
 
 /** Everything the app filed was right. */
@@ -148,5 +150,10 @@ export async function acceptFiled(userId: string) {
 
 /** Everything the app filed goes back to waiting. */
 export async function unfile(userId: string) {
-  await db.update(transactions).set({ categoryId: null, needsReview: true, filedByApp: false }).where(byApp(userId));
+  const back = await db
+    .update(transactions)
+    .set({ categoryId: null, needsReview: true, filedByApp: false })
+    .where(byApp(userId))
+    .returning({ id: transactions.id });
+  await settleMoves(db, userId, back.map((b) => b.id));
 }

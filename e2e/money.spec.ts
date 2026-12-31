@@ -569,6 +569,74 @@ test("a savings goal is added, moved along and deleted", async () => {
   await expect(goal).toHaveCount(0);
 });
 
+test("a transfer moves both accounts, and the goal that follows one of them", async () => {
+  const link = (name: RegExp) => page.getByRole("link", { name });
+  try {
+    await page.goto("/money/accounts/new");
+    await page.getByLabel("Name").fill("Rainy day");
+    await page.getByLabel("Balance today").fill("500");
+    await page.getByRole("button", { name: "Add account" }).click();
+    await page.waitForURL("**/money");
+
+    await page.goto("/money/goals/new");
+    await page.getByLabel("Name").fill("Piano");
+    await page.getByRole("spinbutton", { name: "How much" }).fill("2000");
+    await page.getByRole("radio", { name: "Rainy day" }).check();
+    await expect(page.getByRole("spinbutton", { name: "Saved so far" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Add goal" }).click();
+    await page.waitForURL("**/money");
+    await expect(link(/^Piano/)).toContainText("25%, $1,500 to go");
+    await expect(link(/^Piano/)).toContainText("Follows Rainy day");
+
+    // The bank names an account the app doesn't know yet: it asks once.
+    const own = (id: string, amount: string) => ({
+      ...mail(id, `Your Funds Transfer to own account dated ${today()} has been completed.\nDate & Time: ${today()}10:3${id.slice(-1)}(SGT)\nAmount: SGD ${amount}\nFrom: Everyday Account A/C ending 1234\nTo: Rainy Day Account (A/C ending 7070)`),
+    });
+    expect((await post(own("own-1", "100.00"))).ok()).toBe(true);
+    await page.goto("/money/transactions?review=1");
+    const asked = page.getByRole("region", { name: "Which account did it go to?" });
+    await expect(asked).toContainText("the other ends in 7070");
+    await asked.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Rainy day" }).click();
+    await expect(asked).toHaveCount(0);
+
+    // The next one needs nobody.
+    expect((await post(own("own-2", "200.00"))).ok()).toBe(true);
+    await page.goto("/money");
+    await expect(link(/^Piano/)).toContainText("40%, $1,200 to go");
+    await page.goto("/money/transactions?q=Rainy");
+    await expect(page.getByText("DBS card to Rainy day").first()).toBeVisible();
+
+    // By hand, and it wasn't one after all.
+    await page.goto("/money/transactions/new");
+    await page.getByRole("radio", { name: "Transfer" }).click();
+    await page.getByRole("spinbutton", { name: "Amount" }).fill("300");
+    const pick = async (label: string, option: string) => {
+      await page.getByRole("combobox", { name: label, exact: true }).click();
+      await page.getByRole("option", { name: option, exact: true }).click();
+    };
+    await pick("From", "DBS card");
+    await pick("To", "Rainy day");
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.waitForURL(/\/money\/transactions(\?|$)/);
+    await page.goto("/money");
+    await expect(link(/^Piano/)).toContainText("55%, $900 to go");
+    await page.goto("/money/transactions?q=To Rainy day");
+    await link(/^To Rainy day/).first().click();
+    await expect(page.getByText(/^Moved to Rainy day on/).last()).toBeVisible();
+    await page.getByRole("button", { name: "Not a transfer" }).last().click();
+    await expect(page.getByText("No longer a transfer")).toBeVisible();
+    await page.goto("/money");
+    await expect(link(/^Piano/)).toContainText("40%, $1,200 to go");
+  } finally {
+    const sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1 });
+    await sql`delete from app.transactions where merchant ilike '%Rainy day%'`;
+    await sql`delete from app.accounts where name = 'Rainy day'`;
+    await sql`delete from app.savings_goals where name = 'Piano'`;
+    await sql.end();
+  }
+});
+
 test("what comes back every month is found, with its price rise", async () => {
   const sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1 });
   const ago = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10);

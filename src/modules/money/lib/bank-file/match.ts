@@ -9,11 +9,11 @@ export type Held = {
   originalAmount: number | null;
   originalCurrency: string | null;
   merchant: string;
-  source: "manual" | "email" | "file";
+  source: "manual" | "email" | "file" | "transfer";
 };
 
 /** A bank's alert is right about the day, give or take midnight. A person may not be. */
-const DAYS_OFF = { email: 1, manual: 3, file: 0 } as const;
+const DAYS_OFF = { email: 1, manual: 3, transfer: 3, file: 0 } as const;
 
 /** A payment about to be booked from an alert, next to what the account holds. */
 export type Incoming = {
@@ -40,6 +40,8 @@ export function twinOf(p: Incoming, held: (Held & { subject: string | null })[])
     const off = Math.abs(daysBetween(h.day, p.day));
     const named = h.merchant.toLowerCase() === p.merchant.toLowerCase();
     if (h.source === "email") return off === 0 && h.subject !== p.subject ? [{ id: h.id, off, sure: false }] : [];
+    // Written down from the other account's side, so this is the bank's word on it.
+    if (h.source === "transfer") return off <= 1 ? [{ id: h.id, off, sure: true }] : [];
     return off <= 1 ? [{ id: h.id, off, sure: off === 0 && (h.source === "manual" || named) }] : [];
   });
   found.sort((a, b) => Number(b.sure) - Number(a.sure) || a.off - b.off);

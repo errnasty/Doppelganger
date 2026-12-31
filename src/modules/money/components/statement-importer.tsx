@@ -18,7 +18,7 @@ import type { Account } from "@/modules/money/store";
 
 type Picked = { file: string; csv: string; statement: Statement; accountId: string | null };
 type Failure = { file: string; why: string };
-type Total = Pick<Imported, "added" | "here" | "toReview" | "filed"> & { endings: string[]; failed: Failure[] };
+type Total = Pick<Imported, "added" | "here" | "toReview" | "filed" | "moves"> & { endings: string[]; failed: Failure[] };
 type State =
   | { step: "choose"; failed: Failure[] }
   | { step: "looking" }
@@ -60,7 +60,7 @@ export function StatementImporter({ accounts }: { accounts: Account[] }) {
   }
 
   async function add(picked: Picked[]) {
-    const total: Total = { added: 0, here: 0, toReview: 0, filed: 0, endings: [], failed: [] };
+    const total: Total = { added: 0, here: 0, toReview: 0, filed: 0, moves: 0, endings: [], failed: [] };
     for (const [at, { file, csv, accountId }] of picked.entries()) {
       setState({ step: "adding", at: at + 1, of: picked.length });
       const result = await importStatement(accountId!, csv).catch((err) => ({
@@ -73,6 +73,7 @@ export function StatementImporter({ accounts }: { accounts: Account[] }) {
         total.here += result.data.here;
         total.toReview += result.data.toReview;
         total.filed += result.data.filed;
+        total.moves += result.data.moves;
         total.endings.push(...result.data.endings);
       }
     }
@@ -139,7 +140,7 @@ export function StatementImporter({ accounts }: { accounts: Account[] }) {
     );
   }
 
-  const { added, here, toReview, filed, endings, failed } = state.total;
+  const { added, here, toReview, filed, moves, endings, failed } = state.total;
   return (
     <Card padding={4}>
       <div className="flex flex-col gap-4">
@@ -153,6 +154,7 @@ export function StatementImporter({ accounts }: { accounts: Account[] }) {
               {count(filed, "was", "were")} filed by the name of the place. <Link href="/money/transactions/filed">Check {filed === 1 ? "it" : "them"}</Link>
             </Text>
           )}
+          {moves > 0 && <Text color="secondary">{count(moves, "transfer", "transfers")} between your accounts found.</Text>}
           {toReview > 0 && (
             <Text color="secondary">
               {count(toReview, "needs", "need")} a category. You answer once for each place, and it files the rest.

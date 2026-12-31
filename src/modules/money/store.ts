@@ -1,6 +1,7 @@
 // Reads and writes for the Money tab. Every function takes the owner's ID,
 // which callers get from the session, and every query filters on it.
-import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { addDays, daysBetween, monthOf, monthStart } from "@/lib/days";
 import {
@@ -27,7 +28,7 @@ import {
   type AccountKind,
   type CategoryKind,
 } from "@/modules/money/db/schema";
-import { FRIENDS } from "@/modules/money/lib/bank-file/guess";
+import { FRIENDS, isBroker } from "@/modules/money/lib/bank-file/guess";
 import { dailyBalances, type Anchor } from "@/modules/money/lib/balances";
 import { DAILY_DAYS, dailyGains, dailySpending, netSpent } from "@/modules/money/lib/daily";
 import { waitingMoomoo } from "@/modules/money/lib/moomoo/sync";
@@ -39,8 +40,11 @@ import { TEST_MINUTES } from "@/modules/money/lib/email/message";
 import { PAST_MONTHS, roundUp, usualOf } from "@/modules/money/lib/baseline";
 import { BILL_DAYS, billMatcher, findBills } from "@/modules/money/lib/bills";
 import { insightsFor, periodOf, type Payment, type Period } from "@/modules/money/lib/insights";
+import { shareOut } from "@/modules/money/lib/goals";
 import { groupReview, type Review } from "@/modules/money/lib/review";
 import { waysToSave } from "@/modules/money/lib/saving";
+import { countHalfMoves, deleteWithMove, settleMoves } from "@/modules/money/lib/transfers/link";
+import { onTheWay, toBroker, type Move } from "@/modules/money/lib/transfers/match";
 
 /** Something the person can put right, worded for them. */
 export class MoneyError extends Error {}
@@ -394,7 +398,7 @@ export async function saveRule(
       .where(and(eq(rules.userId, userId), sql`lower(${rules.contains}) = lower(${input.contains})`));
     await tx.insert(rules).values({ userId, ...input });
     if (!input.categoryId) return;
-    await tx
+    const filed = await tx
       .update(transactions)
       .set({
         categoryId: input.categoryId,
@@ -417,7 +421,9 @@ export async function saveRule(
           ),
           sql`position(lower(${input.contains}) in lower(${transactions.description})) > 0`,
         ),
-      );
+      )
+      .returning({ id: transactions.id });
+    await settleMoves(tx, userId, filed.map((f) => f.id));
   });
 }
 
@@ -440,7 +446,10 @@ export type Transaction = {
   categoryId: string | null;
   note: string | null;
   needsReview: boolean;
-  source: "manual" | "email" | "file";
+  source: "manual" | "email" | "file" | "transfer";
+  /** The other side of a move between accounts, and the account it's in. */
+  pairId: string | null;
+  otherAccount: string | null;
   /** What friends owe of it, when it was split. */
   friendsPart: number | null;
 };
@@ -460,6 +469,9 @@ const transactionColumns = {
   needsReview: transactions.needsReview,
   source: transactions.source,
   friendsPart: transactions.friendsPart,
+  pairId: transactions.pairId,
+  // Names spelled out: Drizzle leaves the table off, and o has the same ones.
+  otherAccount: sql<string | null>`(select a.name from transactions o join accounts a on a.id = o.account_id where o.id = "transactions"."pair_id")`,
 };
 
 export type TransactionFilter = {
@@ -637,23 +649,27 @@ export async function addTransaction(
 /** Saving is also what reviews it. */
 export async function updateTransaction(userId: string, id: string, input: TransactionInput) {
   await Promise.all([assertAccount(userId, input.accountId), assertCategory(userId, input.categoryId)]);
-  const done = await db
-    .update(transactions)
-    .set({
-      ...input,
-      needsReview: false,
-      filedByApp: false,
-      // A split stays, unless the new amount is less than what friends owe of it.
-      friendsPart: keptSplit(input.amount),
-    })
-    .where(and(eq(transactions.userId, userId), eq(transactions.id, id)))
-    .returning({ description: transactions.description });
+  const done = await db.transaction(async (tx) => {
+    const saved = await tx
+      .update(transactions)
+      .set({
+        ...input,
+        needsReview: false,
+        filedByApp: false,
+        // A split stays, unless the new amount is less than what friends owe of it.
+        friendsPart: keptSplit(input.amount),
+      })
+      .where(and(eq(transactions.userId, userId), eq(transactions.id, id)))
+      .returning({ description: transactions.description });
+    await settleMoves(tx, userId, [id]);
+    return saved;
+  });
   if (!done.length) throw new MoneyError("That transaction no longer exists.");
   return done[0];
 }
 
 export async function deleteTransaction(userId: string, id: string) {
-  await db.delete(transactions).where(and(eq(transactions.userId, userId), eq(transactions.id, id)));
+  await deleteWithMove(userId, id);
 }
 
 // ------------------------------------------------------------------ review
@@ -683,7 +699,7 @@ export async function findWaitingEmail(userId: string, id: string): Promise<Wait
 }
 
 export async function countToReview(userId: string): Promise<number> {
-  const [[a], [b]] = await Promise.all([
+  const [[a], [b], halves] = await Promise.all([
     db
       .select({ n: sql<number>`count(*)::int` })
       .from(transactions)
@@ -692,8 +708,9 @@ export async function countToReview(userId: string): Promise<number> {
       .select({ n: sql<number>`count(*)::int` })
       .from(emailIngestLog)
       .where(and(eq(emailIngestLog.userId, userId), eq(emailIngestLog.status, "waiting"))),
+    countHalfMoves(userId),
   ]);
-  return a.n + b.n;
+  return a.n + b.n + halves;
 }
 
 /** The most that is looked at for one review. Filing some brings in the rest. */
@@ -701,12 +718,12 @@ const REVIEW = 1000;
 const SINGLES = 40;
 
 /** What needs a category, with the same place asked about once. */
-export async function listReview(userId: string): Promise<Review> {
+export async function listReview(userId: string, /** Asked about on their own. */ not: string[] = []): Promise<Review> {
   const rows = await db
     .select(transactionColumns)
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
-    .where(and(eq(transactions.userId, userId), eq(transactions.needsReview, true)))
+    .where(and(eq(transactions.userId, userId), eq(transactions.needsReview, true), not.length ? notInArray(transactions.id, not) : undefined))
     .orderBy(desc(transactions.day), desc(transactions.createdAt), desc(transactions.id))
     .limit(REVIEW);
   return groupReview(rows, SINGLES);
@@ -719,6 +736,7 @@ export async function fileTransactions(userId: string, ids: string[], categoryId
     .update(transactions)
     .set({ categoryId, needsReview: false })
     .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids), eq(transactions.needsReview, true)));
+  await settleMoves(db, userId, ids);
 }
 
 /** Another category for one payment, whatever filed it before. */
@@ -730,6 +748,7 @@ export async function setCategory(userId: string, transactionId: string, categor
     .where(and(eq(transactions.userId, userId), eq(transactions.id, transactionId)))
     .returning({ id: transactions.id });
   if (!done.length) throw new MoneyError("That payment isn't here any more.");
+  await settleMoves(db, userId, [transactionId]);
 }
 
 /**
@@ -823,7 +842,7 @@ export async function bookEmail(
 // ------------------------------------------------------------- savings goals
 
 export type GoalInput = { name: string; target: number; due: string | null; accountId: string | null; saved: number };
-export type Goal = GoalInput & { id: string; currency: string };
+export type Goal = GoalInput & { id: string; currency: string; /** The account it follows. */ account: string | null };
 
 const myGoal = (userId: string, id: string) => and(eq(savingsGoals.userId, userId), eq(savingsGoals.id, id));
 
@@ -847,15 +866,20 @@ export async function deleteGoal(userId: string, id: string) {
   await db.delete(savingsGoals).where(myGoal(userId, id));
 }
 
-/** In the order they were added, each with what its account holds today. */
+/** In the order they were added, each with its part of what its account holds today. */
 export async function listGoals(userId: string, today: string, balances?: Map<string, Anchor[]>): Promise<Goal[]> {
-  const rows = await db.select().from(savingsGoals).where(eq(savingsGoals.userId, userId)).orderBy(asc(savingsGoals.createdAt));
+  const rows = await db
+    .select({ goal: savingsGoals, account: accounts.name })
+    .from(savingsGoals)
+    .leftJoin(accounts, eq(accounts.id, savingsGoals.accountId))
+    .where(eq(savingsGoals.userId, userId))
+    .orderBy(asc(savingsGoals.createdAt));
   if (!rows.length) return [];
   const held = balances ?? (await balanceHistory(userId, today, today));
-  return rows.map(({ userId: _, createdAt: __, ...g }) => ({
-    ...g,
-    saved: g.accountId ? Math.max(0, held.get(g.accountId)?.at(-1)?.balance ?? 0) : g.saved,
-  }));
+  return shareOut(
+    rows.map(({ goal: { userId: _, createdAt: __, ...g }, account }) => ({ ...g, account })),
+    (id) => held.get(id)?.at(-1)?.balance ?? 0,
+  );
 }
 
 // ---------------------------------------------------------------- overview
@@ -886,11 +910,18 @@ export async function loadOverview(userId: string, today: string, days: number) 
   }));
   // Before the first account there was nothing to know; don't draw zeros.
   const known = await firstKnownDay(userId);
-  const [{ months, spending, giving }, goals] = await Promise.all([cashFlow(userId, today, inBase, cats), listGoals(userId, today, history)]);
+  const [{ months, spending, giving }, goals, moves] = await Promise.all([
+    cashFlow(userId, today, inBase, cats),
+    listGoals(userId, today, history),
+    listMoves(userId, from, today),
+  ]);
+  const moving = onTheWay(moves.map((m) => ({ ...m, amount: inBase(m.amount, m.currency) })), netWorth.map((p) => p.date));
 
   return {
     currency: settings.currency,
-    netWorth: netWorth.filter((p) => known !== null && p.date >= known),
+    netWorth: netWorth.map((p, i) => ({ ...p, value: p.value + moving[i] })).filter((p) => known !== null && p.date >= known),
+    /** Left one account and not in the other yet. Net worth counts it. */
+    onTheWay: Math.max(0, moving.at(-1) ?? 0),
     accounts: open.map((a) => ({ ...a, balance: history.get(a.id)?.at(-1)?.balance ?? 0 })),
     goals,
     months,
@@ -901,6 +932,56 @@ export async function loadOverview(userId: string, today: string, days: number) 
   };
 }
 export type Overview = Awaited<ReturnType<typeof loadOverview>>;
+
+/** Money that left one account on one day and showed up in another on a different one. */
+async function listMoves(userId: string, from: string, today: string): Promise<(Move & { currency: string })[]> {
+  const since = addDays(from, -10);
+  const other = alias(transactions, "other");
+  const [pairs, sent, received] = await Promise.all([
+    db
+      .select({ left: transactions.day, arrived: other.day, amount: other.amount, currency: accounts.currency })
+      .from(transactions)
+      .innerJoin(other, eq(other.id, transactions.pairId))
+      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+      .where(and(eq(transactions.userId, userId), lt(transactions.amount, 0), ne(transactions.day, other.day), gte(transactions.day, since), lte(transactions.day, today))),
+    db
+      .select({ day: transactions.day, amount: sql<number>`(-${transactions.amount})::float8`, currency: accounts.currency, merchant: transactions.merchant })
+      .from(transactions)
+      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+      .innerJoin(categories, eq(categories.id, transactions.categoryId))
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(categories.kind, "transfer"),
+          isNull(transactions.pairId),
+          lt(transactions.amount, 0),
+          gte(transactions.day, since),
+          lte(transactions.day, today),
+        ),
+      ),
+    db
+      .select({
+        day: investmentFlows.day,
+        amount: investmentFlows.amount,
+        currency: accounts.currency,
+        counted: sql<string | null>`(select min(b.day)::text from account_balances b where b.account_id = ${investmentFlows.accountId} and b.day >= ${investmentFlows.day})`,
+      })
+      .from(investmentFlows)
+      .innerJoin(accounts, eq(accounts.id, investmentFlows.accountId))
+      .where(and(eq(investmentFlows.userId, userId), eq(investmentFlows.kind, "deposit"), gt(investmentFlows.amount, 0))),
+  ]);
+  // A broker that never says what came in can't tell when this did either.
+  if (!received.length) return pairs;
+  const rates = await loadRates();
+  const [{ currency }] = received;
+  const same = (amount: number, of: string) => convert(amount, of, currency, rates) ?? 0;
+  const brokers = toBroker(
+    sent.filter((s) => isBroker(s.merchant)).map((s) => ({ day: s.day, amount: same(s.amount, s.currency) })),
+    received.filter((r) => r.day >= since).map((r) => ({ day: r.day, counted: r.counted, amount: same(r.amount, r.currency) })),
+    today,
+  );
+  return [...pairs, ...brokers.map((b) => ({ ...b, currency }))];
+}
 
 async function firstKnownDay(userId: string): Promise<string | null> {
   const [row] = await db.execute<{ day: string | null }>(sql`
