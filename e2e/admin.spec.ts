@@ -61,3 +61,15 @@ test("a visit is only taken from someone signed in, for a tab the app has", asyn
   expect(await send({ tab: "secrets" })).toBe(400);
   expect(await send({ tab: "home" })).toBe(204);
 });
+
+test("a visit counts for the week it is where the person is", async ({ browser }) => {
+  // Sunday evening in Los Angeles, when it's Monday already by UTC.
+  const page = await (await browser.newContext({ timezoneId: "America/Los_Angeles" })).newPage();
+  await signIn(page, USER.email);
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("visit.v1")).forEach((k) => localStorage.removeItem(k)));
+  await page.clock.setFixedTime("2026-12-28T03:00:00Z");
+  await page.goto("/body");
+  const kept = () => page.evaluate(() => Object.entries(localStorage).find(([k]) => k.includes("visit.v1"))?.[1]);
+  await expect.poll(kept, { timeout: 15_000 }).toContain("2026-12-21");
+  await page.context().close();
+});

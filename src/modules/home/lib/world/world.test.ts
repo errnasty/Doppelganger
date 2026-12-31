@@ -132,6 +132,14 @@ describe("comparing someone", () => {
     expect(compare(MAN, runner, { days: 7, minutes: 60, cards: 0.9 }).rank).not.toBeNull();
   });
 
+  it("doesn't lift someone for giving up reading", () => {
+    const strong = { ...NOTHING, vo2max: 60, lifts: [lift("squat", 2.5)] };
+    const reading = compare(MAN, strong, { days: 2, minutes: 15, cards: null });
+    const stopped = compare(MAN, strong, { days: 0, minutes: 0, cards: null });
+    expect(stopped.parts[2].share!).toBeGreaterThan(reading.parts[2].share!);
+    expect(stopped.share!).toBeGreaterThan(reading.share!);
+  });
+
   it("puts the parts together, and says what would lift each", () => {
     const body = { ...NOTHING, vo2max: 52, five_km: { seconds: 1500, source: "run" as const, date: "2026-11-01" }, resting_hr: 55, active_minutes: 260, lifts: [lift("squat", 1.4), lift("bench", 1.05), lift("deadlift", 1.8)], gym_days: 3 };
     const all = compare(MAN, body, { days: 5, minutes: 35, cards: null });

@@ -51,6 +51,8 @@ describe("study habit", () => {
     expect(await getStudyHabit(ADA, { ...month, logged })).toEqual({ days: 1, minutes: 60, cards: 0.75 });
     // Bob began yesterday: measured over two weeks, not four.
     expect(await getStudyHabit(BOB, { ...month, logged: new Map([[TODAY, 30], [addDays(TODAY, -1), 30]]) })).toEqual({ days: 1, minutes: 30, cards: null });
+    // Having stopped is a low figure, not a missing one.
+    expect(await getStudyHabit(BOB, { ...month, logged: new Map([[addDays(TODAY, -60), 30]]) })).toEqual({ days: 0, minutes: 0, cards: null });
     expect((await getKnowledge(BOB)).value).toBeNull();
     expect((await getKnowledge(BOB, { logged: new Map([[TODAY, 480], [addDays(TODAY, -1), 480]]) })).value).toBe(4);
   });

@@ -34,8 +34,10 @@ export function noticed(planning: Planning, plan: Pick<Plan, "sessions" | "sent"
   const tired = why && at(today).some((i) => i.own && i.status === null) ? [`They have a session of yours today, and today is a day to go easier: ${why}.`] : [];
   const now = seenNow(planning, plan.sent);
   const beside = new Set(plan.sessions.filter((s) => s.day >= today).flatMap((s) => [s.day, addDays(s.day, 1)]));
+  // Past the last day it knew of, Garmin's plan has only come into view.
+  const knownTo = Object.keys(plan.seen).sort().at(-1) ?? "";
   const moved = [...new Set([...Object.keys(now), ...Object.keys(plan.seen)])]
-    .filter((day) => day >= today && beside.has(day) && now[day] !== plan.seen[day] && Object.keys(plan.seen).length > 0)
+    .filter((day) => day >= today && day <= knownTo && beside.has(day) && now[day] !== plan.seen[day])
     .map((day) => `Garmin changed ${dayLabel(day)} from ${plan.seen[day] ?? "nothing"} to ${now[day] ?? "nothing"}.`);
   return [...missed, ...tired, ...moved];
 }
@@ -53,33 +55,69 @@ async function take(userId: string, set: { draftedFor: string } | { checkedOn: s
   return rows.length > 0;
 }
 
+/** Someone who has never opened Body has nothing there. */
+const neverUsedBody = (err: unknown) => err instanceof VitalsError && err.status === 404;
+
+/**
+ * Has the plan looked at, once a turn. A server that is down or an AI that
+ * stumbles leaves the turn for the next run, or the week would go by without it.
+ */
+async function inTurn(p: Person, turn: { draftedFor: string } | { checkedOn: string }, ask: Ask, work: (planning: Planning) => Promise<boolean>): Promise<boolean> {
+  let planning: Planning;
+  try {
+    planning = await ask(p.userId);
+  } catch (err) {
+    if (neverUsedBody(err)) await take(p.userId, turn);
+    throw err;
+  }
+  if (!(await take(p.userId, turn))) return false;
+  try {
+    return await work(planning);
+  } catch (err) {
+    if (!(err instanceof PlanError) || err.passing) {
+      const before = "draftedFor" in turn ? { draftedFor: p.draftedFor } : { checkedOn: p.checkedOn };
+      await db.update(trainingGoals).set(before).where(eq(trainingGoals.userId, p.userId));
+    }
+    throw err;
+  }
+}
+
 async function draftWeek(p: Person, today: string, ask: Ask): Promise<boolean> {
   const next = addDays(mondayOf(today), 7);
   if ((p.draftedFor ?? "") >= next) return false;
   // Someone who has planned it already needs no other plan.
   const planned = (await sessionsBetween(p.userId, next, addDays(next, 6))).length > 0;
-  if (!(await take(p.userId, { draftedFor: next })) || planned) return false;
-  const { answer, changes, limits } = await propose(p.userId, await ask(p.userId), { reason: "week" });
-  const week = changes.filter((c) => c.day >= next);
-  if (week.length) await suggestLater(p.userId, { answer, changes: week, limits });
-  return week.length > 0;
+  if (planned) {
+    await take(p.userId, { draftedFor: next });
+    return false;
+  }
+  return inTurn(p, { draftedFor: next }, ask, async (planning) => {
+    const { answer, changes, limits } = await propose(p.userId, planning, { reason: "week" });
+    const week = changes.filter((c) => c.day >= next);
+    if (week.length) await suggestLater(p.userId, { answer, changes: week, limits });
+    return week.length > 0;
+  });
 }
 
 async function lookOver(p: Person, today: string, ask: Ask): Promise<boolean> {
   if ((p.checkedOn ?? "") >= today) return false;
   // Reading the plan is cheap, and waking Body's server isn't: only when there was, or is, something to do.
   const near = await sessionsBetween(p.userId, addDays(today, -1), addDays(today, 2));
-  if (!(await take(p.userId, { checkedOn: today })) || !near.length) return false;
-  const planning = await ask(p.userId);
-  const plan = await getPlan(p.userId, today);
-  const notes = noticed(planning, plan);
-  if (!notes.length) {
-    await keepSeen(p.userId, seenNow(planning, plan.sent));
+  if (!near.length) {
+    await take(p.userId, { checkedOn: today });
     return false;
   }
-  const found = await propose(p.userId, planning, { reason: "check", notes });
-  if (found.changes.length) await suggestLater(p.userId, found);
-  return found.changes.length > 0;
+  return inTurn(p, { checkedOn: today }, ask, async (planning) => {
+    const plan = await getPlan(p.userId, today);
+    const notes = noticed(planning, plan);
+    if (!notes.length) {
+      await keepSeen(p.userId, seenNow(planning, plan.sent));
+      return false;
+    }
+    const found = await propose(p.userId, planning, { reason: "check", notes });
+    if (found.changes.length) await suggestLater(p.userId, found);
+    return found.changes.length > 0;
+  });
 }
 
 /** Suggests what each person's plan needs. Nothing in a plan changes until they say so. One person's failure doesn't stop the rest. */
@@ -97,8 +135,8 @@ export async function tendPlans(now = new Date(), ask: Ask = askVitals): Promise
       if (weekdayOf(today) === SUNDAY && hour >= DRAFT_FROM) suggested += Number(await spendOn("other", () => draftWeek(p, today, ask)));
       else if (hour >= CHECK.from && hour < CHECK.to) suggested += Number(await spendOn("other", () => lookOver(p, today, ask)));
     } catch (err) {
-      // Someone who has never opened Body has nothing there, and an AI limit isn't a fault.
-      if (err instanceof PlanError || (err instanceof VitalsError && err.status === 404)) continue;
+      // An AI limit isn't a fault.
+      if (err instanceof PlanError || neverUsedBody(err)) continue;
       report("Training plan: looking it over", err, { userId: p.userId });
     }
   }

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { tabFor } from "@/components/shell/nav";
-import { mondayOf } from "@/lib/days";
+import { dayIn, mondayOf } from "@/lib/days";
 import { getScopedItem, setScopedItem } from "@/lib/settings";
 
 const KEY = "visit.v1";
@@ -16,7 +16,8 @@ export function NoteVisit() {
   useEffect(() => {
     if (!tab) return;
     const timer = setTimeout(() => {
-      const week = mondayOf(new Date().toISOString().slice(0, 10));
+      // Where they are, as the server counts it: by UTC, a Sunday evening in America would use up the next week.
+      const week = mondayOf(dayIn(Intl.DateTimeFormat().resolvedOptions().timeZone));
       try {
         const [saved, ...tabs] = (getScopedItem(KEY) ?? "").split(",");
         const told = saved === week ? tabs : [];

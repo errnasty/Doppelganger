@@ -14,6 +14,8 @@ type Asked = { from: string; to: string; timezone: string; logged?: Logged };
 /**
  * How steadily someone reads and studies from one day to another: days a week,
  * minutes on such a day, and the share of their flashcards that isn't overdue.
+ * Minutes are null for someone who never did, and 0 for someone who stopped:
+ * leaving a figure out would rank them higher for it.
  */
 export async function getStudyHabit(userId: string, { from, to, timezone, logged }: Asked) {
   const [measured, [cards]] = await Promise.all([
@@ -38,7 +40,7 @@ export async function getStudyHabit(userId: string, { from, to, timezone, logged
   const seconds = lately.reduce((sum, [, s]) => sum + s, 0);
   return {
     days: Math.round((lately.length / over) * 70) / 10,
-    minutes: lately.length ? Math.round(seconds / lately.length / 60) : null,
+    minutes: lately.length ? Math.round(seconds / lately.length / 60) : spent.length ? 0 : null,
     cards: cards.total ? 1 - cards.late / cards.total : null,
   };
 }

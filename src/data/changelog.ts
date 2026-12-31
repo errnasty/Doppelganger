@@ -27,6 +27,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2027-01-01-a",
+    date: "January 1, 2027",
+    tag: "fix",
+    title: "Fairer world rank, and a steadier training plan",
+    summary: "Taking a break from reading no longer lifts your world rank, and next week's training plan still arrives when something fails on Sunday evening.",
+    items: [
+      "A suggestion you haven't answered is no longer replaced by one that forgets it",
+      "Knowledge shows how close you are by hours read too, not only by cards",
+      "One bank email or account that can't be read no longer holds up everyone else's transfers",
+    ],
+  },
+  {
     id: "2027-01-01",
     date: "January 1, 2027",
     tag: "fix",

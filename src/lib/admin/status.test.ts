@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type About, lastSeen, openedWords, statusOf, weeksActive } from "./status";
+import { type About, lastSeen, openedWords, statusOf, weeksActive, tabTotals } from "./status";
 
 const [TODAY, WEEK] = ["2026-12-31", "2026-12-28"];
 const FINE: About = { joined: true, invitedOn: null, setUp: { on: true, done: 6, total: 6 }, connections: { working: 2, stopped: 0 }, errors: { week: 0, month: 1 }, weeks: [WEEK] };
@@ -36,4 +36,15 @@ it("says when the app was opened by the week, never closer", () => {
   expect(weeksActive([WEEK, "2026-12-14"], "2026-12-14", WEEK)).toBe("2 of 3");
   expect(weeksActive([WEEK], "2026-01-05", WEEK)).toBe("1 of 8");
   expect([lastSeen(TODAY, TODAY), lastSeen("2026-12-28", TODAY), lastSeen("2026-12-12", TODAY)]).toEqual(["today", "this week", "2 weeks ago"]);
+});
+
+it("adds up tabs only for enough people besides the owner", () => {
+  const week = "2026-12-28";
+  const visit = (userId: string, ...tabs: string[]) => ({ userId, week, tabs });
+  const asked = { ownerId: "owner", thisWeek: week, tabs: ["home", "money"] as const };
+  const two = [visit("owner", "home", "money"), visit("a", "home"), visit("b", "home", "money")];
+  expect(tabTotals(two, asked)).toBeNull();
+  // Someone who isn't counted, and another week, make no difference.
+  expect(tabTotals([...two, visit("c"), { ...visit("d", "home"), week: "2026-12-21" }], asked)).toBeNull();
+  expect(tabTotals([...two, visit("c", "home")], asked)).toEqual({ of: 3, used: [{ id: "home", n: 3 }, { id: "money", n: 1 }] });
 });

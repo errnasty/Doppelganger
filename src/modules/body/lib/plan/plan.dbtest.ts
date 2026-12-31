@@ -5,6 +5,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { addDays } from "@/lib/days";
+import { VitalsError } from "@/lib/vitals/client";
 import type { Planning } from "@/lib/vitals/types";
 import { trainingGoals, trainingSessions } from "@/modules/body/db/schema";
 import { restFor } from "./rest";
@@ -223,6 +224,64 @@ describe("looking after the plan", () => {
     await tend(at(on(1), 10), planning(on(1)));
     expect(ai.prompts[0]).toContain("They missed Legs yesterday.");
     expect((await store.getPlan(ANA, on(1))).suggestion!.changes[0].day).toBe(on(2));
+  });
+
+  it("tries again when Body's server is down or the AI stumbles, and not when there's nothing to do", async () => {
+    await store.saveGoals(ANA, NO_GOALS);
+    const next = addDays(SUNDAY, 2);
+    await tendPlans(at(SUNDAY, 17), async () => Promise.reject(new Error("down")));
+    ai.reply = null;
+    await tend(at(SUNDAY, 18), planning(SUNDAY));
+    expect((await store.getPlan(ANA, SUNDAY)).suggestion).toBeNull();
+    ai.reply = says(next);
+    await tend(at(SUNDAY, 19), planning(SUNDAY));
+    expect((await store.getPlan(ANA, SUNDAY)).suggestion!.changes.map((c) => c.day)).toEqual([next]);
+    expect(ai.prompts).toHaveLength(2);
+
+    // Used up for today is an answer, and so is someone Body has never heard of.
+    await db.update(trainingGoals).set({ draftedFor: null }).where(eq(trainingGoals.userId, ANA));
+    ai.refuse = "Enough for today.";
+    await tend(at(SUNDAY, 20), planning(SUNDAY));
+    ai.refuse = null;
+    await tend(at(SUNDAY, 21), planning(SUNDAY));
+    expect(ai.prompts).toHaveLength(2);
+    await db.update(trainingGoals).set({ draftedFor: null }).where(eq(trainingGoals.userId, ANA));
+    const unknown = vi.fn(async () => Promise.reject(new VitalsError("refused", "no such person", 404)));
+    await tendPlans(at(SUNDAY, 22), (id) => (id === ANA ? unknown() : Promise.reject(new Error("not in this test"))));
+    await tendPlans(at(SUNDAY, 23), (id) => (id === ANA ? unknown() : Promise.reject(new Error("not in this test"))));
+    expect(unknown).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks about a change of Garmin's once, and not about days that only came into view", async () => {
+    const run = (day: string, name: string) => ({ date: day, name, type: "running", duration: null, distance: "6.0 km", rest: false, race: false, activity_id: null, workout_id: null });
+    await store.saveGoals(ANA, NO_GOALS);
+    data(await putPlan([{ day: on(2), session: legs }]));
+    await store.keepSeen(ANA, { [on(1)]: "Easy run, 6.0 km", [on(2)]: "Easy run, 6.0 km" });
+    // The day after the session, which Garmin's plan hadn't reached before.
+    const later = [run(on(1), "Easy run"), run(on(2), "Easy run"), run(on(3), "Tempo")];
+    await tend(at(TODAY, 9), planning(TODAY, { garmin: later }));
+    expect(ai.prompts).toEqual([]);
+
+    const again = () => db.update(trainingGoals).set({ checkedOn: null }).where(eq(trainingGoals.userId, ANA));
+    const changed = planning(TODAY, { garmin: [run(on(1), "Easy run"), run(on(2), "Hills"), run(on(3), "Tempo")] });
+    // The AI sees nothing to change.
+    ai.reply = { answer: "Fine as it is.", days: [{ day: on(2), kind: "gym", title: "Legs", exercises: [{ name: "Back squat", sets: 3, reps: 5, weight_kg: 80 }] }] };
+    for (let i = 0; i < 2; i++) {
+      await again();
+      await tend(at(TODAY, 9), changed);
+    }
+    expect(ai.prompts).toHaveLength(1);
+    expect(ai.prompts[0]).toContain("from Easy run, 6.0 km to Hills, 6.0 km");
+  });
+
+  it("holds on to a suggestion that still waits", async () => {
+    await store.saveGoals(ANA, NO_GOALS);
+    data(await putPlan([{ day: TODAY, session: legs }]));
+    data(await askForPlan({ text: "Legs on Friday too" }));
+    ai.prompts = [];
+    await tend(at(on(1), 9), planning(on(1)));
+    expect(ai.prompts[0]).toContain("Your last suggestion, which they haven't accepted");
+    expect(ai.prompts[0]).toContain("takes the place of your last suggestion");
   });
 
   it("doesn't wake Body's server for someone with nothing planned, or who never set it up", async () => {

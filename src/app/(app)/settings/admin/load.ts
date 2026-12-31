@@ -1,5 +1,5 @@
 import "server-only";
-import { type About, FEWEST_COUNTED, openedWords, statusOf, weeksActive } from "@/lib/admin/status";
+import { type About, openedWords, statusOf, tabTotals, weeksActive } from "@/lib/admin/status";
 import { errorCounts, errorsThisWeek, everyoneElse, failingMost, visitsSince } from "@/lib/admin/store";
 import { mondayOf } from "@/lib/days";
 import { hiddenTabs } from "@/lib/flags";
@@ -72,14 +72,12 @@ export async function loadDashboard(ownerId: string) {
   const place = (p: (typeof people)[number]) => (p.status.tone === "help" ? 0 : p.joined ? 1 : 2);
   people.sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name));
 
-  const counted = seen.filter((v) => v.week === thisWeek && v.tabs.length > 0);
   return {
     today,
     people,
     errorsInAll,
     failing,
-    /** Null while so few are counted that a total would be about one of them. */
-    tabs: counted.length < FEWEST_COUNTED ? null : { of: counted.length, used: VISIT_TABS.map((id) => ({ id, n: counted.filter((v) => v.tabs.includes(id)).length })).sort((a, b) => b.n - a.n) },
+    tabs: tabTotals(seen, { ownerId, thisWeek, tabs: VISIT_TABS }),
   };
 }
 export type Dashboard = Awaited<ReturnType<typeof loadDashboard>>;

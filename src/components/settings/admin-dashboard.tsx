@@ -52,10 +52,7 @@ export function AdminDashboard({ data: { today, people, errorsInAll, failing, ta
       </section>
 
       <section className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <Heading level={2}>Tabs used this week</Heading>
-          {tabs && <Text type="supporting" color="secondary">You included</Text>}
-        </div>
+        <Heading level={2}>Tabs used this week</Heading>
         {tabs ? (
           <Card padding={4}>
             <ul className="flex flex-col gap-4">
@@ -74,7 +71,7 @@ export function AdminDashboard({ data: { today, people, errorsInAll, failing, ta
             </ul>
           </Card>
         ) : (
-          <Text color="secondary">Shown once {FEWEST_COUNTED} people have been counted this week, so it never points to one person.</Text>
+          <Text color="secondary">Shown in a week when at least {FEWEST_COUNTED} people besides you were counted.</Text>
         )}
       </section>
 

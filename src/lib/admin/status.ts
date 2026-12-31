@@ -15,7 +15,7 @@ export type About = {
 };
 
 export const SEEN_WEEKS = 8;
-/** Below this, a total would tell what one person does. */
+/** Below this many besides the owner, a total would tell too much about each. */
 export const FEWEST_COUNTED = 3;
 const MANY_ERRORS = 5;
 
@@ -65,4 +65,17 @@ export const placeWords = (place: string) => place.replace(/^render /, "Screen "
 export function lastSeen(day: string, today: string): string {
   const days = Math.max(0, daysBetween(day, today));
   return days === 0 ? "today" : days < 7 ? "this week" : `${count(Math.floor(days / 7), "week")} ago`;
+}
+
+type Visit = { userId: string; week: string; tabs: string[] };
+
+/**
+ * How many people used each tab this week. The owner isn't one of them: they
+ * know what they did themselves, and could take it off. Null while so few are
+ * counted that the totals would be about each of them.
+ */
+export function tabTotals<T extends string>(visits: Visit[], { ownerId, thisWeek, tabs }: { ownerId: string; thisWeek: string; tabs: readonly T[] }): { of: number; used: { id: T; n: number }[] } | null {
+  const counted = visits.filter((v) => v.week === thisWeek && v.tabs.length > 0 && v.userId !== ownerId);
+  if (counted.length < FEWEST_COUNTED) return null;
+  return { of: counted.length, used: tabs.map((id) => ({ id, n: counted.filter((v) => v.tabs.includes(id)).length })).sort((a, b) => b.n - a.n) };
 }

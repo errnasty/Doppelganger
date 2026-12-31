@@ -142,18 +142,19 @@ export function briefing({ planning, goals, sessions, outline, sent, reason, not
   ];
   const facts = parts.filter(([, lines]) => lines.length).map(([title, lines]) => `## ${title}\n${lines.join("\n")}`);
   const next = addDays(start, 7);
+  const instead = pending.length ? " What you send takes the place of your last suggestion, so repeat whatever in it still holds." : "";
   const wanted = {
     asked: `They ask for the change below.${pending.length ? " If it's about your last suggestion, send all of that again with the change made." : ""}`,
-    week: `Draft the week from ${next} to ${addDays(next, 6)}, every session of yours in it. In outline, give one short line for each week from ${next} up to the last goal's date, or four weeks when no date is known: {week: its Monday, focus}. In the answer, say what the week is for.`,
-    check: "Look over the days that are left this week because of what's under Noticed. Change as little as needed, and nothing if it's fine as it is.",
+    week: `Draft the week from ${next} to ${addDays(next, 6)}, every session of yours in it. In outline, give one short line for each week from ${next} up to the last goal's date, or four weeks when no date is known: {week: its Monday, focus}. In the answer, say what the week is for.${instead}`,
+    check: "Look over the days that are left this week because of what's under Noticed. Change as little as needed, and nothing if it's fine as it is." + instead,
   }[reason];
   return `${facts.join("\n\n")}\n\n## Your task\n${wanted}`;
 }
 
 /** What Garmin has on each day still to come, to notice when it changes. */
-export const seenNow = (planning: Planning, sent: string[]): Record<string, string> =>
-  Object.fromEntries(
-    planning.garmin
-      .filter((g) => g.date >= planning.today && !g.rest && !(g.workout_id && sent.includes(g.workout_id)))
-      .map((g) => [g.date, [g.name, g.distance ?? g.duration].filter(Boolean).join(", ")]),
+export function seenNow(planning: Planning, sent: string[]): Record<string, string> {
+  const theirs = planning.garmin.filter((g) => g.date >= planning.today && !g.rest && !(g.workout_id && sent.includes(g.workout_id)));
+  return Object.fromEntries(
+    [...Map.groupBy(theirs, (g) => g.date)].map(([day, all]) => [day, all.map((g) => [g.name, g.distance ?? g.duration].filter(Boolean).join(", ")).sort().join(" and ")]),
   );
+}

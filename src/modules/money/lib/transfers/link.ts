@@ -202,7 +202,7 @@ export async function linkNew(userId: string, ids: string[]): Promise<void> {
   }
 }
 
-/** Everyone's, once a day: a side that came late, and payments from before the app did this. */
+/** Everyone's, once a day: a side that came late, and payments from before the app did this. One person's failure doesn't stop the rest. */
 export async function linkAllTransfers() {
   const people = await db
     .select({ userId: accounts.userId })
@@ -211,7 +211,12 @@ export async function linkAllTransfers() {
     .groupBy(accounts.userId)
     .having(sql`count(*) > 1`);
   let linked = 0;
-  for (const { userId } of people) linked += await linkTransfers(userId);
+  for (const { userId } of people) {
+    linked += await linkTransfers(userId).catch((err) => {
+      report("Linking transfers", err, { userId });
+      return 0;
+    });
+  }
   return { people: people.length, linked };
 }
 

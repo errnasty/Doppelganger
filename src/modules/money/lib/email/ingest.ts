@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays } from "@/lib/days";
+import { report } from "@/lib/problems/report";
 import { accounts, emailIngestLog, inboundAddresses, transactions } from "@/modules/money/db/schema";
 import { twinOf } from "@/modules/money/lib/bank-file/match";
 import { convert, loadRates } from "@/modules/money/lib/fx";
@@ -156,43 +157,52 @@ export async function rereadMoves(): Promise<number> {
     .where(and(eq(emailIngestLog.status, "waiting"), isNull(emailIngestLog.transactionId), sql`${emailIngestLog.excerpt} ~* ${"own\\s+account"}`));
   let booked = 0;
   for (const w of waiting) {
-    const reading = readAlert({
-      to: [],
-      from: w.sender,
-      subject: w.subject,
-      messageId: w.messageId,
-      sent: w.receivedAt.toISOString().slice(0, 10),
-      text: w.excerpt ?? "",
+    // One that can't be read doesn't keep the others waiting.
+    const moved = await rereadMove(w).catch((err) => {
+      report("Reading a bank email again", err, { userId: w.userId });
+      return false;
     });
-    if (reading.kind !== "alert" || !reading.alert.own) continue;
-    const booking = await prepare(w.userId, reading.alert);
-    if (!booking) {
-      // Neither account is known. What was read helps its owner to say.
-      await db.update(emailIngestLog).set({ parsed: reading.alert }).where(and(eq(emailIngestLog.id, w.id), eq(emailIngestLog.status, "waiting")));
-      continue;
-    }
-    const added = await db.transaction(async (tx) => {
-      const twin = await findTwin(tx, w.userId, booking, w.subject);
-      if (twin && !twin.sure) return null;
-      const [mine] = await tx
-        .update(emailIngestLog)
-        .set({ status: twin ? "here" : "booked", parsed: reading.alert, excerpt: null, transactionId: twin?.id ?? null })
-        .where(and(eq(emailIngestLog.id, w.id), eq(emailIngestLog.status, "waiting")))
-        .returning({ id: emailIngestLog.id });
-      if (!mine || twin) return null;
-      const [{ id }] = await tx
-        .insert(transactions)
-        // As of when it came: a balance set since has counted it.
-        .values({ userId: w.userId, ...booking, source: "email", externalId: `email:${w.messageId}`, createdAt: w.receivedAt })
-        .returning({ id: transactions.id });
-      await tx.update(emailIngestLog).set({ transactionId: id }).where(eq(emailIngestLog.id, w.id));
-      return id;
-    });
-    if (!added) continue;
-    await linkNew(w.userId, [added]);
-    booked++;
+    booked += Number(moved);
   }
   return booked;
+}
+
+async function rereadMove(w: typeof emailIngestLog.$inferSelect): Promise<boolean> {
+  const reading = readAlert({
+    to: [],
+    from: w.sender,
+    subject: w.subject,
+    messageId: w.messageId,
+    sent: w.receivedAt.toISOString().slice(0, 10),
+    text: w.excerpt ?? "",
+  });
+  if (reading.kind !== "alert" || !reading.alert.own) return false;
+  const booking = await prepare(w.userId, reading.alert);
+  if (!booking) {
+    // Neither account is known. What was read helps its owner to say.
+    await db.update(emailIngestLog).set({ parsed: reading.alert }).where(and(eq(emailIngestLog.id, w.id), eq(emailIngestLog.status, "waiting")));
+    return false;
+  }
+  const added = await db.transaction(async (tx) => {
+    const twin = await findTwin(tx, w.userId, booking, w.subject);
+    if (twin && !twin.sure) return null;
+    const [mine] = await tx
+      .update(emailIngestLog)
+      .set({ status: twin ? "here" : "booked", parsed: reading.alert, excerpt: null, transactionId: twin?.id ?? null })
+      .where(and(eq(emailIngestLog.id, w.id), eq(emailIngestLog.status, "waiting")))
+      .returning({ id: emailIngestLog.id });
+    if (!mine || twin) return null;
+    const [{ id }] = await tx
+      .insert(transactions)
+      // As of when it came: a balance set since has counted it.
+      .values({ userId: w.userId, ...booking, source: "email", externalId: `email:${w.messageId}`, createdAt: w.receivedAt })
+      .returning({ id: transactions.id });
+    await tx.update(emailIngestLog).set({ transactionId: id }).where(eq(emailIngestLog.id, w.id));
+    return id;
+  });
+  if (!added) return false;
+  await linkNew(w.userId, [added]);
+  return true;
 }
 
 /** Days an email's words, and what was read from them, are kept. */

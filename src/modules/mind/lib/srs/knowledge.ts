@@ -56,6 +56,7 @@ export function scoreKnowledge(cards: CardMemory[], now: Date, { minutes, newsDa
     coverage: Math.min(1, Math.max(reviewed / ENOUGH_CARDS, hours / ENOUGH_READING_HOURS)),
     trusted,
     parts,
-    progress: trusted ? null : `${reviewed} of ${ENOUGH_CARDS} cards reviewed`,
+    // The one of the two ways there that is furthest along.
+    progress: trusted ? null : Math.floor(hours) / ENOUGH_READING_HOURS > reviewed / ENOUGH_CARDS ? `${Math.floor(hours)} of ${ENOUGH_READING_HOURS} hours read` : `${reviewed} of ${ENOUGH_CARDS} cards reviewed`,
   };
 }
