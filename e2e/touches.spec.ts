@@ -300,7 +300,12 @@ test("the world rank shows every figure behind it, and follows who it compares w
   await phone.waitForURL("**/home/rank");
   const page = phone.locator("#content");
   await expect(page.getByRole("heading", { level: 1, name: "World rank" })).toBeVisible();
-  await expect(page.getByText(/^Top [\d.]+ (b|m)illion in the world$/)).toBeVisible();
+  // Home says it too, until it has slid away.
+  await expect(page.getByText(/^Top [\d.]+ (b|m)illion in the world$/)).toHaveCount(1);
+  // The first time, the rank arrives; after that it is simply there.
+  await expect(page.locator("[data-rank-reveal=playing] canvas")).toBeVisible();
+  await phone.reload();
+  await expect(page.locator("[data-rank-reveal=still] img").first()).toBeVisible();
   await expect(page.getByText("Consistency, not intelligence")).toBeVisible();
   await page.getByRole("button", { name: /^Strength/ }).click();
   await expect(page.getByText("Bench press", { exact: true })).toBeVisible();
@@ -317,7 +322,7 @@ test("the world rank shows every figure behind it, and follows who it compares w
   await page.getByRole("button", { name: "Save" }).click();
   // The same figures are worth more at that age.
   await expect(page.getByText("Compared with men born in 1961")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: /^(Gold|Platinum|Diamond)/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /^(Gold|Platinum|Moon)/ })).toBeVisible();
 });
 
 test("a tab doesn't download the other tabs' screens before it opens", async ({ request }) => {

@@ -35,7 +35,7 @@ one place and is built around a few ideas:
 
 - **Your double:** a chart of the three stats, with a dashed outline of where you were 90 days ago.
 - **World rank:** an estimate of where you stand among the world's adults, from published studies, with a badge from
-  Bronze to Legend ([how](world-rank.md)).
+  Bronze to the Sun ([how](world-rank.md)).
 - **One suggestion**, with "Something else" to see the next one.
 - **Today:** readiness, flashcards due, money left to spend and payments to sort.
 - **Investment cards**, for whoever adds them: the return over 12 months, what moved most at the last close, and the allocation.

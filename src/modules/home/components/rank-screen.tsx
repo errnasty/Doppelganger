@@ -5,11 +5,11 @@ import { Text } from "@astryxdesign/core/Text";
 import { Screen } from "@/components/screen";
 import { WhenBodyWakes } from "@/components/when-body-wakes";
 import { cn } from "@/lib/utils";
-import { RANKS, topPeople, topShare } from "@/modules/home/lib/world/ranks";
+import { placeOf, RANKS, topPeople, topShare } from "@/modules/home/lib/world/ranks";
 import { SOURCES } from "@/modules/home/lib/world/sources";
 import type { loadRank } from "@/modules/home/queries";
 import { PersonForm } from "./person-form";
-import { RankBadge, RankStones } from "./rank-badge";
+import { RankBadge } from "./rank-badge";
 import { TopBadge } from "./rank-moment";
 import { RankPart } from "./rank-part";
 
@@ -32,10 +32,9 @@ export function RankScreen({ data: { rank: data, bodyLate } }: { data: Awaited<R
       <Heading level={1}>World rank</Heading>
       {rank ? (
         <div className="flex flex-col items-center text-center">
-          {/* Another rank, or other people to compare with, is another badge to unfold. */}
-          <TopBadge key={`${rank.id}-${birthYear}-${person.sex}`} rank={rank} seen={seen} />
-          <RankStones rank={rank.id} step={rank.step} />
-          <Heading level={2} className="mt-2">{rank.name}</Heading>
+          {/* Another rank, or other people to compare with, is another to arrive. */}
+          <TopBadge key={`${placeOf(rank)}-${birthYear}-${person.sex}`} rank={rank} seen={seen} />
+          <Heading level={2}>{rank.name}</Heading>
           <Text hasTabularNumbers>{topPeople(share!)}</Text>
           <Text color="secondary" hasTabularNumbers>{topShare(share!)} of adults</Text>
         </div>

@@ -12,7 +12,7 @@ import { isPushEndpoint } from "@/modules/home/lib/reminder";
 import { skillInput, type SkillInput } from "@/modules/home/lib/skill-input";
 import { countHours } from "@/modules/home/lib/sync";
 import { ageIn, isAdultAge } from "@/modules/home/lib/world/person";
-import { RANKS } from "@/modules/home/lib/world/ranks";
+import { TOP_PLACE } from "@/modules/home/lib/world/ranks";
 import * as store from "@/modules/home/store";
 
 /** Runs one change for the signed-in person, and refreshes Home when it's done. */
@@ -73,10 +73,10 @@ export async function savePerson(input: z.input<typeof person>): Promise<Result>
   });
 }
 
-/** Nothing is reloaded: the badge is still opening. */
-export async function seeRank(tier: number): Promise<Result> {
+/** Nothing is reloaded: the rank-up is still playing. */
+export async function seeRank(place: number): Promise<Result> {
   return runAction({ place: "World rank", doing: "remember that" }, async (userId) => {
-    await store.seeRank(userId, z.number().int().min(0).max(RANKS.length - 1).parse(tier));
+    await store.seeRank(userId, z.number().int().min(0).max(TOP_PLACE).parse(place));
     return null;
   });
 }

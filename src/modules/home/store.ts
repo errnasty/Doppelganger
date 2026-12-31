@@ -39,11 +39,11 @@ export async function saveSettings(userId: string, change: Partial<Settings>) {
     .onConflictDoUpdate({ target: homeSettings.userId, set: change });
 }
 
-/** Remembers the highest rank shown, and never a lower one. */
-export async function seeRank(userId: string, tier: number) {
+/** Remembers the highest rank and step shown, and never a lower one. */
+export async function seeRank(userId: string, place: number) {
   await db
     .update(homeSettings)
-    .set({ rankSeen: sql`greatest(${homeSettings.rankSeen}, ${tier}::smallint)` })
+    .set({ rankSeen: sql`greatest(${homeSettings.rankSeen}, ${place}::smallint)` })
     .where(eq(homeSettings.userId, userId));
 }
 

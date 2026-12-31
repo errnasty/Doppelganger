@@ -18,9 +18,9 @@ describe("the highest rank shown", () => {
   it("never goes down, except for another group of people", async () => {
     await store.saveSettings(ADA, { birthYear: 1990, sex: "female" });
     await store.saveSettings(BOB, { birthYear: 1980, sex: "male" });
-    await store.seeRank(ADA, 2);
-    await store.seeRank(ADA, 1);
-    expect(await store.getSettings(ADA)).toMatchObject({ birthYear: 1990, sex: "female", rankSeen: 2 });
+    await store.seeRank(ADA, 20);
+    await store.seeRank(ADA, 19);
+    expect(await store.getSettings(ADA)).toMatchObject({ birthYear: 1990, sex: "female", rankSeen: 20 });
     expect((await store.getSettings(BOB)).rankSeen).toBeNull();
     await store.saveSettings(ADA, { birthYear: 1991, rankSeen: null });
     expect((await store.getSettings(ADA)).rankSeen).toBeNull();

@@ -1,0 +1,27 @@
+/* The symbols a rank arrives in. The badges' own colours are too close to a
+   light page to write with, so each has one for light and one for dark. */
+.rank-reveal {
+  --rank-bronze: 22 62% 38%;
+  --rank-silver: 215 14% 42%;
+  --rank-gold: 40 92% 32%;
+  --rank-platinum: 174 66% 27%;
+  --rank-moon: 228 34% 46%;
+  --rank-earth: 208 66% 38%;
+  --rank-sun: 24 84% 42%;
+  --rank-land: 128 40% 34%;
+  --rank-quiet: var(--muted-foreground);
+}
+.dark .rank-reveal {
+  --rank-bronze: 24 62% 62%;
+  --rank-silver: 215 16% 80%;
+  --rank-gold: 43 88% 62%;
+  --rank-platinum: 172 52% 60%;
+  --rank-moon: 226 52% 82%;
+  --rank-earth: 207 80% 66%;
+  --rank-sun: 33 94% 62%;
+  --rank-land: 124 40% 60%;
+}
+/* What flies past the badge fades out before it reaches the edge. The stones below it don't. */
+.rank-reveal canvas {
+  mask-image: radial-gradient(50% 51.5% at 50% 44.2%, #000 70%, transparent), linear-gradient(to top, #000 20%, transparent 26%);
+}

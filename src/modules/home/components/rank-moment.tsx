@@ -4,26 +4,27 @@ import { useEffect, useState } from "react";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { seeRank } from "@/modules/home/actions";
-import { type Rank, topPeople } from "@/modules/home/lib/world/ranks";
+import { type Arrival, arrivalOf, placeOf, type Rank, topPeople } from "@/modules/home/lib/world/ranks";
 import { Moment } from "./level-up";
-import { RankBadge } from "./rank-badge";
+import { RankReveal } from "./rank-reveal";
 
-const remember = (tier: number) => void seeRank(tier).catch((err) => console.error("world rank:", err));
+const remember = (rank: Rank) => void seeRank(placeOf(rank)).catch((err) => console.error("world rank:", err));
 
-/** A higher rank than any before it, shown once. */
-export function RankMoment({ rank, share }: { rank: Rank; share: number }) {
+/** A higher rank or step than any before it, shown once. */
+export function RankMoment({ arrival, share }: { arrival: Arrival; share: number }) {
   const [open, setOpen] = useState(true);
   if (!open) return null;
+  const { rank } = arrival;
   return (
     <Moment
       label={`You reached ${rank.name}`}
       onClose={() => {
         setOpen(false);
-        remember(rank.tier);
+        remember(rank);
       }}
     >
       <Text color="secondary">World rank</Text>
-      <RankBadge rank={rank.id} className="h-64 w-64" opening />
+      <RankReveal rank={rank} arrival={arrival} className="max-w-sm" />
       <div className="flex flex-col gap-1">
         <Heading level={2}>{rank.name}</Heading>
         <Text color="secondary" hasTabularNumbers>
@@ -34,13 +35,11 @@ export function RankMoment({ rank, share }: { rank: Rank; share: number }) {
   );
 }
 
-/** The badge at the top of the World rank page. A rank not seen before unfolds here as well. */
+/** The badge at the top of the World rank page. A rank not seen before arrives here as well. */
 export function TopBadge({ rank, seen }: { rank: Rank; seen: number | null }) {
-  // Kept from the first render, so that remembering it doesn't cut it short.
-  const [opening] = useState(seen === null || rank.tier > seen);
-  const { tier } = rank;
+  const [arrival] = useState(() => arrivalOf(rank, seen));
   useEffect(() => {
-    if (opening) remember(tier);
-  }, [opening, tier]);
-  return <RankBadge rank={rank.id} className="h-48 w-48" opening={opening} />;
+    if (arrival) remember(arrival.rank);
+  }, [arrival]);
+  return <RankReveal rank={rank} arrival={arrival} className="max-w-72" />;
 }

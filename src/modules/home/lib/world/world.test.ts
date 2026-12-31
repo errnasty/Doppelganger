@@ -3,7 +3,7 @@ import type { World } from "@/lib/vitals/types";
 import { compare, type Person, vo2maxOf } from "./compare";
 import { ahead, below, zAt } from "./normal";
 import { LIFTED, VO2MAX } from "./norms";
-import { nextAfter, RANKS, rankOf, topPeople, topShare } from "./ranks";
+import { arrivalOf, nextAfter, placeOf, RANKS, rankOf, TOP_PLACE, topPeople, topShare } from "./ranks";
 
 const MAN: Person = { age: 25, sex: "male" };
 const NOTHING: World = { today: "2026-12-01", vo2max: null, resting_hr: null, active_minutes: null, five_km: null, longest_run_m: null, lifts: [], needs_weight: false, pull_ups: null, gym_days: null };
@@ -25,7 +25,7 @@ describe("ranks", () => {
     for (const [tier, r] of RANKS.entries()) expect(rankOf(r.top)).toMatchObject({ tier, step: 1, name: `${r.name} III` });
     expect(rankOf(0.51).name).toBe("Bronze I");
     expect(rankOf(0.15).name).toBe("Gold II");
-    expect(rankOf(0.0004).name).toBe("Legend I");
+    expect(rankOf(0.0004).name).toBe("Sun I");
   });
 
   it("lead from one to the next", () => {
@@ -37,7 +37,18 @@ describe("ranks", () => {
       seen.push(rank.name);
     }
     expect(seen).toHaveLength(21);
-    expect(seen.at(-1)).toBe("Legend I");
+    expect(seen.at(-1)).toBe("Sun I");
+  });
+
+  it("are celebrated once, a step more quietly than a rank", () => {
+    const [goldII, goldI, moon] = [rankOf(0.15), rankOf(0.11), rankOf(0.03)];
+    expect(placeOf(goldII)).toBe(7);
+    expect(placeOf(rankOf(0.0004))).toBe(TOP_PLACE);
+    expect(arrivalOf(goldII, null)).toEqual({ kind: "rank", rank: goldII, was: null });
+    expect(arrivalOf(goldII, 7)).toBeNull();
+    expect(arrivalOf(goldII, 12)).toBeNull();
+    expect(arrivalOf(goldI, 7)).toEqual({ kind: "step", rank: goldI, was: 2 });
+    expect(arrivalOf(moon, 7)).toEqual({ kind: "rank", rank: moon, was: 2 });
   });
 
   it("are said in round numbers", () => {

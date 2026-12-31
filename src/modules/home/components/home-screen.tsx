@@ -16,7 +16,7 @@ import { gainBars, longDay, spendingBars } from "@/modules/home/lib/daily";
 import { rankOf } from "@/modules/home/lib/levels";
 import { roughly } from "@/modules/home/lib/pace";
 import type { PartId } from "@/modules/home/lib/world/compare";
-import { topShare } from "@/modules/home/lib/world/ranks";
+import { arrivalOf, topShare } from "@/modules/home/lib/world/ranks";
 import { OUTLINE_DAYS, yearToReview, type loadHome } from "@/modules/home/queries";
 import { AmountsProvider, AmountsToggle } from "./amounts";
 import { Arranged } from "./arranged";
@@ -53,6 +53,8 @@ export function HomeScreen({
   todos: { id: string; text: string; href: string }[];
 }) {
   const { name, skills, levelUps, confirmed, today, settings, suggestions, extras, rank } = data;
+  // The first rank of all waits for the World rank page, where it is explained.
+  const rankUp = rank?.rank && rank.seen !== null ? arrivalOf(rank.rank, rank.seen) : null;
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
   const rows = statRows(data);
   // No stat has a number yet: their skill leads, and only what has something to say is shown.
@@ -61,7 +63,7 @@ export function HomeScreen({
     <Screen wide>
       <LevelUpMoment levels={levelUps} />
       {/* One moment at a time: the rank is still new on the next visit. */}
-      {!levelUps.length && rank?.rank && rank.seen !== null && rank.rank.tier > rank.seen && <RankMoment rank={rank.rank} share={rank.share!} />}
+      {!levelUps.length && rankUp && <RankMoment arrival={rankUp} share={rank!.share!} />}
       {data.bodyLate && <WhenBodyWakes asked={Date.now()} />}
       <Opening>
         <AmountsProvider shown={settings.showAmounts}>

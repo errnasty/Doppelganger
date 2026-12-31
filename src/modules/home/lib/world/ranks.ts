@@ -6,16 +6,16 @@ export const RANKS = [
   { id: "silver", name: "Silver", top: 0.5 },
   { id: "gold", name: "Gold", top: 0.25 },
   { id: "platinum", name: "Platinum", top: 0.1 },
-  { id: "diamond", name: "Diamond", top: 0.03 },
-  { id: "champion", name: "Champion", top: 0.01 },
-  { id: "legend", name: "Legend", top: 0.002 },
+  { id: "moon", name: "Moon", top: 0.03 },
+  { id: "earth", name: "Earth", top: 0.01 },
+  { id: "sun", name: "Sun", top: 0.002 },
 ] as const;
 export type RankId = (typeof RANKS)[number]["id"];
 
 /** Three steps inside each rank: III is where it starts, I is just below the next. */
 const STEPS = 3;
 const NUMERALS = ["III", "II", "I"];
-/** Legend has no rank above it to share the way to. */
+/** The sun has no rank above it to share the way to. */
 const LAST = 0.0005;
 
 export type Rank = {
@@ -46,6 +46,20 @@ export function rankOf(share: number): Rank {
   // A hair's width, so that reaching a rank exactly counts as reaching it.
   while (at + 1 < TOTAL && share <= startOf(at + 1) * 1.0001) at++;
   return rankAt(at);
+}
+
+/** How far up a rank is among all the steps, from 0: what `rank_seen` remembers. */
+export const placeOf = (rank: Rank) => rank.tier * STEPS + rank.step - 1;
+export const TOP_PLACE = TOTAL - 1;
+
+/** Something to celebrate: another rank, or a step inside the same one. `was` is the rank before it. */
+export type Arrival = { kind: "rank" | "step"; rank: Rank; was: number | null };
+/** What there is to celebrate for someone last shown the place `seen`. */
+export function arrivalOf(rank: Rank, seen: number | null): Arrival | null {
+  if (seen === null) return { kind: "rank", rank, was: null };
+  if (placeOf(rank) <= seen) return null;
+  const was = Math.floor(seen / STEPS);
+  return { kind: rank.tier > was ? "rank" : "step", rank, was };
 }
 
 /** The next step up, and the share it starts at. Null at the very top. */

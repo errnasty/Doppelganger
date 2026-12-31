@@ -25,9 +25,9 @@ The weights are this app's own choice. Longest run, pull-ups and flashcards are 
 | Silver | 50% |
 | Gold | 25% |
 | Platinum | 10% |
-| Diamond | 3% |
-| Champion | 1% |
-| Legend | 0.2% |
+| Moon | 3% |
+| Earth | 1% |
+| Sun | 0.2% |
 
 Each has three steps, III to I, by equal factors.
 
@@ -55,4 +55,6 @@ Both are asked for on the World rank page and only used there. The studies have 
 
 ## The badges
 
-`node scripts/make-ranks.mjs` draws them. The wings unfold once, when a rank is higher than any before it (`rank_seen`).
+A medal in a wreath from Bronze to Platinum, then the same medal with the moon, the earth or the sun behind it. The shapes are in `src/modules/home/lib/world/badge-art.ts`; `node scripts/make-ranks.mjs` writes them as picture files.
+
+A rank or step higher than any before it (`rank_seen`, 0 to 20) is shown once, on Home or on the World rank page. Each rank has its own way of arriving and a step has a shorter one (`rank-stage.ts`). With symbol art or motion turned off, the badge is simply there.
