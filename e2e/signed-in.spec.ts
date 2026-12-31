@@ -531,9 +531,11 @@ test("the plan changes when asked, only once it's accepted, and goes to Garmin w
   const offer = page.getByRole("group", { name: "Suggested changes" });
   await expect(offer).toContainText("Tomorrow: Push and legs");
   // The stand-in AI asks for 90 kg and two hours. A step up from 62.5 kg is all it gets, and a tenth more than 45 minutes.
-  await expect(offer).toContainText("3 × 5 · 65 kg");
+  await expect(offer).toContainText("2 × 5 · 65 kg");
   await expect(offer).toContainText("49m");
   await expect(page.getByRole("list", { name: "Safety limits" })).toContainText("Run kept to 49 min");
+  // Garmin's calendar has a race within the week.
+  await expect(page.getByRole("list", { name: "Safety limits" })).toContainText("Fewer sets in the last week before your Club 10K");
   await offer.getByRole("button", { name: "Add to plan and Garmin" }).click();
   await expect(page.getByText("Plan changed")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Push and legs" })).toBeVisible();
