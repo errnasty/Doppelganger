@@ -12,13 +12,14 @@ export const RACE_DISTANCES = [
   { value: "marathon", label: "Marathon" },
 ];
 
-export function parseRaceTime(text: string): number | null {
+/** `shortest`: anything quicker is a typing mistake. A 2.4 km can take well under the ten minutes of a race. */
+export function parseRaceTime(text: string, shortest = 600): number | null {
   const parts = text.trim().split(":");
   if (parts.length > 3 || !parts.every((p) => /^\d{1,3}$/.test(p))) return null;
   const [a, b = 0, c] = parts.map(Number);
   if (b > 59 || (c !== undefined && c > 59)) return null;
   const seconds = c === undefined ? a * 60 + b : a * 3600 + b * 60 + c;
-  return seconds >= 600 && seconds <= 43_200 ? seconds : null;
+  return seconds >= shortest && seconds <= 43_200 ? seconds : null;
 }
 
 export function formatRaceTime(seconds: number): string {

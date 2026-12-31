@@ -9,6 +9,8 @@ import { amount, lasting, whenIs } from "@/modules/body/lib/plan/words";
 
 type Props = {
   found: Proposal;
+  /** Made while they were away, and not an answer to something just asked. */
+  waiting: boolean;
   now: Map<string, Own>;
   today: string;
   busy: boolean;
@@ -20,12 +22,12 @@ type Props = {
 };
 
 /** What the AI would change, why, and what the app held it back from. The plan stays as it is until they accept it. */
-export function PlanOffer({ found, now, today, busy, garmin, problem, onUse, onKeep }: Props) {
+export function PlanOffer({ found, waiting, now, today, busy, garmin, problem, onUse, onKeep }: Props) {
   const { answer, changes, limits } = found;
   return (
     <div className="space-y-3 motion-safe:animate-appear">
       <p className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <Sparkles aria-hidden className="h-3 w-3 text-brand" /> Answer
+        <Sparkles aria-hidden className="h-3 w-3 text-brand" /> {waiting ? "Suggested change" : "Answer"}
       </p>
       <p className="prose-article text-body leading-relaxed">{answer}</p>
       {limits.length > 0 && (

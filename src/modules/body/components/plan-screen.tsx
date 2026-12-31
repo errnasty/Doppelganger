@@ -35,9 +35,13 @@ import { PlanWeek } from "./plan-week";
 
 const STARTS = ["Push and legs tomorrow, in 1h 15m", "At home tomorrow, 30 minutes", "I slept badly, make it easier"];
 const WEEK = "Plan my week";
+const AGAIN = "Fit my plan to these goals";
+/** Both are about the whole plan, and not one day they name. */
+const isWhole = (text: string) => text === WEEK || text === AGAIN;
 
 /** The two weeks from Garmin and the app together, and a place to ask for something else. */
-export function PlanScreen({ data, late }: { data: PlanPage; late: number | null }) {
+export function PlanScreen({ data, late, goalsSaved = false }: { data: PlanPage; late: number | null; goalsSaved?: boolean }) {
+  const router = useRouter();
   const { today, days, load, hasWatch, goals, suggestion } = data;
   const [open, setOpen] = useState(() => openOn(days, today));
   const [asked, setAsked] = useState<string | null>(null);
@@ -47,6 +51,7 @@ export function PlanScreen({ data, late }: { data: PlanPage; late: number | null
   const [problem, setProblem] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const garmin = useGarmin();
+  const [fitted, setFitted] = useState(false);
   const talk = useRef<HTMLDivElement>(null);
   // On every drawing: which day is open decides what is there to welcome.
   useArrivals({});
@@ -67,16 +72,20 @@ export function PlanScreen({ data, late }: { data: PlanPage; late: number | null
     setInput("");
     setProblem(null);
     setThinking(true);
-    const result = await askForPlan(text === WEEK ? { week: true } : { text, pending: found?.changes.length ? found.changes : undefined }).catch((err) => ({
+    const result = await askForPlan(isWhole(text) ? { week: true } : { text, pending: found?.changes.length ? found.changes : undefined }).catch((err) => ({
       ok: false as const,
       error: explainFailure("Changing the plan", err),
     }));
     setThinking(false);
-    if (result.ok) return setFound(result.data);
-    setFound(null);
+    if (result.ok) {
+      setFound(result.data);
+      if (isWhole(text)) setFitted(true);
+      // It's kept, so coming back to this screen has to find it.
+      return startTransition(() => router.refresh());
+    }
+    // An earlier suggestion still stands, and what was asked is there to try again.
     setProblem(result.error);
-    // What was asked is still there to try again.
-    setInput((typed) => typed || (text === WEEK ? "" : text));
+    setInput((typed) => typed || (isWhole(text) ? "" : text));
   }
 
   async function put(changes: Change[]) {
@@ -112,10 +121,17 @@ export function PlanScreen({ data, late }: { data: PlanPage; late: number | null
     setFound(null);
     setAsked(null);
     setProblem(null);
-    await keepPlan().catch((err) => setProblem(explainFailure("Keeping your plan", err)));
+    const result = await keepPlan().catch((err) => ({ ok: false as const, error: explainFailure("Keeping your plan", err) }));
+    if (!result.ok) setProblem(result.error);
   }
 
   const quiet = !asked && !found && !thinking;
+  const starts = empty ? [WEEK, ...STARTS.slice(0, 2)] : goalsSaved && !fitted ? [AGAIN, ...STARTS.slice(0, 2)] : STARTS;
+  const offer = found && !thinking && (
+    <PlanOffer found={found} waiting={!asked} now={now} today={today} busy={saving} garmin={hasWatch && found.changes.some((c) => c.session)} problem={problem} onUse={() => void use()} onKeep={() => void keep()} />
+  );
+  // Without a goal there's nothing to plan for yet, so that comes first.
+  const aimless = empty && !goals.saved && !goals.race && !goals.ippt;
   return (
     <div className="flex h-full flex-col">
       {late !== null && <WhenBodyWakes asked={late} />}
@@ -143,6 +159,7 @@ export function PlanScreen({ data, late }: { data: PlanPage; late: number | null
               </p>
             )}
           </div>
+          {!asked && offer}
           {day.items.length ? (
             day.items.map((item, i) => <PlanSession key={`${day.day}-${i}`} item={item} today={today} load={load} hasWatch={hasWatch} adding={garmin.adding.includes(day.day)} onAsk={ask} onAdd={() => void garmin.add([day.day])} />)
           ) : (
@@ -152,10 +169,11 @@ export function PlanScreen({ data, late }: { data: PlanPage; late: number | null
             </div>
           )}
 
-          <div ref={talk} className="scroll-mt-4" aria-live="polite">
-            {quiet ? (
+          {aimless && <Goals goals={goals} />}
+          <div ref={talk} className="scroll-mt-4 empty:hidden" aria-live="polite">
+            {!asked && offer ? null : quiet ? (
               <ul className="flex flex-col gap-2">
-                {(empty ? [WEEK, ...STARTS.slice(0, 2)] : STARTS).map((text) => (
+                {starts.map((text) => (
                   <li key={text}>
                     <button type="button" onClick={() => void ask(text)} className="min-h-12 w-full rounded-xl border border-border px-4 py-2 text-left transition-colors hover:bg-accent">
                       {text}
@@ -172,17 +190,17 @@ export function PlanScreen({ data, late }: { data: PlanPage; late: number | null
                     <span className="text-sm text-muted-foreground">Checking your training load</span>
                   </div>
                 )}
-                {found && !thinking && <PlanOffer found={found} now={now} today={today} busy={saving} garmin={hasWatch && found.changes.some((c) => c.session)} problem={problem} onUse={() => void use()} onKeep={() => void keep()} />}
+                {offer}
               </div>
             )}
-            {problem && !found && (
+            {problem && !found?.changes.length && (
               <p role="alert" className="mt-4 text-destructive">
                 {problem}
               </p>
             )}
           </div>
 
-          <Goals goals={goals} />
+          {!aimless && <Goals goals={goals} />}
           <PlanLoad load={load} />
         </div>
       </Scroller>
@@ -218,6 +236,8 @@ function useGarmin() {
   return { adding, problem, add };
 }
 
+const daysLeft = (n: number) => (n === 0 ? "Today" : n === 1 ? "1 day" : `${n} days`);
+
 function Goals({ goals: { race, ippt, saved } }: { goals: PlanPage["goals"] }) {
   return (
     <section className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-4">
@@ -232,13 +252,13 @@ function Goals({ goals: { race, ippt, saved } }: { goals: PlanPage["goals"] }) {
           <span>
             {race.label} in {formatRaceTime(race.target_s)}
           </span>
-          {race.days_left !== null && race.days_left >= 0 && <span className="shrink-0 tabular-nums text-muted-foreground">{race.days_left === 1 ? "1 day" : `${race.days_left} days`}</span>}
+          {race.days_left !== null && race.days_left >= 0 && <span className="shrink-0 tabular-nums text-muted-foreground">{daysLeft(race.days_left)}</span>}
         </p>
       )}
       {ippt && (
         <p className="flex justify-between gap-3">
           <span>{ippt.name}</span>
-          <span className="shrink-0 tabular-nums text-muted-foreground">{ippt.now === null ? "Add your results" : `${ippt.now} of ${ippt.target} points`}</span>
+          <span className="shrink-0 tabular-nums text-muted-foreground">{[ippt.now === null ? "Add your results" : `${ippt.now} of ${ippt.target} points`, ippt.days_left !== null && ippt.days_left >= 0 && daysLeft(ippt.days_left)].filter(Boolean).join(" · ")}</span>
         </p>
       )}
       {!race && !ippt && <p className="text-muted-foreground">{saved ? "No race or IPPT date" : "A race, an IPPT award, or anything else you train for"}</p>}

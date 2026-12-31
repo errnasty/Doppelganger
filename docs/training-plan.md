@@ -11,6 +11,8 @@ Body → Plan. Garmin's workouts come first and are never changed. The AI adds a
 
 On Sunday from 17:00 the next week is drafted, once. From 9:00 each day the plan is looked over, once, and a change is suggested after a missed session, on a day that should be easier, or when Garmin moved a run (`tend.ts`). Both wait on the screen as a suggestion.
 
+A suggestion is kept until it is answered, also one they asked for on the Plan screen. The app plans only on the training days under Goals, unless they ask for something themselves. With **No equipment**, a home session keeps only what needs a floor (`equipment.ts`).
+
 What goes to the AI: training figures, sleep and heart figures, goals and the text under Goals. Vitals' day notes and money never do.
 
 ## Limits

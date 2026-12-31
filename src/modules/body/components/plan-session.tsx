@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { Planning } from "@/lib/vitals/types";
 import { jump } from "@/modules/body/lib/plan/limits";
+import { isWeightOpen } from "@/modules/body/lib/plan/equipment";
 import type { Item, Own } from "@/modules/body/lib/plan/rules";
 import { amount, sizesOf, sourceOf, titleOf, whenIs } from "@/modules/body/lib/plan/words";
 import { BodyFigure, partsOf } from "./body-figure";
@@ -37,6 +38,7 @@ export function PlanSession({ item, today, load, hasWatch, adding, onAsk, onAdd 
           ))}
         </ul>
       )}
+      {own && item.status === null && own.exercises.some(isWeightOpen) && <p className="text-sm text-muted-foreground">Without a weight shown, pick one you could lift 2 more times. Log it, and the next plan goes by it.</p>}
       {warning && <p className="text-sm text-warning">{warning}</p>}
       {item.href ? (
         <div>
@@ -46,21 +48,38 @@ export function PlanSession({ item, today, load, hasWatch, adding, onAsk, onAdd 
         </div>
       ) : item.status === "missed" ? (
         item.own && (
-          <div>
+          <div className="flex flex-wrap gap-2">
+            {own && <AddRun session={own} hasWatch={hasWatch} />}
             <Button variant="outline" onClick={() => onAsk(`I missed ${titleOf(item)}. Fit it into the days that are left.`)}>
               Fit it in later
             </Button>
           </div>
         )
       ) : (
-        own && <Ways session={own} hasWatch={hasWatch} adding={adding} onAdd={onAdd} />
+        own && <Ways session={own} today={today} hasWatch={hasWatch} adding={adding} onAdd={onAdd} />
       )}
     </article>
   );
 }
 
-function Ways({ session, hasWatch, adding, onAdd }: { session: Own; hasWatch: boolean; adding: boolean; onAdd: () => void }) {
-  if (!hasWatch && session.kind === "run") return null;
+/** Without a watch, a run is only known of from its file. */
+function AddRun({ session, hasWatch }: { session: Own; hasWatch: boolean }) {
+  if (hasWatch || session.kind !== "run") return null;
+  return (
+    <Button asChild variant="outline">
+      <Link href="/body/activities/upload">Add the run</Link>
+    </Button>
+  );
+}
+
+function Ways({ session, today, hasWatch, adding, onAdd }: { session: Own; today: string; hasWatch: boolean; adding: boolean; onAdd: () => void }) {
+  if (!hasWatch && session.kind === "run") {
+    return session.day > today ? null : (
+      <div>
+        <AddRun session={session} hasWatch={hasWatch} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2 [&>*]:h-11 [&>*]:flex-1">

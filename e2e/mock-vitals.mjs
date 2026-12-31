@@ -267,6 +267,23 @@ export function mockVitals(method, path, body, query, noWatch = null) {
     return [200, { state: "fetched" }];
   }
   if (method === "DELETE" && path.startsWith("/garmin/workouts/")) return [200, { state: "removed", workout_id: null }];
+  /** The race they train for, counted down to. */
+  const race = () => {
+    const { race_distance, race_target_s, race_date } = settings;
+    if (!race_distance) return null;
+    const days_left = race_date ? Math.round((Date.parse(race_date) - Date.parse(day())) / 86_400_000) : null;
+    return {
+      distance: race_distance,
+      label: { "5k": "5 km", "10k": "10 km", half: "Half marathon", marathon: "Marathon" }[race_distance],
+      target_s: race_target_s,
+      date: race_date,
+      days_left,
+      predicted: { seconds: race_target_s + 100, date: day() },
+      earlier: { seconds: race_target_s + 200, date: day(42) },
+      pace: days_left ? "on_pace" : null,
+      week: { start: day(1), done_m: 6000, target_m: 24000, source: "plan" },
+    };
+  };
   switch (`${method} ${path}`) {
     case "GET /garmin/status":
       return [
@@ -399,32 +416,15 @@ export function mockVitals(method, path, body, query, noWatch = null) {
             resting_hr: garmin ? { now: 51, low: 48, high: 52, state: "usual" } : null,
             sleep_h: garmin ? 7.1 : null,
           },
-          race: null,
+          race: race(),
           exercises: EXERCISES,
           about: garmin ? [{ title: "Sleep", lines: ["Slept 7.1 hours a night in the last week."] }] : [],
         },
       ];
     case "POST /garmin/workouts":
       return [200, garmin ? { state: "sent", workout_id: `sent-${body.date}` } : { state: "not_connected", workout_id: null }];
-    case "GET /race": {
-      const { race_distance, race_target_s, race_date } = settings;
-      if (!race_distance) return [200, null];
-      const days_left = race_date ? Math.round((Date.parse(race_date) - Date.parse(day())) / 86_400_000) : null;
-      return [
-        200,
-        {
-          distance: race_distance,
-          label: { "5k": "5 km", "10k": "10 km", half: "Half marathon", marathon: "Marathon" }[race_distance],
-          target_s: race_target_s,
-          date: race_date,
-          days_left,
-          predicted: { seconds: race_target_s + 100, date: day() },
-          earlier: { seconds: race_target_s + 200, date: day(42) },
-          pace: days_left ? "on_pace" : null,
-          week: { start: day(1), done_m: 6000, target_m: 24000, source: "plan" },
-        },
-      ];
-    }
+    case "GET /race":
+      return [200, race()];
     case "GET /year": {
       const run = { ...activity("1"), date: day(3), distance: "21.1 km" };
       if (!garmin) return [200, { year: Number(query.get("year")), activities: 0, seconds: 0, active_days: 0, kinds: [], longest_run: null, gym_sessions: 0, lifted_kg: 0, lifts: [] }];

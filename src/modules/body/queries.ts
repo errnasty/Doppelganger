@@ -26,7 +26,7 @@ import {
   workoutDetailSchema,
   workoutsSchema,
 } from "@/lib/vitals/types";
-import { addDays } from "@/lib/days";
+import { addDays, daysBetween } from "@/lib/days";
 import { getTimezone } from "@/lib/profile/timezone";
 import { activityId } from "@/modules/body/activity-id";
 import { kindOf, type Kind } from "@/modules/body/lib/activity-kind";
@@ -165,7 +165,7 @@ export async function loadPlan() {
     goals: {
       saved,
       race: race && (race.days_left ?? 0) >= 0 ? race : null,
-      ippt: target ? { name: awardName(target), target, now: known ? points({ age, pushUps, sitUps, runS }).total : null } : null,
+      ippt: target ? { name: awardName(target), target, days_left: goals.ipptDate ? daysBetween(today, goals.ipptDate) : null, now: known ? points({ age, pushUps, sitUps, runS }).total : null } : null,
     },
     suggestion,
     late: vitalsWasLate(),

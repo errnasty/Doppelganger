@@ -143,7 +143,7 @@ export function changeTools({ userId, today, sink, offer, or }: Context, kinds: 
           const { sessions } = await getPlan(userId, planning.today);
           let found;
           try {
-            found = await propose(userId, planning, { text: request, reason: "asked" });
+            found = await propose(userId, planning, { text: request, reason: "asked", anyDay: true });
           } catch (err) {
             if (err instanceof PlanError) return err.message;
             throw err;

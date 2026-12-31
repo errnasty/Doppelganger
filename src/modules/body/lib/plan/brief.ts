@@ -1,6 +1,7 @@
 import { addDays, dayLabel } from "@/lib/days";
 import { PARTS, type Planning } from "@/lib/vitals/types";
 import { formatRaceTime } from "@/modules/body/format";
+import { equipmentLine } from "./equipment";
 import { awardName, points, repsFor, runFor } from "./ippt";
 import { jump } from "./limits";
 import { mondayOf, PLAN_DAYS, type Own } from "./rules";
@@ -13,13 +14,13 @@ export const SYSTEM = `You write one person's training plan: gym sessions, worko
 
 What never changes:
 - Garmin's sessions come first. Never move, replace or advise against one. Fit yours around them.
-- One session of yours a day at most, and only on the days listed as open. On a day with a Garmin run you may add a gym or home session, never a run.
+- One session of yours a day at most, and only on the days listed as open, unless they ask for another day themselves. On a day with a Garmin run you may add a gym or home session, never a run.
 - Send only the days that should be different from now. To take a session away, send its day with kind "rest". When nothing should change, send no days and just answer.
 
 How to choose, in this order:
 - Do what they asked first. If they say how long they have, set limit_minutes to it. If they say what they missed or want, build the session from that.
 - Then stay out of trouble. The app holds every session to the limits under "What their body is used to", so plan inside them. A run that adds distance they aren't used to is where running injuries come from. When HRV or readiness is low, or resting heart rate is above their normal range, plan easy or nothing hard that day.
-- Then work toward every goal, the nearest one most.
+- Then work toward every goal, the nearest one most. When their own words give another time or date than a goal does, go by the goal and say in the answer which one you used, so they can correct it under Goals.
 
 What the research says, and how to use it with their figures:
 - Progress comes from doing a little more than usual, then recovering. Compare sets this week with their usual week. Muscle and strength grow with about 10 hard sets a week for each part, with less gained from each set after that. Add no more than a few sets a week to a part that is below it. A part already trained enough needs none.
@@ -47,9 +48,10 @@ const describeOwn = (s: Own) => `yours: ${s.title} (${s.kind}, ${s.minutes} min$
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** Points now, and what's between them and the award. */
-export function ipptLines(g: Goals): string[] {
+export function ipptLines(g: Goals, today?: string): string[] {
   if (!g.ipptTarget) return [];
-  const goal = `${awardName(g.ipptTarget)}, ${g.ipptTarget} points${g.ipptDate ? `, on ${g.ipptDate}` : ""}.`;
+  const over = Boolean(today && g.ipptDate && g.ipptDate < today);
+  const goal = `${awardName(g.ipptTarget)}, ${g.ipptTarget} points${g.ipptDate ? (over ? `. The test on ${g.ipptDate} is over, and no new day is set` : `, on ${g.ipptDate}`) : ""}.`;
   const { ipptAge: age, pushUps, sitUps, runS } = g;
   const has = [pushUps !== null && `${pushUps} push-ups`, sitUps !== null && `${sitUps} sit-ups`, runS !== null && `2.4 km in ${formatRaceTime(runS)}`].filter(Boolean).join(", ");
   if (age === null || pushUps === null || sitUps === null || runS === null) return [goal, has ? `Their last results: ${has}.` : "They haven't given their results yet."];
@@ -114,8 +116,8 @@ export function briefing({ planning, goals, sessions, outline, sent, reason, not
     [
       "Goals",
       [
-        ...(race ? [`${race.label} in ${formatRaceTime(race.target_s)}${race.date ? `, on ${race.date} (${race.days_left} days left)` : ""}.${race.predicted ? ` Garmin predicts ${formatRaceTime(Math.round(race.predicted.seconds))} now.` : ""}`] : []),
-        ...ipptLines(goals),
+        ...(race && (race.days_left ?? 0) >= 0 ? [`${race.label} in ${formatRaceTime(race.target_s)}${race.date ? `, on ${race.date} (${race.days_left} days left)` : ""}.${race.predicted ? ` Garmin predicts ${formatRaceTime(Math.round(race.predicted.seconds))} now.` : ""}`] : []),
+        ...ipptLines(goals, today),
         ...(goals.notes ? [`In their own words: """${goals.notes}"""`] : []),
       ],
     ],
@@ -124,7 +126,7 @@ export function briefing({ planning, goals, sessions, outline, sent, reason, not
       [
         goals.days.length === 7 ? "Any day of the week." : `On ${goals.days.map((d) => WEEKDAYS[d]).join(", ")}.`,
         `At most ${goals.longestMinutes} minutes a session, unless they say otherwise this time.`,
-        `At home they have: ${goals.equipment || "nothing but the floor"}.`,
+        equipmentLine(goals.equipment),
       ],
     ],
     ["Readiness", [planning.readiness ? `${planning.readiness.value} of 100 on ${planning.readiness.date}. Under 50 is strained, 65 and over is ready.` : "Not known."]],

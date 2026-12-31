@@ -40,7 +40,7 @@ vi.mock("@/modules/body/lib/plan/planner", async (original) => {
       answer: "Your chest is behind.",
       ...changesFrom(
         { answer: "x", days: [{ day: "2026-12-29", kind: "gym", title: "Push", exercises: [{ name: "Bench press", sets: 3, reps: 5, weight_kg: 90 }] }] },
-        { today: planning.today, known: planning.exercises, garmin: [], now: new Map(), longest: 60, load: planning.load, readiness: null, events: [] },
+        { today: planning.today, known: planning.exercises, garmin: [], now: new Map(), longest: 60, load: planning.load, readiness: null, equipment: "", days: null, events: [] },
       ),
     }),
   };

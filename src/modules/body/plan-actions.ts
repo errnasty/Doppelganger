@@ -30,7 +30,10 @@ export async function askForPlan(input: { text: string; pending?: Change[] } | {
     const text = "text" in input ? request.parse(input.text) : undefined;
     const pending = "text" in input && input.pending?.length ? changesSchema.parse(input.pending) : undefined;
     const planning = await vitals("/planning", { schema: planningSchema, timeoutMs: 30_000 });
-    return spendOn("other", () => propose(userId, planning, { reason: "asked", text: text ?? FIRST_WEEK, pending }));
+    const found = await spendOn("other", () => propose(userId, planning, { reason: "asked", text: text ?? FIRST_WEEK, pending, anyDay: Boolean(text) }));
+    // Still there after a look at another screen, or when this one closes before the answer is in.
+    if (found.changes.length) await store.suggestLater(userId, found);
+    return found;
   });
 }
 const FIRST_WEEK = "Plan the days that are left this week, and all of next week.";

@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { addDays, isDay } from "@/lib/days";
+import { addDays, dayLabel, isDay } from "@/lib/days";
 import type { Exercise as Known, Planning } from "@/lib/vitals/types";
+import { equipmentOf, needsNothing } from "./equipment";
 import { matchExercise } from "./match";
 import { withinLimits } from "./limits";
 import type { Change, Exercise, Session } from "./schema";
@@ -123,6 +124,10 @@ export type Around = {
   longest: number;
   load: Planning["load"];
   readiness: Planning["readiness"];
+  /** What they have at home, in their words. */
+  equipment: string;
+  /** The weekdays they train on, when only those will do. Null when they asked for a day themselves. */
+  days: number[] | null;
   /** What they train for, on its day. */
   events: { day: string; name: string }[];
 };
@@ -134,6 +139,7 @@ export const print = (s: Session | null | undefined): string =>
 /** The days that would really change, each as the app can stand behind it, and what it held back. */
 export function changesFrom(reply: Reply, around: Around): { changes: Change[]; limits: string[] } {
   const { today, known, garmin, now, longest, load } = around;
+  const bare = equipmentOf(around.equipment) === "none";
   const limits = new Set<string>();
   const held = (day: string, session: Session) => {
     const { session: safe, limit } = withinLimits(day, session, around);
@@ -150,6 +156,10 @@ export function changesFrom(reply: Reply, around: Around): { changes: Change[]; 
       found.set(d.day, null);
       continue;
     }
+    if (around.days && !around.days.includes(weekdayOf(d.day))) {
+      limits.add(`Nothing on ${dayLabel(d.day)}, which isn’t one of your training days.`);
+      continue;
+    }
     const title = d.title?.trim().slice(0, 60);
     if (d.kind === "run") {
       // Garmin's runs stay as they are, and one a day is enough.
@@ -157,7 +167,10 @@ export function changesFrom(reply: Reply, around: Around): { changes: Change[]; 
       held(d.day, { kind: "run", title: title || "Easy run", minutes: between(Math.min(d.minutes ?? 30, limit), 10, 180), exercises: [] });
       continue;
     }
-    const exercises = (d.exercises ?? []).flatMap((e) => exerciseFrom(e, known, load.one_rep_max) ?? []).filter((e, i, all) => all.findIndex((x) => x.exercise === e.exercise) === i);
+    const named = (d.exercises ?? []).flatMap((e) => exerciseFrom(e, known, load.one_rep_max) ?? []).filter((e, i, all) => all.findIndex((x) => x.exercise === e.exercise) === i);
+    const exercises = d.kind === "home" && bare ? named.filter(needsNothing) : named;
+    const without = named.filter((e) => !exercises.includes(e)).map((e) => e.label);
+    if (without.length) limits.add(`Left out ${without.join(", ")}: your goals say you have no equipment at home.`);
     if (!exercises.length) continue;
     const kept = fit(d.kind, exercises.slice(0, 12), limit);
     held(d.day, { kind: d.kind, title: title || (d.kind === "home" ? "Home workout" : "Gym session"), minutes: minutesOf(d.kind, kept), exercises: kept });

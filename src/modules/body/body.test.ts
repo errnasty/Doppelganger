@@ -59,6 +59,8 @@ describe("race times", () => {
   it("reads what people type", () => {
     expect(parseRaceTime("45:00")).toBe(2700);
     expect(parseRaceTime("45")).toBe(2700);
+    // A 2.4 km can be that quick, a race can't.
+    expect([parseRaceTime("9:40"), parseRaceTime("9:40", 300)]).toEqual([null, 580]);
     expect(parseRaceTime("1:45:00")).toBe(6300);
     for (const bad of ["", "fast", "45:75", "5", "1:2:3:4", "99:00:00"]) {
       expect(parseRaceTime(bad), bad).toBeNull();

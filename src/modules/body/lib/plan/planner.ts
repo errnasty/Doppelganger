@@ -19,9 +19,10 @@ const MAX_TOKENS = 6000;
 
 /**
  * Asks the AI how the plan should change. Nothing in the plan changes here: what
- * comes back was checked (rules.ts) and waits for the person's tap.
+ * comes back was checked (rules.ts) and waits for the person's tap. `anyDay`: they
+ * said themselves what they want, so a day they usually rest is fine too.
  */
-export async function propose(userId: string, planning: Planning, { text, reason, notes, pending }: { text?: string; reason: Reason; notes?: string[]; pending?: Change[] }): Promise<Proposal> {
+export async function propose(userId: string, planning: Planning, { text, reason, notes, pending, anyDay = false }: { text?: string; reason: Reason; notes?: string[]; pending?: Change[]; anyDay?: boolean }): Promise<Proposal> {
   const refused = await aiRefusal(userId, "plan", 10);
   if (refused) throw new PlanError(refused);
   if (!aiAvailable()) throw new PlanError("No AI provider is set up on this server.");
@@ -38,6 +39,8 @@ export async function propose(userId: string, planning: Planning, { text, reason
     longest: goals.longestMinutes,
     load: planning.load,
     readiness: planning.readiness,
+    equipment: goals.equipment,
+    days: anyDay ? null : goals.days,
     events: eventsOf(planning, goals),
   });
   // A limit that left a day as it was is an answer too.

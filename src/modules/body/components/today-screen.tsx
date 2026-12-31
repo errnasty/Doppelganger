@@ -96,7 +96,8 @@ export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToda
               </Card>
             </section>
           )}
-          {!begin && plan && <PlanAhead {...plan} />}
+          {/* A plan needs no watch, so someone new can have one before anything else is here. */}
+          {plan && (!begin || plan.waiting || plan.days.some((d) => d.items.length > 0)) && <PlanAhead {...plan} />}
           {trained && <Trained trained={trained} />}
           <StatList stats={stats} />
           {race && <RaceAhead race={race} />}

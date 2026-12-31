@@ -27,6 +27,22 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31-f",
+    date: "December 31, 2026",
+    tag: "improvement",
+    title: "Clearer goals, and a plan that keeps to them",
+    summary: "Your race, IPPT and other goals now save with one button, and the plan follows them more closely.",
+    items: [
+      "The IPPT part asks for your current results, and accepts a 2.4 km under 10 minutes",
+      "Equipment at home is a choice: none, some, or a full gym. Home workouts keep to it",
+      "The app no longer plans on your rest days, unless you ask for one",
+      "Goals you haven’t saved yet are still there when you come back",
+      "A suggested change waits at the top of your plan until you answer it",
+      "After you save your goals, one tap fits the plan to them",
+      "New here: your plan shows in Body before a watch is connected",
+    ],
+  },
+  {
     id: "2026-12-31-e",
     date: "December 31, 2026",
     tag: "improvement",

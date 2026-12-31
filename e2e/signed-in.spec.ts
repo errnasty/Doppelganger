@@ -559,6 +559,23 @@ test("the plan changes when asked, only once it's accepted, and goes to Garmin w
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "I slept badly, make it easier" }).click();
   await expect(page.getByText("Push joins legs tomorrow")).toBeVisible();
+  // Nothing is planned any more, so there is something to suggest. It waits for an answer, also after a look somewhere else.
+  const sql = postgres(DB!, { max: 1 });
+  await sql`delete from app.training_sessions where user_id = ${USER.id}`;
+  await sql.end();
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Plan my week" }).click();
+  await expect(offer).toContainText("Tomorrow: Push and legs");
+  await page.reload();
+  await expect(page.getByText("Suggested change", { exact: true })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Keep mine" }).click();
+  await expect(offer).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Training plan" })).toBeAttached();
+  await expect(offer).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -597,16 +614,43 @@ test("goals work out the IPPT points still missing", async ({ page }) => {
   await expect(page.getByRole("radio", { name: "Plan" }).or(page.getByRole("link", { name: "Goals" })).first()).toBeVisible();
   await page.getByRole("combobox", { name: "Award" }).click();
   await page.getByRole("option", { name: "Gold, 85 points" }).click();
-  await page.getByLabel("Age on the day").fill("28");
-  await page.getByLabel("2.4 km").fill("11:00");
-  await page.getByLabel("Push-ups, 1 min").fill("44");
-  await page.getByLabel("Sit-ups, 1 min").fill("42");
-  await page.getByLabel("Sit-ups, 1 min").press("Tab");
+  await page.getByLabel("Age on test day").fill("28");
+  // One button saves the race as well, and says what stops it.
+  await page.getByRole("combobox", { name: "Distance" }).click();
+  await page.getByRole("option", { name: "Half marathon" }).click();
+  await page.getByLabel("Goal time").fill("1:5");
+  await page.getByRole("button", { name: "Save goals" }).click();
+  await expect(page.getByText("Write the race’s goal time as 1:50:00, or pick No race.")).toBeVisible();
+  await page.getByLabel("Goal time").fill("1:52:00");
+  const now = page.getByRole("group", { name: "Current results" });
+  await expect(now).toContainText("What you can do today, not your goal");
+  await now.getByLabel("Push-ups, 1 min").fill("44");
+  await now.getByLabel("Sit-ups, 1 min").fill("42");
+  await now.getByLabel("Sit-ups, 1 min").press("Tab");
+  await expect(page.getByText("Add your 2.4 km time to see your points")).toBeVisible();
+  // Under ten minutes is quick, and not a mistake.
+  await now.getByLabel("2.4 km run").fill("9:30");
+  await expect(page.getByText("Write it as 11:30")).toHaveCount(0);
+  await now.getByLabel("2.4 km run").fill("11:00");
   await expect(page.getByText("81 of 85")).toBeVisible();
   await expect(page.getByText(/^Enough for 85: \d+ push-ups/)).toBeVisible();
   await page.getByLabel("Goals, injuries and preferences").fill("Half marathon in spring, and a left knee to be careful with.");
+  // Left without saving, it's still there.
+  await page.reload();
+  await expect(page.getByText("These goals aren't saved yet.")).toBeVisible();
+  await expect(page.getByLabel("Goals, injuries and preferences")).toHaveValue(/a left knee/);
+  await page.waitForLoadState("networkidle");
+  // Some equipment has to say which, and a full gym says it all.
+  const equipment = page.getByRole("combobox", { name: "Equipment at home" });
+  await equipment.click();
+  await page.getByRole("option", { name: "Some equipment" }).click();
   await page.getByRole("button", { name: "Save goals" }).click();
-  await page.waitForURL("**/body/plan");
+  await expect(page.getByText("Write what equipment you have at home.")).toBeVisible();
+  await equipment.click();
+  await page.getByRole("option", { name: "Full gym" }).click();
+  await page.getByRole("button", { name: "Save goals" }).click();
+  await page.waitForURL(/\/body\/plan\?goals=saved$/);
+  await expect(page.getByText("Half marathon in 1:52:00")).toBeVisible();
   await expect(page.getByText("81 of 85 points")).toBeVisible();
   // What was written is told to the AI with the next request.
   await page.getByLabel("Change the plan").fill("Something short");
@@ -615,6 +659,7 @@ test("goals work out the IPPT points still missing", async ({ page }) => {
   const { prompt } = await (await fetch(`http://localhost:${MOCK_PORT}/last-prompt?asked=Something+short`)).json();
   expect(prompt).toContain("a left knee to be careful with");
   expect(prompt).toContain("Now 81 points");
+  expect(prompt).toContain("At home they have a full gym");
 });
 
 test("Ask changes the plan too, with a card to accept", async ({ page }) => {

@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/days";
 import type { Exercise as Known, Planning } from "@/lib/vitals/types";
 import { briefing, eventsOf, ipptLines, loadLines } from "./brief";
+import { equipmentLine, equipmentOf, isWeightOpen } from "./equipment";
 import { points, repsFor, runFor } from "./ippt";
 import { PUSH_UPS, RUN, SIT_UPS } from "./ippt-tables";
 import { isHard, jump, METHOD, strain, withinLimits } from "./limits";
-import { changesFrom, fit, layOut, minutesOf, openOn, print, safeWeight, type Around, type Own, type Reply } from "./rules";
+import { changesFrom, fit, layOut, minutesOf, openOn, print, safeWeight, weekdayOf, type Around, type Own, type Reply } from "./rules";
 import { NO_GOALS, type Exercise, type Session } from "./schema";
 import { amount, lasting } from "./words";
 
@@ -20,10 +21,56 @@ const known: Known[] = [
 ];
 const NO_LOAD: Planning["load"] = { longest_run_km: null, longest_run_min: null, run_km: [0, 0, 0, 0], easy_share: null, sets: {}, usual_sets: {}, one_rep_max: {}, hrv: null, resting_hr: null, sleep_h: null };
 const run = (day: string, name: string, more: Partial<Planning["garmin"][number]> = {}): Planning["garmin"][number] => ({ date: day, name, type: "running", duration: "40m", distance: "6.0 km", rest: false, race: false, activity_id: null, workout_id: null, ...more });
-const around = (more: Partial<Around> = {}): Around => ({ today: TODAY, known, garmin: [], now: new Map(), longest: 60, load: NO_LOAD, readiness: null, events: [], ...more });
+const around = (more: Partial<Around> = {}): Around => ({ today: TODAY, known, garmin: [], now: new Map(), longest: 60, load: NO_LOAD, readiness: null, equipment: "", days: null, events: [], ...more });
 const lift = (sets: number, more: Partial<Exercise> = {}): Exercise => ({ category: "SQUAT", exercise: "BARBELL_BACK_SQUAT", label: "Back squat", part: "legs", sets, reps: 5, seconds: null, weight_kg: 80, rest_s: 120, ...more });
 const gym = (exercises: Exercise[], more: Partial<Session> = {}): Session => ({ kind: "gym", title: "Legs", minutes: minutesOf("gym", exercises), exercises, ...more });
 const asked = (minutes: number): Session => ({ kind: "run", title: "Easy run", minutes, exercises: [] });
+
+const reply = (days: Reply["days"], more: Partial<Reply> = {}): Reply => ({ answer: "Done.", days, ...more });
+
+describe("equipment at home", () => {
+  it("is a choice, which also reads what was typed before there was one", () => {
+    expect(["", "  ", "Full gym", "Gym Equipment", "home gym", "Pull-up bar", "Gym mat"].map(equipmentOf)).toEqual(["none", "none", "gym", "gym", "gym", "some", "some"]);
+    expect(["", "Gym Equipment", "Pull-up bar"].map(equipmentLine)).toEqual([expect.stringContaining("nothing but the floor"), expect.stringContaining("a full gym"), "At home they have: Pull-up bar."]);
+  });
+});
+
+describe("what their goals say", () => {
+  const push = { name: "Push-up", sets: 3, reps: 12 };
+  const known = [
+    { category: "PUSH_UP", exercise: "PUSH_UP", label: "Push-up", bodyweight: false, part: "chest" as const, last_reps: null, last_weight_kg: null },
+    { category: "ROW", exercise: "BARBELL_ROW", label: "Barbell row", bodyweight: false, part: "back" as const, last_reps: 8, last_weight_kg: 50 },
+  ];
+  const both = (day: string) => reply([{ day, kind: "home", title: "Home", exercises: [push, { name: "Barbell row", sets: 3, reps: 8, weight_kg: 50 }] }]);
+
+  it("keeps a home session to what they have", () => {
+    const bare = changesFrom(both(on(1)), around({ known }));
+    expect(bare.changes[0].session!.exercises.map((e) => e.label)).toEqual(["Push-up"]);
+    expect(bare.limits).toEqual(["Left out Barbell row: your goals say you have no equipment at home."]);
+    expect(changesFrom(both(on(1)), around({ known, equipment: "Full gym" })).changes[0].session!.exercises).toHaveLength(2);
+  });
+
+  it("plans nothing on a day they rest, unless they asked for it, and can always clear one", () => {
+    const days = [weekdayOf(TODAY)];
+    const held = changesFrom(both(on(1)), around({ known, days }));
+    expect(held.changes).toEqual([]);
+    expect(held.limits[0]).toMatch(/isn’t one of your training days\.$/);
+    expect(changesFrom(both(on(1)), around({ known })).changes).toHaveLength(1);
+    const there = changesFrom(both(on(1)), around({ known })).changes[0].session!;
+    expect(changesFrom(reply([{ day: on(1), kind: "rest" }]), around({ days, now: new Map([[on(1), there]]) })).changes).toEqual([{ day: on(1), session: null }]);
+  });
+
+  it("doesn't count down to a test that is over", () => {
+    const goals = { ...NO_GOALS, ipptTarget: 85, ipptDate: on(-3) };
+    expect(ipptLines(goals, TODAY)[0]).toContain("is over");
+    expect(ipptLines({ ...goals, ipptDate: on(3) }, TODAY)[0]).toContain(`, on ${on(3)}.`);
+  });
+
+  it("knows which exercises still need a weight", () => {
+    const e = (exercise: string, weight_kg: number | null, reps: number | null = 8) => isWeightOpen({ exercise, weight_kg, reps });
+    expect([e("BARBELL_ROW", null), e("BARBELL_ROW", 50), e("PUSH_UP", null), e("PULL_UP", null), e("PLANK", null, null)]).toEqual([true, false, false, false, false]);
+  });
+});
 
 describe("IPPT points", () => {
   it("never go down with more reps or a faster run, and stop at 25, 25 and 50", () => {
@@ -130,7 +177,6 @@ describe("limits", () => {
 });
 
 describe("what the AI answers", () => {
-  const reply = (days: Reply["days"], more: Partial<Reply> = {}): Reply => ({ answer: "Done.", days, ...more });
   const squats = { name: "back squat", sets: 3, reps: 5, weight_kg: 80 };
 
   it("becomes sessions of exercises that exist, within the time", () => {
