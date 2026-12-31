@@ -520,7 +520,7 @@ test("a session from the watch is corrected and saved", async ({ page }) => {
   await expect(page.getByText(/^Best set .* from 60 kg × 5 on /)).toBeVisible();
 });
 
-test("the plan changes when asked, only once it's accepted, and goes to the watch", async ({ page }) => {
+test("the plan changes when asked, only once it's accepted, and goes to Garmin with the same tap", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/body/plan");
   await page.waitForLoadState("networkidle");
@@ -534,12 +534,12 @@ test("the plan changes when asked, only once it's accepted, and goes to the watc
   await expect(offer).toContainText("3 × 5 · 65 kg");
   await expect(offer).toContainText("49m");
   await expect(page.getByRole("list", { name: "Safety limits" })).toContainText("Run kept to 49 min");
-  await offer.getByRole("button", { name: "Use this" }).click();
+  await offer.getByRole("button", { name: "Add to plan and Garmin" }).click();
   await expect(page.getByText("Plan changed")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Push and legs" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Send to watch" }).click();
-  await expect(page.getByText("On your watch")).toBeVisible();
+  await expect(page.getByText("2 sessions added to Garmin")).toBeVisible();
+  await expect(page.getByText("On Garmin", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /to Garmin$/ })).toHaveCount(0);
   await page.getByRole("link", { name: "Start", exact: true }).click();
   await expect(page.getByText("Filled in from your plan.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Bench press" }).getByLabel("Set 1 weight")).toHaveValue(/65/);
@@ -568,9 +568,25 @@ test("Garmin's runs are in the plan as they are, with a warning before a big ste
   await tempo.click();
   await expect(page.getByRole("heading", { name: "Tempo run" })).toBeVisible();
   await expect(page.getByText(/^33% longer than your longest run/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send to watch" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add to Garmin" })).toHaveCount(0);
   await page.getByRole("button", { name: "Limits and sources" }).click();
   await expect(page.getByRole("link", { name: /^Frandsen 2025/ })).toBeVisible();
+});
+
+test("the sessions Garmin doesn't have yet are added with one button", async ({ page }) => {
+  const sql = postgres(DB!, { max: 1 });
+  await sql`insert into app.training_sessions (user_id, day, kind, title, minutes)
+    select ${USER.id}, date_trunc('week', now() + interval '7 days')::date + n, 'run', 'Extra run ' || n, 20 from generate_series(1, 3) n
+    on conflict (user_id, day) do update set kind = 'run', title = excluded.title, minutes = 20, exercises = '[]', watch_id = null`;
+  await sql.end();
+  await page.goto("/body/plan");
+  await page.waitForLoadState("networkidle");
+  if (await page.getByRole("region", { name: "This week" }).count()) await page.getByRole("button", { name: "Next week" }).click();
+  await page.getByRole("button", { name: /Extra run 2$|Extra run 2 / }).click();
+  await page.getByRole("button", { name: "Add 3 sessions to Garmin" }).click();
+  await expect(page.getByText("3 sessions added to Garmin")).toBeVisible();
+  await expect(page.getByText("On Garmin", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /to Garmin$/ })).toHaveCount(0);
 });
 
 test("goals work out the IPPT points still missing", async ({ page }) => {
@@ -607,11 +623,16 @@ test("Ask changes the plan too, with a card to accept", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await page.getByRole("textbox").last().fill("Push and legs tomorrow please");
   await page.keyboard.press("Enter");
-  const use = page.getByRole("button", { name: "Use this" });
+  const use = page.getByRole("button", { name: "Add to plan and Garmin" });
   await expect(use).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/Tomorrow: Push and legs/)).toBeVisible();
   await use.click();
   await expect(page.getByText("Plan changed").first()).toBeVisible();
+  // They're on their way while the card is read, and on Garmin by the time the plan is opened.
+  await expect(async () => {
+    await page.goto("/body/plan");
+    await expect(page.getByText("On Garmin", { exact: true })).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
 });
 
 test("Your week says what goes together", async ({ page }) => {

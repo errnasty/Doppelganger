@@ -1,15 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Mic } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUp, Mic, Watch } from "lucide-react";
 import { Scroller } from "@/components/scroller";
 import { SymbolArt } from "@/components/symbols/symbol-art";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useDictation } from "@/components/use-dictation";
 import { WhenBodyWakes } from "@/components/when-body-wakes";
 import { explainFailure } from "@/lib/problems/browser";
+import type { Result } from "@/lib/problems/action";
+import { toast } from "@/lib/toast";
 import { arrive } from "@/lib/ui/arrivals";
 import { useArrivals } from "@/components/arrivals";
 import { isEnter } from "@/lib/ui/keys";
@@ -17,6 +21,7 @@ import { buzz, isStill } from "@/lib/ui/motion";
 import { sayWithUndo } from "@/lib/ui/undo";
 import { cn } from "@/lib/utils";
 import { formatRaceTime } from "@/modules/body/format";
+import type { Added } from "@/modules/body/lib/plan/garmin";
 import type { Proposal } from "@/modules/body/lib/plan/planner";
 import { openOn } from "@/modules/body/lib/plan/rules";
 import type { Change } from "@/modules/body/lib/plan/schema";
@@ -41,12 +46,15 @@ export function PlanScreen({ data, late }: { data: PlanPage; late: number | null
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [input, setInput] = useState("");
+  const garmin = useGarmin();
   const talk = useRef<HTMLDivElement>(null);
   // On every drawing: which day is open decides what is there to welcome.
   useArrivals({});
 
   const day = days.find((d) => d.day === open) ?? days[0];
   const now = useMemo(() => new Map(days.flatMap((d) => d.items.flatMap((i) => (i.own ? [[d.day, i.session] as const] : [])))), [days]);
+  const week = days.findIndex((d) => d.day === day.day) >= 7 ? days.slice(7) : days.slice(0, 7);
+  const left = hasWatch ? week.filter((d) => d.day >= today && d.items.some((i) => i.own && !i.status && i.session.watch !== "sent")).map((d) => d.day) : [];
   const empty = ![...now.keys()].some((d) => d >= today);
 
   useEffect(() => {
@@ -87,12 +95,15 @@ export function PlanScreen({ data, late }: { data: PlanPage; late: number | null
     buzz();
     setFound(null);
     setAsked(null);
+    const sessions = hasWatch ? changes.flatMap((c) => (c.session ? [c.day] : [])) : [];
+    void garmin.add(sessions);
     const first = changes.find((c) => c.session) ?? changes[0];
     setOpen(first.day);
     talk.current?.closest("[data-scroller]")?.scrollTo({ top: 0, behavior: isStill() ? "auto" : "smooth" });
     arrive(`plan-${first.day}`);
     sayWithUndo("Plan changed", async () => {
-      const back = await put(result.data);
+      const back = await put(result.data.before);
+      if (back.ok) void garmin.add(back.data.old);
       return back.ok ? { ok: true, data: [`plan-${first.day}`] } : back;
     });
   }
@@ -111,9 +122,29 @@ export function PlanScreen({ data, late }: { data: PlanPage; late: number | null
       <Scroller className="h-auto min-h-0 flex-1">
         <div className="mx-auto flex max-w-xl flex-col gap-7 px-4 pb-10 pt-6">
           <h1 className="sr-only">Training plan</h1>
-          <PlanWeek days={days} open={day.day} today={today} onOpen={setOpen} />
+          <div className="flex flex-col gap-3">
+            <PlanWeek days={days} open={day.day} today={today} onOpen={setOpen} />
+            {garmin.adding.length > 1 ? (
+              <p role="status" className="flex h-11 items-center justify-center gap-2 text-sm text-muted-foreground">
+                <Spinner className="h-4 w-4" /> Adding {garmin.adding.length} sessions to Garmin
+              </p>
+            ) : (
+              // One that's open has a button of its own.
+              !garmin.adding.length &&
+              left.some((d) => d !== day.day) && (
+                <Button variant="outline" className="h-11 w-full" onClick={() => void garmin.add(left)}>
+                  <Watch /> {left.length === 1 ? "Add 1 session to Garmin" : `Add ${left.length} sessions to Garmin`}
+                </Button>
+              )
+            )}
+            {garmin.problem && (
+              <p role="alert" className="text-sm text-destructive">
+                {garmin.problem}
+              </p>
+            )}
+          </div>
           {day.items.length ? (
-            day.items.map((item, i) => <PlanSession key={`${day.day}-${i}`} item={item} today={today} load={load} hasWatch={hasWatch} onAsk={ask} />)
+            day.items.map((item, i) => <PlanSession key={`${day.day}-${i}`} item={item} today={today} load={load} hasWatch={hasWatch} adding={garmin.adding.includes(day.day)} onAsk={ask} onAdd={() => void garmin.add([day.day])} />)
           ) : (
             <div className="flex flex-col gap-1">
               <h3 className="editorial-display text-2xl">Nothing planned</h3>
@@ -141,7 +172,7 @@ export function PlanScreen({ data, late }: { data: PlanPage; late: number | null
                     <span className="text-sm text-muted-foreground">Checking your training load</span>
                   </div>
                 )}
-                {found && !thinking && <PlanOffer found={found} now={now} today={today} busy={saving} problem={problem} onUse={() => void use()} onKeep={() => void keep()} />}
+                {found && !thinking && <PlanOffer found={found} now={now} today={today} busy={saving} garmin={hasWatch && found.changes.some((c) => c.session)} problem={problem} onUse={() => void use()} onKeep={() => void keep()} />}
               </div>
             )}
             {problem && !found && (
@@ -158,6 +189,33 @@ export function PlanScreen({ data, late }: { data: PlanPage; late: number | null
       <Request input={input} setInput={setInput} busy={thinking || saving} onSend={() => input.trim() && void ask(input.trim())} />
     </div>
   );
+}
+
+/** Adding sessions to Garmin, which goes on by itself on the server when this screen is left. */
+function useGarmin() {
+  const router = useRouter();
+  const [adding, setAdding] = useState<string[]>([]);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function add(days: string[]) {
+    if (!days.length) return;
+    setAdding(days);
+    setProblem(null);
+    const result = await fetch("/api/body/garmin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ days }) })
+      .then((r): Promise<Result<Added>> => r.json())
+      .catch((err) => ({ ok: false as const, error: explainFailure("Adding it to Garmin", err) }));
+    const wrong = result.ok ? result.data.problem : result.error;
+    if (result.ok && result.data.added && !wrong) {
+      buzz();
+      toast.success(result.data.added === 1 ? "Added to Garmin" : `${result.data.added} sessions added to Garmin`);
+    }
+    setProblem(wrong);
+    // Together, so a button doesn't come back for the moment in between.
+    startTransition(() => {
+      router.refresh();
+      setAdding([]);
+    });
+  }
+  return { adding, problem, add };
 }
 
 function Goals({ goals: { race, ippt, saved } }: { goals: PlanPage["goals"] }) {

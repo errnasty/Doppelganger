@@ -12,13 +12,15 @@ type Props = {
   now: Map<string, Own>;
   today: string;
   busy: boolean;
+  /** Accepting it also adds its sessions to Garmin. */
+  garmin: boolean;
   problem: string | null;
   onUse: () => void;
   onKeep: () => void;
 };
 
-/** What the AI would change, why, and what the app held it back from. The plan stays as it is until "Use this". */
-export function PlanOffer({ found, now, today, busy, problem, onUse, onKeep }: Props) {
+/** What the AI would change, why, and what the app held it back from. The plan stays as it is until they accept it. */
+export function PlanOffer({ found, now, today, busy, garmin, problem, onUse, onKeep }: Props) {
   const { answer, changes, limits } = found;
   return (
     <div className="space-y-3 motion-safe:animate-appear">
@@ -79,7 +81,7 @@ export function PlanOffer({ found, now, today, busy, problem, onUse, onKeep }: P
           <div className="flex flex-wrap gap-2">
             <Button variant="brand" disabled={busy} onClick={onUse}>
               {busy && <Spinner className="h-3.5 w-3.5" />}
-              Use this
+              {garmin ? "Add to plan and Garmin" : "Use this"}
             </Button>
             <Button variant="ghost" disabled={busy} onClick={onKeep}>
               Keep mine

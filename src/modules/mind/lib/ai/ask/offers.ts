@@ -17,7 +17,6 @@ const BUTTONS = {
   race: ["Set race goal", "Race goal saved"],
   weight: ["Save weight", "Weight saved"],
   workout: ["Log workout", "Workout logged"],
-  training: ["Use this", "Plan changed"],
   skill: ["Track it", "Skill added"],
   checkin: ["Confirm day", "Day confirmed"],
   message: ["Save", "Saved"],
@@ -61,6 +60,8 @@ export function wording(o: Offer): { title: string; detail?: string; go: string;
       return { title: `Flashcards from ${o.itemTitle}`, detail: o.replaces ? `Takes the place of the ${o.replaces} it has now, and how well you know them.` : undefined, go: "Make flashcards", done: "Flashcards made" };
     case "page":
       return { title: "Save this page", detail: o.url, go: "Save page", done: "Page saved" };
+    case "training":
+      return { title: o.title, detail: o.detail ?? undefined, go: o.garmin ? "Add to plan and Garmin" : "Use this", done: "Plan changed" };
     default: {
       const [go, done] = o.action === "race" && !o.goal ? ["Remove goal", "Race goal removed"] : BUTTONS[o.action];
       return { title: o.title, detail: o.detail ?? undefined, go, done };

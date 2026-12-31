@@ -19,5 +19,6 @@ export { exportBody } from "./export";
 export { seedSample } from "./sample";
 export { searchBody } from "./lib/search";
 export { bodySources } from "./lib/sources";
+export { addToGarmin, addToGarminLater } from "./lib/plan/garmin";
 export { plannedOn, planIsWaiting } from "./lib/plan/on-day";
 export { tendPlans } from "./lib/plan/tend";

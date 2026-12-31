@@ -62,9 +62,10 @@ export function ipptLines(g: Goals): string[] {
   return [...lines, ways.length ? `Any one of these alone would do: ${ways.join(", or ")}.` : "It takes gains at more than one station."];
 }
 
-/** What they train for, on its day. */
-export const eventsOf = ({ race }: Pick<Planning, "race">, { ipptTarget, ipptDate }: Pick<Goals, "ipptTarget" | "ipptDate">) => [
+/** What they train for, and any other race in Garmin's calendar, on its day. */
+export const eventsOf = ({ race, garmin }: Pick<Planning, "race" | "garmin">, { ipptTarget, ipptDate }: Pick<Goals, "ipptTarget" | "ipptDate">) => [
   ...(race?.date ? [{ day: race.date, name: race.label.toLowerCase() }] : []),
+  ...garmin.filter((g) => g.race && g.date !== race?.date).map((g) => ({ day: g.date, name: g.name ?? "race" })),
   ...(ipptTarget && ipptDate ? [{ day: ipptDate, name: "IPPT" }] : []),
 ];
 

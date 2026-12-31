@@ -1,23 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
 import { Check, Watch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { explainFailure } from "@/lib/problems/browser";
-import { buzz } from "@/lib/ui/motion";
 import type { Planning } from "@/lib/vitals/types";
 import { jump } from "@/modules/body/lib/plan/limits";
 import type { Item, Own } from "@/modules/body/lib/plan/rules";
 import { amount, sizesOf, sourceOf, titleOf, whenIs } from "@/modules/body/lib/plan/words";
-import { sendToWatch } from "@/modules/body/plan-actions";
 import { BodyFigure, partsOf } from "./body-figure";
 
-type Props = { item: Item; today: string; load: Planning["load"]; hasWatch: boolean; onAsk: (text: string) => void };
+type Props = { item: Item; today: string; load: Planning["load"]; hasWatch: boolean; adding: boolean; onAsk: (text: string) => void; onAdd: () => void };
 
 /** One session: what it is, how much of each exercise, and the ways to start it. */
-export function PlanSession({ item, today, load, hasWatch, onAsk }: Props) {
+export function PlanSession({ item, today, load, hasWatch, adding, onAsk, onAdd }: Props) {
   const own = item.own ? item.session : null;
   const warning = item.own || item.status ? null : jump(item.planned, load);
   const parts = own ? partsOf(own.exercises) : [];
@@ -57,37 +53,26 @@ export function PlanSession({ item, today, load, hasWatch, onAsk }: Props) {
           </div>
         )
       ) : (
-        own && <Ways session={own} hasWatch={hasWatch} />
+        own && <Ways session={own} hasWatch={hasWatch} adding={adding} onAdd={onAdd} />
       )}
     </article>
   );
 }
 
-function Ways({ session, hasWatch }: { session: Own; hasWatch: boolean }) {
-  const [pending, start] = useTransition();
-  const [problem, setProblem] = useState<string | null>(null);
-  const sent = session.watch === "sent";
+function Ways({ session, hasWatch, adding, onAdd }: { session: Own; hasWatch: boolean; adding: boolean; onAdd: () => void }) {
   if (!hasWatch && session.kind === "run") return null;
-  function send() {
-    setProblem(null);
-    start(async () => {
-      const result = await sendToWatch(session.day).catch((err) => ({ ok: false as const, error: explainFailure("Sending it to your watch", err) }));
-      if (result.ok) buzz();
-      else setProblem(result.error);
-    });
-  }
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2 [&>*]:h-11 [&>*]:flex-1">
         {hasWatch &&
-          (sent ? (
+          (session.watch === "sent" ? (
             <p role="status" className="flex items-center justify-center gap-2 rounded-md border border-border text-sm text-muted-foreground">
-              <Check aria-hidden className="h-4 w-4 text-brand" /> On your watch
+              <Check aria-hidden className="h-4 w-4 text-brand" /> On Garmin
             </p>
           ) : (
-            <Button variant="outline" disabled={pending} onClick={send}>
-              {pending ? <Spinner className="h-4 w-4" /> : <Watch />}
-              {pending ? "Sending" : session.watch === "old" ? "Send again" : "Send to watch"}
+            <Button variant="outline" disabled={adding} onClick={onAdd}>
+              {adding ? <Spinner className="h-4 w-4" /> : <Watch />}
+              {adding ? "Adding" : session.watch === "old" ? "Update Garmin" : "Add to Garmin"}
             </Button>
           ))}
         {session.kind !== "run" && (
@@ -96,12 +81,7 @@ function Ways({ session, hasWatch }: { session: Own; hasWatch: boolean }) {
           </Button>
         )}
       </div>
-      {session.watch === "old" && !pending && <p className="text-sm text-muted-foreground">Your watch still has the earlier version.</p>}
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
+      {session.watch === "old" && !adding && <p className="text-sm text-muted-foreground">Garmin still has the earlier version.</p>}
     </div>
   );
 }

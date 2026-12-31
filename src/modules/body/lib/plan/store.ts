@@ -66,9 +66,10 @@ export async function isWaiting(userId: string, today: string): Promise<boolean>
 
 /**
  * Puts changes into the plan, all or none. Answers with what those days held,
- * to undo it with, and Garmin's numbers for sessions that are gone.
+ * to undo it with, Garmin's numbers for sessions that are gone, and the days
+ * Garmin has an earlier version of.
  */
-export async function putChanges(userId: string, changes: Change[]): Promise<{ before: Change[]; gone: string[] }> {
+export async function putChanges(userId: string, changes: Change[]): Promise<{ before: Change[]; gone: string[]; old: string[] }> {
   return db.transaction(async (tx) => {
     const days = changes.map((c) => c.day);
     const rows = await tx
@@ -78,9 +79,12 @@ export async function putChanges(userId: string, changes: Change[]): Promise<{ b
       .for("update");
     const was = new Map(rows.map((r) => [r.day, r]));
     const gone: string[] = [];
+    const old: string[] = [];
     for (const { day, session } of changes) {
       if (session) {
         const set = plain(session);
+        const there = was.get(day);
+        if (there?.watchId && there.watchSaid !== print(session)) old.push(day);
         await tx.insert(trainingSessions).values({ userId, day, ...set }).onConflictDoUpdate({ target: [trainingSessions.userId, trainingSessions.day], set });
       } else {
         const id = was.get(day)?.watchId;
@@ -89,18 +93,19 @@ export async function putChanges(userId: string, changes: Change[]): Promise<{ b
       }
     }
     await tx.delete(trainingSuggestions).where(eq(trainingSuggestions.userId, userId));
-    return { before: days.map((day) => ({ day, session: was.has(day) ? plain(was.get(day)!) : null })), gone };
+    return { before: days.map((day) => ({ day, session: was.has(day) ? plain(was.get(day)!) : null })), gone, old };
   });
 }
 
-/** Remembers a workout that is on their watch now. Its number stays known for good: Garmin's calendar tells of it too. */
-export async function keepSent(userId: string, day: string, watchId: string, session: Session) {
-  await db.transaction(async (tx) => {
-    await tx.update(trainingSessions).set({ watchId, watchSaid: print(session) }).where(mine(userId, day));
+/** Remembers a workout that is on their watch now. Its number stays known for good: Garmin's calendar tells of it too. False when the plan has nothing on that day any more. */
+export async function keepSent(userId: string, day: string, watchId: string, session: Session): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const kept = await tx.update(trainingSessions).set({ watchId, watchSaid: print(session) }).where(mine(userId, day)).returning({ day: trainingSessions.day });
     await tx
       .insert(trainingGoals)
       .values({ userId, watchIds: [watchId] })
       .onConflictDoUpdate({ target: trainingGoals.userId, set: { watchIds: sql`array_append(${trainingGoals.watchIds}, ${watchId})` } });
+    return kept.length > 0;
   });
 }
 

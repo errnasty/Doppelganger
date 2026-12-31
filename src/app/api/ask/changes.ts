@@ -10,7 +10,7 @@ import * as options from "@/lib/preferences/options";
 import { DEFAULTS, HOME_SECTIONS, parseRecord, RANGES } from "@/lib/preferences/schema";
 import { getUserSettings } from "@/lib/settings/store";
 import { vitals } from "@/lib/vitals/client";
-import { planningSchema } from "@/lib/vitals/types";
+import { garminStatusSchema, planningSchema } from "@/lib/vitals/types";
 import { formatRaceTime, parseRaceTime, RACE_DISTANCES } from "@/modules/body/format";
 import { matchExercise, words } from "@/modules/body/lib/plan/match";
 import { PlanError, propose } from "@/modules/body/lib/plan/planner";
@@ -136,7 +136,10 @@ export function changeTools({ userId, today, sink, offer, or }: Context, kinds: 
       inputSchema: z.object({ request: z.string().min(3).max(1500).describe("What they want, in their words, with any day, time or complaint they mentioned") }),
       execute: ({ request }) =>
         or("changing the training plan", async () => {
-          const planning = await vitals("/planning", { schema: planningSchema, timeoutMs: 30_000 });
+          const [planning, { connected }] = await Promise.all([
+            vitals("/planning", { schema: planningSchema, timeoutMs: 30_000 }),
+            vitals("/garmin/status", { schema: garminStatusSchema }),
+          ]);
           const { sessions } = await getPlan(userId, planning.today);
           let found;
           try {
@@ -156,7 +159,7 @@ export function changeTools({ userId, today, sink, offer, or }: Context, kinds: 
             return `${whenIs(d, planning.today)}: ${what}${before ? ` (was ${before.title}, ${lasting(before.minutes)})` : ""}${how}`;
           });
           const title = changes.length === 1 && changes[0].session ? `${changes[0].session.title}, ${whenIs(changes[0].day, planning.today).toLowerCase()}` : "Change your training plan";
-          return `${offer({ action: "training", title, detail: [...lines, ...limits].join("\n\n").slice(0, 2000), changes })} The reason, to pass on in one or two sentences: ${answer}${held}`;
+          return `${offer({ action: "training", title, detail: [...lines, ...limits].join("\n\n").slice(0, 2000), changes, garmin: connected && changes.some((c) => c.session) })} The reason, to pass on in one or two sentences: ${answer}${held}`;
         }),
     }),
     offer_weight: tool({

@@ -55,10 +55,13 @@ vi.mock("@/lib/vitals/client", async (original) => ({
     if (method !== "GET") body.sent.push({ path, body: given });
     if (path === "/gym/exercises") return EXERCISES;
     if (path === "/planning") return PLANNING;
+    if (path === "/garmin/status") return { connected: true };
+    if (path === "/garmin/workouts") return { state: "sent", workout_id: "g1" };
     if (path.startsWith("/gym/workouts")) return method === "GET" ? { workouts: [{ date: "2026-12-27" }], more: false } : { id: "w1" };
     return Object.assign(body.settings, given);
   },
 }));
+vi.mock("next/server", async (original) => ({ ...(await original<object>()), after: (work: () => Promise<void>) => void work() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/modules/mind/lib/embeddings", async (original) => ({ ...(await original<object>()), getEmbeddingsProvider: () => ({ embed: async () => [] }) }));
 vi.mock("@/lib/profile/timezone", () => ({ todayFor: async () => "2026-12-28", getTimezone: async () => "Asia/Singapore" }));
@@ -73,6 +76,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   who.id = ADA;
+  body.sent = [];
 });
 afterAll(async () => {
   await db.delete(profiles).where(inArray(profiles.id, [ADA, BOB]));
@@ -207,11 +211,14 @@ it("draws nothing about money, and can't ask to read it, unless the question is 
 it("changes the training plan with the same limits, once it's tapped", async () => {
   const { use, offers } = setUp("Push tomorrow");
   expect(await use("offer_training", { request: "Push tomorrow" })).toContain("Your chest is behind.");
-  expect(offers[0]).toMatchObject({ action: "training", title: "Push, tomorrow" });
+  expect(offers[0]).toMatchObject({ action: "training", title: "Push, tomorrow", garmin: true });
   expect((offers[0] as { detail: string }).detail).toBe("Tomorrow: Push, 11m\nBench press 3 × 5 · 62.5 kg");
   expect(await sessionsBetween(ADA, "2026-12-28", "2027-01-10")).toEqual([]);
   expect(await apply(offers[0])).toMatchObject({ ok: true, href: "/body/plan" });
   expect(await sessionsBetween(ADA, "2026-12-28", "2027-01-10")).toMatchObject([{ day: "2026-12-29", title: "Push" }]);
+  // The card said it would go to Garmin too, and it does.
+  await vi.waitFor(async () => expect(await sessionsBetween(ADA, "2026-12-28", "2027-01-10")).toMatchObject([{ watch: "sent" }]));
+  expect(body.sent).toMatchObject([{ path: "/garmin/workouts", body: { date: "2026-12-29", name: "Push" } }]);
   expect(await sessionsBetween(BOB, "2026-12-28", "2027-01-10")).toEqual([]);
 });
 

@@ -55,7 +55,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     icon: HeartPulse,
     title: "Body",
     what: "How recovered you are today, a training plan around your Garmin runs, how strong and how fit you are, and your trends.",
-    how: "Connect Garmin once, or upload your Strava export or files from another app. With a watch, Log a workout fills in the session, so you only fix the weights. Under Plan, say what you want to train and tap Use this.",
+    how: "Connect Garmin once, or upload your Strava export or files from another app. With a watch, Log a workout fills in the session, so you only fix the weights. Under Plan, say what you want to train, check the sessions, and tap Add to plan and Garmin.",
     href: "/body",
   },
   {

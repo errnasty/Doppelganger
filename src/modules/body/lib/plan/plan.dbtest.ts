@@ -12,7 +12,7 @@ import { NO_GOALS, type Exercise, type Session } from "./schema";
 const [ANA, BEN] = [randomUUID(), randomUUID()];
 const who = vi.hoisted(() => ({ id: "" }));
 const ai = vi.hoisted(() => ({ reply: null as unknown, prompts: [] as string[], refuse: null as string | null }));
-const watch = vi.hoisted(() => ({ calls: [] as { path: string; method: string; body?: { replaces?: string } }[], n: 0 }));
+const watch = vi.hoisted(() => ({ calls: [] as { path: string; method: string; body?: { date?: string; name?: string; replaces?: string } }[], n: 0, during: null as null | (() => Promise<unknown>), refuses: null as string | null }));
 const world = vi.hoisted(() => ({ planning: null as unknown }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/server", async (original) => ({ ...(await original<object>()), after: (work: () => Promise<void>) => void work() }));
@@ -25,14 +25,19 @@ vi.mock("@/lib/profile/timezone", () => ({ todayFor: async () => "2026-12-16" })
 vi.mock("@/lib/vitals/client", async (original) => ({
   ...(await original<object>()),
   vitalsConfigured: () => true,
-  vitals: async (path: string, { method = "GET", body }: { method?: string; body?: { replaces?: string } }) => {
+  vitals: async (path: string, { method = "GET", body }: { method?: string; body?: { date?: string; name?: string; replaces?: string } }) => {
     if (path === "/planning") return world.planning;
     watch.calls.push({ path, method, body });
+    if (method === "POST" && body?.date === watch.refuses) return { state: "failed", workout_id: null };
+    const { during } = watch;
+    watch.during = null;
+    await during?.();
     return method === "POST" ? { state: "sent", workout_id: `g${++watch.n}` } : { state: "removed", workout_id: null };
   },
 }));
-const { askForPlan, keepPlan, putPlan, saveTrainingGoals, sendToWatch } = await import("@/modules/body/plan-actions");
+const { askForPlan, keepPlan, putPlan, saveTrainingGoals } = await import("@/modules/body/plan-actions");
 const store = await import("./store");
+const { addToGarmin } = await import("./garmin");
 const { plannedOn } = await import("./on-day");
 const { tendPlans } = await import("./tend");
 
@@ -62,7 +67,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   who.id = ANA;
   Object.assign(ai, { reply: says(on(1)), prompts: [], refuse: null });
-  watch.calls = [];
+  Object.assign(watch, { calls: [], during: null, refuses: null });
   world.planning = planning(TODAY);
   for (const id of [ANA, BEN]) await Promise.all([db.delete(trainingSessions).where(eq(trainingSessions.userId, id)), db.delete(trainingGoals).where(eq(trainingGoals.userId, id)), store.dropSuggestion(id)]);
 });
@@ -80,7 +85,7 @@ describe("changing the plan", () => {
     const found = data(await askForPlan({ text: "Legs tomorrow" }));
     expect(found.changes).toEqual([{ day: on(1), session: legs }]);
     expect(await store.sessionOn(ANA, on(1))).toBeNull();
-    const before = data(await putPlan(found.changes));
+    const { before } = data(await putPlan(found.changes));
     expect(await store.sessionOn(ANA, on(1))).toMatchObject({ title: "Legs", watch: null });
     data(await putPlan(before));
     expect(await store.sessionOn(ANA, on(1))).toBeNull();
@@ -108,7 +113,7 @@ describe("changing the plan", () => {
     who.id = BEN;
     data(await putPlan([{ day: on(1), session: null }]));
     data(await keepPlan());
-    expect(await sendToWatch(on(1))).toMatchObject({ ok: false });
+    expect(await addToGarmin(BEN, [on(1)])).toEqual({ added: 0, problem: null });
     expect(watch.calls).toEqual([]);
     const [ana, ben] = [await store.getPlan(ANA, TODAY), await store.getPlan(BEN, TODAY)];
     expect([ana.sessions.length, ana.goals.ipptTarget, ana.suggestion?.answer]).toEqual([1, 85, "x"]);
@@ -116,22 +121,54 @@ describe("changing the plan", () => {
   });
 });
 
-describe("the watch", () => {
+describe("Garmin", () => {
+  const titles = () => watch.calls.map((c) => (c.method === "POST" ? c.body!.name : c.method));
+
   it("gets a session once, a newer copy after a change, and loses it when it's taken out", async () => {
     data(await putPlan([{ day: on(1), session: legs }]));
-    data(await sendToWatch(on(1)));
+    expect(await addToGarmin(ANA, [on(1)])).toEqual({ added: 1, problem: null });
     expect((await store.sessionOn(ANA, on(1)))!.watch).toBe("sent");
-    const before = data(await putPlan([{ day: on(1), session: { ...legs, title: "Heavy legs" } }]));
+    const { before, old } = data(await putPlan([{ day: on(1), session: { ...legs, title: "Heavy legs" } }]));
+    expect(old).toEqual([on(1)]);
     expect((await store.sessionOn(ANA, on(1)))!.watch).toBe("old");
-    // Back as it was, the watch is right again.
-    data(await putPlan(before));
-    expect((await store.sessionOn(ANA, on(1)))!.watch).toBe("sent");
-    data(await sendToWatch(on(1)));
+    // Back as it was, Garmin is right again and is left alone.
+    expect(data(await putPlan(before)).old).toEqual([]);
+    expect(await addToGarmin(ANA, [on(1)])).toEqual({ added: 0, problem: null });
+    data(await putPlan([{ day: on(1), session: { ...legs, title: "Heavy legs" } }]));
+    await addToGarmin(ANA, [on(1)]);
     expect(watch.calls.at(-1)!.body!.replaces).toMatch(/^g\d+$/);
     const { sent } = await store.getGoals(ANA);
     expect(sent).toHaveLength(2);
     data(await putPlan([{ day: on(1), session: null }]));
     await vi.waitFor(() => expect(watch.calls.at(-1)).toMatchObject({ method: "DELETE", path: `/garmin/workouts/${sent[1]}` }));
+  });
+
+  it("gets a whole week, each session once, however often it's tapped", async () => {
+    data(await putPlan([on(1), on(3), on(5)].map((day) => ({ day, session: legs }))));
+    const both = await Promise.all([addToGarmin(ANA, [on(5), on(1), on(3)]), addToGarmin(ANA, [on(1), on(3), on(5)])]);
+    expect(both.map((r) => r.added)).toEqual([3, 0]);
+    expect(watch.calls.map((c) => c.body!.date)).toEqual([on(1), on(3), on(5)]);
+  });
+
+  it("says how far it got when Garmin refuses, and goes on from there", async () => {
+    data(await putPlan([on(1), on(3), on(5)].map((day) => ({ day, session: legs }))));
+    watch.refuses = on(3);
+    expect(await addToGarmin(ANA, [on(1), on(3), on(5)])).toEqual({ added: 1, problem: "Garmin took 1, but not the rest. Wait a few minutes, then try again." });
+    watch.refuses = null;
+    expect(await addToGarmin(ANA, [on(1), on(3), on(5)])).toEqual({ added: 2, problem: null });
+  });
+
+  it("ends with what the plan says, also when that changes on the way", async () => {
+    data(await putPlan([{ day: on(1), session: legs }]));
+    watch.during = () => putPlan([{ day: on(1), session: { ...legs, title: "Heavy legs" } }]);
+    expect(await addToGarmin(ANA, [on(1)])).toEqual({ added: 1, problem: null });
+    expect(titles()).toEqual(["Legs", "Heavy legs"]);
+    expect((await store.sessionOn(ANA, on(1)))!.watch).toBe("sent");
+
+    data(await putPlan([{ day: on(2), session: legs }]));
+    watch.during = () => putPlan([{ day: on(2), session: null }]);
+    expect(await addToGarmin(ANA, [on(2)])).toEqual({ added: 0, problem: null });
+    expect(titles().slice(-2)).toEqual(["Legs", "DELETE"]);
   });
 });
 

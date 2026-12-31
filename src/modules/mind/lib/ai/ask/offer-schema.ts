@@ -44,7 +44,7 @@ export const offerSchema = z.discriminatedUnion("action", [
   z.object({ id, action: z.literal("race"), ...says, goal: z.object({ distance: z.enum(RACES), seconds: z.number().int().min(600).max(43_200), date: day.nullable() }).nullable() }),
   z.object({ id, action: z.literal("weight"), ...says, kg: z.number().min(25).max(300) }),
   z.object({ id, action: z.literal("workout"), ...says, day, name: z.string().max(120).nullable(), minutes: z.number().int().min(1).max(1440).nullable(), sets: z.array(set).min(1).max(200) }),
-  z.object({ id, action: z.literal("training"), ...says, changes: changesSchema }),
+  z.object({ id, action: z.literal("training"), ...says, changes: changesSchema, garmin: z.boolean().default(false) }),
   z.object({ id, action: z.literal("skill"), ...says, name: z.string().trim().min(1).max(40), activities: z.array(z.string().max(40)).max(20) }),
   z.object({ id, action: z.literal("checkin"), ...says, day }),
   z.object({ id, action: z.literal("message"), ...says, message: z.enum(MESSAGES), on: z.boolean(), minutes: z.number().int().min(0).max(1439).nullable() }),

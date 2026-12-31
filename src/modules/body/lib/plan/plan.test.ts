@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/days";
 import type { Exercise as Known, Planning } from "@/lib/vitals/types";
-import { briefing, ipptLines, loadLines } from "./brief";
+import { briefing, eventsOf, ipptLines, loadLines } from "./brief";
 import { points, repsFor, runFor } from "./ippt";
 import { PUSH_UPS, RUN, SIT_UPS } from "./ippt-tables";
 import { isHard, jump, METHOD, strain, withinLimits } from "./limits";
@@ -106,6 +106,10 @@ describe("limits", () => {
     expect(withinLimits(on(1), gym([lift(4)]), around({ events })).session!.exercises[0]).toMatchObject({ sets: 2, weight_kg: 80 });
     expect(withinLimits(on(5), gym([lift(2)]), around({ events })).session).toBeNull();
     expect(withinLimits(on(8), gym([lift(4)]), around({ events })).limit).toBeNull();
+    // A race that is only in Garmin's calendar counts too, and the goal race once.
+    const garmin = [run(on(3), "Club 10K", { race: true }), run(on(4), "Easy run"), run(on(9), "City half", { race: true })];
+    const race = { date: on(9), label: "Half marathon" } as Planning["race"];
+    expect(eventsOf({ race, garmin }, { ipptTarget: null, ipptDate: null })).toEqual([{ day: on(9), name: "half marathon" }, { day: on(3), name: "Club 10K" }]);
   });
 
   it("warn of a big step in Garmin's own plan, and leave it there", () => {
