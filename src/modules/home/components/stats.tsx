@@ -13,6 +13,8 @@ export type StatRow = {
   value: number | null;
   /** The number it had when the outline was drawn, when there was one. */
   before: number | null;
+  /** Where it stands in the world, e.g. "Top 12%". */
+  top?: string | null;
   /** Said instead of a number, e.g. "4 of 6 weeks". */
   note: string;
 };
@@ -50,6 +52,8 @@ export function StatNumbers({ rows, days }: { rows: StatRow[]; days: number }) {
               ) : (
                 <CountUp value={r.value} />
               )}
+              {/* On the same line, so that it takes no room from what is below. */}
+              {r.value !== null && r.top && <span className="ml-2 whitespace-nowrap text-xs text-muted-foreground [font-family:var(--app-font-ui)]">{r.top}</span>}
             </span>
             <Text type="supporting" color="secondary" className="max-lg:!leading-tight">
               {r.value === null

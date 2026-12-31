@@ -27,6 +27,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31-h",
+    date: "December 31, 2026",
+    tag: "feature",
+    title: "World rank",
+    summary: "See roughly where you stand among the world's adults, with a badge from Bronze to Legend under your name on Home.",
+    items: [
+      "Add your birth year and sex, so you're compared with people like you",
+      "Open it for Stamina, Strength and Mind, every figure behind them, and what the next rank takes",
+      "Mind counts how steadily you read and study, not how clever you are",
+      "It's an estimate from published studies, which are listed on the page",
+    ],
+  },
+  {
     id: "2026-12-31-g",
     date: "December 31, 2026",
     tag: "feature",

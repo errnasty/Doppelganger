@@ -1,0 +1,38 @@
+/* A rank reached: the wings unfold from behind the triangle, once. */
+@keyframes rank-left {
+  from {
+    transform: rotate(38deg) scale(0.3);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes rank-right {
+  from {
+    transform: rotate(-38deg) scale(0.3);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes rank-middle {
+  from {
+    transform: scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) .rank-opening {
+    & img {
+      transform-origin: 50% 60%;
+      animation: rank-left 0.9s 0.15s cubic-bezier(0.24, 1, 0.4, 1) backwards;
+    }
+    & img:nth-child(2) {
+      animation-name: rank-right;
+    }
+    & img:nth-child(3) {
+      animation: rank-middle 0.6s cubic-bezier(0.24, 1, 0.4, 1) backwards;
+    }
+  }
+}

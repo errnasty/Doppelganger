@@ -414,6 +414,22 @@ export const bodyYearSchema = z.object({
 });
 export type BodyYear = z.infer<typeof bodyYearSchema>;
 
+/** The figures someone is compared with the rest of the world on (src/modules/home/lib/world). */
+export const worldSchema = z.object({
+  today: z.string(),
+  vo2max: z.number().nullable(),
+  resting_hr: z.number().nullable(),
+  active_minutes: z.number().nullable(),
+  /** `prediction` is the watch's guess, for someone without a run this year. */
+  five_km: z.object({ seconds: z.number(), source: z.enum(["run", "prediction"]), date: z.string() }).nullable(),
+  longest_run_m: z.number().nullable(),
+  lifts: z.array(z.object({ key: z.enum(["squat", "bench", "deadlift"]), weight_kg: z.number(), ratio: z.number(), date: z.string() })),
+  needs_weight: z.boolean(),
+  pull_ups: z.object({ reps: z.number(), date: z.string() }).nullable(),
+  gym_days: z.number().nullable(),
+});
+export type World = z.infer<typeof worldSchema>;
+
 /** What a stat without a number is waiting for: "4 of 6 weeks" is progress, "bodyweight" is something to supply. */
 export function waitingFor(progress: string | null): string {
   if (!progress) return "No number yet";

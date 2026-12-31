@@ -13,6 +13,10 @@ export const homeSettings = pgTable("home_settings", {
   trainingResult: boolean("training_result").default(false).notNull(),
   weekMessage: boolean("week_message").default(false).notNull(),
   watchAskedAt: timestamp("watch_asked_at", { withTimezone: true }),
+  birthYear: smallint("birth_year"),
+  sex: text("sex", { enum: ["male", "female"] }),
+  /** The highest of RANKS that has been shown, so that reaching one is marked once. */
+  rankSeen: smallint("rank_seen"),
 });
 
 export const masterySkills = pgTable("mastery_skills", {

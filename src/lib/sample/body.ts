@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "@/lib/days";
-import { PARTS, type Activity, type ActivityDetail, type BodyDay, type BodySettings, type BodyStats, type BodyYear, type Exercise, type Muscle, type Planning, type Part, type Race, type Stat, type StatDetail, type Trained, type TrainingPlan, type Trend, type Trends, type Workout, type WorkoutDetail } from "@/lib/vitals/types";
+import { PARTS, type Activity, type ActivityDetail, type BodyDay, type BodySettings, type BodyStats, type BodyYear, type Exercise, type Muscle, type Planning, type Part, type Race, type Stat, type StatDetail, type Trained, type TrainingPlan, type Trend, type Trends, type Workout, type WorkoutDetail, type World } from "@/lib/vitals/types";
 
 /**
  * The body data of a sample account. Real body data lives in Vitals, which must
@@ -579,6 +579,31 @@ function yearOf(year: number, now: Now): BodyYear {
   };
 }
 
+function worldOf(now: Now): World {
+  const since = (days: number) => addDays(now.today, 1 - days);
+  const runs = activities(now.today).filter((a) => a.type === "running" && a.date <= now.today);
+  const gym = workouts(now).filter((w) => w.date > since(28 + 1) && w.date <= now.today);
+  const best = (["squat", "bench", "deadlift"] as const).flatMap((key) => {
+    const { exercise } = EXERCISES.find((e) => e.label.toLowerCase().includes(key))!;
+    const done = workouts(now).flatMap((w) => (w.date < since(84) ? [] : w.sets.filter((s) => s.exercise === exercise && s.weight_kg && s.reps).map((s) => ({ date: w.date, kg: s.weight_kg! * (1 + s.reps! / 30) }))));
+    if (!done.length) return [];
+    const top = done.reduce((a, b) => (b.kg > a.kg ? b : a));
+    return [{ key, weight_kg: top.kg, ratio: top.kg / (settingsOf(now).bodyweight_kg ?? BODYWEIGHT), date: top.date }];
+  });
+  return {
+    today: now.today,
+    vo2max: 50.5,
+    resting_hr: 54,
+    active_minutes: 265,
+    five_km: { seconds: 1460, source: "run", date: since(20) },
+    longest_run_m: Math.max(0, ...runs.filter((r) => r.date >= since(30)).map(metres)) || null,
+    lifts: best,
+    needs_weight: false,
+    pull_ups: null,
+    gym_days: new Set(gym.map((w) => w.date)).size / 4,
+  };
+}
+
 /** Done with nothing but the floor, so nothing to remember a weight for. */
 const BODYWEIGHT_ONLY = [
   { category: "PUSH_UP", exercise: "PUSH_UP", label: "Push-up", part: "chest" },
@@ -678,6 +703,8 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
       return { data: raceAhead(now) };
     case "GET /year":
       return { data: yearOf(Number(query.get("year")), now) };
+    case "GET /world":
+      return { data: worldOf(now) };
     case "GET /gym/trained":
       return { data: trained(now) };
     case "GET /planning":

@@ -11,6 +11,8 @@ import { DAILY_CAP } from "@/modules/home/lib/detect";
 import { isPushEndpoint } from "@/modules/home/lib/reminder";
 import { skillInput, type SkillInput } from "@/modules/home/lib/skill-input";
 import { countHours } from "@/modules/home/lib/sync";
+import { ageIn, isAdultAge } from "@/modules/home/lib/world/person";
+import { RANKS } from "@/modules/home/lib/world/ranks";
 import * as store from "@/modules/home/store";
 
 /** Runs one change for the signed-in person, and refreshes Home when it's done. */
@@ -51,6 +53,30 @@ export async function hideSetupList(): Promise<Result> {
 export async function saveShowAmounts(shown: boolean): Promise<Result> {
   return runAction({ place: "Home", doing: "remember that" }, async (userId) => {
     await store.saveSettings(userId, { showAmounts: z.boolean().parse(shown) });
+    return null;
+  });
+}
+
+const person = z.object({
+  birthYear: z
+    .number({ error: "Add the year you were born." })
+    .int()
+    .refine((year) => isAdultAge(ageIn(year)), "The studies only cover people from 16 to 110."),
+  sex: z.enum(["male", "female"], { error: "Choose one, so there is something to compare with." }),
+});
+
+/** Who the world rank compares someone with. Another group may rank them lower, which isn't losing a rank. */
+export async function savePerson(input: z.input<typeof person>): Promise<Result> {
+  return run("save that", async (userId) => {
+    await store.saveSettings(userId, { ...person.parse(input), rankSeen: null });
+    return null;
+  });
+}
+
+/** Nothing is reloaded: the badge is still opening. */
+export async function seeRank(tier: number): Promise<Result> {
+  return runAction({ place: "World rank", doing: "remember that" }, async (userId) => {
+    await store.seeRank(userId, z.number().int().min(0).max(RANKS.length - 1).parse(tier));
     return null;
   });
 }

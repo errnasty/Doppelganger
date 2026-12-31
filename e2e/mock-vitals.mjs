@@ -444,6 +444,13 @@ export function mockVitals(method, path, body, query, noWatch = null) {
         },
       ];
     }
+    case "GET /world": {
+      const nothing = { today: day(), vo2max: null, resting_hr: null, active_minutes: null, five_km: null, longest_run_m: null, lifts: [], needs_weight: false, pull_ups: null, gym_days: null };
+      if (!garmin) return [200, nothing];
+      const weight = settings.bodyweight_kg;
+      const lifts = weight ? [{ key: "bench", weight_kg: 73, ratio: 73 / weight, date: day(3) }] : [];
+      return [200, { ...nothing, vo2max: 52, resting_hr: 55, active_minutes: 240, five_km: { seconds: 1500, source: "prediction", date: day() }, longest_run_m: 21_100, lifts, needs_weight: !weight, gym_days: 1.5 }];
+    }
     case "GET /gym/trained":
       return [200, garmin ? { days: 14, parts: { chest: 6, shoulders: 0, arms: 0, core: 0, back: 3, legs: 9 }, unknown: 2 } : null];
     case "GET /days":

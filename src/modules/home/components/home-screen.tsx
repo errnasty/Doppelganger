@@ -15,6 +15,8 @@ import { duration } from "@/modules/home/format";
 import { gainBars, longDay, spendingBars } from "@/modules/home/lib/daily";
 import { rankOf } from "@/modules/home/lib/levels";
 import { roughly } from "@/modules/home/lib/pace";
+import type { PartId } from "@/modules/home/lib/world/compare";
+import { topShare } from "@/modules/home/lib/world/ranks";
 import { OUTLINE_DAYS, yearToReview, type loadHome } from "@/modules/home/queries";
 import { AmountsProvider, AmountsToggle } from "./amounts";
 import { Arranged } from "./arranged";
@@ -24,6 +26,8 @@ import { Budgets, DailyBriefCard, LatestActivities, PickUpReading, Tasks } from 
 import { LevelUpMoment } from "./level-up";
 import { Opening } from "./opening";
 import { Radar } from "./radar";
+import { RankLine } from "./rank-line";
+import { RankMoment } from "./rank-moment";
 import { Section } from "./section";
 import { Shortcuts } from "./shortcuts";
 import { SetupList, type SetupItem } from "./setup-list";
@@ -48,7 +52,7 @@ export function HomeScreen({
   /** To-dos from outside Home's own data. */
   todos: { id: string; text: string; href: string }[];
 }) {
-  const { name, skills, levelUps, confirmed, today, settings, suggestions, extras } = data;
+  const { name, skills, levelUps, confirmed, today, settings, suggestions, extras, rank } = data;
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
   const rows = statRows(data);
   // No stat has a number yet: their skill leads, and only what has something to say is shown.
@@ -56,6 +60,8 @@ export function HomeScreen({
   return (
     <Screen wide>
       <LevelUpMoment levels={levelUps} />
+      {/* One moment at a time: the rank is still new on the next visit. */}
+      {!levelUps.length && rank?.rank && rank.seen !== null && rank.rank.tier > rank.seen && <RankMoment rank={rank.rank} share={rank.share!} />}
       {data.bodyLate && <WhenBodyWakes asked={Date.now()} />}
       <Opening>
         <AmountsProvider shown={settings.showAmounts}>
@@ -72,6 +78,9 @@ export function HomeScreen({
               />
             )}
           </div>
+
+          {/* The guide comes first for someone who has yet to set it up. */}
+          {(!guide || rank?.rank) && <RankLine data={rank} late={data.bodyLate} />}
 
           {guide}
 
@@ -278,7 +287,11 @@ function Skills({ skills, guided }: { skills: Data["skills"]; guided: boolean })
   );
 }
 
-function statRows({ body, bodyOff, bodyLate, knowledge, before }: Data): StatRow[] {
+function statRows({ body, bodyOff, bodyLate, knowledge, before, rank }: Data): StatRow[] {
+  const top = (id: PartId) => {
+    const share = rank?.parts.find((p) => p.id === id)?.share;
+    return share == null ? null : topShare(share);
+  };
   const fromBody = (id: "strength" | "stamina"): StatRow => {
     const stat = body?.stats[id];
     const connected = body && hasBodyData(body.garmin);
@@ -287,6 +300,7 @@ function statRows({ body, bodyOff, bodyLate, knowledge, before }: Data): StatRow
       id,
       value: ready ? Math.round(stat.value!) : null,
       before: before[id],
+      top: top(id),
       note: bodyOff
         ? "Not set up yet"
         : !body
@@ -301,7 +315,7 @@ function statRows({ body, bodyOff, bodyLate, knowledge, before }: Data): StatRow
   return [
     fromBody("strength"),
     fromBody("stamina"),
-    { id: "knowledge", value: knowledge.value, before: before.knowledge, note: waitingFor(knowledge.progress) },
+    { id: "knowledge", value: knowledge.value, before: before.knowledge, top: top("mind"), note: waitingFor(knowledge.progress) },
   ];
 }
 

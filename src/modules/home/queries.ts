@@ -5,9 +5,9 @@ import { getDisplayName } from "@/lib/profile/store";
 import type { HomeSectionId } from "@/lib/preferences/schema";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured, vitalsWasLate } from "@/lib/vitals/client";
-import { activitiesSchema, activityLogSchema, bodyDaysSchema, bodyYearSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema } from "@/lib/vitals/types";
+import { activitiesSchema, activityLogSchema, bodyDaysSchema, bodyYearSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema, worldSchema } from "@/lib/vitals/types";
 import { plannedOn, planIsWaiting } from "@/modules/body";
-import { followsFeeds, getBriefForHome, getDueCards, getKeptOn, getKnowledge, getLastRead, getMindBetween, getMindWeek, getOpenTasks, getReadingDays, getStudyTime, listTags } from "@/modules/mind";
+import { followsFeeds, getBriefForHome, getDueCards, getKeptOn, getKnowledge, getLastRead, getMindBetween, getMindWeek, getOpenTasks, getReadingDays, getStudyHabit, getStudyTime, listTags } from "@/modules/mind";
 import { getSettings as getMoneySettings, listCategories, listTransactions, loadDailyMoney, loadHomeInvestments, loadMoneyYear, spentByDay } from "@/modules/money";
 import { duration } from "@/modules/home/format";
 import { progress } from "@/modules/home/lib/levels";
@@ -17,6 +17,8 @@ import { weekSkills } from "@/modules/home/lib/send";
 import { suggest } from "@/modules/home/lib/suggest";
 import { countHours, statValues, withBodySettings, without } from "@/modules/home/lib/sync";
 import { fillReading, fillSpending, findTogether } from "@/modules/home/lib/together";
+import { compare } from "@/modules/home/lib/world/compare";
+import { ageIn } from "@/modules/home/lib/world/person";
 import * as store from "@/modules/home/store";
 
 /** How far back the outline of the double looks. */
@@ -63,6 +65,26 @@ async function loadBody(userId: string, then: string, today: string) {
   }
 }
 
+/** How far back reading and studying count towards the world rank. */
+const HABIT_DAYS = 28;
+
+/** Where someone stands among adults like them. Null until it's known who those are. */
+async function rankAmong({ birthYear, sex, rankSeen }: Pick<store.Settings, "birthYear" | "sex" | "rankSeen">, userId: string, today: string, timezone: string) {
+  if (!birthYear || !sex) return null;
+  const [body, study] = await Promise.all([
+    vitalsConfigured() ? vitals("/world", { schema: worldSchema, patient }).catch(without(userId, "reading the figures for the world rank")) : null,
+    getStudyHabit(userId, { from: addDays(today, 1 - HABIT_DAYS), to: today, timezone }).catch(without(userId, "reading study habits")),
+  ]);
+  const person = { age: ageIn(birthYear, today), sex };
+  return { person, birthYear, body, seen: rankSeen, ...compare(person, body, study) };
+}
+export type WorldRank = NonNullable<Awaited<ReturnType<typeof rankAmong>>>;
+
+export async function loadRank(userId: string) {
+  const [settings, today, timezone] = await Promise.all([store.getSettings(userId), todayFor(userId), getTimezone(userId)]);
+  return { rank: await rankAmong(settings, userId, today, timezone), bodyOff: !vitalsConfigured(), bodyLate: vitalsWasLate() };
+}
+
 /** Counting may fail without taking the screen down; the last numbers are shown. */
 const count = (userId: string, patient = true) =>
   countHours(userId, { patient }).catch((err) => void report("Home: counting hours", err, { userId }));
@@ -93,7 +115,7 @@ async function loadExtras(userId: string, shown: readonly HomeSectionId[], today
 export async function loadHome(userId: string, shown: readonly HomeSectionId[]) {
   const today = await todayFor(userId);
   const then = addDays(today, -OUTLINE_DAYS);
-  const [name, timezone, body, knowledge, snapshot, settings, cards, money, hasFeeds, extras] = await Promise.all([
+  const [name, timezone, body, knowledge, snapshot, settings, cards, money, hasFeeds, extras, rank] = await Promise.all([
     getDisplayName(userId),
     getTimezone(userId),
     loadBody(userId, then, today),
@@ -104,6 +126,7 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
     loadDailyMoney(userId, today).catch(without(userId, "reading Money")),
     followsFeeds(userId),
     loadExtras(userId, shown, today),
+    Promise.all([store.getSettings(userId), getTimezone(userId)]).then(([mine, zone]) => rankAmong(mine, userId, today, zone)),
     count(userId, patient),
   ]);
   const [skills, practice, levelUps, confirmed] = await Promise.all([
@@ -167,6 +190,7 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
     confirmed,
     hasFeeds,
     extras,
+    rank,
   };
 }
 

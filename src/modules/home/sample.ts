@@ -15,7 +15,7 @@ export async function seedSample(userId: string, today: string, spanish: { tagId
     { name: "Strength training", activity: "strength", tagId: null, days: sampleMinutes(today, "strength_training") },
     { name: "Spanish", activity: null, tagId: spanish.tagId, days: spanish.minutes },
   ];
-  await saveSettings(userId, { setUpAt: new Date(), showAmounts: true });
+  await saveSettings(userId, { setUpAt: new Date(), showAmounts: true, birthYear: Number(today.slice(0, 4)) - 29, sex: "male" });
   await db.transaction(async (tx) => {
     for (const [i, { name, activity, tagId, days }] of skills.entries()) {
       const [{ id: skillId }] = await tx

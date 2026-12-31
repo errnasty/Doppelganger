@@ -93,7 +93,8 @@ function Ring() {
   );
 }
 
-function Moment({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+/** One thing said on the whole screen, until it is closed. */
+export function Moment({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => buzz([18, 70, 30]), []);
   return (
     <Dialog isOpen variant="fullscreen" aria-label={label} onOpenChange={(open) => !open && onClose()}>

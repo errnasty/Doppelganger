@@ -294,6 +294,32 @@ test("the race goal becomes a plan, and the year adds up", async () => {
     await expect(phone.getByRole("heading", { level: 2, name: part })).toBeVisible();
 });
 
+test("the world rank shows every figure behind it, and follows who it compares with", async () => {
+  await phone.goto("/home");
+  await phone.getByRole("link", { name: /^(Bronze|Silver|Gold) I/ }).click();
+  await phone.waitForURL("**/home/rank");
+  const page = phone.locator("#content");
+  await expect(page.getByRole("heading", { level: 1, name: "World rank" })).toBeVisible();
+  await expect(page.getByText(/^Top [\d.]+ (b|m)illion in the world$/)).toBeVisible();
+  await expect(page.getByText("Consistency, not intelligence")).toBeVisible();
+  await page.getByRole("button", { name: /^Strength/ }).click();
+  await expect(page.getByText("Bench press", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Next: /)).toBeVisible();
+
+  await page.getByRole("button", { name: "Change" }).click();
+  const year = page.getByLabel("Birth year");
+  await year.fill("2020");
+  await year.blur();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("The studies only cover people from 16 to 110.")).toBeVisible();
+  await year.fill("1961");
+  await year.blur();
+  await page.getByRole("button", { name: "Save" }).click();
+  // The same figures are worth more at that age.
+  await expect(page.getByText("Compared with men born in 1961")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /^(Gold|Platinum|Diamond)/ })).toBeVisible();
+});
+
 test("a tab doesn't download the other tabs' screens before it opens", async ({ request }) => {
   await phone.goto("/home");
   const scripts = await phone.evaluate(async () =>

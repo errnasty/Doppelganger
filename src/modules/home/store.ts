@@ -23,13 +23,13 @@ export const MAX_SKILLS = 12;
 export class HomeError extends Error {}
 
 export type Skill = { id: string; name: string; sources: Sources; minutes: number };
-export type Settings = Pick<typeof homeSettings.$inferSelect, "setUpAt" | "setupListHidden" | "reminderMinutes" | "showAmounts" | "morningMinutes" | "trainingResult" | "weekMessage">;
+export type Settings = Pick<typeof homeSettings.$inferSelect, "setUpAt" | "setupListHidden" | "reminderMinutes" | "showAmounts" | "morningMinutes" | "trainingResult" | "weekMessage" | "birthYear" | "sex" | "rankSeen">;
 
 // ── settings ────────────────────────────────────────────────────────────────
 
 export async function getSettings(userId: string): Promise<Settings> {
   const [row] = await db.select().from(homeSettings).where(eq(homeSettings.userId, userId)).limit(1);
-  return row ?? { setUpAt: null, setupListHidden: false, reminderMinutes: null, showAmounts: false, morningMinutes: null, trainingResult: false, weekMessage: false };
+  return row ?? { setUpAt: null, setupListHidden: false, reminderMinutes: null, showAmounts: false, morningMinutes: null, trainingResult: false, weekMessage: false, birthYear: null, sex: null, rankSeen: null };
 }
 
 export async function saveSettings(userId: string, change: Partial<Settings>) {
@@ -37,6 +37,14 @@ export async function saveSettings(userId: string, change: Partial<Settings>) {
     .insert(homeSettings)
     .values({ userId, ...change })
     .onConflictDoUpdate({ target: homeSettings.userId, set: change });
+}
+
+/** Remembers the highest rank shown, and never a lower one. */
+export async function seeRank(userId: string, tier: number) {
+  await db
+    .update(homeSettings)
+    .set({ rankSeen: sql`greatest(${homeSettings.rankSeen}, ${tier}::smallint)` })
+    .where(eq(homeSettings.userId, userId));
 }
 
 export async function addDevice(userId: string, device: { endpoint: string; p256dh: string; auth: string }) {
