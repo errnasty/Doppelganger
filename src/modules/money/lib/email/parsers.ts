@@ -139,7 +139,7 @@ function field(text: string, label: string): string | undefined {
   return value?.trim() || undefined;
 }
 
-/** "10 MAY 19:21 (SGT)", or "31 Dec10:36", has no year: it is the latest such day by `sent`. */
+/** "10 MAY 19:21 (SGT)", or "10 May19:21", has no year: it is the latest such day by `sent`. */
 function dayFrom(text: string, sent: string): string | null {
   const m = text.match(/\b(\d{1,2})\s+([A-Za-z]{3})[a-z]*(?:\s+(\d{4})\b)?/);
   const month = m ? MONTHS.indexOf(m[2].toLowerCase()) : -1;

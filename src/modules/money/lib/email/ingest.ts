@@ -100,7 +100,7 @@ export async function ingestEmail(email: InboundEmail): Promise<Outcome> {
   return outcome;
 }
 
-/** Also "31 Dec10:36", as DBS runs them together. */
+/** Also "10 May19:21", as DBS runs them together. */
 const CLOCK = /(?<!\d)\d{1,2}:\d{2}(?!\d)/;
 
 /** The email's words, whatever was done to the spaces between them on the way. */

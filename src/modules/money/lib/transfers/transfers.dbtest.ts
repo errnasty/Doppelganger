@@ -42,7 +42,7 @@ const own = (id: string, amount: string, from: string, to: string, day = TODAY) 
   subject: "iBanking Alerts",
   messageId: id,
   sent: day,
-  text: `| Transaction Ref: ${id.replace("-again", "")} Dear Customer, Your Funds Transfer to own account dated ${dbsDay(day)} has been completed. |\n| Date & Time: | ${dbsDay(day)}10:36(SGT) |\n| Amount: | SGD ${amount} |\n| From: | Everyday Account A/C ending ${from} |\n| To: | Rainy Day Account (A/C ending ${to}) |\n\nIf unauthorised, please call DBS hotline.`,
+  text: `| Transaction Ref: ${id.replace("-again", "")} Dear Customer, Your Funds Transfer to own account dated ${dbsDay(day)} has been completed. |\n| Date & Time: | ${dbsDay(day)}19:21(SGT) |\n| Amount: | SGD ${amount} |\n| From: | Everyday Account A/C ending ${from} |\n| To: | Rainy Day Account (A/C ending ${to}) |\n\nIf unauthorised, please call DBS hotline.`,
 });
 const file = (rows: string[]) => readStatement(["Date,Description,Withdrawal (SGD),Deposit (SGD)", ...rows].join("\n"));
 const row = (day: string, text: string, out: string, into: string) => `${day.slice(8)}/${day.slice(5, 7)}/${day.slice(0, 4)},${text},${out},${into}`;
@@ -65,13 +65,13 @@ beforeEach(async () => {
 describe("a bank's email about a move between own accounts", () => {
   it("moves both balances, once, and is no spending", async () => {
     const id = randomUUID();
-    expect(await ingestEmail(own(id, "800.00", "1111", "2222"))).toBe("booked");
-    expect(await ingestEmail(own(`${id}-again`, "800.00", "1111", "2222"))).toBe("here");
-    expect([await holds(bank), await holds(savings)]).toEqual([200, 5800]);
+    expect(await ingestEmail(own(id, "650.00", "1111", "2222"))).toBe("booked");
+    expect(await ingestEmail(own(`${id}-again`, "650.00", "1111", "2222"))).toBe("here");
+    expect([await holds(bank), await holds(savings)]).toEqual([350, 5650]);
     const [out] = await all(bank);
     const [into] = await all(savings);
-    expect(out).toMatchObject({ amount: -800, pairId: into.id, otherAccount: "Rainy day", needsReview: false });
-    expect(into).toMatchObject({ amount: 800, pairId: out.id, otherAccount: "Everyday", source: "transfer", merchant: "From Everyday" });
+    expect(out).toMatchObject({ amount: -650, pairId: into.id, otherAccount: "Rainy day", needsReview: false });
+    expect(into).toMatchObject({ amount: 650, pairId: out.id, otherAccount: "Everyday", source: "transfer", merchant: "From Everyday" });
     const seen = await store.loadOverview(ANA, TODAY, 40);
     expect(seen.months.at(-1)).toMatchObject({ into: 0, out: 0 });
     expect(new Set(seen.netWorth.map((p) => p.value))).toEqual(new Set([6000]));
@@ -110,11 +110,11 @@ describe("a bank's email about a move between own accounts", () => {
   });
 
   it("isn't added again by either account's file", async () => {
-    await ingestEmail(own(randomUUID(), "800.00", "1111", "2222", ago(5)));
-    const seen = await importStatement(ANA, savings, file([row(ago(4), "Incoming transfer", "", "800.00"), row(ago(3), "Interest", "", "1.20")]));
+    await ingestEmail(own(randomUUID(), "650.00", "1111", "2222", ago(5)));
+    const seen = await importStatement(ANA, savings, file([row(ago(4), "Incoming transfer", "", "650.00"), row(ago(3), "Interest", "", "1.20")]));
     expect(seen).toMatchObject({ added: 1, here: 1 });
-    expect(await importStatement(ANA, bank, file([row(ago(5), "222-2-222222 : I-BANK", "800.00", "")]))).toMatchObject({ added: 0, here: 1 });
-    expect([await holds(bank), await holds(savings)]).toEqual([200, 5801.2]);
+    expect(await importStatement(ANA, bank, file([row(ago(5), "222-2-222222 : I-BANK", "650.00", "")]))).toMatchObject({ added: 0, here: 1 });
+    expect([await holds(bank), await holds(savings)]).toEqual([350, 5651.2]);
   });
 });
 
@@ -263,6 +263,6 @@ it("shares one account between the goals that follow it", async () => {
     { name: "Someday", saved: 2000, account: "Rainy day" },
     { name: "Trip", saved: 3000, account: "Rainy day" },
   ]);
-  await ingestEmail(own(randomUUID(), "800.00", "1111", "2222"));
-  expect((await store.listGoals(ANA, TODAY))[0].saved).toBe(2800);
+  await ingestEmail(own(randomUUID(), "650.00", "1111", "2222"));
+  expect((await store.listGoals(ANA, TODAY))[0].saved).toBe(2650);
 });

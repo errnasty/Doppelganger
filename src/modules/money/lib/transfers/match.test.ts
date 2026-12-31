@@ -7,8 +7,8 @@ const half = (id: string, accountId: string, amount: number, more: Partial<Half>
 
 describe("two sides of one move", () => {
   it("are certain when the bank names the other account, or one is filed as a move", () => {
-    expect(pairUp([half("a", "bank", -800, { other: "savings" }), half("b", "savings", 800, { day: "2026-12-12", said: "guess" })])).toEqual({ sure: [{ out: "a", into: "b" }], maybe: [] });
-    expect(pairUp([half("a", "bank", -800), half("b", "savings", 800, { said: "transfer" })]).sure).toHaveLength(1);
+    expect(pairUp([half("a", "bank", -650, { other: "savings" }), half("b", "savings", 650, { day: "2026-12-12", said: "guess" })])).toEqual({ sure: [{ out: "a", into: "b" }], maybe: [] });
+    expect(pairUp([half("a", "bank", -650), half("b", "savings", 650, { said: "transfer" })]).sure).toHaveLength(1);
     expect(pairUp([half("a", "bank", -432.1), half("b", "card", 432.1, { card: true })]).sure).toHaveLength(1);
   });
 

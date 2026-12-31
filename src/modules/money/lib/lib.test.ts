@@ -202,11 +202,11 @@ If unauthorised, call DBS hotline. To view transaction, please login to digibank
 
   it("reads a move to an own account, both endings and a day with no space after it", () => {
     const text = `| Transaction Ref: FT0 Dear Customer, Your Funds Transfer to own account dated 10 May has been completed. |
-| Date & Time: | 10 May10:36(SGT) |
-| Amount: | SGD 800.00 |
+| Date & Time: | 10 May19:21(SGT) |
+| Amount: | SGD 650.00 |
 | From: | Kids Account A/C ending 1234 |
 | To: | Rainy Day Account (A/C ending 5678) |`;
-    const want = { ...booked, amount: -800, description: "Rainy Day Account", own: true, other4: "5678" };
+    const want = { ...booked, amount: -650, description: "Rainy Day Account", own: true, other4: "5678" };
     expect(readAlert(email(text, { subject: "iBanking Alerts" }))).toEqual({ kind: "alert", alert: want });
   });
 
