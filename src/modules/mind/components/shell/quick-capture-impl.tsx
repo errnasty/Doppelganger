@@ -162,6 +162,7 @@ export function QuickCaptureImpl({ initialOpen = false }: { initialOpen?: boolea
               value={body}
               onChange={(e) => setBody(e.target.value)}
               aria-label="Note"
+              data-tour="note"
               placeholder="A thought, a quote… or paste a link to save the whole page."
               className="min-h-[40vh] resize-none border-0 px-1 text-sm leading-relaxed shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
             />
@@ -185,6 +186,7 @@ export function QuickCaptureImpl({ initialOpen = false }: { initialOpen?: boolea
                 size="sm"
                 loading={saving}
                 loadingText="Saving…"
+                data-tour="note-save"
                 onClick={() => (urlToSave ? saveUrl(false) : save(false))}
                 disabled={!body.trim() && !title.trim()}
               >

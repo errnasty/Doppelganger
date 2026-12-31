@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ArrowRight, BookOpen, Dumbbell, Wallet } from "lucide-react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -8,6 +9,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { Screen } from "@/components/screen";
+import { BrandMark } from "@/components/shell/brand-mark";
 import { useSave } from "@/components/use-save";
 import { finishWelcome } from "@/modules/start/actions";
 import { useSample } from "./use-sample";
@@ -57,17 +59,15 @@ export function Welcome({ name, body, own, again, example }: Props) {
             <Heading level={1} className="text-balance">
               A picture of you that grows as you do
             </Heading>
-            <Text color="secondary">
-              Doppelgänger brings your training, your notes and your money into one place, and shows how you’re coming along.
-            </Text>
+            <GoesIn />
           </div>
           {error && <Banner status="error" title={error} />}
           <div className="flex flex-col gap-2">
             <Button label="Look around with sample data" variant="primary" isLoading={sample.busy} isDisabled={busy} onClick={sample.open} />
-            <Button label="Start with my own" variant="secondary" isDisabled={busy} onClick={() => setStep("own")} />
-            <Text type="supporting" color="secondary" className="pt-1">
-              The sample is a made-up person’s runs, notes and spending. It’s kept apart from yours, and you can leave whenever you like.
+            <Text type="supporting" color="secondary" className="pb-3 text-center">
+              Made up, and kept apart from yours
             </Text>
+            <Button label="Start with my own" variant="secondary" isDisabled={busy} onClick={() => setStep("own")} />
             {again ? (
               <Button label="Back to Home" variant="ghost" href="/home" />
             ) : (
@@ -82,10 +82,39 @@ export function Welcome({ name, body, own, again, example }: Props) {
         </div>
         <figure className="m-0 flex flex-col gap-2">
           {example}
-          <figcaption className="text-center text-sm text-muted-foreground">An example of what you’ll see on Home</figcaption>
+          <figcaption className="text-center text-sm text-muted-foreground">An example</figcaption>
         </figure>
       </div>
     </Screen>
+  );
+}
+
+/** What goes in, and what comes out: the app, without a sentence. */
+function GoesIn() {
+  return (
+    <ul aria-label="Training, reading and money become your double" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-medium">
+      {[
+        { tab: "body", icon: Dumbbell, says: "Train" },
+        { tab: "mind", icon: BookOpen, says: "Read" },
+        { tab: "money", icon: Wallet, says: "Spend" },
+      ].map(({ tab, icon: Icon, says }) => (
+        <li key={tab} data-tab={tab} className="flex flex-col items-center gap-1">
+          <span className="tinted-badge grid h-11 w-11 place-items-center rounded-lg text-brand">
+            <Icon aria-hidden className="h-5 w-5" />
+          </span>
+          {says}
+        </li>
+      ))}
+      <li aria-hidden className="pb-6">
+        <ArrowRight className="h-5 w-5 text-muted-foreground" />
+      </li>
+      <li className="flex flex-col items-center gap-1">
+        <span className="grid h-11 w-11 place-items-center rounded-lg border border-border">
+          <BrandMark className="h-6 w-auto" />
+        </span>
+        You
+      </li>
+    </ul>
   );
 }
 
@@ -118,7 +147,7 @@ function FirstSkill({ name: saved, body, onBack }: { name: string | null; body: 
     <Screen>
       <div className="flex flex-col gap-1">
         <Heading level={1}>What do you want to get better at?</Heading>
-        <Text color="secondary">Pick one or a few. The time you spend on each adds up to levels. You can change them any time.</Text>
+        <Text color="secondary">Tap one or a few</Text>
       </div>
       {error && <Banner status="error" title={error} />}
       <div role="group" aria-label="Skills" className="flex flex-wrap gap-2">

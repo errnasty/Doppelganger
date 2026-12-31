@@ -102,9 +102,12 @@ test("each tab has its own colour, unless that's turned off", async () => {
   await expect(html()).toHaveAttribute("data-tab", "body");
   expect(await accent("/settings?section=appearance&setting=tab-colours")).toBe(each[0]);
 
+  // A tap in the page's first instant isn't heard yet.
+  await page.waitForLoadState("networkidle");
   await saved(() => page.getByRole("switch", { name: "Tab colours" }).click());
   for (const path of paths) expect(await accent(path)).toBe(each[0]);
   await page.goto("/settings?section=appearance&setting=tab-colours");
+  await page.waitForLoadState("networkidle");
   await saved(() => page.getByRole("switch", { name: "Tab colours" }).click());
   expect(await accent("/money")).toBe(each[3]);
 });

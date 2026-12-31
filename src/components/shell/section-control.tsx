@@ -36,7 +36,7 @@ export function SectionControl({ tab, active }: { tab: Tab; active: string | und
   const listed = sections.find((s) => s.id === value && s.id === active && (s.hasFolders || (s.screens?.length ?? 0) > 1));
   const current = listed && activeScreen(listed, pathname, params.get("sort"));
   return (
-    <div className="section-room relative">
+    <div data-tour="sections" className="section-room relative">
       <SegmentedControl
         label={`${tab.label} sections`}
         size="sm"

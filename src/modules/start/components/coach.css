@@ -1,0 +1,198 @@
+/* The tour. It lies over everything and takes no taps, except on its tag. */
+.coach {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--app-font-ui);
+  pointer-events: none;
+}
+.coach [hidden] {
+  display: none;
+}
+
+/* The page dims around it, just enough to see where to look. */
+.coach-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0.1875rem solid hsl(var(--brand));
+  border-radius: calc(var(--radius) + 0.375rem);
+  box-shadow:
+    0 0 0 0.125rem hsl(var(--background)),
+    0 0 0 200vmax hsl(var(--overlay) / 0.4);
+}
+.dark .coach-ring {
+  box-shadow:
+    0 0 0 0.125rem hsl(var(--background)),
+    0 0 0 200vmax hsl(var(--overlay) / 0.55);
+}
+/* Once, as it lands. */
+.coach-ring > span {
+  position: absolute;
+  inset: -0.1875rem;
+  border: 0.1875rem solid hsl(var(--brand));
+  border-radius: inherit;
+  opacity: 0;
+  animation: coach-land 0.6s 0.2s ease-out;
+}
+@keyframes coach-land {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    scale: 1.12 1.35;
+  }
+}
+
+/* As dark as the page is light, like the short messages. */
+.coach-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  min-height: 3.25rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.625rem;
+  border-radius: calc(var(--radius) * 2);
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  box-shadow: 0 0.375rem 1.25rem hsl(var(--overlay) / 0.3);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+  pointer-events: auto;
+}
+.coach-tag[data-docked] {
+  inset: auto auto calc(4.5rem + env(safe-area-inset-bottom)) 50%;
+  translate: -50%;
+}
+/* Above a short message, which sits in the same place on a phone. */
+:root:has([data-sonner-toast]) .coach-tag[data-docked] {
+  bottom: calc(9.25rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  :root .coach-tag[data-docked] {
+    bottom: 2rem;
+  }
+}
+.coach-arrow {
+  position: absolute;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin: -0.4375rem;
+  border-radius: 0.125rem;
+  background: inherit;
+  rotate: 45deg;
+}
+.coach-tag[data-side="above"] .coach-arrow {
+  top: 100% !important;
+}
+.coach-tag[data-side="below"] .coach-arrow {
+  top: 0 !important;
+}
+.coach-tag[data-side="right"] .coach-arrow {
+  left: 0 !important;
+}
+.coach-tag[data-side="over"] .coach-arrow {
+  display: none;
+}
+
+.coach-pin {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 999px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-variant-numeric: tabular-nums;
+}
+.coach-tag svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.coach-words {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.coach-dots {
+  display: flex;
+  gap: 0.25rem;
+}
+.coach-dots i {
+  width: 0.875rem;
+  height: 0.1875rem;
+  border-radius: 999px;
+  background: hsl(var(--background) / 0.35);
+}
+.coach-dots i[data-past] {
+  background: hsl(var(--background));
+}
+.coach-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  white-space: nowrap;
+  border-radius: calc(var(--radius) * 1.5);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+.coach-leave {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: calc(var(--radius) * 1.5);
+}
+.coach-tag button:focus-visible {
+  outline: 2px solid hsl(var(--background));
+  outline-offset: -4px;
+}
+.coach-go:focus-visible {
+  outline-color: hsl(var(--foreground)) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-ring > span {
+    animation: none;
+  }
+}
+[data-reduce-motion="true"] .coach-ring > span {
+  animation: none;
+}
+@media (forced-colors: active) {
+  .coach-tag {
+    border: 2px solid CanvasText;
+  }
+}
+/* The tick says it too, where there's no room for both. */
+@media (max-width: 23rem) {
+  .coach-tag[data-docked] .coach-words:has(+ .coach-go) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

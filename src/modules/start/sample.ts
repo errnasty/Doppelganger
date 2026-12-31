@@ -51,8 +51,8 @@ export async function endSample(ownId: string): Promise<void> {
   const [settings, start] = await Promise.all([getUserSettings(id), getStart(id)]);
   const record = parseRecord(settings.preferences);
   if (record) await savePreferences(ownId, record);
-  if (start.done.includes("search")) {
-    await changeStart(ownId, (s) => ({ ...s, done: [...new Set([...s.done, "search"])] }));
-  }
+  // What they learned there needn't be shown twice.
+  const known = start.done.filter((id) => id === "search" || id === "tabs");
+  if (known.length) await changeStart(ownId, (s) => ({ ...s, done: [...new Set([...s.done, ...known])] }));
   await db.delete(profiles).where(isTheirs(ownId));
 }

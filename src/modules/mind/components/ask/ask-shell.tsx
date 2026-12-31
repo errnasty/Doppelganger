@@ -457,22 +457,23 @@ export function AskShell({
             ) : (
               <div className="space-y-7">
                 {messages.map((m, i) => (
-                  <MessageBubble
-                    key={m.id}
-                    message={m}
-                    writing={streaming && i === messages.length - 1}
-                    showUse={canChooseModel}
-                    question={
-                      m.role === "assistant" && messages[i - 1]?.role === "user"
-                        ? messages[i - 1].content
-                        : undefined
-                    }
-                    onOpenSource={openSource}
-                    onOpenPath={openPath}
-                    onFollowup={run}
-                    onAccept={accept}
-                    onDecline={decline}
-                  />
+                  <div key={m.id} data-tour={m.role === "assistant" && m.content && !streaming && i === messages.length - 1 ? "answer" : undefined}>
+                    <MessageBubble
+                      message={m}
+                      writing={streaming && i === messages.length - 1}
+                      showUse={canChooseModel}
+                      question={
+                        m.role === "assistant" && messages[i - 1]?.role === "user"
+                          ? messages[i - 1].content
+                          : undefined
+                      }
+                      onOpenSource={openSource}
+                      onOpenPath={openPath}
+                      onFollowup={run}
+                      onAccept={accept}
+                      onDecline={decline}
+                    />
+                  </div>
                 ))}
                 {streaming && !(symbols && !messages.at(-1)?.content) && (
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">

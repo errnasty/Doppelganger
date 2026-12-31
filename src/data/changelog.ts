@@ -27,6 +27,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31-a",
+    date: "December 31, 2026",
+    title: "Learn the app by tapping it",
+    tag: "feature",
+    summary: "Pictures on Home now start a short tour that points at the real button and moves on when you press it.",
+    items: [
+      "Skip it at any moment with the cross or Escape.",
+      "Play any part again from Settings, under Help.",
+      "The Guide is now mostly pictures, with the words folded away below.",
+    ],
+  },
+  {
     id: "2026-12-31",
     date: "December 31, 2026",
     tag: "feature",

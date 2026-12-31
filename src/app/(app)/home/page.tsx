@@ -12,7 +12,7 @@ import { getUserSettings } from "@/lib/settings/store";
 import { hasBodyData } from "@/lib/vitals/types";
 import { getSettings, HomeScreen, loadHome } from "@/modules/home";
 import { forwardingAddress, getAlerts, getSettings as getMoneySettings, listAccounts } from "@/modules/money";
-import { GuideCard, loadGuide } from "@/modules/start";
+import { GuideCard, loadGuide, Shot } from "@/modules/start";
 
 export const metadata = { title: "Home" };
 
@@ -43,5 +43,5 @@ export default async function HomePage() {
       ? [{ id: "alerts", label: "Forward your bank's alerts", time: "2 minutes", href: "/money/alerts", done: Boolean(alerts?.lastReceivedAt) }]
       : []),
   ];
-  return <HomeScreen data={data} todos={[waiting, reports, credit].filter((t) => !!t)} setup={setup} guide={guide && <GuideCard guide={guide} />} unavailable={hiddenTabs()} />;
+  return <HomeScreen data={data} todos={[waiting, reports, credit].filter((t) => !!t)} setup={setup} guide={guide && <GuideCard guide={guide} pictures={Object.fromEntries(guide.cards.map((c) => [c.id, <Shot key={c.id} lesson={c.id} small />]))} />} unavailable={hiddenTabs()} />;
 }

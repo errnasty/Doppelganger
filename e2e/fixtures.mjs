@@ -10,7 +10,7 @@ export const TABS_USER = { id: "e2e00000-0000-4000-8000-000000000005", email: "e
 /** Has no Garmin watch: activities come from files. */
 export const UPLOAD_USER = { id: "e2e00000-0000-4000-8000-000000000003", email: "e2e-uploads@example.com" };
 /** People who have only just signed up: no profile, no settings, nothing connected. */
-export const NEWCOMERS = Array.from({ length: 12 }, (_, n) => ({ id: `e2e00000-0000-4000-8000-0000000009${String(n).padStart(2, "0")}`, email: `new${n}@example.com` }));
+export const NEWCOMERS = Array.from({ length: 14 }, (_, n) => ({ id: `e2e00000-0000-4000-8000-0000000009${String(n).padStart(2, "0")}`, email: `new${n}@example.com` }));
 /** Has an account, but isn't on the app's list. */
 export const STRANGER = { id: "e2e00000-0000-4000-8000-000000000006", email: "stranger@example.com" };
 export const PASSWORD = "e2e-password";
@@ -31,6 +31,8 @@ export const CARD = {
 };
 /** Due like CARD, but no test reviews it, so something is always due. */
 export const SPARE_CARD = { question: "What is a neap tide?", answer: "The smallest tide." };
+/** What the pictures of the tour show (scripts/tour-shots.mjs). */
+export const ABOUT_WEEK = { asked: "How was my week?", answer: "A strong one. **Three runs** and **two gym sessions**, and Spanish on four days." };
 export const ANSWER = "Spring tides happen when the sun and moon **line up** [1].";
 
 /** Questions the stand-in AI answers by reaching for a tool first, and which. */

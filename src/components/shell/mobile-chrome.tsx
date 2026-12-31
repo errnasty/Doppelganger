@@ -75,6 +75,7 @@ export function TopBar({ accountName }: { accountName: string }) {
       <IconButton
         label="Search"
         variant="ghost"
+        data-tour="search"
         icon={<Search className="h-[18px] w-[18px]" />}
         onClick={() => window.dispatchEvent(new CustomEvent("open-command-palette"))}
       />

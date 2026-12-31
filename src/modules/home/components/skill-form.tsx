@@ -40,12 +40,14 @@ export function SkillForm({ skill, choices }: { skill: Skill | null; choices: So
         }}
       >
         {error && <Banner status="error" title={error} />}
-        <TextInput label="Skill" placeholder="Guitar, running, Japanese…" value={name} onChange={setName} />
+        <div data-tour="skill-name">
+          <TextInput label="Skill" placeholder="Guitar, running, Japanese…" value={name} onChange={setName} />
+        </div>
         <div className="flex flex-col gap-3">
           <Heading level={2}>Where the hours come from</Heading>
           <SourcePicker skill="" value={sources} onChange={setSources} choices={choices} />
         </div>
-        <SaveButton type="submit" label={skill ? "Save" : "Add skill"} variant="primary" pending={pending} saved={saved} />
+        <SaveButton type="submit" data-tour="skill-save" label={skill ? "Save" : "Add skill"} variant="primary" pending={pending} saved={saved} />
         {skill && <Button label="Stop tracking" variant="ghost" isDisabled={pending} onClick={() => void stop(skill)} />}
       </form>
     </Screen>

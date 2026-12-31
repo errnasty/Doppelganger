@@ -105,7 +105,7 @@ function Recording({ activity }: { activity: ActivityDetail }) {
   return (
     <>
       {(route || traces.length > 0) && (
-        <div className="grid items-start gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] [&>*]:min-w-0">
+        <div data-tour="workout" className="grid items-start gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] [&>*]:min-w-0">
           {route && (
             <Card padding={4}>
               <div className="flex flex-col gap-3">

@@ -32,6 +32,7 @@ export function NetWorth({ points, currency }: { points: ChartPoint[]; currency:
           </div>
           <Button
             label={shown ? "Hide" : "Show"}
+            data-tour="show-amounts"
             aria-label={shown ? "Hide net worth and balances" : "Show net worth and balances"}
             variant="ghost"
             className="-mr-3 shrink-0"

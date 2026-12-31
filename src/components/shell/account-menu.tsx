@@ -88,6 +88,7 @@ export function AccountScreen({ name }: { name: string }) {
         label="Account"
         variant="ghost"
         icon={<CircleUserRound className="h-5 w-5" />}
+        data-tour="account"
         aria-haspopup="dialog"
         aria-expanded={shown === "open"}
         onClick={() => setShown("open")}
@@ -129,7 +130,7 @@ export function AccountScreen({ name }: { name: string }) {
                     className={i === lines.length - 1 ? "mt-3 border-t border-border pt-3" : undefined}
                   >
                     {"href" in line ? (
-                      <Link href={line.href} className={look} onClick={() => close()}>
+                      <Link href={line.href} data-tour={label.toLowerCase()} className={look} onClick={() => close()}>
                         {inside}
                       </Link>
                     ) : (

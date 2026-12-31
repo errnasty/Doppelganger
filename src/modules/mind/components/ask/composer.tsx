@@ -136,6 +136,7 @@ export function Composer({
               </div>
             )}
             <form
+              data-tour="composer"
               onSubmit={(e) => {
                 e.preventDefault();
                 onSubmit();
@@ -153,6 +154,7 @@ export function Composer({
                   }
                 }}
                 aria-label="Your question"
+                data-tour="question"
                 placeholder="Ask, or say what to add…"
                 className="min-h-[56px] resize-none border-0 bg-transparent px-3.5 pt-3 pb-12 text-body shadow-none focus-visible:ring-0"
                 disabled={streaming}
@@ -217,7 +219,7 @@ export function Composer({
                       <Square className="fill-current" />
                     </Button>
                   ) : (
-                    <Button type="submit" size="icon" variant="brand" className="h-8 w-8" disabled={!input.trim()} aria-label="Send" title="Send (Enter)">
+                    <Button type="submit" size="icon" variant="brand" className="h-8 w-8" disabled={!input.trim()} data-tour="send" aria-label="Send" title="Send (Enter)">
                       <ArrowUp />
                     </Button>
                   )}

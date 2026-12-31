@@ -8,9 +8,9 @@ import { getUserSettings } from "@/lib/settings/store";
 import { isTick, parseStart } from "@/lib/start/state";
 import { hasCheckedIn } from "@/modules/home";
 import { followsFeeds, hasBegun } from "@/modules/mind";
-import { ownSteps, sampleSteps, type Step } from "./steps";
+import { ownCards, ownExtras, sampleCards, type Card, type Extra } from "./steps";
 
-export type Guide = { sample: boolean; steps: Step[] };
+export type Guide = { sample: boolean; cards: Card[]; extras: Extra[] };
 
 /** The guide as it stands, or null when it is put away. Home passes what it has already read. */
 export async function loadGuide(
@@ -39,5 +39,5 @@ export async function loadGuide(
     look: record !== null && !samePreferences(record.preferences, DEFAULTS),
     phone: /iPhone/.test(agent) ? ("iphone" as const) : /Android.*Mobile/.test(agent) ? ("android" as const) : null,
   };
-  return { sample, steps: sample ? sampleSteps(begun) : ownSteps(begun) };
+  return sample ? { sample, cards: sampleCards(begun), extras: [] } : { sample, cards: ownCards(begun), extras: ownExtras(begun) };
 }

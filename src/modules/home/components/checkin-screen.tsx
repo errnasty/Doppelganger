@@ -89,6 +89,7 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
               <li key={r.skillId}>
                 <button
                   type="button"
+                  data-tour="skill-row"
                   aria-expanded={isOpen}
                   className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
                   onClick={() => setOpen(isOpen ? null : r.skillId)}
@@ -110,7 +111,7 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
                 </button>
                 <Collapse open={isOpen}>
                   <div className="flex flex-col gap-3 px-4 pb-4 pt-1">
-                    <div className="flex flex-wrap gap-2">
+                    <div data-tour="minutes" className="flex flex-wrap gap-2">
                       {QUICK.map((m) => (
                         <ToggleButton
                           key={m}
@@ -138,6 +139,7 @@ export function CheckinScreen({ data, canRemind }: { data: Awaited<ReturnType<ty
 
       <SaveButton
         label={confirmed ? "Save" : "Confirm"}
+        data-tour="confirm"
         variant="primary"
         size="lg"
         pending={pending}

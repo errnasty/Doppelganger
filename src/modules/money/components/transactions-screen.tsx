@@ -163,7 +163,7 @@ export function TransactionsScreen({
       {transactions.length > 0 && <Hint id="payments" />}
       <SwipeList options={categoryOptions(categories)} split={split?.id ?? null}>
         {days.map((day) => (
-          <section key={day} className="flex flex-col gap-2">
+          <section key={day} data-tour={day === days[0] ? "payments" : undefined} className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3">
               <Heading level={3} accessibilityLevel={2}>
                 {dayLabel(day)}

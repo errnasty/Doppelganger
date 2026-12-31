@@ -14,19 +14,20 @@ export type StartState = {
 export const NOT_STARTED: StartState = { on: false, done: [], hints: [] };
 export const FRESH_START: StartState = { on: true, done: [], hints: [] };
 
-/** Steps that a visit or an opened window ticks; the rest are read from the data. */
-export const TICKED_BY_DOING = ["search", "install", "run", "money"] as const;
+/** What is ticked by doing it: a lesson of the tour, a visit or an opened window. Most are read from the data as well. */
+export const TICKED_BY_DOING = ["tabs", "skill", "check-in", "note", "ask", "search", "look", "run", "review", "money", "install"] as const;
 export type Tick = (typeof TICKED_BY_DOING)[number];
 export const isTick = (id: unknown): id is Tick => TICKED_BY_DOING.includes(id as Tick);
 
+/** Six words at most: the screen shows the rest. */
 export const HINTS = {
-  "check-in": "Hours the app could see are already filled in, so most evenings it takes one tap: Confirm.",
-  brief: "The small numbers in the brief open the article a line came from.",
-  feeds: "Save an article you want to keep. It goes to your Directory, where you can turn it into flashcards.",
-  directory: "Open anything here and its menu can sum it up or make flashcards from it.",
-  study: "Grade how well you knew each card. The harder it was, the sooner it comes back.",
-  payments: "Open a payment to change its category, or swipe it left on a phone. The next one from the same place then files itself.",
-  looks: "No need to go through all of this. Pick one of the Looks, and come back when something bothers you.",
+  "check-in": "Looks right? Just tap Confirm",
+  brief: "Tap a number for its article",
+  feeds: "Save the ones worth keeping",
+  directory: "Open one to make flashcards",
+  study: "Harder cards come back sooner",
+  payments: "Tap one to sort it",
+  looks: "Pick one, change it anytime",
 } as const;
 export type HintId = keyof typeof HINTS;
 export const isHint = (id: unknown): id is HintId => typeof id === "string" && Object.hasOwn(HINTS, id);
@@ -41,7 +42,7 @@ export function parseStart(saved: unknown): StartState {
 }
 
 /** Which step opening this address completes. */
-export function tickFor(path: string): Tick | null {
+export function tickFor(path: string): "run" | "money" | null {
   if (/^\/body\/activities\/[^/]+$/.test(path) && path !== "/body/activities/upload") return "run";
   if (path === "/money" || path.startsWith("/money/transactions")) return "money";
   return null;

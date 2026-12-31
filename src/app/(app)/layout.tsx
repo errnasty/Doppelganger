@@ -33,7 +33,7 @@ import { parseRecord, type PreferencesRecord } from "@/lib/preferences/schema";
 import { AppDialogProvider } from "@/components/ui/app-dialogs";
 import { StartProvider } from "@/components/start/provider";
 import { NOT_STARTED, parseStart } from "@/lib/start/state";
-import { Milestones, SampleBar } from "@/modules/start";
+import { Milestones, SampleBar, Tour } from "@/modules/start";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // requireUser() is cached, so this shares the single auth round-trip with the pages below.
@@ -107,6 +107,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {timezoneResult.status === "fulfilled" && <TimezoneSync saved={timezoneResult.value} />}
         <ProblemListener />
         {start.on && <Milestones sample={sampleOf !== null} done={start.done} />}
+        <Suspense>
+          <Tour sample={sampleOf !== null} done={start.done} />
+        </Suspense>
         <RouteProgress />
         <KeepWarm hidden={hidden} drawnAt={Date.now()} />
         <GenerationStatus />

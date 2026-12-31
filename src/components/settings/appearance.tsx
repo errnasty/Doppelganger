@@ -104,7 +104,7 @@ export function Looks() {
   const appearance = usePreferences("appearance");
   return (
     <Setting id="looks" wide>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div data-tour="looks" className="grid scroll-mt-20 grid-cols-2 gap-2 sm:grid-cols-5">
         {LOOKS.map(({ id, label, look }) => {
           const on = matchesLook(appearance, look);
           return (

@@ -5,13 +5,15 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { toast } from "@/lib/toast";
 import { tickStep } from "@/lib/start/actions";
 import { tickFor, type Tick } from "@/lib/start/state";
+import { isTouring } from "@/lib/start/tour";
 
-const SAID: Record<Tick, string> = {
-  search: "You found search. That’s one step done.",
-  install: "It’s on your home screen. That’s one step done.",
-  run: "You opened a workout. That’s one step done.",
-  money: "You’ve seen Money. That’s one step done.",
-};
+const SAID = {
+  search: "Found search",
+  install: "On your home screen",
+  run: "Opened a workout",
+  money: "Opened Money",
+} satisfies Partial<Record<Tick, string>>;
+type Seen = keyof typeof SAID;
 
 /** Ticks the steps that only the browser sees happen: a window opened, a screen visited, the app installed. */
 export function Milestones({ sample, done }: { sample: boolean; done: string[] }) {
@@ -20,13 +22,14 @@ export function Milestones({ sample, done }: { sample: boolean; done: string[] }
   const open = useSearchParams().get("open");
   const path = open ? `${screen}/${open}` : screen;
   const ticked = useRef(new Set(done));
-  const tick = useRef(async (id: Tick) => {
+  const tick = useRef(async (id: Seen) => {
     if (ticked.current.has(id)) return;
     ticked.current.add(id);
     const result = await tickStep(id).catch(() => null);
-    if (result?.ok) toast.success(SAID[id]);
     // It gets another go the next time it happens.
-    else ticked.current.delete(id);
+    if (!result?.ok) ticked.current.delete(id);
+    // The tour says so itself.
+    else if (!isTouring()) toast.success(SAID[id]);
   });
 
   useEffect(() => {

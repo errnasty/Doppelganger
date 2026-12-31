@@ -30,7 +30,7 @@ export function SkillScreen({ data }: { data: NonNullable<Awaited<ReturnType<typ
         <Button label="Edit" variant="secondary" href={`/home/skills/${skill.id}/edit`} />
       </div>
 
-      <Card padding={4}>
+      <Card padding={4} data-tour="level">
         <div className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
             <div className="flex items-baseline gap-3">

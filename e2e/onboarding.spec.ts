@@ -21,12 +21,8 @@ async function arrive(browser: Browser, who: number, options = {}) {
   return page;
 }
 
-const guide = (page: Page, name = "Getting started") => page.getByRole("main").getByRole("region", { name: "Getting started" }).filter({ hasText: name });
-/** Opens the list of steps, and says whether one is ticked. */
-async function openSteps(page: Page) {
-  const all = page.getByRole("button", { name: /See all steps/ });
-  await all.click();
-}
+const guide = (page: Page, name = "") => page.getByRole("main").getByRole("region", { name: "Getting started" }).filter({ hasText: name });
+/** Whether a card is ticked. */
 const ticked = (page: Page, title: string) => guide(page, "").getByRole("listitem").filter({ hasText: title }).getByText(", done");
 const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "Main" }).filter({ visible: true }).getByRole("link", { name, exact: true });
 
@@ -46,23 +42,22 @@ for (const [device, options, who] of [["phone", PHONE, 0], ["computer", {}, 1]] 
     await expect(page.getByRole("heading", { name: "Sam Sample" })).toBeVisible();
     // Under a minute to something worth seeing, with a lot to spare.
     expect(Date.now() - began).toBeLessThan(15_000);
-    await expect(guide(page, "Things to try")).toBeVisible();
+    await expect(guide(page, "Try these")).toBeVisible();
 
     // Full, not empty, wherever they look.
     await page.goto("/body/activities");
     await expect(page.getByRole("complementary", { name: "Sample data" })).toBeVisible();
     await page.getByRole("main").locator('a[href^="/body/activities/"]:not([href$="upload"])').first().click();
-    await expect(page.getByText("You opened a workout. That’s one step done.")).toBeVisible();
+    await expect(page.getByText("Opened a workout")).toBeVisible();
     await page.goto("/money");
-    await expect(page.getByText("You’ve seen Money. That’s one step done.")).toBeVisible();
+    await expect(page.getByText("Opened Money")).toBeVisible();
     await page.goto("/directory?scope=all");
     await expect(page.getByRole("complementary", { name: "Tip" })).toBeVisible();
 
     await page.goto("/home");
-    await openSteps(page);
-    await expect(ticked(page, "Open a run")).toHaveCount(1);
-    await expect(ticked(page, "See where the money goes")).toHaveCount(1);
-    await expect(ticked(page, "Review a few flashcards")).toHaveCount(0);
+    await expect(ticked(page, "Open a workout")).toHaveCount(1);
+    await expect(ticked(page, "Follow your money")).toHaveCount(1);
+    await expect(ticked(page, "Try flashcards")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Use my own data" }).first().click();
     await page.waitForURL(/\/welcome\?own=1$/);
@@ -94,30 +89,26 @@ for (const [device, options, who] of [["phone", PHONE, 2], ["computer", {}, 3]] 
     await expect(page.getByRole("heading", { name: "Today" })).toHaveCount(0);
     await expect(page.getByText("No number yet")).toHaveCount(0);
 
-    // The skill is ticked already, so the next thing is today's hours, and then a note.
-    await guide(page).getByRole("link", { name: "Check in" }).click();
-    await page.waitForURL("**/home/check-in");
+    // There's a skill already, so the card for it is about today's hours. Doing it without the tour ticks it too.
+    await expect(guide(page).getByRole("button", { name: "Add a skill" })).toHaveCount(0);
+    await expect(ticked(page, "Log practice")).toHaveCount(0);
+    await page.goto("/home/check-in");
     await page.getByRole("button", { name: /Guitar/ }).click();
     await page.getByRole("button", { name: "30m", exact: true }).click();
     await page.getByRole("button", { name: "Confirm" }).click();
     await expect(page.getByRole("main").getByText("Day confirmed")).toBeVisible();
     await page.goto("/home");
-    await expect(guide(page).getByText("Write your first note")).toBeVisible();
-    await guide(page).getByRole("button", { name: "Write a note" }).click();
+    await expect(ticked(page, "Log practice")).toHaveCount(1);
+    await expect(ticked(page, "Write a note")).toHaveCount(0);
+    await page.keyboard.press("c");
     const capture = page.getByRole("dialog");
     await capture.getByRole("textbox").first().fill("Chords I learned today: G, C and D");
     await page.keyboard.press("ControlOrMeta+Enter");
     await expect(capture).toHaveCount(0);
     await page.goto("/home");
-    await expect(guide(page).getByText("Bring in a workout")).toBeVisible();
-
-    // Any order will do: they pick one from the list.
-    await openSteps(page);
-    await expect(ticked(page, "Add a skill you practise")).toHaveCount(1);
-    await expect(ticked(page, "Write your first note")).toHaveCount(1);
-    await guide(page).getByRole("button", { name: "Find anything" }).click();
-    await guide(page).getByRole("button", { name: "Open search" }).click();
-    await expect(page.getByText("You found search. That’s one step done.")).toBeVisible();
+    await expect(ticked(page, "Write a note")).toHaveCount(1);
+    await page.keyboard.press("ControlOrMeta+K");
+    await expect(page.getByText("Found search")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -135,13 +126,11 @@ for (const [device, options, who] of [["phone", PHONE, 2], ["computer", {}, 3]] 
     await expect(page.getByRole("button", { name: "Ocean" })).toBeVisible();
     await expect(tip).toHaveCount(0);
 
-    // The site step opens the finder itself.
+    // Following a site opens the finder itself.
     await page.goto("/home");
-    await openSteps(page);
     await expect(ticked(page, "Find anything")).toHaveCount(1);
-    await expect(ticked(page, "Make it look like yours")).toHaveCount(1);
-    await guide(page).getByRole("button", { name: "Follow a site you like" }).click();
-    await guide(page).getByRole("link", { name: "Find sites" }).click();
+    await expect(ticked(page, "Pick your look")).toHaveCount(1);
+    await guide(page).getByRole("link", { name: "Follow a site" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -155,12 +144,12 @@ for (const [device, options, who] of [["phone", PHONE, 2], ["computer", {}, 3]] 
     await expect(page.getByRole("heading", { name: "Robin" })).toBeVisible();
     await expect(guide(page)).toHaveCount(0);
     await page.goto("/settings?section=help");
-    await page.getByRole("button", { name: "Replay getting started" }).click();
+    await page.getByRole("button", { name: "Replay it all" }).click();
     await page.waitForURL(/\/home$/);
     await expect(guide(page)).toBeVisible();
-    await openSteps(page);
+    await page.getByRole("button", { name: "Skip the tour" }).click();
     // What their data shows is still done; what was only looked at starts over.
-    await expect(ticked(page, "Write your first note")).toHaveCount(1);
+    await expect(ticked(page, "Write a note")).toHaveCount(1);
     await expect(ticked(page, "Find anything")).toHaveCount(0);
     await page.context().close();
   });
@@ -170,8 +159,8 @@ test("skipping lands on a Home that says what to do, and the welcome doesn't ret
   const page = await arrive(browser, 4);
   await page.getByRole("button", { name: "Skip" }).click();
   await page.waitForURL(/\/home$/);
-  await expect(guide(page).getByText("Add a skill you practise")).toBeVisible();
-  await expect(guide(page).getByRole("link", { name: "Add a skill" })).toBeInViewport();
+  await expect(guide(page, "Start here")).toBeVisible();
+  await expect(guide(page).getByRole("button", { name: "Look around" })).toBeInViewport();
   await page.goto("/welcome");
   await page.waitForURL(/\/home$/);
 
@@ -277,6 +266,6 @@ test("nothing is a trap: the menu, the keyboard and the back button all work", a
   const copy = await (await page.request.get("/api/export/data")).json();
   expect(copy.about.sample).toBe(true);
   await page.goto("/settings?section=help");
-  await expect(page.getByRole("button", { name: "Replay getting started" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replay it all" })).toBeVisible();
   await page.context().close();
 });

@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { createMoomoo } from "./mock-moomoo.mjs";
 import { createTiger } from "./mock-tiger.mjs";
 import { mockVitals } from "./mock-vitals.mjs";
-import { ANSWER, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, STRANGER, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY, USES_TOOL } from "./fixtures.mjs";
+import { ABOUT_WEEK, ANSWER, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, STRANGER, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY, USES_TOOL } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
@@ -144,7 +144,7 @@ createServer(async (req, res) => {
       send({}, "tool_calls", { usage });
       return res.end("data: [DONE]\n\n");
     }
-    for (const content of (use ? use.then : ANSWER).split(/(?<= )/)) send({ role: "assistant", content });
+    for (const content of (use ? use.then : asked === ABOUT_WEEK.asked ? ABOUT_WEEK.answer : ANSWER).split(/(?<= )/)) send({ role: "assistant", content });
     send({}, "stop", { usage });
     return res.end("data: [DONE]\n\n");
   }

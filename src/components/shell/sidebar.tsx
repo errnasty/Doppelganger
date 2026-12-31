@@ -80,22 +80,23 @@ export function Sidebar({ accountName, hidden }: { accountName: string; hidden: 
           folded ? (
             <div className="flex flex-col items-center gap-2 py-2">
               <BrandMark className="h-[19px] w-auto" />
-              <AccountMenu name={accountName} />
+              <span data-tour="account"><AccountMenu name={accountName} /></span>
             </div>
           ) : (
             <div className="flex items-center gap-2 px-2 py-2">
               <BrandMark className="h-[19px] w-auto" />
               <BrandName className="h-[19px] flex-1" />
-              <AccountMenu name={accountName} />
+              <span data-tour="account"><AccountMenu name={accountName} /></span>
             </div>
           )
         }
         topContent={
           folded ? (
-            <Button label="Search" isIconOnly variant="secondary" size="sm" icon={<Search className="h-3.5 w-3.5" />} onClick={openSearch} />
+            <Button label="Search" data-tour="search" isIconOnly variant="secondary" size="sm" icon={<Search className="h-3.5 w-3.5" />} onClick={openSearch} />
           ) : (
             <Button
               label="Search"
+              data-tour="search"
               variant="secondary"
               size="sm"
               width="100%"

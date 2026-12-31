@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Sparkles, Wrench, Bug, X } from "lucide-react";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { isTouring } from "@/lib/start/tour";
 import { cn } from "@/lib/utils";
 import {
   CHANGELOG,
@@ -74,6 +75,8 @@ export function WhatsNew({
     }
     if (!onboarded) return;
     const t = setTimeout(() => {
+      // It can wait for the next visit when the tour is pointing at something.
+      if (isTouring()) return;
       setShowAll(false);
       setOpen(true);
     }, 700);

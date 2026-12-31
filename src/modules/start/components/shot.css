@@ -1,0 +1,63 @@
+/* The rings and numbers are drawn over the picture, so they stay sharp and take the person's own colour. */
+.shot {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border: 1px solid hsl(var(--border));
+  border-radius: min(calc(var(--radius) * 1.5), 1rem);
+  background: hsl(var(--background));
+  font-family: var(--app-font-ui);
+}
+.shot > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+}
+.shot img {
+  width: 100%;
+  height: auto;
+}
+.shot-ring {
+  position: absolute;
+  border: 0.125rem solid hsl(var(--brand));
+  border-radius: min(calc(var(--radius) * 0.75), 0.625rem);
+}
+.shot-ring b {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: hsl(var(--brand));
+  color: hsl(var(--brand-foreground));
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  translate: -50% -62%;
+}
+.shot-ring[data-pin="beside"] b {
+  left: 0;
+  top: 50%;
+  translate: calc(-100% - 0.1875rem) -50%;
+}
+.shot-ring[data-pin="end"] b {
+  left: auto;
+  right: 0.1875rem;
+  top: 50%;
+  translate: 0 -50%;
+}
+.shot-ring[data-pin="corner"] b {
+  left: auto;
+  right: 0.1875rem;
+  top: 0.1875rem;
+  translate: none;
+}
+.shot-ring[data-pin="middle"] b {
+  top: 50%;
+  translate: -50% -50%;
+}

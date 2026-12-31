@@ -63,6 +63,7 @@ export function HomeScreen({
             {skills.length > 0 && (
               <Button
                 label={confirmed ? "Day confirmed" : "Check in"}
+                data-tour="check-in"
                 variant={confirmed ? "ghost" : data.evening ? "primary" : "secondary"}
                 className={confirmed ? "-mr-3" : undefined}
                 icon={confirmed ? <Check className="h-4 w-4 motion-safe:animate-pop" /> : undefined}
@@ -100,8 +101,7 @@ export function HomeScreen({
                   <Radar rows={rows} then={longDay(data.then)} />
                   {starting ? (
                     <Text color="secondary" className="text-center text-balance">
-                      This is your double: three stats, each from 0 to 100. Workouts fill in Strength and Stamina, and flashcards fill in
-                      Knowledge.
+                      Train and study to fill it
                     </Text>
                   ) : (
                     <StatNumbers rows={rows} days={OUTLINE_DAYS} />
@@ -234,13 +234,13 @@ function Skills({ skills, guided }: { skills: Data["skills"]; guided: boolean })
         <Card padding={4}>
           <div className="flex flex-col items-start gap-3">
             <Text color="secondary">
-              Pick something you want to get better at. The hours you put in add up to levels, from the first hour on.
+              Hours add up to levels
             </Text>
             <Button label="Add a skill" variant={guided ? "secondary" : "primary"} href="/home/skills/new" />
           </div>
         </Card>
       ) : (
-        <Card padding={4}>
+        <Card padding={4} data-tour="levels">
           <ul className="flex flex-col gap-5">
             {skills.map((s) => (
               <li key={s.id} className="relative flex flex-col gap-1.5">

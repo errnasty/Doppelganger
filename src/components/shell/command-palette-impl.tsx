@@ -28,6 +28,7 @@ import {
     Newspaper,
   NotebookPen,
   PiggyBank,
+  Play,
   Plus,
   Rss,
   Search,
@@ -47,6 +48,7 @@ import { setPreferences } from "@/lib/preferences/store";
 import { cn } from "@/lib/utils";
 import { isComposing, isEnter } from "@/lib/ui/keys";
 import { openFeedback } from "@/lib/feedback/open";
+import { startTour } from "@/lib/start/tour";
 import { searchEverything } from "@/components/shell/search-actions";
 import type { FoundHit } from "@/lib/search/hit";
 import type { GlobalSearchHit } from "@/modules/mind/actions/search";
@@ -62,6 +64,12 @@ const ACTIONS: ActionCommand[] = [
     icon: <NotebookPen className="h-4 w-4" />,
     keywords: "capture quick add note new jot",
     run: () => window.dispatchEvent(new CustomEvent("open-quick-capture")),
+  },
+  {
+    label: "Show me around",
+    icon: <Play className="h-4 w-4" />,
+    keywords: "tour tutorial walkthrough demo learn how",
+    run: () => startTour(),
   },
   {
     label: "Getting started",
@@ -306,7 +314,7 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE, owner }
           className="fixed left-[50%] top-[15%] z-50 w-[calc(100%-2rem)] max-w-xl translate-x-[-50%] overflow-hidden rounded-xl border border-border bg-background shadow-lg duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
           <DialogPrimitive.Title className="sr-only">Search and go to</DialogPrimitive.Title>
-          <div className="flex items-center gap-2 border-b border-border px-3">
+          <div data-tour="search-box" className="flex items-center gap-2 border-b border-border px-3">
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
             <input
               ref={inputRef}
@@ -320,7 +328,7 @@ export function CommandPaletteImpl({ initialOpen = false, hidden = NONE, owner }
             {searching && <Spinner className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
           </div>
 
-          <div className="max-h-[60vh] overflow-y-auto p-1.5">
+          <div data-tour={query.trim() && options.length > 0 ? "search-found" : undefined} className="max-h-[60vh] overflow-y-auto p-1.5">
             {options.length === 0 ? (
               <div className="px-3 py-6 text-center text-sm text-muted-foreground">
                 {query.trim().length >= 2 ? "No matches." : "Type to search."}

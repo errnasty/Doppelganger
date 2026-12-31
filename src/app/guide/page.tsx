@@ -1,153 +1,81 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { CORE_LOOP, GUIDE_SECTIONS, SHORTCUTS, GUIDE_ICON } from "@/data/guide";
+import { ArrowRight, ChevronDown, Play } from "lucide-react";
+import { GUIDE_SECTIONS, SHORTCUTS } from "@/data/guide";
+import { cn } from "@/lib/utils";
+import { GUIDE_LESSONS, LESSONS, Shot, type LessonId } from "@/modules/start";
 
 export const metadata: Metadata = {
   title: "Guide",
-  description:
-    "How to use Doppelgänger: Home, Body, Mind and Money. A plain-English tour of every feature.",
+  description: "Doppelgänger in pictures: look around, log practice, write a note, ask, search and pick your look.",
 };
 
-function Kbd({ children }: { children: React.ReactNode }) {
-  return (
-    <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-2xs font-medium text-foreground">
-      {children}
-    </kbd>
-  );
-}
+/** Opens the app where the lesson begins, with the tour pointing the way. */
+const playing = (id: LessonId) => `${LESSONS[id].start}${LESSONS[id].start.includes("?") ? "&" : "?"}tour=${id}`;
 
 export default function GuidePage() {
-  const GuideIcon = GUIDE_ICON;
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <div className="mx-auto max-w-3xl px-5 py-12 sm:px-6 sm:py-16">
-        {/* Masthead */}
-        <header className="editorial-rule pb-6">
-          <div className="flex items-center justify-between gap-4">
-            <div className="editorial-eyebrow-brand">The Guide</div>
-            <nav className="flex items-center gap-3 text-xs">
-              <Link href="/today" className="text-muted-foreground hover:text-foreground">
-                Open the app
-              </Link>
-              <Link href="/signup" className="font-medium text-foreground hover:underline">
-                Get started
-              </Link>
-            </nav>
-          </div>
-          <h1
-            className="editorial-display mt-3"
-            style={{ fontSize: "clamp(2rem, 6vw, 3.25rem)" }}
-          >
-            Doppelgänger, in plain English.
-          </h1>
-          <p className="mt-3 max-w-2xl text-body leading-relaxed text-muted-foreground">
-            A character sheet for your real life: your body, your mind and your money, and the skills
-            you&rsquo;re working on. Here&rsquo;s the whole app in a few minutes.
-          </p>
+    <div className="min-h-dvh bg-background text-foreground [font-family:var(--app-font-ui)]">
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="editorial-display text-3xl sm:text-4xl">In pictures</h1>
+          <Link href="/home" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium hover:underline">
+            Open the app <ArrowRight aria-hidden className="h-4 w-4" />
+          </Link>
         </header>
 
-        {/* Core loop */}
-        <section className="mt-10">
-          <div className="editorial-eyebrow mb-4">The five tabs</div>
-          <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {CORE_LOOP.map((s) => {
-              const Icon = s.icon;
-              return (
-                <li
-                  key={s.step}
-                  className="flex items-start gap-3 rounded-xl border border-border bg-card p-4"
-                >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border">
-                    <Icon className="h-4.5 w-4.5" style={{ color: "hsl(var(--brand))" }} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-mono text-2xs text-muted-foreground">{s.step}</span>
-                      <span className="font-semibold">{s.label}</span>
-                    </div>
-                    <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{s.blurb}</p>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
+        <div className="mt-8 flex flex-col gap-12">
+          {GUIDE_LESSONS.map((id) => {
+            const { label, steps, shots } = LESSONS[id];
+            return (
+              <section key={id} aria-labelledby={id} className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 id={id} className="editorial-display text-2xl">
+                    {label}
+                  </h2>
+                  <Link
+                    href={playing(id)}
+                    prefetch={false}
+                    aria-label={`Show me: ${label}`}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground"
+                  >
+                    <Play aria-hidden className="h-3.5 w-3.5 fill-current" />
+                    Show me
+                  </Link>
+                </div>
+                <ol className={cn("grid gap-x-3 gap-y-5", shots.length === 1 ? "max-w-xl" : shots.length > 3 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3")}>
+                  {shots.map((marks, n) => (
+                    <li key={n} className={cn("text-sm font-medium", shots.length === 1 ? "grid grid-cols-2 items-center gap-4" : "flex flex-col gap-2")}>
+                      <Shot lesson={id} n={n} />
+                      <span className="flex flex-col gap-2">
+                        {marks.map((m) => (
+                          <span key={m} className={cn("flex items-center gap-2", steps[m].only === "phone" && "lg:hidden", steps[m].only === "wide" && "max-lg:hidden")}>
+                            <b className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand text-xs text-brand-foreground">{m + 1}</b>
+                            {steps[m].tag}
+                          </span>
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            );
+          })}
+        </div>
 
-        {/* Feature sections */}
-        <section className="mt-12">
-          <div className="editorial-section-row mb-6">
-            <span className="editorial-eyebrow">Every feature</span>
-            <span className="editorial-section-rule" />
-          </div>
-          <div className="space-y-4">
-            {GUIDE_SECTIONS.map((f) => {
-              const Icon = f.icon;
-              return (
-                <article
-                  key={f.id}
-                  id={f.id}
-                  className="scroll-mt-6 rounded-xl border border-border bg-card p-5"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border">
-                      <Icon className="h-5 w-5" style={{ color: "hsl(var(--brand))" }} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="editorial-eyebrow">{f.eyebrow}</div>
-                      <h2 className="editorial-display text-xl leading-tight">{f.title}</h2>
-                    </div>
-                    {f.href && (
-                      <Link
-                        href={f.href}
-                        className="ml-auto hidden shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground sm:inline-flex"
-                      >
-                        Open <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    )}
-                  </div>
-                  <dl className="mt-3 space-y-1.5 text-sm">
-                    <div className="flex gap-2">
-                      <dt className="w-16 shrink-0 text-xs text-muted-foreground">
-                        What
-                      </dt>
-                      <dd className="leading-relaxed">{f.what}</dd>
-                    </div>
-                    <div className="flex gap-2">
-                      <dt className="w-16 shrink-0 text-xs text-muted-foreground">
-                        Why
-                      </dt>
-                      <dd className="leading-relaxed text-muted-foreground">{f.why}</dd>
-                    </div>
-                    <div className="flex gap-2">
-                      <dt className="w-16 shrink-0 text-xs text-muted-foreground">
-                        How
-                      </dt>
-                      <dd className="leading-relaxed text-muted-foreground">{f.how}</dd>
-                    </div>
-                  </dl>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Shortcuts */}
-        <section className="mt-12">
-          <div className="editorial-section-row mb-4">
-            <span className="editorial-eyebrow">Move fast · keyboard shortcuts</span>
-            <span className="editorial-section-rule" />
-          </div>
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+        <section aria-labelledby="keys" className="mt-14 hidden lg:block">
+          <h2 id="keys" className="editorial-display text-2xl">
+            Keys
+          </h2>
+          <ul className="mt-3 grid grid-cols-2 gap-x-8 gap-y-3">
             {SHORTCUTS.map((s) => (
-              <li key={s.label} className="flex items-center justify-between gap-4 px-4 py-3">
-                <span className="text-sm">{s.label}</span>
+              <li key={s.label} className="flex items-center justify-between gap-4 text-sm">
+                {s.label}
                 <span className="flex shrink-0 items-center gap-1.5">
-                  {s.keys.map((k, idx) => (
-                    <span key={k} className="flex items-center gap-1.5">
-                      {idx > 0 && <span className="text-2xs text-muted-foreground">/</span>}
-                      <Kbd>{k}</Kbd>
-                    </span>
+                  {s.keys.map((k) => (
+                    <kbd key={k} className="rounded border border-border bg-muted px-1.5 py-0.5 text-2xs font-medium">
+                      {k}
+                    </kbd>
                   ))}
                 </span>
               </li>
@@ -155,25 +83,24 @@ export default function GuidePage() {
           </ul>
         </section>
 
-        {/* Footer CTA */}
-        <footer className="mt-14 flex flex-col items-start gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <GuideIcon className="h-4 w-4" />
-            That&rsquo;s the whole app. Now go build your double.
-          </div>
-          <div className="flex items-center gap-3 text-sm">
-            <Link href="/login" className="text-muted-foreground hover:text-foreground">
-              Sign in
-            </Link>
-            <Link
-              href="/signup"
-              className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 font-medium text-[hsl(var(--brand-foreground))]"
-              style={{ background: "hsl(var(--brand))" }}
-            >
-              Get started <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </footer>
+        <details className="group mt-14 border-t border-border pt-4">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+            <h2 className="editorial-display text-2xl">Everything, in words</h2>
+            <ChevronDown aria-hidden className="h-5 w-5 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <ul className="mt-3 divide-y divide-border">
+            {GUIDE_SECTIONS.map(({ id, icon: Icon, title, what, how, href }) => (
+              <li key={id} className="flex gap-3 py-4 text-sm">
+                <Icon aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+                <div className="min-w-0">
+                  <h3 className="font-semibold">{href ? <Link href={href} className="hover:underline">{title}</Link> : title}</h3>
+                  <p className="mt-0.5">{what}</p>
+                  <p className="mt-0.5 text-muted-foreground">{how}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
       </div>
     </div>
   );

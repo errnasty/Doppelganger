@@ -263,14 +263,14 @@ export function ReviewView({
         </div>
 
         {!showAnswer ? (
-          <Button onClick={() => setShowAnswer(true)} className="gap-1.5">
+          <Button data-tour="show-answer" onClick={() => setShowAnswer(true)} className="gap-1.5">
             <Check className="h-4 w-4" /> Show answer
             <kbd className="ml-1 hidden rounded border border-border/50 bg-background/20 px-1 text-2xs font-medium sm:inline">
               space
             </kbd>
           </Button>
         ) : (
-          <div className="flex w-full justify-center gap-2">
+          <div data-tour="grades" className="flex w-full justify-center gap-2">
             {GRADES.map((g, i) => (
               <Button
                 key={g.label}
