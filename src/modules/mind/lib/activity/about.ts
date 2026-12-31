@@ -9,7 +9,7 @@ import { getDueCards } from "@/modules/mind/lib/activity/due";
 import { getKnowledge } from "@/modules/mind/lib/activity/knowledge";
 import type { Logged } from "@/modules/mind/lib/activity/logged";
 import { getMindWeek } from "@/modules/mind/lib/activity/week";
-import { READING_POINTS } from "@/modules/mind/lib/srs/knowledge";
+import { NEWS_POINTS, READING_POINTS } from "@/modules/mind/lib/srs/knowledge";
 
 const WEEKS = 4;
 const MOST_TASKS = 15;
@@ -48,7 +48,7 @@ export async function aboutStudy(userId: string, logged?: Logged): Promise<About
       lines: [
         knowledge.value === null
           ? `Knowledge: not enough reviews for a score yet (${knowledge.progress})`
-          : `Knowledge: ${knowledge.value} out of 100, from what the flashcards say is still remembered and, for ${READING_POINTS} points at most, from hours of reading`,
+          : `Knowledge: ${knowledge.value} out of 100, from what the flashcards say is still remembered and, for ${READING_POINTS + NEWS_POINTS} points at most, from hours of reading and days with the news`,
         `Flashcards: ${cards.total} in all, ${cards.due} due now`,
       ],
     },

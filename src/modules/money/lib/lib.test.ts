@@ -199,6 +199,12 @@ If unauthorised, call DBS hotline. To view transaction, please login to digibank
     const text = card.replace("10 MAY", "31 DEC");
     expect(readAlert(email(text, { sent: "2027-01-01" }))).toMatchObject({ alert: { day: "2026-12-31" } });
   });
+  it("puts a payment made early on New Year's Day in the new year, while UTC is still in the old one", () => {
+    const on = (day: string, sent: string) => readAlert(email(`Date & Time: ${day} 00:20 (SGT)\nAmount: SGD4.50\nFrom: DBS/POSB card ending 1234\nTo: CORNER STALL`, { sent }));
+    expect(on("01 Jan", "2026-12-31")).toMatchObject({ alert: { day: "2027-01-01" } });
+    expect(on("31 Dec", "2026-12-31")).toMatchObject({ alert: { day: "2026-12-31" } });
+    expect(on("02 Jan", "2026-12-31")).toMatchObject({ alert: { day: "2026-01-02" } });
+  });
 
   it("reads a move to an own account, both endings and a day with no space after it", () => {
     const text = `| Transaction Ref: FT0 Dear Customer, Your Funds Transfer to own account dated 10 May has been completed. |

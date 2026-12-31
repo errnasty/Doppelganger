@@ -11,6 +11,9 @@ export const READING_POINTS = 10;
 const FULL_READING_HOURS = 100;
 // Someone who only reads has a Knowledge too, once it's a habit.
 const ENOUGH_READING_HOURS = 10;
+/** Keeping up with the news, for a full week of days with the brief or the feeds. */
+export const NEWS_POINTS = 5;
+const NEWS_DAYS = 7;
 
 export type CardMemory = {
   stability: number | null;
@@ -19,15 +22,18 @@ export type CardMemory = {
   dueDate: Date;
 };
 
-export type Knowledge = { value: number | null; coverage: number; trusted: boolean; progress: string | null };
+export type Knowledge = { value: number | null; coverage: number; trusted: boolean; progress: string | null; parts: { cards: number; reading: number; news: number } };
+/** Minutes read in all, and on how many of the last days the news was. */
+export type Read = { minutes: number; newsDays: number };
 
 /**
  * 0–100 from what the flashcards say is still remembered. Each reviewed card
  * counts its chance of recall today, scaled down while the memory is young. The
  * square root matches skill levels: the first cards move it most. Hours of
- * reading come on top, the first ones worth the most here too.
+ * reading come on top, the first ones worth the most here too, and so do the
+ * days someone kept up with the news.
  */
-export function scoreKnowledge(cards: CardMemory[], now: Date, readingMinutes = 0): Knowledge {
+export function scoreKnowledge(cards: CardMemory[], now: Date, { minutes, newsDays }: Read = { minutes: 0, newsDays: 0 }): Knowledge {
   let reviewed = 0;
   let known = 0;
   for (const c of cards) {
@@ -38,13 +44,18 @@ export function scoreKnowledge(cards: CardMemory[], now: Date, readingMinutes = 
     reviewed += 1;
     known += retrievability((now.getTime() - last) / 86_400_000, stability) * Math.min(1, stability / LASTING_DAYS);
   }
-  const hours = readingMinutes / 60;
+  const hours = minutes / 60;
   const trusted = reviewed >= ENOUGH_CARDS || hours >= ENOUGH_READING_HOURS;
-  const read = READING_POINTS * Math.sqrt(Math.min(1, hours / FULL_READING_HOURS));
+  const parts = {
+    cards: 100 * Math.sqrt(known / FULL_CARDS),
+    reading: READING_POINTS * Math.sqrt(Math.min(1, hours / FULL_READING_HOURS)),
+    news: NEWS_POINTS * Math.min(1, newsDays / NEWS_DAYS),
+  };
   return {
-    value: trusted ? Math.min(100, Math.round(100 * Math.sqrt(known / FULL_CARDS) + read)) : null,
+    value: trusted ? Math.min(100, Math.round(parts.cards + parts.reading + parts.news)) : null,
     coverage: Math.min(1, Math.max(reviewed / ENOUGH_CARDS, hours / ENOUGH_READING_HOURS)),
     trusted,
+    parts,
     progress: trusted ? null : `${reviewed} of ${ENOUGH_CARDS} cards reviewed`,
   };
 }

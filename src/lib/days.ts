@@ -7,6 +7,10 @@ export const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Numb
 export const addDays = (day: string, n: number) => iso(at(day) + n * 86_400_000);
 export const daysBetween = (from: string, to: string) => Math.round((at(to) - at(from)) / 86_400_000);
 
+/** 0 for Monday to 6 for Sunday. */
+export const weekdayOf = (day: string) => (new Date(at(day)).getUTCDay() + 6) % 7;
+export const mondayOf = (day: string) => addDays(day, -weekdayOf(day));
+
 /** The day it is in `timezone` at `now`. */
 export function dayIn(timezone: string, now = new Date()): string {
   return now.toLocaleDateString("en-CA", { timeZone: timezone });

@@ -9,7 +9,10 @@ import type { LessonId } from "@/modules/start/lessons";
 
 const Coach = dynamic(() => import("./coach"), { ssr: false });
 
-export type Place = { lesson: LessonId; step: number };
+/** `led` once it has taken someone to where it begins. */
+export type Place = { lesson: LessonId; step: number; led?: boolean };
+
+const keepLed = (place: Place) => keepPlace({ ...place, led: true });
 
 /** Waits to be asked for the tour, by `startTour` or by `?tour=` in an address. All it does until then is listen. */
 export function Tour({ sample, done }: { sample: boolean; done: string[] }) {
@@ -46,7 +49,7 @@ export function Tour({ sample, done }: { sample: boolean; done: string[] }) {
       place={now}
       sample={sample}
       done={done}
-      onStep={keepPlace}
+      onStep={keepLed}
       onStart={(lesson) => start({ lesson, step: 0 })}
       onClose={() => {
         keepPlace(null);

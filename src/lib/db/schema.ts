@@ -3,7 +3,7 @@
 import type { PreferencesRecord } from "@/lib/preferences/schema";
 import type { SampleBody } from "@/lib/sample/body";
 import type { StartState } from "@/lib/start/state";
-import {
+import { date,
   type AnyPgColumn,
   boolean,
   integer,
@@ -47,6 +47,17 @@ export const people = pgTable("people", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+/** The weeks someone opened the app. `tabs` is empty for whoever doesn't want theirs counted. See src/lib/visits. */
+export const visits = pgTable(
+  "visits",
+  {
+    userId: uuid("user_id").notNull(),
+    week: date("week", { mode: "string" }).notNull(),
+    tabs: text("tabs").array().notNull().default([]),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.week] })],
+);
+
 /** What OpenRouter charged. See src/lib/ai/spend.ts. */
 export const aiSpend = pgTable(
   "ai_spend",
@@ -89,6 +100,9 @@ export type UserSettingsData = {
   // Getting started: whether it shows, what is done and which hints were closed.
   // Written only by src/lib/start/store.ts. Additive jsonb key — no migration needed.
   start?: StartState;
+  // Whether the tabs they open count in the owner's totals. Unset means yes.
+  // Written only by src/lib/visits/actions.ts. Additive jsonb key, no migration needed.
+  countTabs?: boolean;
   // In a sample account only: what was changed in its made-up body data.
   sampleBody?: SampleBody;
   // Preferred AI model id (a CHAT_MODELS id) applied to EVERY AI call in the

@@ -86,6 +86,8 @@ import {
   sectionsMatchContent,
 } from "@/modules/mind/lib/today/brief-blocks";
 import { useBriefReading } from "@/modules/mind/components/today/use-brief-reading";
+import { WHOLE } from "@/modules/mind/lib/activity/reading-entry";
+import { useReadingTime } from "@/modules/mind/lib/activity/use-reading-time";
 import { BriefProgressBar } from "@/modules/mind/components/today/brief-progress-bar";
 import { markHomeStale } from "@/lib/home-stale";
 import { saidIn } from "@/lib/ui/said";
@@ -1378,6 +1380,7 @@ export function DailyBrief({
     enabled: started && sectionKeys.length > 0,
   });
   const readableCount = sectionKeys.filter(isSectionReadable).length;
+  useReadingTime(readableCount ? { kind: "brief", id: WHOLE.brief.id } : null);
   const readCount = sectionKeys.filter((k) => reading.readKeys.has(k)).length;
   const briefComplete = readableCount > 0 && readCount >= readableCount;
 

@@ -2,7 +2,7 @@ import { getApiUser, inSample } from "@/lib/auth";
 import { hiddenTabs } from "@/lib/flags";
 import { db } from "@/lib/db";
 import { eq } from "drizzle-orm";
-import { profiles, userSettings } from "@/lib/db/schema";
+import { profiles, userSettings, visits } from "@/lib/db/schema";
 import { rowsOf } from "@/lib/export/rows";
 import { feedback } from "@/lib/feedback/db";
 import { exportStream } from "@/lib/export/stream";
@@ -37,7 +37,7 @@ export async function GET() {
     { app: "Doppelgänger", format: 1, exportedOn: day, ...((await inSample()) && { sample: true }) },
     {
       // A report belongs to the person, also while they look at sample data.
-      account: { profile, settings: rowsOf(userSettings, userId), feedback: rowsOf(feedback, sampleOf ?? userId, ["picture"]) },
+      account: { profile, settings: rowsOf(userSettings, userId), feedback: rowsOf(feedback, sampleOf ?? userId, ["picture"]), visits: rowsOf(visits, userId) },
       home: exportHome(userId),
       ...(hiddenTabs().includes("body") ? {} : { body: exportBody(userId) }),
       mind: exportMind(userId),

@@ -100,7 +100,10 @@ for (const [device, options, who] of [["phone", PHONE, 12], ["computer", {}, 13]
     await page.getByRole("link", { name: "Show me: Look around" }).click();
     await says(page, "Tap for workouts");
     expect(new URL(page.url()).search).toBe("");
+    // Under way, it goes where they go and doesn't take them back.
     await page.goto("/settings?section=help");
+    await says(page, "Tap for workouts");
+    expect(new URL(page.url()).pathname).toBe("/settings");
     await page.getByRole("main").getByRole("button", { name: "Pick your look" }).click();
     await says(page, "Tap your account");
     await tour(page).getByRole("button", { name: "Skip the tour" }).click();

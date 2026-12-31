@@ -20,3 +20,4 @@ export { seedSample } from "./sample";
 export { exportHome } from "./export";
 export { searchSkills } from "./lib/search";
 export { homeSources } from "./lib/source";
+export { knowledgeOf } from "./lib/knowledge";

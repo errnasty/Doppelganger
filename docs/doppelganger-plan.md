@@ -314,6 +314,7 @@ The app will hold three people's health, money and broker data, so each user's d
 | Cron routes called by anyone | Shared-secret check on every `/api/cron` route |
 | Lost data | Encrypted nightly backups outside Railway, restore-tested monthly |
 | AI providers seeing money data | Only Ask, and only when a question is about money: monthly totals, budgets and percentages. Single payments, account names and holdings are never sent; bank emails are parsed by rules, not a model |
+| The owner learning private things about the others | The admin dashboard holds only weeks, counts and whether things work; `src/lib/admin/status.ts` lists all of it |
 | Licence breach | Sure's AGPL code is never copied into Doppelgänger; only ideas and screen patterns are reused |
 
 **For the other two users:**

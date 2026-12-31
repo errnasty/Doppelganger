@@ -6,4 +6,4 @@ export { Shot } from "./components/shot";
 export { Tour } from "./components/tour";
 export { Welcome } from "./components/welcome";
 export { GUIDE_LESSONS, LESSONS, type LessonId } from "./lessons";
-export { loadGuide } from "./queries";
+export { loadGuide, setUpSoFar } from "./queries";

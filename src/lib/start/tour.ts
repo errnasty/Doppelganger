@@ -1,7 +1,7 @@
 /** The place in the tour, for this visit: a page that loads anew carries on. */
 const KEPT = "dg-tour";
 
-export function keepPlace(place: { lesson: string; step: number } | null) {
+export function keepPlace(place: { lesson: string; step: number; led?: boolean } | null) {
   try {
     if (place) sessionStorage.setItem(KEPT, JSON.stringify(place));
     else sessionStorage.removeItem(KEPT);

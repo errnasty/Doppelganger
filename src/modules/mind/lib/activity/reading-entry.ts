@@ -2,9 +2,15 @@ import { z } from "zod";
 
 const DAY_MS = 86_400_000;
 
+/** The Daily Brief and the list of news are read as a whole: they are always the same item. */
+export const WHOLE = {
+  brief: { id: "b81ef000-0000-4000-8000-000000000001", title: "Daily Brief" },
+  feeds: { id: "feed5000-0000-4000-8000-000000000002", title: "Feeds" },
+} as const;
+
 /** Time read on one item on one day, as the browser reports it. */
 export const ReadingEntrySchema = z.object({
-  kind: z.enum(["article", "directory_item"]),
+  kind: z.enum(["article", "directory_item", "brief", "feeds"]),
   id: z.string().uuid(),
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   seconds: z.number().int().min(1).max(86_400),

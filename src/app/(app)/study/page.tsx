@@ -9,6 +9,7 @@ import { fetchTasks, type TaskRow } from "@/modules/mind/actions/tasks";
 import { fetchDueCards, fetchCardStats, fetchLeeches, type DueCard, type StudyScope, type LeechCard } from "@/modules/mind/actions/review";
 import { fetchQuizzesAction, type QuizListItem } from "@/modules/mind/actions/quiz";
 import { composeTodaySession, type SessionPlan } from "@/modules/mind/actions/study-session";
+import { knowledgeOf } from "@/modules/home";
 import { StudyShell } from "@/modules/mind/components/study/study-shell";
 import { isStudyTab } from "@/modules/mind/lib/study/tabs";
 
@@ -64,7 +65,7 @@ export default async function StudyPage({ searchParams }: { searchParams: Search
 
   // allSettled (not Promise.all): one failing panel query must not blank the
   // whole Study hub. Each panel falls back to its own empty default.
-  const [statsR, tasksR, dueR, cardStatsR, calR, scopeLabelR, leechR, quizzesR, sessionR] = await Promise.allSettled([
+  const [statsR, tasksR, dueR, cardStatsR, calR, scopeLabelR, leechR, quizzesR, sessionR, knowledgeR] = await Promise.allSettled([
     fetchStudyStats(),
     fetchTasks(),
     fetchDueCards(50, isScoped ? scope : undefined),
@@ -74,6 +75,7 @@ export default async function StudyPage({ searchParams }: { searchParams: Search
     fetchLeeches(),
     fetchQuizzesAction(),
     composeTodaySession(user.id),
+    knowledgeOf(user.id),
   ]);
   const scopeLabel = scopeLabelR.status === "fulfilled" ? scopeLabelR.value : null;
   if (leechR.status === "fulfilled") leeches = leechR.value;
@@ -91,7 +93,7 @@ export default async function StudyPage({ searchParams }: { searchParams: Search
     "Mind: Study",
     {
       "the overview": statsR, tasks: tasksR, "cards due": dueR, "card counts": cardStatsR, "the calendar": calR,
-      "difficult cards": leechR, quizzes: quizzesR, "today's session": sessionR,
+      "difficult cards": leechR, quizzes: quizzesR, "today's session": sessionR, Knowledge: knowledgeR,
     },
     user.id,
   );
@@ -115,6 +117,7 @@ export default async function StudyPage({ searchParams }: { searchParams: Search
         quizzes={quizzes}
         quizId={sp.quiz ?? null}
         sessionPlan={sessionPlan}
+        knowledge={knowledgeR.status === "fulfilled" ? knowledgeR.value : null}
       />
     </>
   );

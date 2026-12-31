@@ -6,18 +6,26 @@ const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
 const cards = (n: number, card: Partial<CardMemory>): CardMemory[] =>
   Array.from({ length: n }, () => ({ stability: null, intervalDays: 0, lastReviewedAt: null, dueDate: NOW, ...card }));
 
+const read = (hours: number, newsDays = 0) => ({ minutes: hours * 60, newsDays });
+
 describe("Knowledge", () => {
   it("waits for ten reviewed cards", () => {
     const few = [...cards(9, { stability: 60, lastReviewedAt: NOW }), ...cards(50, {})];
-    expect(scoreKnowledge(few, NOW)).toEqual({ value: null, coverage: 0.9, trusted: false, progress: "9 of 10 cards reviewed" });
+    expect(scoreKnowledge(few, NOW)).toMatchObject({ value: null, coverage: 0.9, trusted: false, progress: "9 of 10 cards reviewed" });
   });
   it("grows a little with hours of reading, and never by more than ten", () => {
     const learned = cards(250, { stability: 60, lastReviewedAt: NOW });
-    expect([0, 1, 25, 100, 5000].map((hours) => scoreKnowledge(learned, NOW, hours * 60).value)).toEqual([50, 51, 55, 60, 60]);
-    expect(scoreKnowledge(cards(2000, { stability: 60, lastReviewedAt: NOW }), NOW, 6000).value).toBe(100);
+    expect([0, 1, 25, 100, 5000].map((hours) => scoreKnowledge(learned, NOW, read(hours)).value)).toEqual([50, 51, 55, 60, 60]);
+    expect(scoreKnowledge(cards(2000, { stability: 60, lastReviewedAt: NOW }), NOW, read(100, 7)).value).toBe(100);
     // Someone who only reads.
-    expect(scoreKnowledge([], NOW, 9 * 60)).toMatchObject({ value: null, coverage: 0.9 });
-    expect(scoreKnowledge([], NOW, 16 * 60)).toMatchObject({ value: 4, trusted: true });
+    expect(scoreKnowledge([], NOW, read(9))).toMatchObject({ value: null, coverage: 0.9 });
+    expect(scoreKnowledge([], NOW, read(16))).toMatchObject({ value: 4, trusted: true });
+  });
+  it("adds up to five for a week of news, and never more", () => {
+    const learned = cards(250, { stability: 60, lastReviewedAt: NOW });
+    expect([0, 1, 3, 7, 8].map((days) => scoreKnowledge(learned, NOW, read(0, days)).value)).toEqual([50, 51, 52, 55, 55]);
+    // The news alone doesn't make a score.
+    expect(scoreKnowledge([], NOW, read(1, 7)).value).toBeNull();
   });
   it("runs from nothing to 100", () => {
     const at = (n: number) => scoreKnowledge(cards(n, { stability: 60, lastReviewedAt: NOW }), NOW).value;

@@ -19,6 +19,7 @@ import { CommandPalette } from "@/components/shell/command-palette";
 import { QuickCapture } from "@/modules/mind/components/shell/quick-capture";
 import { LazyShellExtras } from "@/components/shell/lazy-extras";
 import { unseenChangelog } from "@/data/changelog";
+import { NoteVisit } from "@/components/shell/note-visit";
 import { KeepWarm } from "@/components/shell/keep-warm";
 import { GlobalShortcuts } from "@/components/shell/keyboard-shortcuts";
 import { PageTransition } from "@/components/shell/page-transition";
@@ -112,6 +113,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </Suspense>
         <RouteProgress />
         <KeepWarm hidden={hidden} drawnAt={Date.now()} />
+        {sampleOf === null && <NoteVisit />}
         <GenerationStatus />
         <BackgroundSort />
         <CommandPalette hidden={hidden} owner={isOwner(user.email)} />

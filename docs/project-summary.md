@@ -148,7 +148,7 @@ The cut-offs are in `passages.ts`. Each search logs its scores, never the questi
 |---|---|---|
 | **Strength** | 75% best lifts of the last 12 weeks against body weight, 25% weekly volume over 4 weeks | Five weeks with training in them, covering three main kinds of lift |
 | **Stamina** | 50% VO2max, 30% training over the last 42 days, 20% predicted time against your race goal | About five weeks of data |
-| **Knowledge** | How many flashcards you still remember; 1,000 well-learned cards make 100. Hours of reading add up to 10 points, all of them at 100 hours | 10 reviewed cards, or 10 hours of reading |
+| **Knowledge** | How many flashcards you still remember; 1,000 well-learned cards make 100. Hours of reading add up to 10 points, all of them at 100 hours. Days with the Daily Brief or the news in the last week add up to 5 | 10 reviewed cards, or 10 hours of reading |
 
 **Skills:** a level is the square root of the hours practised, so level 1 takes 1 hour, level 10 takes 100 and level 100
 takes 10,000. Ranks run from Novice to Master, and a skill counts at most eight hours a day.
@@ -277,6 +277,10 @@ Settings → Help → Connections shows each person when their own sources last 
 - The text of bank emails is cleared after 30 days.
 - Yahoo Finance is asked about a symbol only, never who owns it or how much. Its figures show only when its currency and price
   fit the broker's.
+- The owner's **admin dashboard** (Settings → Account) shows who was let in, the week each last opened the app, how much of
+  the setup is done, how many connections work, and how many errors they had. It never shows anything they keep, ask,
+  measure or spend. Tab use is a total for everyone, hidden below three people, and anyone can leave it. What is kept for
+  it, the weeks and the tabs, goes after 12 weeks. Everyone else can read all of this in their own Settings.
 - Deleting an account removes its data from the web app and Vitals, then the sign-in itself.
 
 ## Quality and releases

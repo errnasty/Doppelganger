@@ -758,9 +758,10 @@ test("Savings finds a better month, and one tap sets it as the budget", async ()
     const [card] = await sql`select a.id, a.user_id from app.accounts a join app.profiles p on p.id = a.user_id where a.name = 'DBS card' and p.sample_of is null`;
     const [snacks] = await sql`insert into app.categories (user_id, name, kind, monthly_limit) values (${card.user_id}, 'Snacks', 'expense', 90) returning id`;
     const [y, m] = now.toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" }).split("-").map(Number);
-    const past = (n: number) => new Date(Date.UTC(y, m - 1 - n, 3)).toISOString().slice(0, 10);
+    // Not the same day each month: that would make it a regular bill, with nothing to choose.
+    const past = (n: number, day: number) => new Date(Date.UTC(y, m - 1 - n, day)).toISOString().slice(0, 10);
     await sql`insert into app.transactions ${sql(
-      [[4, 200], [3, 120], [2, 200], [1, 200]].map(([n, amount]) => ({ user_id: card.user_id, account_id: card.id, day: past(n), amount: -amount, merchant: "Crisp Corner", description: "CRISP CORNER", source: "manual", category_id: snacks.id })),
+      [[4, 3, 200], [3, 24, 120], [2, 9, 200], [1, 27, 200]].map(([n, day, amount]) => ({ user_id: card.user_id, account_id: card.id, day: past(n, day), amount: -amount, merchant: "Crisp Corner", description: "CRISP CORNER", source: "manual", category_id: snacks.id })),
     )}`;
     const limit = async () => (await sql`select monthly_limit::float8 as n from app.categories where id = ${snacks.id}`)[0].n;
 

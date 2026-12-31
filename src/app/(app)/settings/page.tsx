@@ -9,8 +9,9 @@ import { getMemory } from "@/modules/mind/lib/ai/memory";
 import { StudyGenerationSettings } from "@/modules/mind/components/settings/study-generation-settings";
 import { DangerZone } from "@/components/settings/danger-zone";
 import { ConnectionsLink } from "@/components/settings/connections";
+import { AdminSetting, SharedSetting } from "@/components/settings/admin-setting";
 import { PeopleSetting } from "@/components/settings/people-setting";
-import { listPeople, managesPeople, type Person } from "@/lib/people/list";
+import { hasOwner, listPeople, managesPeople, type Person } from "@/lib/people/list";
 import { FeedbackSetting } from "@/components/settings/feedback-setting";
 import { ProblemsCard } from "@/components/settings/problems-card";
 import { SignOut } from "@/components/settings/sign-out";
@@ -66,6 +67,8 @@ export default async function SettingsPage() {
       parts={{
         profile: <ProfileSettings initialName={displayName} initialInterests={settings.interests ?? []} />,
         people: people && <PeopleSetting people={people} needsCode={Boolean(process.env.SIGNUP_INVITE_CODE)} />,
+        admin: managesPeople(user.email) ? <AdminSetting /> : null,
+        shared: hasOwner() && !isOwner(user.email) ? <SharedSetting counted={settings.countTabs !== false} /> : null,
         model: isOwner(user.email) ? <ModelSetting saved={settings.aiModel ?? null} /> : null,
         cost: isOwner(user.email) && openrouterKey() ? <AiCost userId={user.id} /> : null,
         memory: <MemorySetting facts={facts} />,

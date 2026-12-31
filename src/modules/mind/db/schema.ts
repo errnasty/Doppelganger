@@ -682,7 +682,7 @@ export const readingSessions = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => profiles.id, { onDelete: "cascade" }),
-    itemKind: text("item_kind").$type<"article" | "directory_item">().notNull(),
+    itemKind: text("item_kind").$type<"article" | "directory_item" | "brief" | "feeds">().notNull(),
     itemId: uuid("item_id").notNull(),
     /** The reader's own calendar day, YYYY-MM-DD. */
     day: date("day", { mode: "string" }).notNull(),

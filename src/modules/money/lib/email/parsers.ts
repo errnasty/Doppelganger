@@ -145,9 +145,10 @@ function dayFrom(text: string, sent: string): string | null {
   const month = m ? MONTHS.indexOf(m[2].toLowerCase()) : -1;
   if (!m || month < 0) return null;
   const on = (year: number) => `${year}-${String(month + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  const year = Number(m[3] ?? sent.slice(0, 4));
-  // Singapore's morning is still the day before in UTC, hence the extra day.
-  const day = !m[3] && on(year) > addDays(sent, 1) ? on(year - 1) : on(year);
+  // Singapore's morning is still the day before in UTC, on New Year's Day even the year before.
+  const latest = addDays(sent, 1);
+  const year = Number(m[3] ?? latest.slice(0, 4));
+  const day = !m[3] && on(year) > latest ? on(year - 1) : on(year);
   return Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? null : day;
 }
 

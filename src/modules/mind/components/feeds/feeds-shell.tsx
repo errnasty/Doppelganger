@@ -1,5 +1,7 @@
 "use client";
 
+import { WHOLE } from "@/modules/mind/lib/activity/reading-entry";
+import { useReadingTime } from "@/modules/mind/lib/activity/use-reading-time";
 import { Spinner } from "@/components/ui/spinner";
 import { KeyHint } from "@/components/shell/key-caps";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -117,6 +119,9 @@ export function FeedsShell({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Going through the headlines counts too. The reader keeps the time of an open article itself.
+  useReadingTime(selectedId ? null : { kind: "feeds", id: WHOLE.feeds.id });
 
   const [listCollapsed, toggleListCollapsed] = useListCollapse("feeds.listCollapsed.v1");
 

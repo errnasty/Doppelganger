@@ -9,7 +9,7 @@ import {
   folders,
   readingSessions,
 } from "@/modules/mind/db/schema";
-import { isPlausibleDay, type ReadingEntry } from "./reading-entry";
+import { isPlausibleDay, type ReadingEntry, WHOLE } from "./reading-entry";
 
 /**
  * Adds reported reading time to the user's daily totals. Items that aren't the
@@ -53,7 +53,8 @@ export async function recordReading(userId: string, entries: ReadingEntry[], now
           .where(and(eq(directoryItems.userId, userId), inArray(directoryItems.id, itemIds)))
       : [],
   ]);
-  const known = new Map([
+  const known = new Map<string, { title: string; folder: string | null }>([
+    ...Object.entries(WHOLE).map(([kind, { id, title }]) => [`${kind}:${id}`, { title, folder: null }] as const),
     ...articleRows.map((r) => [`article:${r.id}`, r] as const),
     ...itemRows.map((r) => [`directory_item:${r.id}`, r] as const),
   ]);

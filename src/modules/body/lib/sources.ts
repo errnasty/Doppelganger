@@ -1,6 +1,6 @@
 import "server-only";
 import { quietFor, type Source } from "@/lib/sources";
-import { vitals } from "@/lib/vitals/client";
+import { vitals, vitalsAsService } from "@/lib/vitals/client";
 import { garminStatusSchema } from "@/lib/vitals/types";
 import { phoneLink } from "./apple/phone";
 
@@ -10,9 +10,12 @@ const PHONE_HOURS = 72;
 
 const dateOf = (text: string | null | undefined) => (text ? new Date(text) : null);
 
-/** What tells the app about the signed-in person's body, and when each last did. */
-export async function bodySources(userId: string): Promise<Source[]> {
-  const [garmin, phone] = await Promise.all([vitals("/garmin/status", { schema: garminStatusSchema }), phoneLink(userId)]);
+/** What tells the app about someone's body, and when each last did. `asService` is for when they aren't the one signed in. */
+export async function bodySources(userId: string, { asService = false } = {}): Promise<Source[]> {
+  const [garmin, phone] = await Promise.all([
+    asService ? vitalsAsService(userId, "/garmin/status", garminStatusSchema) : vitals("/garmin/status", { schema: garminStatusSchema }),
+    phoneLink(userId),
+  ]);
   const at = dateOf(garmin.last_success_at);
   const quiet = !garmin.needs_login && quietFor(at, GARMIN_HOURS);
   const appleAt = phone?.lastAt ?? dateOf(garmin.apple_at);

@@ -50,9 +50,12 @@ export async function waitingTodo() {
   };
 }
 
+/** Whether one person looks after this app for the others. */
+export const hasOwner = () => parseAllowedEmails(process.env.ALLOWED_EMAILS).length > 0;
+
 /** Only the owner, and only where there is a list to add to. */
 export const managesPeople = (email: string | null | undefined) =>
-  parseAllowedEmails(process.env.ALLOWED_EMAILS).length > 0 && isOwner(email);
+  hasOwner() && isOwner(email);
 
 export type Person = {
   email: string;

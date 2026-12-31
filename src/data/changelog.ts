@@ -27,6 +27,40 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2027-01-01",
+    date: "January 1, 2027",
+    tag: "fix",
+    title: "New Year's Day payments get the right year",
+    summary: "A payment from a bank email in the first hours of 1 January was filed a year early. It now goes in the new year.",
+  },
+  {
+    id: "2026-12-31-l",
+    date: "December 31, 2026",
+    tag: "fix",
+    title: "The tour no longer pulls you back to Home",
+    summary: "Opening another screen just after starting the tour could take you back to Home. Now it leaves you where you went.",
+  },
+  {
+    id: "2026-12-31-k",
+    date: "December 31, 2026",
+    tag: "feature",
+    title: "What the app's owner can see",
+    summary: "The person who runs this app now has a dashboard showing whether it works for everyone, without anything you keep in it.",
+    items: [
+      "They see the week you last opened the app, how much of the setup is done, whether your connections work and how many errors you had.",
+      "Your notes, questions, health, money, skills and ranks are never on it.",
+      "Settings, under Account, lists what is shown and lets you leave the tab totals.",
+    ],
+  },
+  {
+    id: "2026-12-31-j",
+    date: "December 31, 2026",
+    tag: "improvement",
+    title: "Points for keeping up with the news",
+    summary: "Reading the Daily Brief or going through your feeds now adds to Knowledge, up to 5 points for a full week.",
+    items: ["The time you spend there counts as reading too.", "Study shows how many points come from flashcards, reading and the news."],
+  },
+  {
     id: "2026-12-31-i",
     date: "December 31, 2026",
     tag: "improvement",

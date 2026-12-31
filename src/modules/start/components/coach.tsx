@@ -90,9 +90,12 @@ export default function Coach({ place, sample, done, onStep, onStart, onClose }:
 
   // To the screen it begins on, unless the first thing is here already.
   useEffect(() => {
-    if (lesson && place.step === 0 && !(new RegExp(steps[0].at).test(location.pathname) && locate(steps[0].find))) {
-      router.push(LESSONS[lesson].start);
-    }
+    if (!lesson || place.step > 0) return;
+    const there = new RegExp(steps[0].at).test(location.pathname);
+    if (there && locate(steps[0].find)) return;
+    // Only once: whoever opened another page before the first tap has left the tour.
+    if (!place.led) router.push(LESSONS[lesson].start);
+    else if (!there) onClose();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- where it starts, once
   }, []);
 

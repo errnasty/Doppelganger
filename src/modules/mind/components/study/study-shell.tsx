@@ -9,6 +9,7 @@ import { utcKey } from "@/modules/mind/lib/study/calendar";
 import { useToday } from "@/modules/mind/components/study/use-today";
 import dynamic from "next/dynamic";
 import { Spinner } from "@/components/ui/spinner";
+import type { Knowledge } from "@/modules/mind/lib/srs/knowledge";
 import { StatsOverview } from "./stats-overview";
 
 // Only one tab renders at a time, so everything but the default Overview tab
@@ -62,6 +63,7 @@ export function StudyShell({
   quizzes,
   quizId,
   sessionPlan,
+  knowledge,
 }: {
   defaultTab: StudyTab;
   stats: StudyStats;
@@ -77,6 +79,7 @@ export function StudyShell({
   quizId?: string | null;
   /** Composed "Today's session" plan (due cards + quiz + overdue tasks). */
   sessionPlan: SessionPlan;
+  knowledge: Knowledge | null;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -183,6 +186,7 @@ export function StudyShell({
         {tab === "overview" && (
           <StatsOverview
             stats={stats}
+            knowledge={knowledge}
             canStartSession={sessionPlan.cards.length > 0 || sessionPlan.overdueTasks.length > 0}
             sessionSummary={{
               cards: sessionPlan.cards.length,

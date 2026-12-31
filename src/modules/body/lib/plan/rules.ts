@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { addDays, dayLabel, isDay } from "@/lib/days";
+import { addDays, dayLabel, isDay, mondayOf, weekdayOf } from "@/lib/days";
 import type { Exercise as Known, Planning } from "@/lib/vitals/types";
 import { equipmentOf, needsNothing } from "./equipment";
 import { matchExercise } from "./match";
@@ -36,8 +36,7 @@ export type Reply = z.infer<typeof replySchema>;
 
 /** This week and the next, from its Monday. */
 export const PLAN_DAYS = 14;
-export const weekdayOf = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
-export const mondayOf = (day: string) => addDays(day, -weekdayOf(day));
+export { mondayOf, weekdayOf };
 
 const REP_S = 3.5;
 const CHANGE_S = 60;

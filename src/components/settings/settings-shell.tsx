@@ -20,7 +20,7 @@ import { KeysSetting } from "./keys";
 import { LookPreview, ReadingPreview } from "./preview";
 
 /** The parts that come from the server, or belong to a module. */
-type ServerPart = "people" | "model" | "memory" | "reread" | "study" | "usage" | "cost" | "reminder" | "profile" | "password" | "sign-out" | "delete" | "feedback" | "guide" | "connections" | "problems";
+type ServerPart = "people" | "admin" | "shared" | "model" | "memory" | "reread" | "study" | "usage" | "cost" | "reminder" | "profile" | "password" | "sign-out" | "delete" | "feedback" | "guide" | "connections" | "problems";
 type OwnPart = Exclude<SettingId, ServerPart>;
 
 const OWN: Record<OwnPart, React.ComponentType<{ unavailable: readonly TabId[] }>> = {
