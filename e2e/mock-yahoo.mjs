@@ -5,6 +5,8 @@ const LISTINGS = {
   "VWRA.SW": { currency: "CHF", price: 131 },
   "VWRA.L": { currency: "USD", price: 150, pays: 0.75 },
   "D05.SI": { currency: "SGD", price: 61 },
+  // What a dollar is worth, up a tenth in a year like everything here.
+  "USDSGD=X": { currency: "SGD", price: 1.35 },
 };
 
 /**

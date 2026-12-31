@@ -50,3 +50,4 @@ House rules:
 - Text on `--brand` uses `text-brand-foreground`, never `text-white`. Every palette needs 4.5:1 in light and dark.
 - Icons inside `Button` need no margin; the button spaces them.
 - Every screen has one `h1`, visible or `sr-only`.
+- Name headings, tabs and rows by what they hold, in plain nouns: "Performance", "Deposits", "Spending by category". No questions or captions ("How I'm doing", "Where your money went"), and no sentence that explains a figure a label could name.

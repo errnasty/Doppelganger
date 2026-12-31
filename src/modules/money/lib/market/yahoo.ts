@@ -144,6 +144,12 @@ export async function findListing({ symbol, currency, day, price }: Asked): Prom
   return null;
 }
 
+/** One listing by Yahoo's own name for it, such as an index fund or a pair of currencies. */
+export async function openListing(symbol: string, currency: string): Promise<Listing | null> {
+  const year = await chart(symbol, "1y", "1d");
+  return year?.currency === currency ? listing({ symbol }, year) : null;
+}
+
 /** The same listing again, with today's prices. */
 export async function refreshListing(old: Listing): Promise<Listing | null> {
   const year = await chart(old.yahoo, "1y", "1d");

@@ -1,5 +1,6 @@
 export { aboutMoney } from "./about";
 export { AccountForm } from "./components/account-form";
+export { AllocationForm } from "./components/allocation-form";
 export { AlertsScreen } from "./components/alerts-screen";
 export { BudgetsScreen } from "./components/budgets-screen";
 export { HoldingScreen } from "./components/holding-screen";
@@ -58,6 +59,7 @@ export {
   type MoneyTodo,
 } from "./store";
 export { seedSample } from "./sample";
+export { loadHomeInvestments, loadTypes, type HomeInvestments } from "./world";
 export { linkAllTransfers, listHalfMoves, listMaybe } from "./lib/transfers/link";
 export { exportMoney, transactionRows } from "./export";
 export { searchMoney } from "./lib/search";

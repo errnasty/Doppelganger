@@ -1,5 +1,5 @@
 import NextLink from "next/link";
-import { BookOpen, ChevronRight, ListChecks, Newspaper, Wallet, Watch, type LucideIcon } from "lucide-react";
+import { ArrowUpDown, BookOpen, ChartLine, ChartPie, ChevronRight, ListChecks, Newspaper, Wallet, Watch, type LucideIcon } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Text } from "@astryxdesign/core/Text";
@@ -32,9 +32,12 @@ const PARTS = {
   "Pick up reading": ["mind", BookOpen],
   Tasks: ["mind", ListChecks],
   "Latest activities": ["body", Watch],
+  "Investment return": ["money", ChartLine],
+  "Investment movers": ["money", ArrowUpDown],
+  "Investment allocation": ["money", ChartPie],
 } as const satisfies Record<string, readonly [TabId, LucideIcon]>;
 
-function Part({ title, note, more, children }: PartProps & { title: keyof typeof PARTS }) {
+export function Part({ title, note, more, children }: PartProps & { title: keyof typeof PARTS }) {
   const [tab, icon] = PARTS[title];
   return (
     <Section
@@ -57,7 +60,7 @@ function Part({ title, note, more, children }: PartProps & { title: keyof typeof
 }
 
 /** Nothing to show yet, and the one thing that changes it. */
-function Nothing({ text, action, href }: { text: string; action?: string; href?: string }) {
+export function Nothing({ text, action, href }: { text: string; action?: string; href?: string }) {
   return (
     <Card padding={4}>
       <div className="flex flex-col items-start gap-3">
@@ -68,7 +71,7 @@ function Nothing({ text, action, href }: { text: string; action?: string; href?:
   );
 }
 
-const unread = <Nothing text="This can’t be read right now. Open Home again in a moment." />;
+export const unread = <Nothing text="This can’t be read right now. Open Home again in a moment." />;
 
 export function DailyBriefCard({ brief, hasFeeds, today }: { brief: NonNullable<Extras["brief"]> | null; hasFeeds: boolean; today: string }) {
   const title = "Daily Brief";

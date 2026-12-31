@@ -24,17 +24,18 @@ import { putBack, writeDown } from "./lib/undo";
 import { searchMoney } from "./lib/search";
 import { aboutMoney } from "./about";
 import * as store from "./store";
+import { allocationOf, compareWithIndex, loadCurrencyEffect, loadExpectedDividends, loadTypes } from "./world";
 
-const [ADA, BOB] = [randomUUID(), randomUUID()];
+const [ADA, BOB, PIA] = [randomUUID(), randomUUID(), randomUUID()];
 const TODAY = dayIn("Asia/Singapore");
 const [YEAR, MONTH, DAY] = TODAY.split("-");
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
 beforeAll(async () => {
-  await db.insert(profiles).values([{ id: ADA }, { id: BOB }]);
+  await db.insert(profiles).values([{ id: ADA }, { id: BOB }, { id: PIA }]);
 });
 afterAll(async () => {
-  await db.delete(profiles).where(inArray(profiles.id, [ADA, BOB]));
+  await db.delete(profiles).where(inArray(profiles.id, [ADA, BOB, PIA]));
 });
 
 const alert = (token: string, id: string, amount: string, more = ""): InboundEmail => ({
@@ -345,7 +346,7 @@ describe("IBKR", () => {
     const i = await store.loadInvestments(ADA, TODAY, 30);
     expect(i.holdings.map((h) => h.symbol)).toEqual(["B"]);
     expect(i.holdings[0]).toMatchObject({ gain: 2, gainShare: 0.25 });
-    expect(i.trades).toHaveLength(1);
+    expect(i.purchases).toHaveLength(1);
     expect(i).toMatchObject({ value: 1350, added: 200, gain: 150 });
     expect(i.history).toHaveLength(3);
   });
@@ -361,7 +362,69 @@ describe("IBKR", () => {
     await db.insert(trades).values({ userId: ADA, accountId: account, externalId: "c1", day: addDays(TODAY, -9), symbol: "B", name: "B", side: "buy", quantity: 1, price: 6, fee: 1, currency: "SGD" });
     expect(await store.loadHolding(ADA, account, external)).toMatchObject({ cost: 7, averageCost: 7, gain: 3 });
     expect((await store.loadInvestments(ADA, TODAY, 30)).holdings[0].gain).toBe(3);
-    await db.delete(trades).where(eq(trades.externalId, "c1"));
+    await db.delete(trades).where(and(eq(trades.userId, ADA), eq(trades.externalId, "c1")));
+  });
+
+  it("knows the return without deposits, what sales made, and dividends by holding", async () => {
+    const day = (n: number) => addDays(TODAY, -n);
+    const [s] = parseFlex(`<FlexQueryResponse><FlexStatements><FlexStatement accountId="U900"><AccountInformation currency="SGD"/>
+      <EquitySummaryInBase>${[[9, 1000], [8, 1100], [6, 2100], [5, 1890], [1, 2079]].map(([n, v]) => `<EquitySummaryByReportDateInBase reportDate="${day(n)}" total="${v}"/>`).join("")}</EquitySummaryInBase>
+      <OpenPositions><OpenPosition conid="7" symbol="WRLD" description="WORLD FUND" position="10" markPrice="100" positionValue="1000" costBasisMoney="800" currency="USD" fxRateToBase="1.3" reportDate="${day(1)}"/></OpenPositions>
+      <Trades>
+        <Trade tradeID="1" symbol="WRLD" quantity="10" tradePrice="80" tradeDate="${day(30)}" currency="USD" fifoPnlRealized="0"/>
+        <Trade tradeID="2" symbol="CHIP" quantity="4" tradePrice="50" tradeDate="${day(30)}" currency="SGD"/>
+        <Trade tradeID="3" symbol="CHIP" quantity="-2" tradePrice="65" tradeDate="${day(4)}" currency="SGD" buySell="SELL"/>
+        <Trade tradeID="4" symbol="CHIP" quantity="-2" tradePrice="65" tradeDate="${day(3)}" currency="SGD" buySell="SELL" fifoPnlRealized="-7.5"/>
+      </Trades>
+      <CashTransactions>
+        <CashTransaction type="Deposits/Withdrawals" amount="1000" transactionID="1" dateTime="${day(7)}"/>
+        <CashTransaction type="Dividends" amount="20" transactionID="2" dateTime="${day(5)}" description="WRLD(XX0000000000) CASH DIVIDEND"/>
+        <CashTransaction type="Withholding Tax" amount="-3" transactionID="3" dateTime="${day(5)}" description="WRLD(XX0000000000) CASH DIVIDEND - TAX"/>
+      </CashTransactions></FlexStatement></FlexStatements></FlexQueryResponse>`);
+    await storeStatement(PIA, "IBKR", s);
+    const i = await store.loadInvestments(PIA, TODAY, 30);
+    // Up 10%, a flat day with the deposit in it, down 10%, up 10%.
+    expect(i.history.at(-1)!.return).toBeCloseTo(1.1 * 0.9 * 1.1 - 1);
+    expect(i.moved).toEqual([{ day: day(6), amount: 1000 }]);
+    expect(i.fall).toMatchObject({ from: day(8), to: day(5) });
+    expect(i.holdings[0]).toMatchObject({ value: 1300, cost: 1040, gain: 260, dividends: 17, total: 277 });
+    expect(i.rest).toEqual([{ name: "Cash", cash: true, currency: "SGD", value: 779 }]);
+    expect(i.sales.map((x) => x.gain)).toEqual([-7.5, 30]);
+    expect(i.purchases.map((p) => [p.symbol, p.since])).toEqual([["WRLD", 0.25], ["CHIP", null]]);
+    expect(i.dividends.reduce((sum, m) => sum + m.amount, 0)).toBe(17);
+    // The same report without the figure doesn't lose it.
+    await storeStatement(PIA, "IBKR", { ...s, trades: s.trades.map((t) => ({ ...t, realised: null })) });
+    expect((await store.loadInvestments(PIA, TODAY, 30)).sales[0].gain).toBe(-7.5);
+
+    // Beside an index and past exchange rates, which both rise a tenth a year here.
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string | URL) => {
+      asked.push(String(url));
+      const at = new URL(url);
+      const [status, body] = yahoo(new URL(`http://mock/yahoo${at.pathname}${at.search}`));
+      return Response.json(body, { status });
+    });
+    const against = (await compareWithIndex(i))!;
+    expect(against.returns).toHaveLength(i.history.length);
+    expect(against.returns.at(-1)).toBeGreaterThan(0.003);
+    // The same 2,000 in it would hardly have moved in nine days.
+    expect(against.difference).toBeGreaterThan(60);
+    expect(against.difference).toBeLessThan(79);
+    const effect = await loadCurrencyEffect(i);
+    expect(effect).toMatchObject({ unknown: [], by: [{ currency: "USD" }] });
+    expect(effect.total).toBeCloseTo(1040 * (1 - (1.35 * (1 - (0.1 * 30) / 365)) / 1.3), 0);
+    expect(await loadExpectedDividends(i, TODAY)).toEqual({ year: 0, next: null, unknown: ["WRLD"] });
+    expect(allocationOf(i, await loadTypes(i, false)).type).toMatchObject([{ name: "Shares", value: 1300 }, { name: "Cash", value: 779 }]);
+    // Yahoo only ever learns a symbol.
+    expect(asked.join()).not.toMatch(/1300|2079|U900/);
+    vi.unstubAllGlobals();
+
+    await store.saveSettings(PIA, { allocation: { targets: { Shares: 60, Cash: 40 }, types: { "WRLD:USD": "Bonds" } } });
+    expect((await store.loadInvestments(PIA, TODAY, 30)).allocation).toEqual({ targets: { Shares: 60, Cash: 40 }, types: { "WRLD:USD": "Bonds" } });
+    expect((await store.loadInvestments(BOB, TODAY, 30)).allocation).toEqual({ targets: {}, types: {} });
+    // Something kept that isn't what it should be counts as not set.
+    await db.execute(sql`update app.money_settings set allocation = '{"targets": "x"}' where user_id = ${PIA}`);
+    expect((await store.loadInvestments(PIA, TODAY, 30)).allocation).toEqual({ targets: {}, types: {} });
   });
 
   it("follows one holding through its reports, trades and dividends", async () => {
@@ -390,8 +453,8 @@ describe("IBKR", () => {
     // A was sold: it keeps its days, and no longer opens.
     expect(await store.loadHolding(ADA, account.id, "A")).toBeNull();
     // Only what this test added goes; the next ones count the trades and dividends.
-    await db.delete(trades).where(eq(trades.externalId, "b1"));
-    await db.delete(investmentFlows).where(inArray(investmentFlows.externalId, ["d1", "d2", "d3"]));
+    await db.delete(trades).where(and(eq(trades.userId, ADA), eq(trades.externalId, "b1")));
+    await db.delete(investmentFlows).where(and(eq(investmentFlows.userId, ADA), inArray(investmentFlows.externalId, ["d1", "d2", "d3"])));
   });
 
   it("gives Home the day's result, without the money put in", async () => {
@@ -443,7 +506,7 @@ describe("two people", () => {
     const invested = (await store.listAccounts(ADA)).find((a) => a.kind === "investment")!;
     expect(await store.loadHolding(ADA, invested.id, "B")).not.toBeNull();
     expect(await store.loadHolding(BOB, invested.id, "B")).toBeNull();
-    expect(await store.loadInvestments(BOB, TODAY, 30)).toMatchObject({ holdings: [], trades: [], history: [], value: 0 });
+    expect(await store.loadInvestments(BOB, TODAY, 30)).toMatchObject({ holdings: [], purchases: [], sales: [], moved: [], rest: [], fall: null, history: [], value: 0 });
     const daily = await store.loadDailyMoney(BOB, TODAY);
     expect(daily).toMatchObject({ hasAccounts: false, toSort: 0, todos: [], investments: { connected: false, days: [] } });
     expect(daily.spending).toMatchObject({ allowance: null, left: null, tight: [] });
@@ -639,7 +702,7 @@ describe("Tiger", () => {
     const i = await store.loadInvestments(EVE, TODAY, 30);
     expect(i.holdings.map((h) => h.symbol).sort()).toEqual(["00700", "AAPL"]);
     expect(i.holdings.find((h) => h.symbol === "00700")!.gain).toBeNull();
-    expect(i.trades).toHaveLength(1);
+    expect(i.purchases).toHaveLength(1);
     expect((await store.listAccounts(EVE)).map((a) => a.name)).toEqual(["Tiger 3456"]);
     const apple = i.holdings.find((h) => h.symbol === "AAPL")!;
     const [account, external] = apple.id.split("_");
@@ -826,7 +889,7 @@ describe("moomoo", () => {
     const i = await store.loadInvestments(FAY, TODAY, 30);
     expect((await store.listAccounts(FAY)).map((a) => a.name)).toEqual(["moomoo 4455"]);
     expect(i.holdings.map((h) => h.symbol).sort()).toEqual(["D05", "VOO"]);
-    expect(i.trades).toHaveLength(2);
+    expect([i.purchases.length, i.sales.length]).toEqual([1, 1]);
     const [account, external] = i.holdings.find((h) => h.symbol === "VOO")!.id.split("_");
     const holding = (await store.loadHolding(FAY, account, external))!;
     expect(holding).toMatchObject({ averageCost: 500, costFrom: "broker" });

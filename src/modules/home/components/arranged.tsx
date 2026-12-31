@@ -10,7 +10,7 @@ import type { HomeSectionId } from "@/lib/preferences/schema";
 import { cn } from "@/lib/utils";
 
 /** Which side of a wide screen a section belongs on. A phone has one column. */
-const LEFT: readonly HomeSectionId[] = ["double", "skills", "budgets", "reading", "tasks", "activities"];
+const LEFT: readonly HomeSectionId[] = ["double", "skills", "allocation", "budgets", "reading", "tasks", "activities"];
 
 /**
  * Home's sections in the order each person chose, without the ones they hid.

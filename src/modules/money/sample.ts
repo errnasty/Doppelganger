@@ -54,7 +54,7 @@ const priceOf = (f: (typeof FUNDS)[number], n: number) =>
 export async function seedSample(userId: string, today: string) {
   const first = addDays(today, -HISTORY_DAYS);
   const days = Array.from({ length: HISTORY_DAYS }, (_, i) => addDays(first, i + 1));
-  await saveSettings(userId, { currency: "SGD", skipped: ["alerts", "broker"] });
+  await saveSettings(userId, { currency: "SGD", skipped: ["alerts", "broker"], allocation: { targets: { Shares: 75, Bonds: 20, Cash: 5 }, types: {} } });
   await ensureCategories(userId);
   await db.transaction(async (tx) => {
     const cats = await tx.select().from(categories).where(eq(categories.userId, userId));
@@ -156,7 +156,7 @@ export async function seedSample(userId: string, today: string) {
           bought.push({ userId, accountId: broker.id, externalId: `${month}-${i}`, day, symbol: f.symbol, name: f.name, side: "buy", quantity: f.monthly, price, currency: "SGD" });
         }
         const dividend = cents(owned[1] * 0.09);
-        flows.push({ userId, accountId: broker.id, externalId: `div-${month}`, day, kind: "dividend", amount: dividend, description: "ASIA dividend" });
+        flows.push({ userId, accountId: broker.id, externalId: `div-${month}`, day, kind: "dividend", amount: dividend, description: "ASIA(SAMPLE) CASH DIVIDEND" });
         cash += dividend;
       }
       for (const [i, f] of FUNDS.entries()) {

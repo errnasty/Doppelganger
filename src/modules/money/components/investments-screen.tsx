@@ -1,131 +1,154 @@
-import NextLink from "next/link";
-import { ChevronRight } from "lucide-react";
-import { Card } from "@astryxdesign/core/Card";
+import { Suspense } from "react";
+import { PieChart } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
-import { LineChart } from "@/components/charts/line-chart";
+import { Blank } from "@/components/blank";
 import { RangeControl } from "@/components/charts/range-control";
 import { Screen } from "@/components/screen";
-import { dayLabel } from "@/lib/days";
+import { Allocation } from "@/modules/money/components/allocation";
 import { Brokers } from "@/modules/money/components/brokers";
+import { InvestTabs } from "@/modules/money/components/invest-tabs";
 import { RANGES } from "@/modules/money/components/overview-screen";
-import { money, percent, signed } from "@/modules/money/format";
+import {
+  AllocationCard,
+  CurrencyEffects,
+  Deposits,
+  Dividends,
+  DividendsExpected,
+  Gain,
+  GainByHolding,
+  GainWithCurrency,
+  Part,
+  Positions,
+  Purchases,
+  Sales,
+} from "@/modules/money/components/portfolio-parts";
+import { ReturnCard } from "@/modules/money/components/return-card";
+import { money } from "@/modules/money/format";
 import { needsAttention, type Investments } from "@/modules/money/store";
+import { compareWithIndex, isAbroad, roughAllocation } from "@/modules/money/world";
 
+/** How the portfolio did, what is in it, and what went in and out. */
 export function InvestmentsScreen({
   data,
   days,
   today,
   timezone,
+  owner,
+  sampled,
 }: {
   data: Investments;
   days: number;
   today: string;
   timezone: string;
+  owner: string;
+  /** Sample holdings aren't real, so nothing outside knows them. */
+  sampled: boolean;
 }) {
-  const { currency, history, brokers } = data;
+  const { currency, history, brokers, holdings } = data;
   // Out of the way once there is something to look at.
-  const first = (!brokers.connected && !data.holdings.length) || needsAttention(brokers, today);
-  const tiles = [
-    { label: "Gain", value: signed(data.gain, currency, true) },
-    { label: "Added", value: signed(data.added, currency, true) },
-    { label: "Dividends", value: money(data.dividends, currency, true) },
-  ];
+  const first = (!brokers.connected && !holdings.length) || needsAttention(brokers, today);
+  const costs = holdings.some((h) => h.gain !== null);
+  const abroad = isAbroad(data);
+
+  const performance = (
+    <>
+      <div className="flex flex-col">
+        <Text type="display-2" hasTabularNumbers>
+          {money(data.value, currency, true)}
+        </Text>
+        <Text color="secondary">Total value</Text>
+      </div>
+      {history.length > 1 && (
+        <Part title="Return" action={<RangeControl path="/money/investments" value={String(days)} options={RANGES} />}>
+          <ReturnCard
+            days={history.map((h) => ({ date: h.date, return: h.return }))}
+            fall={data.fall}
+            currency={currency}
+            comparison={compareWithIndex(data)}
+          />
+        </Part>
+      )}
+      {costs && (
+        <div className="grid items-start gap-8 md:grid-cols-2 [&>*]:min-w-0">
+          <Part title="Gain">
+            {abroad ? (
+              <Suspense fallback={<Gain data={data} effect={undefined} />}>
+                <GainWithCurrency data={data} />
+              </Suspense>
+            ) : (
+              <Gain data={data} effect={null} />
+            )}
+          </Part>
+          <Part title="Gain by holding">
+            <GainByHolding data={data} />
+          </Part>
+          {abroad && (
+            <Suspense>
+              <CurrencyEffects data={data} />
+            </Suspense>
+          )}
+        </div>
+      )}
+    </>
+  );
+
+  const held = (
+    <>
+      <Part title="Allocation" action={holdings.length > 0 && <Button label="Edit" variant="ghost" size="sm" href="/money/investments/allocation" />}>
+        <Suspense fallback={<Allocation slices={roughAllocation(data)} />}>
+          <AllocationCard data={data} sampled={sampled} />
+        </Suspense>
+      </Part>
+      {holdings.length > 0 ? (
+        <Part title="Positions">
+          <Positions data={data} />
+        </Part>
+      ) : (
+        <Blank art="money" icon={PieChart} title="No holdings yet" text="Connect a broker below, and what you hold is listed here with its gain." />
+      )}
+    </>
+  );
+
+  const activity = (
+    <>
+      <div className="grid items-start gap-8 md:grid-cols-2 [&>*]:min-w-0">
+        <Part title="Dividends">
+          {sampled || !holdings.length ? (
+            <Dividends data={data} />
+          ) : (
+            <Suspense fallback={<Dividends data={data} />}>
+              <DividendsExpected data={data} today={today} />
+            </Suspense>
+          )}
+        </Part>
+        <Part title="Deposits">
+          <Deposits data={data} />
+        </Part>
+      </div>
+      {(data.purchases.length > 0 || data.sales.length > 0) && (
+        <div className="grid items-start gap-8 md:grid-cols-2 [&>*]:min-w-0">
+          {data.purchases.length > 0 && (
+            <Part title="Purchases">
+              <Purchases data={data} />
+            </Part>
+          )}
+          {data.sales.length > 0 && (
+            <Part title="Sales">
+              <Sales data={data} />
+            </Part>
+          )}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <Screen wide>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Heading level={1}>Investments</Heading>
-        {history.length > 1 && <RangeControl path="/money/investments" value={String(days)} options={RANGES} />}
-      </div>
+      <Heading level={1}>Investments</Heading>
       {first && <Brokers brokers={brokers} today={today} timezone={timezone} />}
-      {history.length > 0 && (
-        <Card padding={4}>
-          <div className="flex flex-col gap-4">
-            <Text type="display-2" hasTabularNumbers>
-              {money(data.value, currency, true)}
-            </Text>
-            {history.length > 1 && (
-              <>
-                <LineChart
-                  title="Value of your investments"
-                  points={history.map((p) => ({ ...p, label: money(p.value, currency, true) }))}
-                />
-                <dl className="grid grid-cols-3 gap-4">
-                  {tiles.map((t) => (
-                    <div key={t.label} className="flex flex-col">
-                      <dt>
-                        <Text color="secondary">{t.label}</Text>
-                      </dt>
-                      <dd>
-                        <Text type="large" hasTabularNumbers>
-                          {t.value}
-                        </Text>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </>
-            )}
-          </div>
-        </Card>
-      )}
-      {data.holdings.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <Heading level={2}>Holdings</Heading>
-          <Card padding={0}>
-            <ul className="divide-y divide-border">
-              {data.holdings.map((h) => (
-                <li key={h.id}>
-                  <NextLink
-                    href={`/money/investments/${h.id}`}
-                    className="flex items-center justify-between gap-3 px-4 py-3 -outline-offset-2 hover:bg-accent"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <Text weight="semibold">{h.symbol}</Text>
-                      <Text type="supporting" color="secondary" maxLines={1}>
-                        {h.quantity.toLocaleString("en-GB", { maximumFractionDigits: 4 })} at {money(h.price, h.currency)} ·{" "}
-                        {h.name}
-                      </Text>
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end">
-                      <Text hasTabularNumbers>{money(h.value, currency, true)}</Text>
-                      {h.gain !== null && (
-                        <Text type="supporting" color="secondary" hasTabularNumbers>
-                          {signed(h.gain, currency, true)}
-                          {h.gainShare !== null && ` (${percent(h.gainShare)})`}
-                        </Text>
-                      )}
-                    </span>
-                    <ChevronRight aria-hidden className="-mr-1 h-4 w-4 shrink-0 text-muted-foreground" />
-                  </NextLink>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </section>
-      )}
-      {data.trades.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <Heading level={2}>Recent trades</Heading>
-          <Card padding={0}>
-            <ul className="divide-y divide-border">
-              {data.trades.map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <Text>
-                    {t.side === "buy" ? "Bought" : "Sold"}{" "}
-                    {t.quantity.toLocaleString("en-GB", { maximumFractionDigits: 4 })} {t.symbol}
-                  </Text>
-                  <span className="shrink-0">
-                    <Text color="secondary" hasTabularNumbers>
-                      {money(t.price, t.currency)} · {dayLabel(t.day)}
-                    </Text>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </section>
-      )}
+      {history.length > 0 && <InvestTabs owner={owner} performance={performance} holdings={held} activity={activity} />}
       {!first && <Brokers brokers={brokers} today={today} timezone={timezone} />}
     </Screen>
   );

@@ -57,7 +57,7 @@ export function SavingsScreen({ data, today, hasAccounts }: { data: Saving; toda
         <Blank
           art="money"
           icon={PiggyBank}
-          title="Where you could save"
+          title="Possible savings"
           text={
             hasAccounts
               ? `After ${ENOUGH_MONTHS} full months of payments, this compares your months and shows where you could spend less. To start now, import past months from your bank.`
@@ -76,7 +76,7 @@ export function SavingsScreen({ data, today, hasAccounts }: { data: Saving; toda
           <Kept data={data} today={today} more={saves} />
           <section className="flex flex-col gap-3">
             <div className="flex flex-col">
-              <Heading level={2}>Where you could save</Heading>
+              <Heading level={2}>Possible savings</Heading>
               <Text color="secondary">
                 {open.length > 0
                   ? "Based on your own better months. Tap one to see how."
@@ -167,7 +167,7 @@ export function SavingsScreen({ data, today, hasAccounts }: { data: Saving; toda
       {hasAccounts && (
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
-            <Heading level={2}>What you&apos;re saving for</Heading>
+            <Heading level={2}>Savings goals</Heading>
             <Button label="Add goal" variant="ghost" className="-mr-3" href="/money/goals/new" />
           </div>
           {data.goals.length ? (

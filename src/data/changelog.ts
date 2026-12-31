@@ -27,6 +27,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31-c",
+    date: "December 31, 2026",
+    tag: "feature",
+    title: "Investments, in three tabs",
+    summary: "Your return without the money you added, next to a world index, and where each gain came from.",
+    items: [
+      "Performance: your return, your largest fall, and the gain from prices, dividends and exchange rates. You can switch the world index off.",
+      "Holdings: your allocation by type, currency or holding. Tap Edit to set targets.",
+      "Activity: dividends and deposits by month, what's expected next, and each purchase and sale.",
+      "Home: three new cards for your return, your movers and your allocation. Add any of them under Edit Home.",
+      "Headings across the app now have plain names, such as Spending by category and Muscles trained.",
+    ],
+  },
+  {
     id: "2026-12-31-b",
     date: "December 31, 2026",
     title: "Budget lines that warn you",

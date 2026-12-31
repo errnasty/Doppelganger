@@ -7,7 +7,7 @@ import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured, vitalsWasLate } from "@/lib/vitals/client";
 import { activitiesSchema, activityLogSchema, bodyDaysSchema, bodyYearSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema } from "@/lib/vitals/types";
 import { followsFeeds, getBriefForHome, getDueCards, getKeptOn, getKnowledge, getLastRead, getMindBetween, getMindWeek, getOpenTasks, getReadingDays, getStudyTime, listTags } from "@/modules/mind";
-import { getSettings as getMoneySettings, listCategories, listTransactions, loadDailyMoney, loadMoneyYear, spentByDay } from "@/modules/money";
+import { getSettings as getMoneySettings, listCategories, listTransactions, loadDailyMoney, loadHomeInvestments, loadMoneyYear, spentByDay } from "@/modules/money";
 import { duration } from "@/modules/home/format";
 import { progress } from "@/modules/home/lib/levels";
 import { daysToGo, PACE_DAYS } from "@/modules/home/lib/pace";
@@ -62,23 +62,27 @@ async function loadBody(userId: string, then: string) {
 const count = (userId: string, patient = true) =>
   countHours(userId, { patient }).catch((err) => void report("Home: counting hours", err, { userId }));
 
+const INVESTMENTS: readonly HomeSectionId[] = ["return", "movers", "allocation"];
+
 /**
  * What the added cards show, and only for those that are on Home. Undefined
  * says it wasn't asked for, null that it couldn't be read.
  */
-async function loadExtras(userId: string, shown: readonly HomeSectionId[]) {
+async function loadExtras(userId: string, shown: readonly HomeSectionId[], today: string) {
   const wanted = <T>(id: HomeSectionId, what: string, read: () => Promise<T>) =>
     shown.includes(id) ? read().catch(without(userId, `reading ${what}`)) : undefined;
-  const [brief, reading, tasks, activities] = await Promise.all([
+  const [brief, reading, tasks, investments, activities] = await Promise.all([
     // Wrapped, so that "none yet" isn't taken for "couldn't be read".
     wanted("brief", "the Daily Brief", async () => ({ latest: await getBriefForHome(userId, await getTimezone(userId)) })),
     wanted("reading", "what was read last", () => getLastRead(userId)),
     wanted("tasks", "tasks", () => getOpenTasks(userId)),
+    // One read for all three of its cards.
+    INVESTMENTS.some((id) => shown.includes(id)) ? loadHomeInvestments(userId, today).catch(without(userId, "reading investments")) : undefined,
     vitalsConfigured()
       ? wanted("activities", "the latest activities", async () => (await vitals("/activities/log?limit=3", { schema: activityLogSchema, patient })).activities.slice(0, 3))
       : null,
   ]);
-  return { brief, reading, tasks, activities };
+  return { brief, reading, tasks, investments, activities };
 }
 
 export async function loadHome(userId: string, shown: readonly HomeSectionId[]) {
@@ -94,7 +98,7 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
     getDueCards(userId),
     loadDailyMoney(userId, today).catch(without(userId, "reading Money")),
     followsFeeds(userId),
-    loadExtras(userId, shown),
+    loadExtras(userId, shown, today),
     count(userId, patient),
   ]);
   const [skills, practice, levelUps, confirmed] = await Promise.all([

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SymbolArt } from "@/components/symbols/symbol-art";
 import { cn } from "@/lib/utils";
 
 export type BarItem = { name: string; tick: string; value: number; label: string };
@@ -33,26 +34,29 @@ export function BarChart({
         <span className="font-semibold tabular-nums">{shown.label}</span>
         <span className="text-sm text-muted-foreground">{shown.name}</span>
       </p>
-      <ul className="flex h-32 items-end gap-0.5 border-b border-border" onPointerLeave={() => setActive(null)}>
-        {bars.map((b, i) => (
-          <li key={b.name} className="h-full flex-1">
-            <button
-              type="button"
-              aria-label={`${b.name}: ${b.label}`}
-              className="flex h-full w-full items-end justify-center"
-              onPointerEnter={() => setActive(i)}
-              onFocus={() => setActive(i)}
-              onBlur={() => setActive(null)}
-              onClick={() => setActive(i)}
-            >
-              <span
-                className={cn("w-full max-w-6 origin-bottom rounded-t transition-opacity motion-safe:animate-grow-y", active !== null && active !== i && "opacity-40")}
-                style={{ height: `${(Math.max(0, b.value) / max) * 100}%`, minHeight: b.value > 0 ? 2 : 0, background: "var(--color-accent)" }}
-              />
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="relative">
+        <ul className="flex h-32 items-end gap-0.5 border-b border-border" onPointerLeave={() => setActive(null)}>
+          {bars.map((b, i) => (
+            <li key={b.name} className="h-full flex-1">
+              <button
+                type="button"
+                aria-label={`${b.name}: ${b.label}`}
+                className="flex h-full w-full items-end justify-center"
+                onPointerEnter={() => setActive(i)}
+                onFocus={() => setActive(i)}
+                onBlur={() => setActive(null)}
+                onClick={() => setActive(i)}
+              >
+                <span
+                  className={cn("w-full max-w-6 origin-bottom rounded-t transition-opacity motion-safe:animate-grow-y", active !== null && active !== i && "opacity-40")}
+                  style={{ height: `${(Math.max(0, b.value) / max) * 100}%`, minHeight: b.value > 0 ? 2 : 0, background: "var(--color-accent)" }}
+                />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <SymbolArt art={{ kind: "fill" }} once={`bars-${title}`} className="pointer-events-none absolute inset-0 h-full text-card" />
+      </div>
       {everyTick ? (
         <p aria-hidden className="flex gap-0.5 text-center text-xs text-muted-foreground">
           {bars.map((b) => (

@@ -290,3 +290,18 @@ The server needs to reach `webapi.moomoo.com`.
 - `npm test`: balances, rules, rates, alert formats, IBKR reports, Tiger's and moomoo's sign-ins and answers.
 - `TEST_DATABASE_URL=… npm run test:db`: storage, and that one person can't read or change another's money.
 - `e2e/money.spec.ts`: from first account to a filed alert.
+
+## How Investments works things out
+
+The sums are in `src/modules/money/lib/portfolio.ts`, and what comes from Yahoo Finance is in `src/modules/money/world.ts`.
+
+- **Return** is time-weighted: each day's change without that day's deposits, multiplied together. Brokers date a deposit a day
+  or so away from the report that has it, so each is moved to the nearby report that jumped by about as much.
+- **World index** is VWRA, which keeps its dividends, in the person's currency. **Value vs index** is what they have, less what
+  the same deposits on the same days would be worth in it. The switch is a preference (`layout.worldIndex`).
+- **Dividends** count for a holding when their description starts with its symbol, after tax, since it was first held.
+- **Currency effect** compares today's exchange rate with the average rate on the days it was bought. A holding whose purchases
+  don't add up to what is held is left out and named.
+- **Sales** use the broker's own realised gain when the report has one, else the average cost of the trades before it.
+- **Allocation:** a holding's type is guessed from its name until someone sets it. Targets add up to 100% or aren't set.
+- Only symbols go to Yahoo Finance, never amounts. Prices are kept for 12 hours.

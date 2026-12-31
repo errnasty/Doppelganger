@@ -10,7 +10,7 @@ export function Trained({ trained: { days, parts, unknown } }: { trained: NonNul
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-col">
-        <Heading level={2}>What you’ve trained</Heading>
+        <Heading level={2}>Muscles trained</Heading>
         <Text type="supporting" color="secondary">
           {done.length || unknown ? `Sets in the last ${days} days` : `No sets in the last ${days} days`}
         </Text>

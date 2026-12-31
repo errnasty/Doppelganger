@@ -29,11 +29,13 @@ const back = async () => {
   await page.waitForURL(/\/home$/);
 };
 
+const CARDS = ["Daily Brief", "Investment return", "Investment movers", "Investment allocation", "Budgets", "Pick up reading", "Tasks", "Latest activities"];
+
 test("cards are added from Home, and are there on the way back", async () => {
   await expect(part("Daily Brief")).toHaveCount(0);
   await main().getByRole("link", { name: "Edit Home" }).click();
   await page.waitForURL(/\/settings\?section=home$/);
-  for (const name of ["Daily Brief", "Budgets", "Pick up reading", "Tasks", "Latest activities"]) {
+  for (const name of CARDS) {
     const one = page.getByRole("switch", { name: `Show ${name}`, exact: true });
     await expect(one).not.toBeChecked();
     await one.click();
@@ -41,7 +43,7 @@ test("cards are added from Home, and are there on the way back", async () => {
   }
   // Straight back, without a reload: what they hold is fetched by itself.
   await back();
-  for (const name of ["Daily Brief", "Budgets", "Pick up reading", "Tasks", "Latest activities"]) await expect(part(name)).toBeVisible();
+  for (const name of CARDS) await expect(part(name)).toBeVisible();
   // Its usual place is behind Today, not at the end.
   const order = await main().getByRole("heading", { level: 2 }).allInnerTexts();
   expect(order.indexOf("Daily Brief")).toBe(order.indexOf("Today") + 1);
@@ -63,7 +65,12 @@ test("amounts in a card stay hidden like the others, and a task can be ticked an
   await expect(card("Budgets").getByText(/% used/).first()).toBeVisible();
   await expect(card("Budgets").getByText(/^\$\d.* left this month$/).first()).toBeVisible();
   await main().getByRole("button", { name: "Hide amounts" }).click();
-  expect(await card("Budgets").innerText()).not.toMatch(/\$\s?\d/);
+  for (const name of ["Budgets", "Investment return", "Investment movers", "Investment allocation"]) {
+    expect(await card(name).innerText(), name).not.toMatch(/\$\s?\d/);
+  }
+  // Percentages say nothing about how much there is.
+  await expect(card("Investment allocation")).toContainText(/Shares \d+%/);
+  await expect(card("Investment return")).toContainText(/[+−]\d+\.\d+%/);
   const task = card("Tasks").getByRole("checkbox").first();
   const saved = () => page.waitForResponse((r) => r.request().method() === "POST" && r.ok());
   for (const on of [true, false, true, false]) {

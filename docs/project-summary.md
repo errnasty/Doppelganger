@@ -36,6 +36,7 @@ one place and is built around a few ideas:
 - **Your double:** a chart of the three stats, with a dashed outline of where you were 90 days ago.
 - **One suggestion**, with "Something else" to see the next one.
 - **Today:** readiness, flashcards due, money left to spend and payments to sort.
+- **Investment cards**, for whoever adds them: the return over 12 months, what moved most at the last close, and the allocation.
 - **Daily result:** how investments moved at the last market close, and today's spending against your budgets.
 - **Next levels:** the time left to each skill's next level, at your recent pace.
 - **More, if you add it:** a short version of the Daily Brief, up to eight shortcuts, budgets, what you were reading, tasks from
@@ -44,14 +45,14 @@ one place and is built around a few ideas:
 - **Your year:** the triangle on 1 January against now, distance, best lifts, hours per skill, reading, and money for the months it knows. Home links to it from 20 December to 15 January, and Your week always does.
 - **By time of day:** from 6pm, Home puts spending first and makes **Check in** its main button.
 - **Your day:** any date on one page: sleep, training, practice, reading and spending, each as its own tab has it.
-- **Your week:** a review on Sundays and Mondays. **What goes together** compares your own days, such as how long you sleep
+- **Your week:** a review on Sundays and Mondays. **Patterns** compares your own days, such as how long you sleep
   after training, and only says what holds up against chance.
 
 ### Body
 
 - **Today:** how recovered you are, and what is behind it.
 - **Strength and Stamina:** what each score is made of, and its history.
-- **What you've trained:** a figure with the parts of the body that got work in the last 14 days, and the sets for each.
+- **Muscles trained:** a figure with the parts of the body that got work in the last 14 days, and the sets for each.
 - **Activities:** every run, ride and session. Open one for its route, laps, heart rate, pace and zones, or for the muscles a gym session worked.
 - **Race plan:** the days left to your race, this week's running against your plan or your usual week, and whether Garmin's prediction is on its way to your goal time.
 - **Training plan:** the coming days of the plan you follow in Garmin, ticked off by what you did.
@@ -79,8 +80,10 @@ one place and is built around a few ideas:
   the rest wait in Review.
 - **Insights:** where money came from and went, by week, month, quarter or year, compared with the period before.
   **Regular bills** lists what comes back every month, quarter or year, when it is next due, and price rises.
-- **Investments:** holdings, trades and dividends from Interactive Brokers, Tiger Brokers and moomoo. Open a stock or ETF for its
-  value over time, average cost and gain, and what Yahoo Finance adds: five years of prices, dividends and its 52-week range.
+- **Investments:** from Interactive Brokers, Tiger Brokers and moomoo, in three tabs. **Performance** has the return without
+  deposits beside a world index (which can be switched off), the largest fall, and the gain by holding and from exchange rates.
+  **Holdings** has the allocation against its targets, and each position. **Activity** has dividends, deposits, purchases and
+  sales. Open a stock or ETF for its value over time, average cost and gain, and what Yahoo Finance adds: five years of prices, dividends and its 52-week range.
 
 ### Ask
 

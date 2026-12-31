@@ -7,9 +7,18 @@ import { range, type Query } from "../params";
 export const metadata = { title: "Investments" };
 
 export default async function InvestmentsPage({ searchParams }: { searchParams: Query }) {
-  const { user } = await requireUser();
+  const { user, sampleOf } = await requireUser();
   const days = range((await searchParams).days);
   const timezone = await getTimezone(user.id);
   const today = dayIn(timezone);
-  return <InvestmentsScreen data={await loadInvestments(user.id, today, days)} days={days} today={today} timezone={timezone} />;
+  return (
+    <InvestmentsScreen
+      data={await loadInvestments(user.id, today, days)}
+      days={days}
+      today={today}
+      timezone={timezone}
+      owner={user.id}
+      sampled={Boolean(sampleOf)}
+    />
+  );
 }

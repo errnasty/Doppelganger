@@ -85,7 +85,7 @@ async function Costs({ userId }: { userId: string }) {
             bars={days.map(({ day, cost }) => ({ name: dayLabel(day), tick: dayLabel(day), value: cost, label: usd(cost) }))}
           />
           <div>
-            <p className="font-medium">What it went on, last 30 days</p>
+            <p className="font-medium">Cost by feature, last 30 days</p>
             <Figures rows={USES.map(([use, label]) => [label, usd(spending!.uses[use])])} />
           </div>
         </>

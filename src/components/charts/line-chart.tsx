@@ -41,6 +41,7 @@ const shortDate = (iso: string, withYear = false) =>
 export function LineChart({
   title,
   points,
+  stretch,
   ...rest
 }: {
   title: string;
@@ -57,6 +58,12 @@ export function LineChart({
   hideValues?: boolean;
   /** Shades what's under the line, for an amount rather than a score. */
   filled?: boolean;
+  /** Written after each number on the side. */
+  unit?: string;
+  /** A second line, dashed, with a value for each point. Say what it is beside the chart. */
+  other?: number[];
+  /** Shades a stretch of days. Say what it is beside the chart. */
+  stretch?: { from: string; to: string };
 }) {
   if (points.length === 0) return null;
   const [first, last] = [points[0].date, points[points.length - 1].date];
@@ -65,6 +72,7 @@ export function LineChart({
     <Plot
       {...rest}
       soft={!rest.band}
+      stretch={stretch && [dayOf(stretch.from), dayOf(stretch.to)]}
       title={title}
       hint="Use the arrow keys to read each day."
       along="Date"
@@ -126,6 +134,9 @@ function Plot({
   hideValues = false,
   filled = false,
   soft = false,
+  unit = "",
+  other,
+  stretch,
 }: {
   title: string;
   hint: string;
@@ -143,6 +154,9 @@ function Plot({
   filled?: boolean;
   /** With symbol art, shades what's under the line with symbols that thin out. */
   soft?: boolean;
+  unit?: string;
+  other?: number[];
+  stretch?: [number, number];
 }) {
   const symbols = useSymbolArt() && soft;
   const box = useRef<HTMLDivElement>(null);
@@ -157,7 +171,7 @@ function Plot({
     return () => observer.disconnect();
   }, []);
 
-  const values = [...spots.map((p) => p.value), ...(includeZero ? [0] : []), ...(level === undefined ? [] : [level]), ...(band ?? [])];
+  const values = [...spots.map((p) => p.value), ...(includeZero ? [0] : []), ...(level === undefined ? [] : [level]), ...(band ?? []), ...(other ?? [])];
   const low = range?.[0] ?? Math.min(...values);
   const high = range?.[1] ?? Math.max(...values);
   const ticks = range ? [low, (low + high) / 2, high] : pace ? paceTicks(low, high) : niceTicks(low, high);
@@ -166,7 +180,8 @@ function Plot({
   const first = spots[0].at;
   const span = spots[last].at - first || 1;
   const inner = Math.max(1, width - PAD.left - PAD.right);
-  const x = (p: Spot) => PAD.left + ((p.at - first) / span) * inner;
+  const across = (at: number) => PAD.left + ((at - first) / span) * inner;
+  const x = (p: Spot) => across(p.at);
   const y = (v: number) => {
     const up = (v - min) / (max - min);
     return PAD.top + (pace ? up : 1 - up) * (HEIGHT - PAD.top - PAD.bottom);
@@ -228,6 +243,16 @@ function Plot({
         )}
         {width > 0 && (
           <svg width={width} height={HEIGHT} aria-hidden className="relative block overflow-visible motion-safe:animate-appear">
+            {stretch && (
+              <rect
+                x={across(stretch[0])}
+                width={Math.max(2, across(stretch[1]) - across(stretch[0]))}
+                y={PAD.top}
+                height={HEIGHT - PAD.top - PAD.bottom}
+                fill="var(--color-text-secondary)"
+                fillOpacity={0.14}
+              />
+            )}
             {band && (
               <rect
                 x={PAD.left}
@@ -251,7 +276,7 @@ function Plot({
                     fill="var(--color-text-secondary)"
                     style={{ fontVariantNumeric: "tabular-nums" }}
                   >
-                    {pace ? clock(t) : axisLabel(t, Math.max(Math.abs(min), Math.abs(max)))}
+                    {pace ? clock(t) : axisLabel(t, Math.max(Math.abs(min), Math.abs(max))) + unit}
                   </text>
                 )}
               </g>
@@ -277,6 +302,16 @@ function Plot({
             )}
             {filled && !symbols && (
               <path d={`${path}L${x(spots[last]).toFixed(1)},${HEIGHT - PAD.bottom}L${PAD.left},${HEIGHT - PAD.bottom}Z`} fill={colour} fillOpacity={0.2} />
+            )}
+            {other && (
+              <path
+                d={spots.map((p, i) => `${i ? "L" : "M"}${x(p).toFixed(1)},${y(other[i]).toFixed(1)}`).join("")}
+                fill="none"
+                stroke="var(--color-text-secondary)"
+                strokeWidth={1.5}
+                strokeDasharray="4 3"
+                strokeLinejoin="round"
+              />
             )}
             <path d={path} fill="none" stroke={colour} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
             {(bending ? [] : spots)

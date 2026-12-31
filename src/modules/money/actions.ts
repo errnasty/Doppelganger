@@ -20,6 +20,7 @@ import * as moomoo from "@/modules/money/lib/moomoo/sync";
 import * as tiger from "@/modules/money/lib/tiger/sync";
 import * as transfers from "@/modules/money/lib/transfers/link";
 import * as undo from "@/modules/money/lib/undo";
+import { HOLDING_TYPES, TYPES } from "@/modules/money/lib/portfolio";
 import * as store from "@/modules/money/store";
 
 /** Failures already worded for the person. */
@@ -95,6 +96,23 @@ export async function saveGoal(goalId: string | null, input: z.input<typeof goal
     const goal = goalInput.parse(input);
     if (goalId) await store.updateGoal(userId, id.parse(goalId), goal);
     else await store.addGoal(userId, goal);
+    return null;
+  });
+}
+
+const targetsInput = z
+  .partialRecord(z.enum(TYPES), z.number().int("Use whole percentages.").min(0).max(100))
+  .transform((t) => Object.fromEntries(Object.entries(t).filter(([, n]) => n)) as typeof t)
+  .refine((t) => [0, 100].includes(Object.values(t).reduce((sum, n) => sum + n, 0)), "The targets need to add up to 100%.");
+const allocationInput = z.object({
+  targets: targetsInput,
+  types: z.record(z.string().max(60), z.enum(HOLDING_TYPES)).refine((t) => Object.keys(t).length <= 500, "That's too many holdings."),
+});
+
+/** The mix they aim for, and the types they gave holdings. */
+export async function saveAllocation(input: z.input<typeof allocationInput>) {
+  return run("save the allocation", async (userId) => {
+    await store.saveSettings(userId, { allocation: allocationInput.parse(input) });
     return null;
   });
 }

@@ -202,7 +202,7 @@ test("when the chosen model refuses, Claude writes the brief and answers in Ask,
 test("Body says what was trained, in words beside the figure", async ({ page }) => {
   await page.goto("/body");
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { name: "What you’ve trained" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Muscles trained" })).toBeVisible();
   const part = (name: string) => main.getByRole("listitem").filter({ hasText: new RegExp(`^${name}`) });
   await expect(part("Legs")).toHaveText("Legs9");
   await expect(part("Arms")).toContainText("none");
@@ -553,7 +553,7 @@ test("Your week says what goes together", async ({ page }) => {
   await page.goto("/home");
   await page.getByRole("link", { name: "Your week", exact: true }).last().click();
   await page.waitForURL(/\/home\/week$/);
-  const together = page.locator("section").filter({ has: page.getByRole("heading", { name: "What goes together" }) }).last();
+  const together = page.locator("section").filter({ has: page.getByRole("heading", { name: "Patterns" }) }).last();
   await expect(together.getByText(/^On nights after you train, you sleep about \d+ minutes longer\.$/)).toBeVisible();
   await expect(together).toContainText("One doesn’t have to cause the other.");
 });
@@ -583,7 +583,7 @@ test("a gym session opens with the watch's recording, and back again after an ed
 test("Trends says what changed, and reads out any week", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/body/trends");
-  const standsOut = page.locator("section").filter({ has: page.getByRole("heading", { name: "What stands out" }) }).last();
+  const standsOut = page.locator("section").filter({ has: page.getByRole("heading", { name: "Highlights" }) }).last();
   await expect(standsOut.getByRole("listitem").filter({ hasText: "Sleep" })).toContainText("Worth watching: Sleep30m less than 3 months ago");
   const weeks = page.getByRole("group", { name: /^Hours trained each week/ });
   await expect(page.getByText("This week").first()).toBeVisible();

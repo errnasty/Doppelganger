@@ -68,7 +68,7 @@ function Arrangement<T extends string>({
 }
 
 /** A yes-or-no setting of the layout, in a row of its own. */
-function Flag({ id, field }: { id: SettingId; field: "tabLabels" | "sidebarCollapsed" | "compactLists" }) {
+function Flag({ id, field }: { id: SettingId; field: "tabLabels" | "sidebarCollapsed" | "compactLists" | "worldIndex" }) {
   const layout = usePreferences("layout");
   return (
     <Setting id={id}>
@@ -79,6 +79,7 @@ function Flag({ id, field }: { id: SettingId; field: "tabLabels" | "sidebarColla
 
 export const TabLabelsSetting = () => <Flag id="tab-labels" field="tabLabels" />;
 export const SidebarSetting = () => <Flag id="sidebar" field="sidebarCollapsed" />;
+export const WorldIndexSetting = () => <Flag id="world-index" field="worldIndex" />;
 export const CompactSetting = () => <Flag id="list-compact" field="compactLists" />;
 
 export function StartSetting({ unavailable }: { unavailable: readonly TabId[] }) {

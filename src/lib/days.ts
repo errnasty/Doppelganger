@@ -33,6 +33,10 @@ export const dayLabel = (day: string) =>
     timeZone: "UTC",
   });
 
+/** "22 Dec" */
+export const shortDay = (day: string) =>
+  new Date(at(day)).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
 /** "22 Dec 2026" */
 export const fullDay = (day: string) =>
   new Date(at(day)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });

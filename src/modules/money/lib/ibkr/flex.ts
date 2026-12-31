@@ -163,6 +163,8 @@ function readStatement(s: Node): FlexStatement {
             price,
             fee: Math.abs(num(r.ibCommission) ?? 0),
             currency: r.currency || currency!,
+            // Zero on a purchase, and where IBKR has no figure.
+            realised: num(r.fifoPnlRealized) || null,
           },
         ];
       }),

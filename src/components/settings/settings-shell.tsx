@@ -50,6 +50,7 @@ const OWN: Record<OwnPart, React.ComponentType<{ unavailable: readonly TabId[] }
   screens: layout.ScreensSetting,
   sidebar: layout.SidebarSetting,
   "sidebar-width": layout.SidebarWidthSetting,
+  "world-index": layout.WorldIndexSetting,
   "list-compact": layout.CompactSetting,
   "list-details": layout.ListDetailsSetting,
   "home-sections": layout.HomeSetting,

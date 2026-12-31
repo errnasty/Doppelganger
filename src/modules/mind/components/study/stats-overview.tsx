@@ -133,7 +133,7 @@ export function StatsOverview({
       {stats.retentionBySubject.length > 0 && (
         <section className="flex flex-col gap-3">
           <div className="flex flex-col">
-            <Heading level={2}>What you remember</Heading>
+            <Heading level={2}>Retention</Heading>
             <Text type="supporting" color="secondary">
               {weakest ? `${weakest.subject} is your lowest, so review it next.` : "Estimated from your reviews."}
             </Text>

@@ -40,7 +40,7 @@ export function TrendsScreen({ trends: { days, highlights, training, trends } }:
         <Blank
           art="body"
           icon={ChartLine}
-          title="How you’re changing goes here"
+          title="Trends"
           text="Training, heart rate, sleep and lifts, and what has changed in them. The first lines appear after a few days of activities."
           action={<Button label="Bring in workouts" variant="primary" href="/body" />}
         />
@@ -48,7 +48,7 @@ export function TrendsScreen({ trends: { days, highlights, training, trends } }:
 
       {highlights.length > 0 && (
         <section className="flex flex-col gap-3">
-          <Heading level={2}>What stands out</Heading>
+          <Heading level={2}>Highlights</Heading>
           <Card padding={0}>
             <ul className="divide-y divide-border px-4 py-1">
               {highlights.map((h) => (

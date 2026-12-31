@@ -248,6 +248,9 @@ test("Home hides amounts until asked, and remembers the choice", async () => {
   await expect(main.getByText(/^−\$\d/)).toBeVisible();
 });
 
+/** Opens the list of holdings, once a broker's first ones are in. */
+const holdings = (on: Page) => on.getByRole("radio", { name: "Holdings" }).click({ timeout: 20_000 });
+
 test("a holding opens with its price, trades and dividends", async () => {
   const sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1, connection: { search_path: "app,public" } });
   const u = MONEY_USER.id;
@@ -271,7 +274,46 @@ test("a holding opens with its price, trades and dividends", async () => {
               values (${u}, ${id}, 'f1', ${ago(60)}, 'dividend', 12.4, 'VWRA(IE00BK5BQT80) CASH DIVIDEND USD 0.77 PER SHARE'),
                      (${u}, ${id}, 'f2', ${ago(60)}, 'tax', -1.86, 'VWRA(IE00BK5BQT80) CASH DIVIDEND USD 0.77 PER SHARE - TAX')`;
 
+    await sql`insert into trades (user_id, account_id, external_id, day, symbol, name, side, quantity, price, fee, currency, realised)
+              values (${u}, ${id}, 't3', ${ago(20)}, 'CHIP', 'CHIP MAKER', 'sell', 3, 40, 1, 'SGD', 25)`;
+
     await page.goto("/money/investments");
+    const part = (name: string) => page.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) }).last();
+    // Beside a world index, until that is switched off. The choice stays.
+    await expect(part("Return")).toContainText("+2.0%");
+    await expect(part("Return").getByText("Value vs index")).toBeVisible();
+    await expect(part("Return").getByText("…")).toHaveCount(0);
+    const kept = page.waitForResponse((r) => r.url().endsWith("/api/preferences") && r.request().method() === "PUT");
+    await part("Return").getByRole("switch", { name: "Compare with world index" }).click();
+    await expect(part("Return").getByText("Value vs index")).toHaveCount(0);
+    await kept;
+    await page.reload();
+    await expect(part("Return").getByRole("term").first()).toHaveText("Your return");
+    await expect(part("Return").getByText("Value vs index")).toHaveCount(0);
+    await expect(part("Gain")).toContainText(/Currency effect[+−]\$/);
+    await expect(part("Gain")).toContainText("Without D05, whose cost isn’t known.");
+
+    await page.getByRole("radio", { name: "Activity" }).click();
+    await expect(part("Dividends")).toContainText("Next expected");
+    await expect(part("Sales")).toContainText("+$25");
+    await expect(part("Purchases").getByRole("listitem")).toHaveCount(2);
+
+    // The targets have to add up before they can be saved.
+    await page.getByRole("radio", { name: "Holdings" }).click();
+    await part("Allocation").getByRole("link", { name: "Edit" }).click();
+    await page.waitForURL("**/money/investments/allocation");
+    await page.waitForLoadState("networkidle");
+    const aim = (name: string) => page.getByRole("spinbutton", { name }).or(page.getByRole("textbox", { name }));
+    await aim("Shares").fill("70");
+    await aim("Shares").press("Tab");
+    await expect(page.getByText("Total 70%, 30% left")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    await aim("Cash").fill("30");
+    await aim("Cash").press("Tab");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForURL("**/money/investments");
+    await expect(part("Allocation")).toContainText("Target 70%");
+
     await page.getByRole("link", { name: /^VWRA/ }).click();
     await expect(page.getByRole("heading", { name: "VWRA", level: 1 })).toBeVisible();
     await expect(page.getByText("+$270 (+7.1%) on what you paid")).toBeVisible();
@@ -358,7 +400,8 @@ test("Tiger connects by a code approved on its own page, and never by password",
   await expect(page.getByRole("link", { name: "Open Tiger" })).toHaveAttribute("href", /approve\?code=TGR-4821$/);
   await expect(page.getByRole("status").getByText(/^Waiting for you to approve it/)).toBeVisible();
   // The pretend Tiger approves it by itself, and the page moves on.
-  await expect(page.getByRole("link", { name: /^AAPL/ })).toBeVisible({ timeout: 20_000 });
+  await holdings(page);
+  await expect(page.getByRole("link", { name: /^AAPL/ })).toBeVisible();
   await expect(page.getByText(/^Updated \d/)).toBeVisible();
   await expect(page.getByText("TGR-4821")).toHaveCount(0);
 
@@ -369,6 +412,7 @@ test("Tiger connects by a code approved on its own page, and never by password",
   await page.getByRole("button", { name: "Disconnect" }).click();
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Disconnect" }).click();
   await expect(page.getByRole("button", { name: "Connect Tiger" })).toBeVisible();
+  await holdings(page);
   await expect(page.getByRole("link", { name: /^AAPL/ })).toBeVisible();
 });
 
@@ -379,10 +423,12 @@ test("moomoo connects on its own page, which sends people back here", async () =
   await expect(page.getByText(/Leave trade:write off/)).toBeVisible();
   // The pretend moomoo says yes and sends its tab straight back.
   const [tab] = await Promise.all([page.context().waitForEvent("page"), page.getByRole("link", { name: "Open moomoo" }).click()]);
+  await holdings(tab);
   await expect(tab.getByRole("link", { name: /^VOO/ })).toBeVisible({ timeout: 20_000 });
   expect(new URL(tab.url()).pathname + new URL(tab.url()).search).toBe("/money/investments");
   await tab.close();
   // The tab that was waiting has moved on by itself.
+  await holdings(page);
   await expect(page.getByRole("link", { name: /^VOO/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/Leave trade:write off/)).toHaveCount(0);
 

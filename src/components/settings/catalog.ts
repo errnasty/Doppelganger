@@ -51,6 +51,7 @@ export const SETTINGS = define({
   screens: { section: "layout", title: "Screens in the menus", desc: "Leave out the ones you don't use. They still open from search.", words: "navigation hide show items" },
   sidebar: { section: "layout", title: "Fold the sidebar", desc: "Icons only, on a computer.", words: "collapse narrow rail" },
   "sidebar-width": { section: "layout", title: "Sidebar width", desc: "You can also drag its edge.", words: "resize" },
+  "world-index": { section: "layout", title: "World index in Investments", desc: "A second line beside your return.", words: "compare comparison benchmark market portfolio performance msci ftse stocks" },
   "list-compact": { section: "layout", title: "Compact article rows", desc: "One line per article.", words: "feeds list dense" },
   "list-details": { section: "layout", title: "In each article row", desc: "Compact rows leave all of these out.", words: "excerpt image picture thumbnail tags metadata" },
 

@@ -41,7 +41,7 @@ export function InsightsScreen({ data, today, hasAccounts }: { data: LoadedInsig
         <Blank
           art="money"
           icon={ChartColumn}
-          title="Where your money goes, over time"
+          title="Spending over time"
           text={
             hasAccounts
               ? "Bring in a file from your bank, and this shows what you spend by week, month, quarter or year, and on what."
@@ -218,7 +218,7 @@ export function InsightsScreen({ data, today, hasAccounts }: { data: LoadedInsig
           <div className="flex min-w-0 flex-col gap-6">
             {data.categories.length > 0 && (
               <section className="flex flex-col gap-3">
-                <Heading level={3}>What it went on</Heading>
+                <Heading level={3}>Spending by category</Heading>
                 <Card padding={4}>
                   <ul className="flex flex-col gap-4">
                     {data.categories.map((c) => (
@@ -247,7 +247,7 @@ export function InsightsScreen({ data, today, hasAccounts }: { data: LoadedInsig
             )}
             {data.places.length > 0 && (
               <section className="flex flex-col gap-3">
-                <Heading level={3}>Where you spent the most</Heading>
+                <Heading level={3}>Top merchants</Heading>
                 <Card padding={0}>
                   <ul className="divide-y divide-border">
                     {data.places.map((p) => (

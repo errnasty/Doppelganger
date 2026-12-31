@@ -28,10 +28,10 @@ export const PAPERS = ["theme", "sepia"] as const;
 export const TAB_IDS = ["home", "body", "mind", "money", "ask"] as const;
 /** Everything Home can show, in its usual order. */
 export const HOME_SECTIONS = [
-  "double", "suggestion", "shortcuts", "today", "brief", "daily", "skills", "budgets", "reading", "tasks", "activities",
+  "double", "suggestion", "shortcuts", "today", "brief", "daily", "return", "movers", "allocation", "skills", "budgets", "reading", "tasks", "activities",
 ] as const;
 /** The ones that aren't on Home until someone adds them. */
-export const HOME_EXTRAS = ["shortcuts", "brief", "budgets", "reading", "tasks", "activities"] as const satisfies readonly (typeof HOME_SECTIONS)[number][];
+export const HOME_EXTRAS = ["shortcuts", "brief", "return", "movers", "allocation", "budgets", "reading", "tasks", "activities"] as const satisfies readonly (typeof HOME_SECTIONS)[number][];
 /** As many shortcuts as fit in two rows on a phone. */
 export const MOST_SHORTCUTS = 8;
 
@@ -135,6 +135,8 @@ const SCHEMA = {
     listExcerpts: flag(true),
     listImages: flag(true),
     listTags: flag(true),
+    /** A world index beside the return, in Money → Invest. */
+    worldIndex: flag(true),
   },
   home: {
     order: orderOf(HOME_SECTIONS),

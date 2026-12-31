@@ -44,7 +44,7 @@ export function SkillForm({ skill, choices }: { skill: Skill | null; choices: So
           <TextInput label="Skill" placeholder="Guitar, running, Japanese…" value={name} onChange={setName} />
         </div>
         <div className="flex flex-col gap-3">
-          <Heading level={2}>Where the hours come from</Heading>
+          <Heading level={2}>Sources</Heading>
           <SourcePicker skill="" value={sources} onChange={setSources} choices={choices} />
         </div>
         <SaveButton type="submit" data-tour="skill-save" label={skill ? "Save" : "Add skill"} variant="primary" pending={pending} saved={saved} />

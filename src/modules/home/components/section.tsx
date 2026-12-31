@@ -31,7 +31,7 @@ export function Section({
             {title}
           </Heading>
         </div>
-        {aside}
+        {aside && <div className="shrink-0">{aside}</div>}
       </div>
       {children}
     </section>

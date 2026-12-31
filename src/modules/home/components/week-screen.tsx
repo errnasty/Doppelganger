@@ -27,7 +27,7 @@ function TimeSpent({ time }: { time: Record<(typeof TIME)[number]["id"], number>
   const most = Math.max(...rows.map((x) => time[x.id]));
   return (
     <section className="flex flex-col gap-3">
-      <Heading level={2}>Where your time went</Heading>
+      <Heading level={2}>Time by skill</Heading>
       <Card padding={4}>
         <div className="grid min-h-28 grid-cols-[auto_minmax(0,1fr)] gap-4">
           <dl className="flex flex-col">
@@ -189,7 +189,7 @@ export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>
 function GoesTogether({ together }: { together: Together }) {
   return (
     <section className="flex flex-col gap-3">
-      <Heading level={2}>What goes together</Heading>
+      <Heading level={2}>Patterns</Heading>
       {together.findings.length > 0 ? (
         <>
           <Card padding={0}>

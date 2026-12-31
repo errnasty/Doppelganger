@@ -56,7 +56,7 @@ export function StatScreen({
 
       {detail.parts.length > 0 && (
         <section className="flex flex-col gap-3">
-          <Heading level={2}>What it&apos;s made of</Heading>
+          <Heading level={2}>Breakdown</Heading>
           <Card padding={4}>
             <ul className="flex flex-col gap-5">
               {detail.parts.map((p) => (

@@ -49,6 +49,8 @@ export type Trade = {
   price: number;
   fee: number;
   currency: string;
+  /** What a sale made after fees, where the broker says so. */
+  realised?: number | null;
 };
 export type Flow = { externalId: string; day: string; kind: FlowKind; amount: number; description: string };
 
@@ -121,6 +123,7 @@ export async function storeStatement(userId: string, broker: BrokerName, s: Stat
             quantity: sql`excluded.quantity`,
             price: sql`excluded.price`,
             fee: sql`excluded.fee`,
+            realised: sql`coalesce(excluded.realised, trades.realised)`,
           },
         });
     }

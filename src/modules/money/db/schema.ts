@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { ParsedAlert } from "@/modules/money/lib/email/parsers";
+import type { Allocation } from "@/modules/money/lib/portfolio";
 import type { Listing } from "@/modules/money/lib/market/yahoo";
 
 const money = (name: string) => numeric(name, { precision: 18, scale: 2, mode: "number" });
@@ -26,6 +27,7 @@ export const moneySettings = pgTable("money_settings", {
   userId: uuid("user_id").primaryKey(),
   currency: text("currency").default("SGD").notNull(),
   skipped: text("skipped").array().default([]).notNull(),
+  allocation: jsonb("allocation").$type<Allocation>().default({ targets: {}, types: {} }).notNull(),
 });
 
 export type AccountKind = "cash" | "card" | "investment" | "loan";
@@ -279,6 +281,8 @@ export const trades = pgTable(
     price: exact("price").notNull(),
     fee: money("fee").default(0).notNull(),
     currency: text("currency").notNull(),
+    /** What a sale made, where the broker says so. */
+    realised: money("realised"),
   },
   (t) => [primaryKey({ columns: [t.accountId, t.externalId] })],
 );

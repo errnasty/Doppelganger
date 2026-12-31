@@ -62,7 +62,7 @@ export function SkillScreen({ data }: { data: NonNullable<Awaited<ReturnType<typ
       </section>
 
       <section className="flex flex-col gap-3">
-        <Heading level={2}>Where the hours come from</Heading>
+        <Heading level={2}>Sources</Heading>
         <Text color="secondary">{sources.length ? sources.join(" · ") : "You log them in the check-in."}</Text>
       </section>
 

@@ -19,6 +19,7 @@ import { OUTLINE_DAYS, yearToReview, type loadHome } from "@/modules/home/querie
 import { AmountsProvider, AmountsToggle } from "./amounts";
 import { Arranged } from "./arranged";
 import { DailyChart } from "./daily-chart";
+import { InvestmentAllocation, InvestmentMovers, InvestmentReturn } from "./investments";
 import { Budgets, DailyBriefCard, LatestActivities, PickUpReading, Tasks } from "./extras";
 import { LevelUpMoment } from "./level-up";
 import { Opening } from "./opening";
@@ -126,6 +127,9 @@ export function HomeScreen({
               skills: starting ? null : <Skills skills={skills} guided={Boolean(guide)} />,
               shortcuts: <Shortcuts unavailable={unavailable} />,
               brief: extras.brief === undefined ? undefined : <DailyBriefCard brief={extras.brief} hasFeeds={data.hasFeeds} today={today} />,
+              return: extras.investments === undefined ? undefined : <InvestmentReturn data={extras.investments} last={data.money?.investments.days.at(-1)} today={today} />,
+              movers: extras.investments === undefined ? undefined : <InvestmentMovers data={extras.investments} last={data.money?.investments.days.at(-1)} today={today} />,
+              allocation: extras.investments === undefined ? undefined : <InvestmentAllocation data={extras.investments} />,
               budgets: <Budgets data={data.money} />,
               reading: extras.reading === undefined ? undefined : <PickUpReading reading={extras.reading} />,
               tasks: extras.tasks === undefined ? undefined : <Tasks tasks={extras.tasks} today={today} />,

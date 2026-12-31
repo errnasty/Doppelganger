@@ -96,6 +96,9 @@ body [data-tab] {
 /* The arrow of one that opens a list comes after its name. */
 .section-tabs [aria-haspopup] > :first-child { order: 1; width: auto; }
 
+/* Names of different lengths side by side: each gets the room it needs. */
+.name-tabs .astryx-segmented-control-item { flex: 1 1 auto; padding-inline: 0.5rem; }
+
 /* Study's six names on a phone, on one line at any text size and width that can
    hold them: the space around them is 27cqi, and they come to 23 times the text size. */
 @media (max-width: 639.98px) {

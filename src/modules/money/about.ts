@@ -45,8 +45,8 @@ export async function aboutMoney(userId: string): Promise<AboutSection[]> {
   const investments = [
     ...(lastDay?.share != null ? [`- ${fullDay(lastDay.day)}, the last day reported: ${percent(lastDay.share)}`] : []),
     ...[month, year].flatMap((i) => {
-      const result = shareOf(i);
-      return result === null ? [] : [`- Since ${fullDay(i.history[0].date)}: ${percent(result)}`];
+      const last = i.history.at(-1);
+      return !last || i.history.length < 2 ? [] : [`- Since ${fullDay(i.history[0].date)}: ${percent(last.return)}`];
     }),
   ].filter((line, i, all) => all.indexOf(line) === i);
   const [first, last] = [overview.netWorth[0], overview.netWorth.at(-1)];
@@ -63,13 +63,7 @@ export async function aboutMoney(userId: string): Promise<AboutSection[]> {
     },
     ...(known.length ? [{ title: `This month so far, in ${currency}`, lines: thisMonth }] : []),
     ...(byMonth.length ? [{ title: "By month", lines: byMonth }] : [{ title: "By month", lines: ["No money in or out recorded in the last 6 months."] }]),
-    ...(investments.length ? [{ title: "Investments: gain or loss as a share of what was there and what was added", lines: investments }] : []),
+    ...(investments.length ? [{ title: "Investments: return with dividends, leaving out money put in or taken out", lines: investments }] : []),
     ...(worth.length ? [{ title: "Change in net worth", lines: worth }] : []),
   ];
-}
-
-/** Gain over the period against the starting value and anything added since. */
-function shareOf(i: { history: { value: number }[]; added: number; gain: number }): number | null {
-  const base = (i.history[0]?.value ?? 0) + Math.max(0, i.added);
-  return i.history.length > 1 && base > 0 ? i.gain / base : null;
 }

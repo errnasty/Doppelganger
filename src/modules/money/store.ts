@@ -1,5 +1,6 @@
 // Reads and writes for the Money tab. Every function takes the owner's ID,
 // which callers get from the session, and every query filters on it.
+import { z } from "zod";
 import { and, asc, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
@@ -41,6 +42,19 @@ import { PAST_MONTHS, roundUp, usualOf } from "@/modules/money/lib/baseline";
 import { BILL_DAYS, billMatcher, findBills } from "@/modules/money/lib/bills";
 import { insightsFor, periodOf, type Payment, type Period } from "@/modules/money/lib/insights";
 import { shareOut } from "@/modules/money/lib/goals";
+import {
+  byDay,
+  daily,
+  HOLDING_TYPES,
+  largestFall,
+  lastYear,
+  placeDeposits,
+  returns,
+  sales,
+  TYPES,
+  typeKey,
+  type Allocation,
+} from "@/modules/money/lib/portfolio";
 import { groupReview, type Review } from "@/modules/money/lib/review";
 import { waysToSave } from "@/modules/money/lib/saving";
 import { countHalfMoves, deleteWithMove, settleMoves } from "@/modules/money/lib/transfers/link";
@@ -71,10 +85,16 @@ const STARTERS: [string, CategoryKind][] = [
 
 export async function getSettings(userId: string) {
   const [row] = await db.select().from(moneySettings).where(eq(moneySettings.userId, userId));
-  return row ?? { userId, currency: "SGD", skipped: [] as string[] };
+  return row ?? { userId, currency: "SGD", skipped: [] as string[], allocation: { targets: {}, types: {} } as Allocation };
 }
 
-export async function saveSettings(userId: string, change: { currency?: string; skipped?: string[] }) {
+/** Whatever isn't as it should be in what was kept counts as not set. */
+const allocationSchema = z.object({
+  targets: z.partialRecord(z.enum(TYPES), z.number()).catch({}),
+  types: z.record(z.string(), z.enum(HOLDING_TYPES)).catch({}),
+}).catch({ targets: {}, types: {} });
+
+export async function saveSettings(userId: string, change: { currency?: string; skipped?: string[]; allocation?: Allocation }) {
   await db
     .insert(moneySettings)
     .values({ userId, ...change })
@@ -1247,7 +1267,7 @@ export async function disconnectBroker(userId: string) {
 
 export async function loadInvestments(userId: string, today: string, days: number) {
   const from = addDays(today, -days);
-  const [settings, list, history, rates, held, traded, told, flows, brokers] = await Promise.all([
+  const [settings, list, history, rates, held, traded, told, flows, brokers, reported, moves] = await Promise.all([
     getSettings(userId),
     listAccounts(userId),
     balanceHistory(userId, from, today),
@@ -1255,38 +1275,81 @@ export async function loadInvestments(userId: string, today: string, days: numbe
     db.select().from(holdings).where(eq(holdings.userId, userId)),
     db.select().from(trades).where(eq(trades.userId, userId)).orderBy(desc(trades.day)),
     db.select().from(holdingCosts).where(eq(holdingCosts.userId, userId)),
-    db
-      .select()
-      .from(investmentFlows)
-      .where(and(eq(investmentFlows.userId, userId), gte(investmentFlows.day, from))),
+    db.select().from(investmentFlows).where(eq(investmentFlows.userId, userId)),
     getBrokers(userId),
+    db
+      .select({ accountId: accountBalances.accountId, day: accountBalances.day, value: accountBalances.balance })
+      .from(accountBalances)
+      .innerJoin(accounts, eq(accounts.id, accountBalances.accountId))
+      .where(and(eq(accountBalances.userId, userId), eq(accounts.kind, "investment")))
+      .orderBy(asc(accountBalances.day)),
+    db
+      .select({ accountId: transactions.accountId, day: transactions.day, amount: sql<number>`sum(${transactions.amount})::float8` })
+      .from(transactions)
+      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+      .where(and(eq(transactions.userId, userId), eq(accounts.kind, "investment")))
+      .groupBy(transactions.accountId, transactions.day),
   ]);
   const mine = list.filter((a) => a.kind === "investment");
   const ids = mine.map((a) => a.id);
   const currencyOf = new Map(mine.map((a) => [a.id, a.currency]));
   const base = (amount: number, accountId: string) =>
     convert(amount, currencyOf.get(accountId) ?? settings.currency, settings.currency, rates) ?? 0;
+  const own = <T extends { accountId: string }>(rows: T[], id: string) => rows.filter((r) => r.accountId === id);
 
-  const first = await firstBalanceDay(userId, ids);
+  const first = reported[0]?.day ?? null;
   const start = first && first > from ? first : from;
   const values = Array.from({ length: daysBetween(start, today) + 1 }, (_, i) => {
     const day = addDays(start, i);
-    return {
-      date: day,
-      value: ids.reduce(
-        (sum, id) => sum + base(history.get(id)?.[daysBetween(from, day)]?.balance ?? 0, id),
-        0,
-      ),
-    };
+    return { day, value: ids.reduce((sum, id) => sum + base(history.get(id)?.[daysBetween(from, day)]?.balance ?? 0, id), 0) };
   });
   const value = values.at(-1)?.value ?? 0;
-  // The first value already includes that day's deposits.
-  const added = flows
-    .filter((f) => f.kind === "deposit" && f.day > start)
-    .reduce((sum, f) => sum + base(f.amount, f.accountId), 0);
-  const dividends = flows
-    .filter((f) => f.kind === "dividend")
-    .reduce((sum, f) => sum + base(f.amount, f.accountId), 0);
+  // The first value already includes that day's deposits. An account kept by hand
+  // has no broker to say what was a deposit, so whatever moved in or out was one.
+  const deposits = mine
+    .flatMap((a) => [
+      ...placeDeposits(own(reported, a.id), own(flows, a.id).filter((f) => f.kind === "deposit")),
+      ...(a.fromBroker ? [] : own(moves, a.id)),
+    ].map((d) => ({ day: d.day, amount: base(d.amount, a.id) })));
+  const moved = byDay(deposits.filter((d) => d.day > start));
+  const added = [...moved.values()].reduce((sum, n) => sum + n, 0);
+  const returned = first ? returns(values, moved) : [];
+  const paid = flows.filter((f) => f.kind === "dividend" || f.kind === "tax");
+
+  const rows = held.map((h) => {
+    const { cost } = costOf(h, traded, told);
+    const bought = own(traded, h.accountId).filter((t) => t.symbol === h.symbol && t.currency === h.currency);
+    const since = heldSince(bought, h.quantity);
+    const rate = base(h.fxToAccount, h.accountId);
+    const gain = cost === null ? null : (h.value - cost) * rate;
+    const dividends = own(paid, h.accountId)
+      .filter((f) => isAbout(f.description, h.symbol) && (!since || f.day >= since))
+      .reduce((sum, f) => sum + base(f.amount, h.accountId), 0);
+    return {
+      id: holdingId(h),
+      symbol: h.symbol,
+      name: h.name,
+      currency: h.currency,
+      quantity: h.quantity,
+      price: h.price,
+      value: h.value * rate,
+      /** At today's exchange rate, like the value. */
+      cost: cost === null ? null : cost * rate,
+      /** From the price alone. */
+      gain,
+      gainShare: cost ? (h.value - cost) / Math.abs(cost) : null,
+      dividends,
+      /** Dividends included. */
+      total: gain === null ? null : gain + dividends,
+      totalShare: gain === null || !cost ? null : (gain + dividends) / Math.abs(cost * rate),
+      day: h.day,
+      /** One unit of its currency in the person's, now. */
+      rate,
+      bought: bought.map(({ day, side, quantity, price }) => ({ day, side, quantity, price })),
+    };
+  }).sort((a, b) => b.value - a.value);
+  const priceNow = new Map(held.map((h) => [typeKey(h), h.price]));
+  const inHoldings = (id: string) => own(held, id).reduce((sum, h) => sum + base(h.value * h.fxToAccount, id), 0);
 
   return {
     currency: settings.currency,
@@ -1294,34 +1357,56 @@ export async function loadInvestments(userId: string, today: string, days: numbe
     value,
     added,
     gain: value - (values[0]?.value ?? 0) - added,
-    dividends,
-    history: first ? values : [],
-    holdings: held
-      .map((row) => ({ ...row, cost: costOf(row, traded, told).cost }))
-      .map((h) => ({
-        id: holdingId(h),
-        symbol: h.symbol,
-        name: h.name,
-        currency: h.currency,
-        quantity: h.quantity,
-        price: h.price,
-        value: base(h.value * h.fxToAccount, h.accountId),
-        gain: h.cost === null ? null : base((h.value - h.cost) * h.fxToAccount, h.accountId),
-        gainShare: h.cost ? (h.value - h.cost) / Math.abs(h.cost) : null,
-        day: h.day,
-      }))
-      .sort((a, b) => b.value - a.value),
-    trades: traded.slice(0, 20).map((t) => ({
-      id: `${t.accountId}:${t.externalId}`,
-      day: t.day,
-      symbol: t.symbol,
-      side: t.side,
-      quantity: t.quantity,
-      price: t.price,
-      currency: t.currency,
+    /** The value by day, and the return up to it with deposits left out. */
+    history: first ? values.map((v, i) => ({ date: v.day, value: v.value, return: returned[i].value })) : [],
+    /** What went in or out on each of those days, after the first. */
+    moved: [...moved].map(([day, amount]) => ({ day, amount })),
+    fall: returned.length ? largestFall(returned) : null,
+    holdings: rows,
+    /** What isn't in a holding: cash at a broker, and accounts kept by hand. */
+    rest: mine.flatMap((a) => {
+      const left = base(history.get(a.id)?.at(-1)?.balance ?? 0, a.id) - inHoldings(a.id);
+      const cash = a.fromBroker || own(held, a.id).length > 0;
+      // Under a hundredth of everything is prices taken at different moments.
+      return left > value * (cash ? 0.01 : 0) ? [{ name: cash ? "Cash" : a.name, cash, currency: a.currency, value: left }] : [];
+    }),
+    allocation: allocationSchema.parse(settings.allocation),
+    dividends: lastYear(paid.map((f) => ({ day: f.day, amount: base(f.amount, f.accountId) })), today),
+    deposits: lastYear([
+      ...flows.filter((f) => f.kind === "deposit").map((f) => ({ day: f.day, amount: base(f.amount, f.accountId) })),
+      ...mine.filter((a) => !a.fromBroker).flatMap((a) => own(moves, a.id).map((m) => ({ day: m.day, amount: base(m.amount, a.id) }))),
+    ], today),
+    purchases: daily(traded.filter((t) => t.side === "buy")).slice(0, 100).map((t) => {
+      const now = priceNow.get(typeKey(t));
+      return {
+        id: `${t.accountId}:${t.externalId}`,
+        day: t.day,
+        symbol: t.symbol,
+        quantity: t.quantity,
+        price: t.price,
+        currency: t.currency,
+        /** How far the price has moved since. Null when none of it is held any more. */
+        since: now === undefined || !t.price ? null : now / t.price - 1,
+      };
+    }),
+    sales: sales(traded.map((t) => ({ ...t, id: t.externalId }))).map((s) => ({
+      ...s,
+      /** In the currency it was sold in. */
+      own: s.gain,
+      gain: s.gain === null ? null : convert(s.gain, s.currency, settings.currency, rates),
     })),
   };
 }
+/** The price of everything still held, over its last few reports. */
+export async function recentPrices(userId: string, today: string) {
+  const rows = await db
+    .select({ accountId: holdings.accountId, externalId: holdings.externalId, symbol: holdings.symbol, day: holdingDays.day, price: holdingDays.price })
+    .from(holdings)
+    .innerJoin(holdingDays, and(eq(holdingDays.accountId, holdings.accountId), eq(holdingDays.externalId, holdings.externalId)))
+    .where(and(eq(holdings.userId, userId), gte(holdingDays.day, addDays(today, -14))));
+  return rows.map((r) => ({ id: holdingId(r), symbol: r.symbol, day: r.day, price: r.price }));
+}
+
 export type Investments = Awaited<ReturnType<typeof loadInvestments>>;
 
 type HeldRow = typeof holdings.$inferSelect;
@@ -1507,15 +1592,6 @@ export async function loadHolding(userId: string, accountId: string, externalId:
   };
 }
 export type Holding = NonNullable<Awaited<ReturnType<typeof loadHolding>>>;
-
-async function firstBalanceDay(userId: string, ids: string[]): Promise<string | null> {
-  if (!ids.length) return null;
-  const [row] = await db
-    .select({ day: sql<string | null>`min(${accountBalances.day})::text` })
-    .from(accountBalances)
-    .where(and(eq(accountBalances.userId, userId), inArray(accountBalances.accountId, ids)));
-  return row?.day ?? null;
-}
 
 // ------------------------------------------------------------ for Home
 
