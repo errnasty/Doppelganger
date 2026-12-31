@@ -8,5 +8,5 @@ export default async function NewWorkoutPage({ searchParams }: { searchParams: P
   await requireUser();
   const { plan } = await searchParams;
   const [{ data, error }, planned] = await Promise.all([attempt(loadNewWorkout), typeof plan === "string" && isDay(plan) ? loadPlannedSets(plan) : null]);
-  return data ? <WorkoutEditor workout={null} planned={planned ?? undefined} {...data} /> : <BodyProblem message={error} />;
+  return data ? <WorkoutEditor workout={null} planned={planned?.sets} rests={planned?.rests} {...data} /> : <BodyProblem message={error} />;
 }

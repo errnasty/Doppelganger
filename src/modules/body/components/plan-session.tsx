@@ -8,7 +8,7 @@ import type { Planning } from "@/lib/vitals/types";
 import { jump } from "@/modules/body/lib/plan/limits";
 import { isWeightOpen } from "@/modules/body/lib/plan/equipment";
 import type { Item, Own } from "@/modules/body/lib/plan/rules";
-import { amount, sizesOf, sourceOf, titleOf, whenIs } from "@/modules/body/lib/plan/words";
+import { amount, restOf, sizesOf, sourceOf, titleOf, whenIs } from "@/modules/body/lib/plan/words";
 import { BodyFigure, partsOf } from "./body-figure";
 
 type Props = { item: Item; today: string; load: Planning["load"]; hasWatch: boolean; adding: boolean; onAsk: (text: string) => void; onAdd: () => void };
@@ -32,7 +32,10 @@ export function PlanSession({ item, today, load, hasWatch, adding, onAsk, onAdd 
         <ul className="flex flex-col gap-2.5">
           {own.exercises.map((e) => (
             <li key={e.exercise} className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0">{e.label}</span>
+              <span className="flex min-w-0 flex-col">
+                {e.label}
+                {restOf(e) && <span className="text-sm text-muted-foreground">{restOf(e)}</span>}
+              </span>
               <span className="shrink-0 font-semibold tabular-nums">{amount(e)}</span>
             </li>
           ))}

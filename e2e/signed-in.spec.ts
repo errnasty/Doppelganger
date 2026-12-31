@@ -532,6 +532,7 @@ test("the plan changes when asked, only once it's accepted, and goes to Garmin w
   await expect(offer).toContainText("Tomorrow: Push and legs");
   // The stand-in AI asks for 90 kg and two hours. A step up from 62.5 kg is all it gets, and a tenth more than 45 minutes.
   await expect(offer).toContainText("2 × 5 · 65 kg");
+  await expect(offer).toContainText("3 min rest");
   await expect(offer).toContainText("49m");
   await expect(page.getByRole("list", { name: "Safety limits" })).toContainText("Run kept to 49 min");
   // Garmin's calendar has a race within the week.
@@ -545,6 +546,7 @@ test("the plan changes when asked, only once it's accepted, and goes to Garmin w
   await page.getByRole("link", { name: "Start", exact: true }).click();
   await expect(page.getByText("Filled in from your plan.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Bench press" }).getByLabel("Set 1 weight")).toHaveValue(/65/);
+  await expect(page.getByRole("region", { name: "Bench press" })).toContainText("3 min rest between sets");
   // Nothing was typed, so there is nothing unsaved to come back to.
   await page.goto("/body/gym/new");
   await expect(page.getByText("These sets aren't saved yet.")).toHaveCount(0);
@@ -696,6 +698,9 @@ test("a gym session opens with the watch's recording, and back again after an ed
   await page.goto("/body/gym");
   await page.getByText("Push day").click();
   await expect(page.getByRole("heading", { name: "Push day", level: 1 })).toBeVisible();
+  // How long the watch says they rested, beside how long to.
+  await expect(page.getByText("Set 1 · then 1:45 rest")).toBeVisible();
+  await expect(page.getByText("Suggested rest 3 min, yours about 1:45")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bench press" })).toBeVisible();
   await expect(page.getByText("62.5 kg × 5", { exact: true })).toBeVisible();
   await expect(page.getByText("Best so far")).toBeVisible();

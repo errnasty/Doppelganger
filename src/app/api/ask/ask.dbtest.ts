@@ -212,7 +212,7 @@ it("changes the training plan with the same limits, once it's tapped", async () 
   const { use, offers } = setUp("Push tomorrow");
   expect(await use("offer_training", { request: "Push tomorrow" })).toContain("Your chest is behind.");
   expect(offers[0]).toMatchObject({ action: "training", title: "Push, tomorrow", garmin: true });
-  expect((offers[0] as { detail: string }).detail).toBe("Tomorrow: Push, 11m\nBench press 3 × 5 · 62.5 kg");
+  expect((offers[0] as { detail: string }).detail).toBe("Tomorrow: Push, 13m\nBench press 3 × 5 · 62.5 kg, 3 min rest");
   expect(await sessionsBetween(ADA, "2026-12-28", "2027-01-10")).toEqual([]);
   expect(await apply(offers[0])).toMatchObject({ ok: true, href: "/body/plan" });
   expect(await sessionsBetween(ADA, "2026-12-28", "2027-01-10")).toMatchObject([{ day: "2026-12-29", title: "Push" }]);

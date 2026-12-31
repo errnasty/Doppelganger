@@ -256,6 +256,8 @@ export const setSchema = z.object({
   reps: z.number().nullable(),
   weight_kg: z.number().nullable(),
   duration_s: z.number().nullable(),
+  /** By the watch, before the next set of it. Only when one session is opened. */
+  rest_s: z.number().nullish(),
 });
 export const workoutSchema = z.object({
   id: z.string(),

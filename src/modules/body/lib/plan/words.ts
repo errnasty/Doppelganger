@@ -1,12 +1,14 @@
 import { addDays, dayLabel } from "@/lib/days";
+import { restSaid } from "./rest";
 import type { Item, Status } from "./rules";
 import type { Exercise, Session } from "./schema";
 
 /** "1h 13m", "45m" */
 export const lasting = (minutes: number) => (minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ""}`);
-const held = (s: number) => (s % 60 ? `${s} s` : `${s / 60} min`);
 /** "3 × 6 · 72.5 kg", "2 × 1 min" */
-export const amount = (e: Exercise) => `${e.sets} × ${e.reps ?? held(e.seconds!)}${e.weight_kg ? ` · ${e.weight_kg} kg` : ""}`;
+export const amount = (e: Exercise) => `${e.sets} × ${e.reps ?? restSaid(e.seconds!)}${e.weight_kg ? ` · ${e.weight_kg} kg` : ""}`;
+/** "2 min rest". Nothing after a single set. */
+export const restOf = (e: Exercise) => (e.sets > 1 ? `${restSaid(e.rest_s)} rest` : null);
 
 const WHERE: Record<Session["kind"], string> = { gym: "Gym", home: "Home", run: "Run" };
 const STATUS: Record<NonNullable<Status>, string> = { done: "Done", missed: "Missed" };

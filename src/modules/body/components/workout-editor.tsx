@@ -22,6 +22,7 @@ import { checkGarminForToday, deleteWorkout, restoreWorkout, saveWorkout } from 
 import { dayLabel, fullDay } from "@/lib/days";
 import { dropDraft, storing } from "@/lib/ui/drafts";
 import { Resumed } from "@/components/resumed";
+import { restForSets, restSaid } from "@/modules/body/lib/plan/rest";
 import { keepWorkout, readWorkout, WORKOUT } from "@/modules/body/draft";
 import { localToday } from "@/modules/body/format";
 import {
@@ -51,10 +52,13 @@ export function WorkoutEditor({
   exercises,
   hasWatch = false,
   planned = [],
+  rests = {},
 }: {
   workout: Workout | null;
   /** Sets to begin a new workout with. */
   planned?: Workout["sets"];
+  /** How long that plan rests between sets, by exercise. */
+  rests?: Record<string, number>;
   exercises: Exercise[];
   hasWatch?: boolean;
 }) {
@@ -259,9 +263,12 @@ export function WorkoutEditor({
       {blocks.map((block) => (
         <Card key={block.key} padding={4}>
           <section aria-label={block.label} className="flex flex-col gap-3">
-            <Heading level={3} accessibilityLevel={2}>
-              {block.label}
-            </Heading>
+            <div className="flex flex-col">
+              <Heading level={3} accessibilityLevel={2}>
+                {block.label}
+              </Heading>
+              <Rest block={block} planned={rests[block.exercise ?? ""]} />
+            </div>
             <div className="flex flex-col gap-2">
               {block.sets.map((set, i) => (
                 <div key={set.key} className="flex items-center gap-2">
@@ -366,6 +373,12 @@ export function WorkoutEditor({
       />
     </Screen>
   );
+}
+
+/** How long to rest between these sets: the plan's, or worked out from what's lifted. */
+function Rest({ block, planned }: { block: Block; planned?: number }) {
+  const rest = planned ?? restForSets(block.sets.map((s) => ({ category: block.category, exercise: block.exercise, reps: isTimed(block) ? null : s.reps, weight_kg: s.weight })));
+  return rest && block.sets.length > 1 ? <Text color="secondary">{restSaid(rest)} rest between sets</Text> : null;
 }
 
 function options(exercises: Exercise[]): SelectorOptionType[] {

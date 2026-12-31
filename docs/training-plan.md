@@ -25,6 +25,7 @@ Most of the evidence below is observational or comes from small studies. The lim
 | Today, when readiness is under 50 or the week's HRV is under the usual range: 2 sets each, about 10% lighter, or half the run | Training led by HRV does as well or a little better, with fewer people who don't improve | [Vesterinen 2016](https://pubmed.ncbi.nlm.nih.gov/26909534/) |
 | At most 6 leg sets the day before a hard run | Heavy leg work slows running for a day or two | [Doma 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6548784) |
 | A lift goes up by 2.5 kg or 5% at most, aiming for 2 reps left | Strength grows as well short of failure | [Robinson 2024](https://doi.org/10.1007/s40279-024-02069-2) |
+| Between sets: 3 min for heavy ones of up to 5 reps, 2 min for up to 8, 90 s for lighter ones, 1 min without a weight (`rest.ts`) | Trained lifters gain most strength with over 2 minutes. For size, more than 60 s helps a little and more than 90 s adds nothing measurable | [Grgic 2018](https://pubmed.ncbi.nlm.nih.gov/28933024/), [Singer 2024](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11349676/) |
 | In the last week before an event, or any race in Garmin's calendar, 2 sets each, and rest for the last 2 days | Less volume at the same intensity before a race | [Bosquet 2007](https://pubmed.ncbi.nlm.nih.gov/17762369/) |
 
 The studies support the idea of each rule. The exact sets, percentages for lifting and rest days are this app's own cautious choice.

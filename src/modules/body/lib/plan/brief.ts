@@ -36,6 +36,7 @@ How to write it:
 - Kind "home" uses only body weight, or the equipment they have at home.
 - Put the most important exercise first: the app cuts from the end when it doesn't fit. Count about 9 minutes for 3 sets of a heavy lift with its rests, 6 for a lighter one, 5 for one without a weight, and 5 for warming up.
 - Name exercises exactly as in the list, 3 to 8 a session. Give reps, or seconds for one that is held or done for time. Give weight_kg only where the list has a last weight: the same, or up to 2.5 kg more when the last sets went well, less when tired. Leave it out for the rest.
+- The app sets the rest between sets, 3 minutes for a heavy set of 5 down to 1 minute without a weight. Give rest_s only when they ask for shorter or longer rests.
 - For a run give only its title and minutes, with the pace or effort in the title.
 - Titles are short and plain: "Push and legs", "IPPT practice", "Easy run".
 

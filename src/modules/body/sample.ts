@@ -3,6 +3,7 @@ import { addDays } from "@/lib/days";
 import { db } from "@/lib/db";
 import { trainingGoals, trainingSessions } from "./db/schema";
 import { minutesOf, mondayOf, PLAN_DAYS } from "./lib/plan/rules";
+import { restFor } from "./lib/plan/rest";
 import type { Exercise, Session } from "./lib/plan/schema";
 
 const lift = (category: string, exercise: string, label: string, part: Exercise["part"], sets: number, reps: number, weight_kg: number | null): Exercise => ({
@@ -14,7 +15,7 @@ const lift = (category: string, exercise: string, label: string, part: Exercise[
   reps,
   seconds: null,
   weight_kg,
-  rest_s: weight_kg ? 120 : 45,
+  rest_s: restFor({ category, exercise, reps, weight_kg }),
 });
 const timed = (category: string, exercise: string, label: string, part: Exercise["part"], sets: number, seconds: number): Exercise => ({
   ...lift(category, exercise, label, part, sets, 0, null),

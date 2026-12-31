@@ -124,6 +124,18 @@ export const METHOD: { rule: string; detail: string; source: string; href: strin
     href: "https://doi.org/10.1007/s40279-024-02069-2",
   },
   {
+    rule: "Rest between heavy sets",
+    detail: "3 min for sets of up to 5 reps, 2 min for up to 8",
+    source: "Grgic 2018",
+    href: "https://pubmed.ncbi.nlm.nih.gov/28933024/",
+  },
+  {
+    rule: "Rest between lighter sets",
+    detail: "90 s, or 1 min without a weight",
+    source: "Singer 2024",
+    href: "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11349676/",
+  },
+  {
     rule: "Last week before an event",
     detail: "About half the sets, then 2 days of rest",
     source: "Bosquet 2007",

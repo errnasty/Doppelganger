@@ -6,6 +6,7 @@ import { equipmentLine, equipmentOf, isWeightOpen } from "./equipment";
 import { points, repsFor, runFor } from "./ippt";
 import { PUSH_UPS, RUN, SIT_UPS } from "./ippt-tables";
 import { isHard, jump, METHOD, strain, withinLimits } from "./limits";
+import { restFor, restForSets, restSaid, restTook, usualRest } from "./rest";
 import { changesFrom, fit, layOut, minutesOf, openOn, print, safeWeight, weekdayOf, type Around, type Own, type Reply } from "./rules";
 import { NO_GOALS, type Exercise, type Session } from "./schema";
 import { amount, lasting } from "./words";
@@ -69,6 +70,30 @@ describe("what their goals say", () => {
   it("knows which exercises still need a weight", () => {
     const e = (exercise: string, weight_kg: number | null, reps: number | null = 8) => isWeightOpen({ exercise, weight_kg, reps });
     expect([e("BARBELL_ROW", null), e("BARBELL_ROW", 50), e("PUSH_UP", null), e("PULL_UP", null), e("PLANK", null, null)]).toEqual([true, false, false, false, false]);
+  });
+});
+
+describe("rest between sets", () => {
+  const rest = (category: string, exercise: string, reps: number | null, weight_kg: number | null) => restFor({ category, exercise, reps, weight_kg });
+
+  it("is longest after a few heavy reps, also when the weight isn't known yet", () => {
+    expect([rest("SQUAT", "BARBELL_BACK_SQUAT", 5, 80), rest("SQUAT", "BARBELL_BACK_SQUAT", 5, null), rest("BENCH_PRESS", "", 8, 60), rest("ROW", "BARBELL_ROW", 12, 40)]).toEqual([180, 180, 120, 90]);
+    expect([rest("CURL", "BARBELL_BICEPS_CURL", 8, 20), rest("PULL_UP", "PULL_UP", 6, null), rest("SQUAT", "AIR_SQUAT", 8, null), rest("PLANK", "PLANK", null, null)]).toEqual([90, 120, 60, 60]);
+  });
+
+  it("goes by the heaviest set, and needs two of them", () => {
+    const set = (reps: number, weight_kg: number) => ({ category: "SQUAT", exercise: "BARBELL_BACK_SQUAT", reps, weight_kg });
+    expect([restForSets([set(12, 40), set(5, 80)]), restForSets([set(5, 80)]), restForSets([{ ...set(5, 80), category: null, exercise: null }, set(5, 80)])]).toEqual([180, null, null]);
+  });
+
+  it("is said shortly, beside the middle one of what the watch timed", () => {
+    expect([restSaid(60), restSaid(90), restSaid(180), restTook(105), restTook(60)]).toEqual(["1 min", "90 s", "3 min", "1:45", "1:00"]);
+    expect([usualRest([{ rest_s: 300 }, { rest_s: 100 }, { rest_s: 120 }, { rest_s: null }]), usualRest([{}])]).toEqual([120, null]);
+  });
+
+  it("can be another one when they ask, within reason", () => {
+    const rests = (rest_s?: number) => changesFrom(reply([{ day: on(1), kind: "gym", title: "Legs", exercises: [{ name: "back squat", sets: 3, reps: 5, weight_kg: 80, rest_s }] }]), around()).changes[0].session!.exercises[0].rest_s;
+    expect([rests(), rests(65), rests(5), rests(9000)]).toEqual([180, 60, 30, 300]);
   });
 });
 

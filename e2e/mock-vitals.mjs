@@ -67,7 +67,8 @@ const inFull = (w) => ({
     const best = sets.reduce((a, b) => ((b.weight_kg ?? 0) > (a.weight_kg ?? 0) ? b : a));
     return {
       label,
-      sets,
+      // The watch timed the rests of what it recorded.
+      sets: sets.map((s, i) => ({ ...s, rest_s: w.from_garmin && i < sets.length - 1 ? 105 : null })),
       volume_kg: sets.reduce((sum, s) => sum + (s.weight_kg ?? 0) * (s.reps ?? 0), 0),
       best: `${best.weight_kg} kg × ${best.reps}`,
       one_rep_max_kg: 72.9,

@@ -15,7 +15,7 @@ import { formatRaceTime, parseRaceTime, RACE_DISTANCES } from "@/modules/body/fo
 import { matchExercise, words } from "@/modules/body/lib/plan/match";
 import { PlanError, propose } from "@/modules/body/lib/plan/planner";
 import { getPlan } from "@/modules/body/lib/plan/store";
-import { amount, lasting, whenIs } from "@/modules/body/lib/plan/words";
+import { amount, restOf, lasting, whenIs } from "@/modules/body/lib/plan/words";
 import { loadBodySettings, loadExercises, loadWorkouts } from "@/modules/body/queries";
 import { clock, duration } from "@/modules/home/format";
 import { ACTIVITY_OPTIONS, activityLabel } from "@/modules/home/lib/activities";
@@ -155,7 +155,7 @@ export function changeTools({ userId, today, sink, offer, or }: Context, kinds: 
           const lines = changes.map(({ day: d, session }) => {
             const before = was.get(d);
             const what = session ? `${session.title}, ${lasting(session.minutes)}` : "Rest";
-            const how = session?.exercises.length ? `\n${session.exercises.map((e) => `${e.label} ${amount(e)}`).join("\n")}` : "";
+            const how = session?.exercises.length ? `\n${session.exercises.map((e) => [`${e.label} ${amount(e)}`, restOf(e)].filter(Boolean).join(", ")).join("\n")}` : "";
             return `${whenIs(d, planning.today)}: ${what}${before ? ` (was ${before.title}, ${lasting(before.minutes)})` : ""}${how}`;
           });
           const title = changes.length === 1 && changes[0].session ? `${changes[0].session.title}, ${whenIs(changes[0].day, planning.today).toLowerCase()}` : "Change your training plan";

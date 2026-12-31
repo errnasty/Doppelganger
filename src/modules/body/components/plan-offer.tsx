@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { Proposal } from "@/modules/body/lib/plan/planner";
 import type { Own } from "@/modules/body/lib/plan/rules";
-import { amount, lasting, whenIs } from "@/modules/body/lib/plan/words";
+import { amount, lasting, restOf, whenIs } from "@/modules/body/lib/plan/words";
 
 type Props = {
   found: Proposal;
@@ -66,7 +66,10 @@ export function PlanOffer({ found, waiting, now, today, busy, garmin, problem, o
                       {session.exercises.map((e) => (
                         <li key={e.exercise} className="flex justify-between gap-3">
                           <span className="min-w-0">{e.label}</span>
-                          <span className="shrink-0 tabular-nums text-muted-foreground">{amount(e)}</span>
+                          <span className="flex shrink-0 flex-col items-end tabular-nums text-muted-foreground">
+                            {amount(e)}
+                            {restOf(e) && <span className="text-xs">{restOf(e)}</span>}
+                          </span>
                         </li>
                       ))}
                     </ul>

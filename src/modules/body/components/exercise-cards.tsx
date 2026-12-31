@@ -6,6 +6,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { SymbolArt } from "@/components/symbols/symbol-art";
 import { fullDay } from "@/lib/days";
 import type { WorkoutDetail } from "@/lib/vitals/types";
+import { restForSets, restSaid, restTook, usualRest } from "@/modules/body/lib/plan/rest";
 import { describeSet, kilos, newBest } from "@/modules/body/sets";
 import { sentence } from "./muscles";
 
@@ -40,12 +41,16 @@ export function ExerciseCards({ id, exercises }: { id: string; exercises: Workou
               <ol className="flex flex-col divide-y divide-border">
                 {e.sets.map((s, n) => (
                   <li key={n} className="flex justify-between gap-3 py-1.5 first:pt-0 last:pb-0">
-                    <Text color="secondary">Set {n + 1}</Text>
+                    <Text color="secondary" hasTabularNumbers>
+                      Set {n + 1}
+                      {s.rest_s ? ` · then ${restTook(s.rest_s)} rest` : ""}
+                    </Text>
                     <Text hasTabularNumbers>{describeSet(s)}</Text>
                   </li>
                 ))}
               </ol>
               <div className="flex flex-col gap-0.5">
+                <Rest sets={e.sets} />
                 {e.last ? (
                   <Text>
                     {e.change ? `Best set ${e.change} from ${e.last.best} on` : "The same best set as on"}{" "}
@@ -70,6 +75,18 @@ export function ExerciseCards({ id, exercises }: { id: string; exercises: Workou
         ))}
       </div>
     </section>
+  );
+}
+
+/** How long to rest between these sets, beside how long they did. */
+function Rest({ sets }: { sets: WorkoutDetail["exercises"][number]["sets"] }) {
+  const [wanted, took] = [restForSets(sets), usualRest(sets)];
+  if (!wanted) return null;
+  return (
+    <Text hasTabularNumbers>
+      Suggested rest {restSaid(wanted)}
+      {took ? `, yours about ${restTook(took)}` : ""}
+    </Text>
   );
 }
 

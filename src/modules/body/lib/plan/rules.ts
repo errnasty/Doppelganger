@@ -4,6 +4,7 @@ import type { Exercise as Known, Planning } from "@/lib/vitals/types";
 import { equipmentOf, needsNothing } from "./equipment";
 import { matchExercise } from "./match";
 import { withinLimits } from "./limits";
+import { restFor } from "./rest";
 import type { Change, Exercise, Session } from "./schema";
 
 /**
@@ -24,7 +25,7 @@ export const replySchema = z.object({
         /** For a run. The app works out the rest. */
         minutes: z.number().nullish(),
         exercises: z
-          .array(z.object({ name: z.string(), sets: z.number(), reps: z.number().nullish(), seconds: z.number().nullish(), weight_kg: z.number().nullish() }))
+          .array(z.object({ name: z.string(), sets: z.number(), reps: z.number().nullish(), seconds: z.number().nullish(), weight_kg: z.number().nullish(), rest_s: z.number().nullish() }))
           .nullish(),
       }),
     )
@@ -37,12 +38,6 @@ export type Reply = z.infer<typeof replySchema>;
 export const PLAN_DAYS = 14;
 export const weekdayOf = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
 export const mondayOf = (day: string) => addDays(day, -weekdayOf(day));
-
-const HEAVY = new Set(["SQUAT", "DEADLIFT", "BENCH_PRESS", "SHOULDER_PRESS", "ROW", "PULL_UP"]);
-const FEW_REPS = 8;
-/** Seconds between sets: long after a heavy one, short after one without a weight. */
-const restAfter = (category: string, reps: number | null, weight: number | null) =>
-  !weight ? 45 : HEAVY.has(category) && (reps ?? 0) <= FEW_REPS ? 120 : 75;
 
 const REP_S = 3.5;
 const CHANGE_S = 60;
@@ -110,7 +105,7 @@ function exerciseFrom(raw: NonNullable<Reply["days"][number]["exercises"]>[numbe
     reps,
     seconds: held ? between(raw.seconds!, 5, 600) : null,
     weight_kg: weight,
-    rest_s: restAfter(it.category, reps, weight),
+    rest_s: raw.rest_s ? between(raw.rest_s / 15, 2, 20) * 15 : restFor({ ...it, reps, weight_kg: weight }),
   };
 }
 

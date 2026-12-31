@@ -180,14 +180,15 @@ export async function loadGoals() {
 }
 
 /** One of the plan's sessions as sets to log. Null when there's none that day, or it's a run. */
-export async function loadPlannedSets(day: string): Promise<Workout["sets"] | null> {
+export async function loadPlannedSets(day: string): Promise<{ sets: Workout["sets"]; rests: Record<string, number> } | null> {
   const { user } = await requireUser();
   const session = await sessionOn(user.id, day);
   if (!session?.exercises.length) return null;
-  return session.exercises.flatMap((e) =>
+  const sets = session.exercises.flatMap((e) =>
     // One done for time is still logged by how many, except where only the time counts.
     Array.from({ length: e.sets }, () => ({ category: e.category, exercise: e.exercise, label: e.label, part: e.part, reps: e.reps, weight_kg: e.weight_kg, duration_s: isTimed(e) ? e.seconds : null })),
   );
+  return { sets, rests: Object.fromEntries(session.exercises.map((e) => [e.exercise, e.rest_s])) };
 }
 
 /** What a new workout needs: the exercises, and whether there's a watch to ask about today. */

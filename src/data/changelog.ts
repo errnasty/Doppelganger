@@ -27,6 +27,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31-g",
+    date: "December 31, 2026",
+    tag: "feature",
+    title: "Rest between sets",
+    summary: "Every exercise now says how long to rest between sets, from 3 minutes for heavy lifts to 1 minute without a weight.",
+    items: [
+      "Shown in your plan, while you log a workout, and in every gym session",
+      "Sessions from your watch also show how long you really rested",
+      "Ask for shorter or longer rests and the plan follows",
+    ],
+  },
+  {
     id: "2026-12-31-f",
     date: "December 31, 2026",
     tag: "improvement",

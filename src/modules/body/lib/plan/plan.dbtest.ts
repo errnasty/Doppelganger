@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { addDays } from "@/lib/days";
 import type { Planning } from "@/lib/vitals/types";
 import { trainingGoals, trainingSessions } from "@/modules/body/db/schema";
+import { restFor } from "./rest";
 import { minutesOf } from "./rules";
 import { NO_GOALS, type Exercise, type Session } from "./schema";
 
@@ -45,7 +47,7 @@ const { tendPlans } = await import("./tend");
 const TODAY = "2026-12-16";
 const SUNDAY = "2026-12-20";
 const on = (n: number) => addDays(TODAY, n);
-const squat: Exercise = { category: "SQUAT", exercise: "BARBELL_BACK_SQUAT", label: "Back squat", part: "legs", sets: 3, reps: 5, seconds: null, weight_kg: 80, rest_s: 120 };
+const squat: Exercise = { category: "SQUAT", exercise: "BARBELL_BACK_SQUAT", label: "Back squat", part: "legs", sets: 3, reps: 5, seconds: null, weight_kg: 80, rest_s: 180 };
 const legs: Session = { kind: "gym", title: "Legs", exercises: [squat], minutes: minutesOf("gym", [squat]) };
 const planning = (today: string, more: Partial<Planning> = {}): Planning => ({
   today,
@@ -229,4 +231,20 @@ describe("looking after the plan", () => {
     await tend(at(on(1), 10), planning(on(1)));
     expect(asked).toEqual([]);
   });
+});
+
+it("gave sessions planned before the rests they'd have now", async () => {
+  const day = addDays(new Date().toISOString().slice(0, 10), 2);
+  const named = (category: string, exercise: string, reps: number | null, weight_kg: number | null): Exercise => ({ ...squat, category, exercise, reps, seconds: reps ? null : 45, weight_kg, rest_s: 45 });
+  const old = [named("SQUAT", "BARBELL_BACK_SQUAT", 5, null), named("BENCH_PRESS", "BARBELL_BENCH_PRESS", 8, 60), named("ROW", "BARBELL_ROW", 12, 40), named("CURL", "BARBELL_BICEPS_CURL", 6, 20), named("PULL_UP", "PULL_UP", 6, null), named("SQUAT", "AIR_SQUAT", 8, null), named("PLANK", "PLANK", null, null)];
+  await db.insert(trainingSessions).values([
+    { userId: ANA, day, kind: "gym", title: "All", exercises: old, minutes: 30 },
+    { userId: BEN, day, kind: "run", title: "Easy run", exercises: [], minutes: 30 },
+  ]);
+  await db.execute(sql.raw(readFileSync("db/migrations/0035_rest_between_sets.sql", "utf8")));
+  const [mine] = await db.select().from(trainingSessions).where(eq(trainingSessions.userId, ANA));
+  const now = old.map((e) => ({ ...e, rest_s: restFor(e) }));
+  expect(mine).toMatchObject({ exercises: now, minutes: minutesOf("gym", now) });
+  const [run] = await db.select().from(trainingSessions).where(eq(trainingSessions.userId, BEN));
+  expect(run.minutes).toBe(30);
 });
