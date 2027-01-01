@@ -430,6 +430,8 @@ export const worldSchema = z.object({
   needs_weight: z.boolean(),
   pull_ups: z.object({ reps: z.number(), date: z.string() }).nullable(),
   gym_days: z.number().nullable(),
+  /** The day of the last lift, when that is more than twelve weeks ago. What is known of Strength is then from before it. */
+  lifts_as_of: z.string().nullable().default(null),
 });
 export type World = z.infer<typeof worldSchema>;
 

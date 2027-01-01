@@ -608,6 +608,7 @@ function worldOf(now: Now): World {
     needs_weight: false,
     pull_ups: null,
     gym_days: new Set(gym.map((w) => w.date)).size / 4,
+    lifts_as_of: null,
   };
 }
 

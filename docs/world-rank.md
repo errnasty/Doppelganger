@@ -49,6 +49,8 @@ No study says what everyone can lift. So everyone who trains twice a week is tak
 
 No study or competition covers overhead presses, rows, pulldowns or pull-ups either. They are compared as the bench press that usually goes with them: a press is taken as 0.63 of a bench press and a pull as the same as one. Those are this app's own ratios, the ones behind the Strength stat, so they count half as much and are marked as estimated.
 
+Lifts count for 12 weeks. After a longer break Strength doesn't drop out, which could raise the rank: it stays as it was at the last lift that is compared, gym days included, and the page says from when it is. The next lift replaces it.
+
 Both dumbbells of a dumbbell press count. A bench or overhead press that the watch didn't name, with less than 15 kg, is lighter than an empty bar, so it is taken as a dumbbell in each hand.
 
 A skill counts as reading when it is linked to a tag in Mind, or when its name says so ("Reading", "Study", "Books") and it isn't linked to a sport (`src/modules/home/lib/feeds.ts`).

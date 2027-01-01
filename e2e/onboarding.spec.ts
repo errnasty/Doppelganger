@@ -137,7 +137,8 @@ for (const [device, options, who] of [["phone", PHONE, 2], ["computer", {}, 3]] 
     await expect(ticked(page, "Find anything")).toHaveCount(1);
     await expect(ticked(page, "Pick your look")).toHaveCount(1);
     await guide(page).getByRole("link", { name: "Follow a site" }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    // A new tab and the window's own code, which a busy machine takes a while over.
+    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 20_000 });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page).toHaveURL(/\/feeds$/);

@@ -6,6 +6,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { Collapse } from "@/components/collapse";
 import { cn } from "@/lib/utils";
+import { fullDay } from "@/lib/days";
 import type { World } from "@/lib/vitals/types";
 import type { Part } from "@/modules/home/lib/world/compare";
 import { topShare } from "@/modules/home/lib/world/ranks";
@@ -19,6 +20,7 @@ export function RankPart({ part, body }: { part: Part; body: World | null }) {
   const { rank, share, measures, next } = part;
   const lacking = rank ? null : missing(part.id, body);
   const goal = next && say(next, body);
+  const old = part.id === "strength" && rank ? body?.lifts_as_of : null;
   const unlogged = part.id === "strength" && rank ? LIFTS.filter((id) => !measures.some((m) => m.id === id)) : [];
   return (
     <li>
@@ -35,6 +37,7 @@ export function RankPart({ part, body }: { part: Part; body: World | null }) {
           <Text type="supporting" color="secondary">
             {lacking ? lacking.text : (about ?? rank!.name)}
           </Text>
+          {old && <Text type="supporting" color="secondary">Last lift {fullDay(old)}</Text>}
         </span>
         {rank && (
           <span className="flex shrink-0 flex-col items-end">
@@ -66,7 +69,7 @@ export function RankPart({ part, body }: { part: Part; body: World | null }) {
               {unlogged.map((id) => (
                 <div key={id} className="flex items-baseline justify-between gap-4 py-2.5">
                   <dt><Text color="secondary">{labelOf(id)}</Text></dt>
-                  <dd className="shrink-0"><Text type="supporting" color="secondary">None in 12 weeks</Text></dd>
+                  <dd className="shrink-0"><Text type="supporting" color="secondary">{old ? "None" : "None in 12 weeks"}</Text></dd>
                 </div>
               ))}
             </dl>

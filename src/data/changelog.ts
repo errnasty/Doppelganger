@@ -27,6 +27,13 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2027-01-01-c",
+    date: "January 1, 2027",
+    tag: "improvement",
+    title: "World rank keeps your Strength after a break",
+    summary: "After 12 weeks without lifts, Strength stays in your rank as it was, with the date of your last lift. Your next lift brings it up to date.",
+  },
+  {
     id: "2027-01-01-b",
     date: "January 1, 2027",
     tag: "improvement",

@@ -128,7 +128,8 @@ createServer(async (req, res) => {
 
   // Two months' worth at what this key has used.
   if (url.pathname === "/api/v1/credits") return json(200, { data: { total_credits: 10, total_usage: 5.5 } });
-  if (url.pathname === "/api/v1/key") return json(200, { data: { usage_daily: 0.05, usage_weekly: 0.3, usage_monthly: 1.2, limit_remaining: null } });
+  // The same each day: a month's worth on the 1st would leave days of credit, and ask for a top up.
+  if (url.pathname === "/api/v1/key") return json(200, { data: { usage_daily: 0.05, usage_weekly: 0.3, usage_monthly: 0.05 * new Date().getUTCDate(), limit_remaining: null } });
 
   if (url.pathname === "/api/v1/chat/completions") {
     const { stream, model, messages, tools } = await body(req);

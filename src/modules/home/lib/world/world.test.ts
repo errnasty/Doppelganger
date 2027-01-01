@@ -6,7 +6,7 @@ import { LIFTED, VO2MAX } from "./norms";
 import { arrivalOf, nextAfter, placeOf, RANKS, rankOf, TOP_PLACE, topPeople, topShare } from "./ranks";
 
 const MAN: Person = { age: 25, sex: "male" };
-const NOTHING: World = { today: "2026-12-01", vo2max: null, resting_hr: null, active_minutes: null, five_km: null, longest_run_m: null, lifts: [], other_lifts: [], needs_weight: false, pull_ups: null, gym_days: null };
+const NOTHING: World = { today: "2026-12-01", vo2max: null, resting_hr: null, active_minutes: null, five_km: null, longest_run_m: null, lifts: [], other_lifts: [], needs_weight: false, pull_ups: null, gym_days: null, lifts_as_of: null };
 const lift = (key: "squat" | "bench" | "deadlift", ratio: number) => ({ key, ratio, weight_kg: ratio * 80, date: "2026-11-20" });
 const shareOf = (person: Person, body: Partial<World>, id: string) =>
   compare(person, { ...NOTHING, ...body }, null).parts.flatMap((p) => p.measures).find((m) => m.id === id)!.share!;
