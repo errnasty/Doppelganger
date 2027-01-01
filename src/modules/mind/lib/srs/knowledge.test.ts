@@ -11,7 +11,7 @@ const read = (hours: number, newsDays = 0) => ({ minutes: hours * 60, newsDays }
 describe("Knowledge", () => {
   it("waits for ten reviewed cards", () => {
     const few = [...cards(9, { stability: 60, lastReviewedAt: NOW }), ...cards(50, {})];
-    expect(scoreKnowledge(few, NOW)).toMatchObject({ value: null, coverage: 0.9, trusted: false, progress: "9 of 10 cards reviewed" });
+    expect(scoreKnowledge(few, NOW)).toMatchObject({ value: null, coverage: 0.9, trusted: false, progress: "9 of 10 cards" });
   });
   it("grows a little with hours of reading, and never by more than ten", () => {
     const learned = cards(250, { stability: 60, lastReviewedAt: NOW });
@@ -19,7 +19,7 @@ describe("Knowledge", () => {
     expect(scoreKnowledge(cards(2000, { stability: 60, lastReviewedAt: NOW }), NOW, read(100, 7)).value).toBe(100);
     // Someone who only reads.
     expect(scoreKnowledge([], NOW, read(9.5))).toMatchObject({ value: null, coverage: 0.95, progress: "9 of 10 hours read" });
-    expect(scoreKnowledge([], NOW, read(0.5)).progress).toBe("0 of 10 cards reviewed");
+    expect(scoreKnowledge([], NOW, read(0.5)).progress).toBe("0 of 10 cards");
     expect(scoreKnowledge([], NOW, read(16))).toMatchObject({ value: 4, trusted: true });
   });
   it("adds up to five for a week of news, and never more", () => {

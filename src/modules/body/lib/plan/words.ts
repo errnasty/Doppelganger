@@ -1,7 +1,10 @@
-import { addDays, dayLabel } from "@/lib/days";
+import { addDays, dayLabel, shortDay } from "@/lib/days";
 import { restSaid } from "./rest";
 import type { Item, Status } from "./rules";
 import type { Exercise, Session } from "./schema";
+
+/** Requests about the whole plan, as they are written in the chat. */
+export const WHOLE = { week: "Plan my week", goals: "Fit my plan to these goals" } as const;
 
 /** "1h 13m", "45m" */
 export const lasting = (minutes: number) => (minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ""}`);
@@ -16,4 +19,6 @@ export const sourceOf = (item: Item) => [item.status && STATUS[item.status], ite
 export const titleOf = (item: Item) => (item.own ? item.session.title : (item.planned.name ?? "Workout"));
 export const sizesOf = (item: Item) => (item.own ? [lasting(item.session.minutes)] : [item.planned.distance, item.planned.duration].filter((s): s is string => Boolean(s)));
 
+/** "29 Dec to 4 Jan" */
+export const weekOf = (monday: string) => `${shortDay(monday)} to ${shortDay(addDays(monday, 6))}`;
 export const whenIs = (day: string, today: string) => (day === today ? "Today" : day === addDays(today, 1) ? "Tomorrow" : dayLabel(day));

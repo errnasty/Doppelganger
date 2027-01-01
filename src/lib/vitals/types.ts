@@ -433,8 +433,8 @@ export const worldSchema = z.object({
 });
 export type World = z.infer<typeof worldSchema>;
 
-/** What a stat without a number is waiting for: "4 of 6 weeks" is progress, "bodyweight" is something to supply. */
+/** What a stat without a number is waiting for, in few enough words for one line beside Home's chart: "4 of 6 weeks" is progress, "bodyweight" is something to supply. */
 export function waitingFor(progress: string | null): string {
   if (!progress) return "No number yet";
-  return /^\d+ of /.test(progress) ? `${progress} so far` : `Needs ${progress}`;
+  return /^\d+ of /.test(progress) ? progress : `Needs ${progress === "bodyweight" ? "weight" : progress}`;
 }

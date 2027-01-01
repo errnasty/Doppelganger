@@ -151,7 +151,7 @@ base.describe("sign-in", () => {
 
 test("every tab and screen opens without errors", async ({ page }) => {
   const errors = watchErrors(page);
-  for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/plan", "/body/plan/goals", "/body/gym", "/body/activities", "/body/activities/1", "/body/activities/2", "/body/activities/4", "/body/activities/upload", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/savings", "/money/investments", "/money/investments/ibkr", "/settings", "/settings/problems", "/settings/admin"]) {
+  for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/plan", "/body/plan/goals", "/body/plan/chats", "/body/gym", "/body/activities", "/body/activities/1", "/body/activities/2", "/body/activities/4", "/body/activities/upload", "/body/trends", "/body/stats/strength", "/body/stats/stamina", "/today", "/feeds", "/feeds?view=all&sort=trending", "/directory", "/documents", "/tags", "/ask", "/study", "/money", "/money/accounts/new", "/money/transactions", "/money/transactions?review=1", "/money/rules", "/money/alerts", "/money/budgets", "/money/savings", "/money/investments", "/money/investments/ibkr", "/settings", "/settings/problems", "/settings/admin"]) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     await expect(page.locator("main"), path).not.toBeEmpty();
@@ -525,6 +525,8 @@ test("the plan changes when asked, only once it's accepted, and goes to Garmin w
   await page.goto("/body/plan");
   await page.waitForLoadState("networkidle");
   const week = page.getByRole("region", { name: "This week" }).or(page.getByRole("region", { name: "Next week" }));
+  // Today is done, so it opens at the next one, which late in a week is in the next.
+  if (await page.getByRole("region", { name: "Next week" }).count()) await page.getByRole("button", { name: "This week" }).click();
   await expect(week.getByRole("button", { name: /Easy run, done$/ })).toBeVisible();
   await page.getByLabel("Change the plan").fill("Push and legs tomorrow, in 1h 15m");
   await page.getByLabel("Change the plan").press("Enter");
@@ -559,8 +561,17 @@ test("the plan changes when asked, only once it's accepted, and goes to Garmin w
   // Asked again, it can be left as it was, or undone.
   await page.goto("/body/plan");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "I slept badly, make it easier" }).click();
-  await expect(page.getByText("Push joins legs tomorrow")).toBeVisible();
+  await page.getByLabel("Change the plan").fill("I slept badly, make it easier");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  // A conversation: what was said before is still there, with what became of it, also after a look somewhere else.
+  const chat = page.getByRole("log");
+  await expect(chat.getByText("Push joins legs tomorrow")).toHaveCount(2);
+  await page.reload();
+  await expect(chat.getByText("Push and legs tomorrow, in 1h 15m")).toBeVisible();
+  await expect(chat.getByText("I slept badly, make it easier")).toBeVisible();
+  await expect(chat.getByText("Accepted")).toBeVisible();
+  const { prompt } = await (await fetch(`http://localhost:${MOCK_PORT}/last-prompt?asked=I+slept+badly`)).json();
+  expect(prompt).toMatch(/They: .*in 1h 15m.*You: .*They accepted it\./);
   // Nothing is planned any more, so there is something to suggest. It waits for an answer, also after a look somewhere else.
   const sql = postgres(DB!, { max: 1 });
   await sql`delete from app.training_sessions where user_id = ${USER.id}`;
@@ -570,7 +581,8 @@ test("the plan changes when asked, only once it's accepted, and goes to Garmin w
   await page.getByRole("button", { name: "Plan my week" }).click();
   await expect(offer).toContainText("Tomorrow: Push and legs");
   await page.reload();
-  await expect(page.getByText("Suggested change", { exact: true })).toBeVisible();
+  // It opens at what waits for an answer.
+  await expect(page.getByText("Suggested change", { exact: true })).toBeInViewport();
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Keep mine" }).click();
   await expect(offer).toHaveCount(0);
@@ -590,6 +602,9 @@ test("Garmin's runs are in the plan as they are, with a warning before a big ste
   await expect(page.getByRole("heading", { name: "Tempo run" })).toBeVisible();
   await expect(page.getByText(/^33% longer than your longest run/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Add to Garmin" })).toHaveCount(0);
+  // One small row until it's opened.
+  await expect(page.getByRole("button", { name: "Limits and sources" })).toBeHidden();
+  await page.getByRole("button", { name: "Training load" }).click();
   await page.getByRole("button", { name: "Limits and sources" }).click();
   await expect(page.getByRole("link", { name: /^Frandsen 2025/ })).toBeVisible();
 });
@@ -652,16 +667,36 @@ test("goals work out the IPPT points still missing", async ({ page }) => {
   await page.getByRole("option", { name: "Full gym" }).click();
   await page.getByRole("button", { name: "Save goals" }).click();
   await page.waitForURL(/\/body\/plan\?goals=saved$/);
-  await expect(page.getByText("Half marathon in 1:52:00")).toBeVisible();
-  await expect(page.getByText("81 of 85 points")).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Goals\s*Half marathon .*IPPT 81\/85$/ })).toBeVisible();
   // What was written is told to the AI with the next request.
   await page.getByLabel("Change the plan").fill("Something short");
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByText("Push joins legs tomorrow")).toBeVisible();
-  const { prompt } = await (await fetch(`http://localhost:${MOCK_PORT}/last-prompt?asked=Something+short`)).json();
-  expect(prompt).toContain("a left knee to be careful with");
+  const told = async () => (await (await fetch(`http://localhost:${MOCK_PORT}/last-prompt?asked=Something+short`)).json()).prompt as string;
+  await expect.poll(told).toContain("a left knee to be careful with");
+  const prompt = await told();
   expect(prompt).toContain("Now 81 points");
   expect(prompt).toContain("At home they have a full gym");
+});
+
+test("a new week begins a new chat, and what mattered before can be read and forgotten", async ({ page }) => {
+  const sql = postgres(DB!, { max: 1 });
+  await sql`insert into app.training_messages (user_id, week, who, said)
+    values (${USER.id}, date_trunc('week', now())::date - 7, 'you', 'My knee is sore'), (${USER.id}, date_trunc('week', now())::date - 7, 'plan', 'Then Monday is for rest.')`;
+  await sql`update app.training_goals set remembered = ${["Left knee was sore", "Trains after work"]} where user_id = ${USER.id}`;
+  await sql.end();
+  await page.goto("/body/plan");
+  await expect(page.getByRole("heading", { name: "Training plan" })).toBeAttached();
+  await expect(page.getByText("My knee is sore")).toHaveCount(0);
+  await page.getByRole("link", { name: "Earlier weeks" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Earlier weeks" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: /^\d+ \w+ to \d+ \w+$/ }).first().click();
+  await expect(page.getByText("My knee is sore")).toBeVisible();
+  await page.getByRole("button", { name: "Forget: Left knee was sore" }).click();
+  await expect(page.getByText("Left knee was sore")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("Trains after work")).toBeVisible();
+  await expect(page.getByText("Left knee was sore")).toHaveCount(0);
 });
 
 test("Ask changes the plan too, with a card to accept", async ({ page }) => {
@@ -820,7 +855,7 @@ test("a failure shows a reference that Settings can explain", async ({ page }) =
 
 test("bodyweight turns Strength from calibrating into a score", async ({ page }) => {
   await page.goto("/body/stats/strength");
-  await expect(page.getByText("Needs bodyweight")).toBeVisible();
+  await expect(page.getByText("Needs weight")).toBeVisible();
   await page.getByLabel("Your bodyweight").fill("75");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("+2 since last week")).toBeVisible();
@@ -950,7 +985,7 @@ test.describe("on a phone", () => {
   });
 
   test("no screen scrolls sideways", async ({ page }) => {
-    for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/plan", "/body/plan/goals", "/body/gym", "/body/gym/new", "/body/activities", "/body/activities/1", "/body/activities/2", "/body/activities/4", "/body/activities/upload", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money", "/money/transactions", "/money/budgets", "/money/savings", "/money/rules", "/money/alerts", "/money/investments", "/money/investments/ibkr"]) {
+    for (const path of ["/home", "/home/check-in", "/home/week", "/home/skills/new", "/body", "/body/plan", "/body/plan/goals", "/body/plan/chats", "/body/gym", "/body/gym/new", "/body/activities", "/body/activities/1", "/body/activities/2", "/body/activities/4", "/body/activities/upload", "/body/trends", "/body/stats/strength", "/today", "/feeds", "/directory", "/ask", "/study", "/money", "/money/transactions", "/money/budgets", "/money/savings", "/money/rules", "/money/alerts", "/money/investments", "/money/investments/ibkr"]) {
       await page.goto(path);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,

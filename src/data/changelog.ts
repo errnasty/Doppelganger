@@ -27,6 +27,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2027-01-01-b",
+    date: "January 1, 2027",
+    tag: "improvement",
+    title: "Your training plan is a conversation",
+    summary: "What you write under Body, Plan stays, and the AI remembers it. Each week gets a new chat that starts with what mattered in the ones before.",
+    items: [
+      "Ask why, or tell it how training felt, without changing the plan",
+      "Accepted and declined suggestions stay in the chat",
+      "Earlier weeks holds the old chats and what is remembered from them, which you can remove",
+      "Goals and training load are now two small rows you can open",
+      "Home's rank, chart and numbers line up",
+    ],
+  },
+  {
     id: "2027-01-01-a",
     date: "January 1, 2027",
     tag: "fix",

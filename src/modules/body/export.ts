@@ -3,7 +3,7 @@ import { addDays } from "@/lib/days";
 import { rowsOf, type ExportParts } from "@/lib/export/rows";
 import { vitals } from "@/lib/vitals/client";
 import { bodySettingsSchema, statsSchema, type Activity, type Workout } from "@/lib/vitals/types";
-import { trainingGoals, trainingSessions } from "./db/schema";
+import { trainingGoals, trainingMessages, trainingSessions } from "./db/schema";
 import { loadActivities, loadTrends, loadWorkouts } from "./queries";
 
 /** The most Vitals gives at once. */
@@ -44,4 +44,5 @@ export const exportBody = (userId: string): ExportParts => ({
   gymSessions: everyWorkout,
   trainingGoals: rowsOf(trainingGoals, userId),
   trainingPlan: rowsOf(trainingSessions, userId),
+  trainingChats: rowsOf(trainingMessages, userId),
 });

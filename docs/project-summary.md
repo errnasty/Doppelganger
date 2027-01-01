@@ -236,7 +236,7 @@ The web app starts its own jobs. Garmin has its own schedule on Railway.
 |---|---|
 | Evening reminder | Checks every 5 minutes for anyone whose chosen time has come |
 | Morning, after-training and Sunday messages | Checks every 5 minutes; looks at Garmin once an hour in the daytime for whoever wants training results |
-| Training plan | Checks every 30 minutes: drafts the next week on Sunday from 17:00, and looks over the week once a day, each in your own time zone |
+| Training plan | Checks every 30 minutes: drafts the next week on Sunday from 17:00, looks over the week once a day, and notes what mattered in last week's chat from Monday, each in your own time zone |
 | Trending stories | Every hour |
 | RSS feeds | Every 2 hours |
 | Preparing new items for search | Every 6 hours |

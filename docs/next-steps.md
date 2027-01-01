@@ -40,6 +40,7 @@ The app is live at https://doppelganger-production.up.railway.app (Railway proje
 - [ ] Your Garmin runs show under Body → Plan.
 - [ ] Accepting a suggested week adds its sessions to Garmin, they reach your watch, and changing one replaces it there.
 - [ ] On Sunday evening, a plan for the next week waits under Body → Plan.
+- [ ] On Monday, Body → Plan → Earlier weeks holds last week's chat, and what was remembered from it.
 
 If one fails, copy it from Settings → Problems (`docs/problems.md`) and send it to Claude.
 
@@ -55,6 +56,7 @@ If one fails, copy it from Settings → Problems (`docs/problems.md`) and send i
 ## Later
 
 - [ ] After a month: see whether Knowledge and the skill levels feel right, and retire Aureus.
+- [ ] Ask Claude to drop the table `training_suggestions`. The plan's chat (`training_messages`) took its place.
 - [ ] Clear out what the move left behind, once the nightly copy works:
   - Supabase: the old tables. Remove the old sign-up trigger together with them, or new people can't create an account.
     Ask Claude to do both. Keep the project itself, for sign-in.

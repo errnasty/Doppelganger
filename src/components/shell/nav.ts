@@ -203,6 +203,7 @@ const PARENTS: [RegExp, Screen["href"], string][] = [
   [/^\/home\/skills\/(?!new)([^/]+)\/edit$/, "/home/skills/$1", "Skill"],
   [/^\/home\/(?!setup).+/, "/home", "Home"],
   [/^\/body\/(stats\/.+|apple-health)$/, "/body", "Body"],
+  [/^\/body\/plan\/chats$/, "/body/plan", "Plan"],
   [/^\/body\/gym\/([^/]+)\/edit$/, "/body/gym/$1", "Workout"],
   [/^\/body\/gym\/.+/, "/body/gym", "Gym log"],
   [/^\/body\/activities\/.+/, "/body/activities", "Activities"],

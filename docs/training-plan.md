@@ -11,9 +11,15 @@ Body → Plan. Garmin's workouts come first and are never changed. The AI adds a
 
 On Sunday from 17:00 the next week is drafted, once. From 9:00 each day the plan is looked over, once, and a change is suggested after a missed session, on a day that should be easier, or when Garmin moved a run (`tend.ts`). Both wait on the screen as a suggestion.
 
-A suggestion is kept until it is answered, also one they asked for on the Plan screen. The app plans only on the training days under Goals, unless they ask for something themselves. With **No equipment**, a home session keeps only what needs a floor (`equipment.ts`).
+A suggestion is kept until it is answered, also one they asked for on the Plan screen. A new one takes its place, and undoing an accepted one makes it wait again. The app plans only on the training days under Goals, unless they ask for something themselves. With **No equipment**, a home session keeps only what needs a floor (`equipment.ts`).
 
-What goes to the AI: training figures, sleep and heart figures, goals and the text under Goals. Vitals' day notes and money never do.
+## The chat
+
+Everything said about the plan is kept in `training_messages`, by week, and the AI is given this week's with every request (`talk.ts`). A new week begins a new chat; Sunday's draft already belongs to the next one.
+
+After each week, from Monday, the timed job has the AI shorten that chat into at most 12 notes: injuries, preferences, what was turned down and why (`memory.ts`). They replace the notes before them, so they hold all earlier weeks, and every later request carries them. Until that is done, the AI reads the old week itself. **Earlier weeks** shows the old chats and the notes, which can be taken out one by one. What is asked through Ask isn't in this chat, but the answer takes it into account.
+
+What goes to the AI: training figures, sleep and heart figures, goals and the text under Goals, this week's chat and the notes. Vitals' day notes and money never do.
 
 ## Limits
 

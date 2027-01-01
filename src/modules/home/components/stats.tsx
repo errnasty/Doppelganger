@@ -29,21 +29,21 @@ export const hasOutline = (rows: StatRow[]) => rows.filter((r) => r.before !== n
 export function StatNumbers({ rows, days }: { rows: StatRow[]; days: number }) {
   const outlined = hasOutline(rows);
   return (
-    <ul className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-x-3 gap-y-2.5 lg:gap-y-2">
+    <ul className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-x-3 gap-y-1.5 lg:gap-y-2">
       {rows.map((r) => {
         const { label, href, colour } = STATS.find((s) => s.id === r.id)!;
         const moved = r.value !== null && change(r.value, r.before);
         return (
           // Close lines on a phone: beside the chart, taller numbers would push the rest of Home down.
-          <li key={r.id} className="relative flex flex-col">
+          <li key={r.id} className="relative grid grid-cols-[0.5rem_minmax(0,1fr)] gap-x-1.5">
+            <span aria-hidden className="h-2 w-2 self-center rounded-full" style={{ background: colour }} />
             {/* The link covers the column, so all of it can be tapped. */}
-            <span className="flex items-center gap-1.5 max-lg:[&_*]:!leading-tight">
-              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: colour }} />
+            <span className="max-lg:[&_*]:!leading-tight">
               <Link href={href} color="inherit" className="after:absolute after:inset-0">
                 {label}
               </Link>
             </span>
-            <span className="editorial-display text-2xl leading-tight max-lg:!leading-none lg:text-[2rem]">
+            <span className="editorial-display col-start-2 text-2xl leading-tight max-lg:!leading-none lg:text-[2rem]">
               {r.value === null ? (
                 <span className="text-muted-foreground">
                   <span aria-hidden>–</span>
@@ -55,17 +55,19 @@ export function StatNumbers({ rows, days }: { rows: StatRow[]; days: number }) {
               {/* On the same line, so that it takes no room from what is below. */}
               {r.value !== null && r.top && <span className="ml-2 whitespace-nowrap text-xs text-muted-foreground [font-family:var(--app-font-ui)]">{r.top}</span>}
             </span>
-            <Text type="supporting" color="secondary" className="max-lg:!leading-tight">
-              {r.value === null
-                ? r.note
-                : moved
-                  ? `${moved} in ${days} days`
-                  : r.before === null
-                    ? "of 100"
-                    : `Same as ${days} days ago`}
-              {/* A phone has no room for the chart's key, so the outline's line is explained here. */}
-              {outlined && r.value !== null && r.before !== null && (
-                <span aria-hidden className="ml-1.5 inline-block w-4 border-t-2 border-dashed border-muted-foreground align-middle lg:hidden" />
+            <Text type="supporting" color="secondary" className="col-start-2 max-lg:!leading-tight">
+              {r.value === null ? (
+                r.note
+              ) : moved ? (
+                // A phone has no room for the chart's key, so the outline's line is explained here, where there is space for it.
+                <>
+                  {`${moved} in ${days} days`}
+                  {outlined && <span aria-hidden className="ml-1.5 inline-block w-4 border-t-2 border-dashed border-muted-foreground align-middle max-[399px]:hidden lg:hidden" />}
+                </>
+              ) : r.before === null ? (
+                "of 100"
+              ) : (
+                `Same as ${days} days ago`
               )}
             </Text>
           </li>

@@ -67,22 +67,24 @@ export function HomeScreen({
       {data.bodyLate && <WhenBodyWakes asked={Date.now()} />}
       <Opening>
         <AmountsProvider shown={settings.showAmounts}>
-          <div className="flex items-center justify-between gap-3">
-            <Heading level={1}>{name ?? "Your double"}</Heading>
-            {skills.length > 0 && (
-              <Button
-                label={confirmed ? "Day confirmed" : "Check in"}
-                data-tour="check-in"
-                variant={confirmed ? "ghost" : data.evening ? "primary" : "secondary"}
-                className={confirmed ? "-mr-3" : undefined}
-                icon={confirmed ? <Check className="h-4 w-4 motion-safe:animate-pop" /> : undefined}
-                href="/home/check-in"
-              />
-            )}
-          </div>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <Heading level={1}>{name ?? "Your double"}</Heading>
+              {skills.length > 0 && (
+                <Button
+                  label={confirmed ? "Day confirmed" : "Check in"}
+                  data-tour="check-in"
+                  variant={confirmed ? "ghost" : data.evening ? "primary" : "secondary"}
+                  className={confirmed ? "-mr-3" : undefined}
+                  icon={confirmed ? <Check className="h-4 w-4 motion-safe:animate-pop" /> : undefined}
+                  href="/home/check-in"
+                />
+              )}
+            </div>
 
-          {/* The guide comes first for someone who has yet to set it up. */}
-          {(!guide || rank?.rank) && <RankLine data={rank} late={data.bodyLate} />}
+            {/* The guide comes first for someone who has yet to set it up. */}
+            {(!guide || rank?.rank) && <RankLine data={rank} late={data.bodyLate} />}
+          </div>
 
           {guide}
 
@@ -106,7 +108,7 @@ export function HomeScreen({
                 // On a phone the chart and its numbers sit side by side, so that what there is to do starts half-way down.
                 <div
                   className={cn(
-                    "max-lg:-mt-2 max-lg:mx-auto max-lg:max-w-md lg:flex lg:flex-col lg:items-stretch lg:gap-6",
+                    "max-lg:-mt-3 max-lg:mx-auto max-lg:max-w-md lg:flex lg:flex-col lg:items-stretch lg:gap-6",
                     starting ? "flex flex-col items-center gap-4 max-lg:[&>figure]:w-56" : "grid grid-cols-[minmax(0,8fr)_minmax(0,5fr)] items-center gap-4",
                   )}
                 >

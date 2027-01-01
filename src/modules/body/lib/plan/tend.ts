@@ -13,7 +13,7 @@ import { seenNow } from "./brief";
 import { strain } from "./limits";
 import { PlanError, propose } from "./planner";
 import { layOut, mondayOf, weekdayOf } from "./rules";
-import { getPlan, keepSeen, sessionsBetween, suggestLater, type Plan } from "./store";
+import { chatWeek, getPlan, keepSeen, keepTalk, sessionsBetween, type Plan } from "./store";
 
 const SUNDAY = 6;
 /** An hour before the message about the week. */
@@ -94,7 +94,8 @@ async function draftWeek(p: Person, today: string, ask: Ask): Promise<boolean> {
   return inTurn(p, { draftedFor: next }, ask, async (planning) => {
     const { answer, changes, limits } = await propose(p.userId, planning, { reason: "week" });
     const week = changes.filter((c) => c.day >= next);
-    if (week.length) await suggestLater(p.userId, { answer, changes: week, limits });
+    // It begins the next week's conversation.
+    if (week.length) await keepTalk(p.userId, next, { answer, changes: week, limits });
     return week.length > 0;
   });
 }
@@ -115,7 +116,7 @@ async function lookOver(p: Person, today: string, ask: Ask): Promise<boolean> {
       return false;
     }
     const found = await propose(p.userId, planning, { reason: "check", notes });
-    if (found.changes.length) await suggestLater(p.userId, found);
+    if (found.changes.length) await keepTalk(p.userId, await chatWeek(p.userId, today), found);
     return found.changes.length > 0;
   });
 }

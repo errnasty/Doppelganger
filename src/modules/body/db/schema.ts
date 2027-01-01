@@ -1,6 +1,6 @@
-// Body's own tables (db/migrations/0015_health_keys.sql and 0034_training_plan.sql);
+// Body's own tables (db/migrations/0015_health_keys.sql, 0034_training_plan.sql and 0038_plan_chat.sql);
 // the rest of its data is Vitals'. No other module imports this.
-import { date, jsonb, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, date, jsonb, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import type { Change, Exercise, OutlineWeek } from "@/modules/body/lib/plan/schema";
 
 export const healthKeys = pgTable("health_keys", {
@@ -29,6 +29,8 @@ export const trainingGoals = pgTable("training_goals", {
   garminSeen: jsonb("garmin_seen").$type<Record<string, string>>().notNull().default({}),
   watchIds: text("watch_ids").array().notNull().default([]),
   savedAt: timestamp("saved_at", { withTimezone: true }),
+  remembered: text("remembered").array().notNull().default([]),
+  rememberedTo: date("remembered_to"),
 });
 
 export const trainingSessions = pgTable(
@@ -48,11 +50,15 @@ export const trainingSessions = pgTable(
   (t) => [unique().on(t.userId, t.day)],
 );
 
-export const trainingSuggestions = pgTable("training_suggestions", {
-  userId: uuid("user_id").primaryKey(),
-  answer: text("answer").notNull(),
-  changes: jsonb("changes").$type<Change[]>().notNull(),
+export type Outcome = "used" | "kept" | "replaced";
+export const trainingMessages = pgTable("training_messages", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  userId: uuid("user_id").notNull(),
+  week: date("week").notNull(),
+  who: text("who").$type<"you" | "plan">().notNull(),
+  said: text("said").notNull(),
+  changes: jsonb("changes").$type<Change[]>(),
   /** What the app held back from it, for the person to read. */
   limits: text("limits").array().default([]).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  outcome: text("outcome").$type<Outcome>(),
 });

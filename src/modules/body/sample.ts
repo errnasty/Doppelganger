@@ -1,7 +1,7 @@
 import "server-only";
 import { addDays } from "@/lib/days";
 import { db } from "@/lib/db";
-import { trainingGoals, trainingSessions } from "./db/schema";
+import { trainingGoals, trainingMessages, trainingSessions } from "./db/schema";
 import { minutesOf, mondayOf, PLAN_DAYS } from "./lib/plan/rules";
 import { restFor } from "./lib/plan/rest";
 import type { Exercise, Session } from "./lib/plan/schema";
@@ -56,7 +56,16 @@ export async function seedSample(userId: string, today: string) {
     longestMinutes: 75,
     equipment: "Pull-up bar",
     savedAt: new Date(),
+    remembered: ["Trains after work, from about 18:30", "Left knee was sore after the longest run, so squats stay light the day after", "Prefers pull-ups to rows"],
+    rememberedTo: addDays(start, -7),
   });
+  const say = (week: string, who: "you" | "plan", said: string) => ({ userId, week, who, said });
+  await db.insert(trainingMessages).values([
+    say(addDays(start, -7), "you", "My left knee is sore after Sunday’s long run"),
+    say(addDays(start, -7), "plan", "Then Monday stays a rest day, and squats are light until it’s gone. Have it looked at if it still hurts next week."),
+    say(start, "you", "The knee feels fine again. Why deadlifts on Friday?"),
+    say(start, "plan", "Your back had 4 sets this week, and you usually do 8. Friday is two days before the long run, so your legs have time to recover."),
+  ]);
   await db.insert(trainingSessions).values(
     Array.from({ length: PLAN_DAYS }, (_, i) => i).flatMap((i) => (WEEK[i % 7] ? [{ userId, day: addDays(start, i), ...WEEK[i % 7] }] : [])),
   );

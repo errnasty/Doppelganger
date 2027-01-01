@@ -26,14 +26,15 @@ import {
   workoutDetailSchema,
   workoutsSchema,
 } from "@/lib/vitals/types";
-import { addDays, daysBetween } from "@/lib/days";
+import { addDays, daysBetween, mondayOf } from "@/lib/days";
+import { todayFor } from "@/lib/profile/timezone";
 import { getTimezone } from "@/lib/profile/timezone";
 import { activityId } from "@/modules/body/activity-id";
 import { kindOf, type Kind } from "@/modules/body/lib/activity-kind";
 import { phoneLink } from "@/modules/body/lib/apple/phone";
 import { awardName, points } from "@/modules/body/lib/plan/ippt";
 import { layOut } from "@/modules/body/lib/plan/rules";
-import { getGoals, getPlan, sessionOn } from "@/modules/body/lib/plan/store";
+import { chatWeek, earlierTalk, getChat, getGoals, getPlan, hasEarlier, sessionOn } from "@/modules/body/lib/plan/store";
 import { isTimed } from "@/modules/body/sets";
 
 /** Everything here reads the signed-in user's own data; Vitals checks the token. */
@@ -154,7 +155,8 @@ export async function loadPlan() {
     vitals("/garmin/status", { schema: garminStatusSchema, patient: false }),
   ]);
   const { today, garmin, done, load, race } = planning;
-  const { goals, saved, sessions, sent, suggestion } = await getPlan(user.id, today);
+  const [{ goals, saved, sessions, sent, suggestion }, week] = await Promise.all([getPlan(user.id, today), chatWeek(user.id, today)]);
+  const [messages, earlier] = await Promise.all([getChat(user.id, week), hasEarlier(user.id, week)]);
   const { ipptTarget: target, ipptAge: age, pushUps, sitUps, runS } = goals;
   const known = age !== null && pushUps !== null && sitUps !== null && runS !== null;
   return {
@@ -167,11 +169,19 @@ export async function loadPlan() {
       race: race && (race.days_left ?? 0) >= 0 ? race : null,
       ippt: target ? { name: awardName(target), target, days_left: goals.ipptDate ? daysBetween(today, goals.ipptDate) : null, now: known ? points({ age, pushUps, sitUps, runS }).total : null } : null,
     },
-    suggestion,
+    chat: { messages, suggestion, earlier, next: week > mondayOf(today) },
     late: vitalsWasLate(),
   };
 }
 export type PlanPage = Awaited<ReturnType<typeof loadPlan>>;
+
+/** What was said about the plan before this week, and what was noted from it. */
+export async function loadPlanChats() {
+  const { user } = await requireUser();
+  const today = await todayFor(user.id);
+  const [{ remembered }, weeks] = await Promise.all([getGoals(user.id), earlierTalk(user.id, await chatWeek(user.id, today))]);
+  return { today, remembered, weeks };
+}
 
 export async function loadGoals() {
   const { user } = await requireUser();

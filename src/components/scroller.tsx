@@ -9,7 +9,8 @@ const places = new Map<string, number>();
 
 /**
  * What scrolls on a screen. The tabs and their sections open where they were
- * left; anything deeper starts at its top.
+ * left; anything deeper starts at its top. What waits for an answer, marked
+ * `data-open-here`, comes before both. CSS does the same before the app starts.
  */
 export function Scroller({
   children,
@@ -31,7 +32,9 @@ export function Scroller({
     const here = location.pathname + location.search;
     const remember = () => void places.set(here, el.scrollTop);
     const left = places.get(here);
-    if (left !== undefined) el.scrollTop = left;
+    const first = el.querySelector("[data-open-here]");
+    if (first) el.scrollTop += first.getBoundingClientRect().top - el.getBoundingClientRect().top - parseFloat(getComputedStyle(first).scrollMarginTop);
+    else if (left !== undefined) el.scrollTop = left;
     // Someone may have scrolled already, while the app was still starting.
     else if (el.scrollTop > 0) remember();
     el.addEventListener("scroll", remember, { passive: true });
