@@ -139,6 +139,8 @@ export function WaitingRow({ email }: { email: WaitingEmail }) {
           <Text type="supporting" color="secondary">
             {twin
               ? `This may be here already, as ${twin.merchant} on ${dayLabel(twin.day)}.`
+              : parsed?.back
+                ? "The bank gave this back, but the payment itself isn't here."
               : parsed?.last4
                 ? `Which account ends in ${parsed.last4}?`
                 : `From ${email.sender}`}

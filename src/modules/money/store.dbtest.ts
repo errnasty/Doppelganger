@@ -100,6 +100,45 @@ describe("one person's money", () => {
     expect(await store.countToReview(ADA)).toBe(0);
   });
 
+  it("gives a reversed UOB payment back once, under the category it had, and asks when the payment isn't here", async () => {
+    const { token } = await ensureAddress(ADA);
+    const before = await store.loadOverview(ADA, TODAY, 30);
+    const day = (sep: string, month: string) => [DAY, month, YEAR.slice(2)].join(sep);
+    const uob = (id: string, subject: string, text: string): InboundEmail => ({ ...alert(token, id, ""), from: "unialerts@uobgroup.com", subject, text });
+    const paid = (id: string, shop: string) => uob(id, "UOB - Transaction Alert", `A transaction of SGD 14.70 was made with your UOB Card ending 1234 on ${day("/", MONTH)} at ${shop}. If unauthorised, call us.`);
+    const back = (id: string, shop: string, at = "8:20PM") =>
+      uob(id, "Your transaction has been reversed", `A transaction of 14.70 SGD made with your UOB card ending 1234 on ${day(" ", MONTHS[Number(MONTH) - 1])}, ${at} at ${shop} has been reversed.`);
+    expect(await ingestEmail(paid("u1", "CORNER STALL"))).toBe("booked");
+    expect(await ingestEmail(back("u2", "CORNER STALL"))).toBe("booked");
+    const after = await store.loadOverview(ADA, TODAY, 30);
+    expect(after.accounts[0].balance).toBe(before.accounts[0].balance);
+    expect(after.spending.map((s) => [s.name, s.spent.toFixed(2)])).toEqual(before.spending.map((s) => [s.name, s.spent.toFixed(2)]));
+    // There is one payment to give back, and it has been.
+    expect(await ingestEmail(back("u3", "CORNER STALL", "9:45PM"))).toBe("waiting");
+    expect(await ingestEmail(back("u4", "ELSEWHERE"))).toBe("waiting");
+    expect((await store.loadOverview(ADA, TODAY, 30)).accounts[0].balance).toBe(before.accounts[0].balance);
+    for (const w of await store.listWaitingEmails(ADA)) await store.dismissEmail(ADA, w.id);
+  });
+
+  it("doesn't guess what PayNow money is for when the bank doesn't say who sent it", async () => {
+    const { token } = await ensureAddress(ADA);
+    const mine = async () => (await store.listTransactions(ADA, { search: "paynow received" })).transactions;
+    const got = (id: string, at: string): InboundEmail => ({
+      ...alert(token, id, ""),
+      from: "unialerts@uobgroup.com",
+      subject: "UOB-PayNow transfer received",
+      text: `You have received SGD 6.00 in your PayNow-linked account ending 1234 on ${DAY}-${MONTHS[Number(MONTH) - 1]}-${YEAR} ${at}.`,
+    });
+    expect(await ingestEmail(got("p1", "07:09AM"))).toBe("booked");
+    const [first] = await mine();
+    const income = (await store.listCategories(ADA)).find((c) => c.kind === "income")!.id;
+    await store.setCategory(ADA, first.id, income);
+    expect(await ingestEmail(got("p2", "08:15AM"))).toBe("booked");
+    const both = await mine();
+    expect(both.map((t) => t.categoryId).sort()).toEqual([income, null].sort());
+    for (const t of both) await store.deleteTransaction(ADA, t.id);
+  });
+
   it("doesn't count moving money between accounts as spending", async () => {
     const transfer = (await store.listCategories(ADA)).find((c) => c.kind === "transfer")!.id;
     const before = (await store.loadOverview(ADA, TODAY, 30)).months.at(-1);

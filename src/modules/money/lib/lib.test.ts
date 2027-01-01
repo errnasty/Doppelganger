@@ -92,6 +92,41 @@ const email = (text: string, more: Partial<InboundEmail> = {}): InboundEmail => 
   ...more,
 });
 
+describe("UOB alerts", () => {
+  const END = "\n\nUOB EMAIL DISCLAIMER: Any person receiving this email shall treat it as confidential. Please delete all copies.";
+  const uob = (text: string, subject = "UOB Personal Internet Banking Notification Alerts") =>
+    readAlert(email(text + END, { from: "unialerts@uobgroup.com", subject, sent: "2026-05-11" }));
+  const base = { bank: "UOB", day: "2026-05-10", currency: "SGD", last4: "1234" };
+  const sure: [string, object][] = [
+    ["A transaction of SGD 4.50 was made with your UOB Card ending 1234 on 10/05/26 at CORNER.COM PTE. LTD. If unauthorised, call 24/7 Fraud Hotline now", { amount: -4.5, description: "CORNER.COM PTE. LTD" }],
+    ["The 1st transaction of USD 1,200.00 was made with your UOB Card ending 1234 on 10/05/26 at HOTEL TOKYO.", { amount: -1200, currency: "USD", description: "HOTEL TOKYO" }],
+    ["A transaction of SGD .20 was made with your UOB Card ending 1234 on 10/05/26 at VENDING.", { amount: -0.2, description: "VENDING" }],
+    ["A transaction of 14.70 SGD made with your UOB card ending 1234 on 10 May 26, 8:20PM at Taxi* A-1 has been reversed.", { amount: 14.7, description: "Taxi* A-1", back: true }],
+    ["A refund of SGD23.98 from HAPPY SHOP has been made to your UOB card ending 1234 on 10 May 2026. The refund will be posted in your next statement.", { amount: 23.98, description: "HAPPY SHOP" }],
+    ["You made a PayNow transfer of SGD 20.00 to TAN AH KOW (Mobile ending 5555) on your a/c ending 1234 at 6:57PM SGT, 10 May 26. If unauthorised, call us.", { amount: -20, description: "TAN AH KOW", paynow: true }],
+    ["You made a NETS QR payment of SGD 1.50 to HAPPY NOODLES on your a/c ending 1234 at 8:40AM SGT, 10 May 26.", { amount: -1.5, description: "HAPPY NOODLES" }],
+    ["An ATM cash withdrawal of SGD 50.00 was made on your UOB account ending with 1234 at 12:26PM 10 May 26, SGT.", { amount: -50, description: "ATM cash withdrawal" }],
+    ["Your accumulated transit transactions of SGD 1.44 has been billed to your UOB card ending 1234 on 10/05/26.", { amount: -1.44, description: "BUS/MRT" }],
+    ["You have received SGD 3.20 in your PayNow-linked account ending 1234 on 10-MAY-2026 07:09AM.", { amount: 3.2, description: "PayNow received", unnamed: true }],
+  ];
+  it.each(sure)("reads: %s", (text, want) => {
+    expect(uob(text)).toEqual({ kind: "alert", alert: { ...base, ...want } });
+    expect(uob(text.replace(/ /g, "\n"))).toEqual({ kind: "alert", alert: { ...base, ...want } });
+  });
+
+  it("asks about a transfer that may only be scheduled", () => {
+    const text = "You made/scheduled a funds transfer(s) of SGD 500.00 to OTHER BANK a/c ending 9999 from your a/c ending 1234 at 9:34AM SGT, 10 May 26.";
+    expect(uob(text)).toEqual({ kind: "unsure", alert: { ...base, amount: -500, description: "OTHER BANK" } });
+  });
+
+  it("asks about what it can't read or a day that isn't one, and passes over the rest", () => {
+    expect(uob("Your card bill of SGD 80.00 is due.")).toEqual({ kind: "unsure", alert: null });
+    expect(uob("A transaction of SGD 4.50 was made with your UOB Card ending 1234 on 31/02/26 at CORNER STALL.").kind).toBe("unsure");
+    expect(uob("UOB-Your FAST funds transfer to TAN AH KOW on 10-May-2026 is successful", "UOB-FAST Funds Transfer Status").kind).toBe("other");
+    expect(uob("UOB-Your FAST funds transfer to TAN AH KOW on 10-May-2026 is unsuccessful", "UOB-FAST Funds Transfer Status").kind).toBe("unsure");
+  });
+});
+
 describe("DBS and POSB alerts", () => {
   const card = `Dear Sir / Madam,
 We refer to your card transaction request dated 10/05/26. We are pleased to confirm that the transaction was completed.

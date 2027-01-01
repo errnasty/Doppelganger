@@ -12,7 +12,7 @@ import { assertCategory, listRules, MoneyError } from "@/modules/money/store";
 export type Filed = { merchant: string; categoryId: string | null; /** Nobody has said this before. */ guessed: boolean };
 
 /** Reads what this person has said so far, and answers for any number of transactions. */
-export async function classifier(userId: string): Promise<(t: Guessable) => Filed> {
+export async function classifier(userId: string): Promise<(t: Guessable & { /** The place is no name, so what it was filed as last says nothing. */ unnamed?: boolean }) => Filed> {
   const [rules, mine, filed] = await Promise.all([
     listRules(userId),
     db.select({ id: categories.id, name: categories.name }).from(categories).where(eq(categories.userId, userId)),
@@ -38,8 +38,9 @@ export async function classifier(userId: string): Promise<(t: Guessable) => File
   return (t) => {
     const rule = matchRule(t.description, rules);
     const merchant = rule?.merchant ?? t.place;
-    const said = rule?.categoryId ?? last.get(merchant.toLowerCase()) ?? null;
+    const said = rule?.categoryId ?? (t.unnamed ? null : last.get(merchant.toLowerCase())) ?? null;
     if (said) return { merchant, categoryId: said, guessed: false };
+    if (t.unnamed) return { merchant, categoryId: null, guessed: false };
     const guess = guessCategory(t);
     const categoryId = (guess && named.get(guess.toLowerCase())) || null;
     return { merchant, categoryId, guessed: categoryId !== null };
@@ -47,10 +48,10 @@ export async function classifier(userId: string): Promise<(t: Guessable) => File
 }
 
 /** The name and category for one payment, by the bank's text for it. */
-export async function classify(userId: string, name: string, amount: number, paynow = false): Promise<Filed> {
+export async function classify(userId: string, name: string, amount: number, { paynow = false, unnamed = false } = {}): Promise<Filed> {
   // Worded as the bank's own files do, so both are filed alike.
   const description = paynow ? `PayNow ${amount > 0 ? "From" : "To"}: ${name}` : name;
-  return (await classifier(userId))({ place: tidyMerchant(name), description, amount });
+  return (await classifier(userId))({ place: tidyMerchant(name), description, amount, unnamed });
 }
 
 /** An estimated amount still wants a look, whatever the category. */

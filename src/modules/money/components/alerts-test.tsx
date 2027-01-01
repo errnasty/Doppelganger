@@ -126,7 +126,7 @@ function Result({ test, at }: { test: NonNullable<AlertCheck["test"]>; at: strin
       <Banner
         status="warning"
         title={`Your test arrived ${at}, but no payment could be read in it`}
-        description="Forwarding to the app works. To check the reading too, forward a card, PayNow or NETS alert from DBS or POSB."
+        description="Forwarding to the app works. To check the reading too, forward a card, PayNow or NETS alert from DBS, POSB or UOB."
       />
     );
   const read = `${reading.description}, ${signed(reading.amount, reading.currency)}, ${dayLabel(reading.day)}. Nothing was added, because it was a test.`;

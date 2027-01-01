@@ -27,6 +27,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2027-01-01-d",
+    date: "January 1, 2027",
+    tag: "feature",
+    title: "UOB bank alerts",
+    summary: "Payment emails from UOB can now be added for you, as DBS and POSB ones are. Pick UOB under Money → Payments → Bank alerts to get its Gmail search.",
+    items: [
+      "Card, PayNow, NETS and cash machine emails are read, and refunds and reversed payments count as money back.",
+      "Two payments of the same amount on one day no longer wait in Review.",
+    ],
+  },
+  {
     id: "2027-01-01-c",
     date: "January 1, 2027",
     tag: "improvement",

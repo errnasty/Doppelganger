@@ -5,7 +5,9 @@ import { Button } from "@astryxdesign/core/Button";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Text } from "@astryxdesign/core/Text";
+import { useState } from "react";
 import { Do, Guide, LookAgain, type GuideStep } from "@/components/guide";
 import { Screen } from "@/components/screen";
 import { startAlerts } from "@/modules/money/actions";
@@ -15,15 +17,29 @@ import { AlertsTest } from "@/modules/money/components/alerts-test";
 import type { AlertCheck } from "@/modules/money/store";
 
 /**
- * What Gmail's filter should match: the subjects DBS gives payments. Contactless
- * NETS payments come from a second address. Both also mail other things, such as
- * one-time passwords, so this names what to forward and never the reverse.
+ * What Gmail's filter should match: the subjects each bank gives payments. DBS
+ * sends contactless NETS payments from a second address. Banks also mail other
+ * things, such as one-time passwords, so this names what to forward and never
+ * the reverse. One filter each, so a second bank leaves the first one's alone.
  */
-const FILTER =
-  'from:(ibanking.alert@dbs.com OR dbsalert@dbs.com) subject:("transaction alert" OR "transaction alerts" OR "ibanking alerts" OR "received a transfer" OR "scan & pay")';
+const BANKS = [
+  {
+    id: "dbs",
+    name: "DBS / POSB",
+    filter:
+      'from:(ibanking.alert@dbs.com OR dbsalert@dbs.com) subject:("transaction alert" OR "transaction alerts" OR "ibanking alerts" OR "received a transfer" OR "scan & pay")',
+    help: "https://www.dbs.com.sg/personal/support/bank-ibanking-notification-alerts.html",
+  },
+  {
+    id: "uob",
+    name: "UOB",
+    filter:
+      'from:unialerts@uobgroup.com subject:("transaction alert" OR "first transaction" OR "notification alerts" OR "paynow transfer" OR "funds transfer" OR "nets qr payment" OR "bill payment" OR "atm cash withdrawal" OR "transaction is reversed" OR "transaction has been reversed" OR "transaction has been refunded")',
+    help: "https://www.uob.com.sg/personal/cards/services/card-alerts.page",
+  },
+];
 
 const GMAIL = "https://mail.google.com/mail/";
-const BANK_HELP = "https://www.dbs.com.sg/personal/support/bank-ibanking-notification-alerts.html";
 
 export function AlertsScreen({
   address,
@@ -44,8 +60,8 @@ export function AlertsScreen({
       <div className="flex flex-col gap-1">
         <Heading level={1}>Bank alerts</Heading>
         <Text color="secondary">
-          Your bank emails you when you pay. Send those emails on to this app and each payment is added for you. DBS and
-          POSB are read automatically; other banks&apos; alerts wait for you to add them.
+          Your bank emails you when you pay. Send those emails on to this app and each payment is added for you. DBS, POSB
+          and UOB are read automatically; other banks&apos; alerts wait for you to add them.
         </Text>
       </div>
       {error && <Banner status="error" title={error} />}
@@ -79,6 +95,8 @@ function Setup({ address, check }: { address: string; check: AlertCheck | null }
   const code = check?.code ?? null;
   const link = check?.link ?? null;
   const heard = Boolean(link || code);
+  const [chosen, setChosen] = useState(BANKS[0].id);
+  const bank = BANKS.find((b) => b.id === chosen)!;
   const steps: GuideStep[] = [
     {
       title: "Ask your bank to email you",
@@ -93,8 +111,8 @@ function Setup({ address, check }: { address: string; check: AlertCheck | null }
               "Set the amount as low as it goes. Banks often start at hundreds of dollars, and smaller payments then send nothing.",
             ]}
           </Do>
-          <Link hasUnderline href={BANK_HELP} isExternalLink>
-            How to do it with DBS or POSB
+          <Link hasUnderline href={bank.help} isExternalLink>
+            How to do it with {bank.name}
           </Link>
         </>
       ),
@@ -156,7 +174,7 @@ function Setup({ address, check }: { address: string; check: AlertCheck | null }
         <>
           <Do>
             {[
-              "Open Gmail with the button below. It searches for your bank’s payment emails. Seeing none yet is fine.",
+              `Open Gmail with the button below. It searches for payment emails from ${bank.name}. Seeing none yet is fine.`,
               <>
                 At the right end of the search box, click the small icon with lines (<b>Show search options</b>).
               </>,
@@ -172,10 +190,10 @@ function Setup({ address, check }: { address: string; check: AlertCheck | null }
             ]}
           </Do>
           <div>
-            <Button label="Open Gmail with the search" variant="primary" href={`${GMAIL}#search/${encodeURIComponent(FILTER)}`} target="_blank" rel="noopener noreferrer" />
+            <Button label="Open Gmail with the search" variant="primary" href={`${GMAIL}#search/${encodeURIComponent(bank.filter)}`} target="_blank" rel="noopener noreferrer" />
           </div>
           <Text color="secondary">If the search box is empty, copy all of this into it and press Enter:</Text>
-          <Copyable text={FILTER} />
+          <Copyable text={bank.filter} />
           <Text type="supporting" color="secondary">
             It covers card, PayNow and NETS payments and money you receive, and leaves out one-time passwords.
           </Text>
@@ -193,42 +211,54 @@ function Setup({ address, check }: { address: string; check: AlertCheck | null }
     },
   ];
   return (
-    <Guide
-      id="alerts"
-      label="Setting up bank alerts"
-      on="computer"
-      need="Gmail, and your bank’s app on your phone."
-      steps={steps}
-      stuck={[
-        {
-          problem: "“Forward it to” is grey, or my address isn’t in the list",
-          answer: "Gmail hasn’t had its yes yet. Go back to “Say yes to Gmail’s question”, then reload Gmail.",
-        },
-        {
-          problem: "Only some of my payments arrive",
-          answer: (
-            <>
-              You may have an older filter. In Gmail, open{" "}
-              <Link hasUnderline href={`${GMAIL}#settings/filters`} isExternalLink>
-                Filters and Blocked Addresses
-              </Link>
-              , delete the old one, and do “Tell Gmail which emails to send” again.
-            </>
-          ),
-        },
-        {
-          problem: "A payment never came by email",
-          answer: (
-            <>
-              Banks don&apos;t email about every payment. Bus and train rides and very small payments are often left out.{" "}
-              <Link hasUnderline href="/money/transactions/import">
-                Bring in your bank&apos;s file
-              </Link>{" "}
-              now and then to fill those in. Payments already here are skipped.
-            </>
-          ),
-        },
-      ]}
-    />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1.5">
+        <SegmentedControl label="Bank" value={chosen} onChange={setChosen}>
+          {BANKS.map((b) => (
+            <SegmentedControlItem key={b.id} value={b.id} label={b.name} />
+          ))}
+        </SegmentedControl>
+        <Text type="supporting" color="secondary">
+          For a second bank, only “Ask your bank to email you” and “Tell Gmail which emails to send” are needed again.
+        </Text>
+      </div>
+      <Guide
+        id="alerts"
+        label="Setting up bank alerts"
+        on="computer"
+        need="Gmail, and your bank’s app on your phone."
+        steps={steps}
+        stuck={[
+          {
+            problem: "“Forward it to” is grey, or my address isn’t in the list",
+            answer: "Gmail hasn’t had its yes yet. Go back to “Say yes to Gmail’s question”, then reload Gmail.",
+          },
+          {
+            problem: "Only some of my payments arrive",
+            answer: (
+              <>
+                You may have an older filter. In Gmail, open{" "}
+                <Link hasUnderline href={`${GMAIL}#settings/filters`} isExternalLink>
+                  Filters and Blocked Addresses
+                </Link>
+                , delete your bank&apos;s old one, and do “Tell Gmail which emails to send” again.
+              </>
+            ),
+          },
+          {
+            problem: "A payment never came by email",
+            answer: (
+              <>
+                Banks don&apos;t email about every payment. Bus and train rides and very small payments are often left out.{" "}
+                <Link hasUnderline href="/money/transactions/import">
+                  Bring in your bank&apos;s file
+                </Link>{" "}
+                now and then to fill those in. Payments already here are skipped.
+              </>
+            ),
+          },
+        ]}
+      />
+    </div>
   );
 }

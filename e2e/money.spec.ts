@@ -74,6 +74,14 @@ test("setup asks for accounts first, then offers alerts", async () => {
   await page.getByRole("button", { name: "Next step" }).click();
   await expect(page.getByText(`hook+${FORWARD_TOKEN}@example.com`)).toBeVisible();
   await expect(page.getByText("Turn on email for card payments")).toHaveCount(0);
+  // Each bank has its own search for Gmail.
+  const step = page.getByRole("button", { name: /Tell Gmail which emails to send/ });
+  await step.click();
+  await expect(page.getByText(/^from:\(ibanking\.alert@dbs\.com/)).toBeVisible();
+  await page.getByRole("radio", { name: "UOB" }).click();
+  await expect(page.getByText(/^from:unialerts@uobgroup\.com/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Gmail with the search" })).toHaveAttribute("href", /unialerts/);
+  await page.getByRole("button", { name: /Give Gmail your address/ }).click();
   await page.reload();
   await expect(page.getByText(`hook+${FORWARD_TOKEN}@example.com`)).toBeVisible();
 });

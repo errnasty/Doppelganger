@@ -68,7 +68,10 @@ export async function ingestEmail(email: InboundEmail): Promise<Outcome> {
     const twin = repeat
       ? { id: repeat.transactionId, sure: CLOCK.test(email.text) }
       : booking && (await findTwin(tx, userId, booking, email.subject));
-    const status = twin?.sure ? "here" : reading.kind === "other" ? "ignored" : booking && !twin ? "booked" : "waiting";
+    // Money back for a payment that was never here would only be money too much.
+    const undone = booking && !twin && alert?.back ? await findUndone(tx, userId, booking) : null;
+    const known = booking && (!alert?.back || undone);
+    const status = twin?.sure ? "here" : reading.kind === "other" ? "ignored" : known && !twin ? "booked" : "waiting";
 
     const [fresh] = await tx
       .insert(emailIngestLog)
@@ -90,7 +93,7 @@ export async function ingestEmail(email: InboundEmail): Promise<Outcome> {
     if (booking && status === "booked") {
       const [{ id }] = await tx
         .insert(transactions)
-        .values({ userId, ...booking, source: "email", externalId: `email:${email.messageId}` })
+        .values({ userId, ...booking, ...undone, source: "email", externalId: `email:${email.messageId}` })
         .returning({ id: transactions.id });
       await tx.update(emailIngestLog).set({ transactionId: id }).where(eq(emailIngestLog.id, fresh.id));
       added = id;
@@ -124,7 +127,8 @@ async function findTwin(tx: Tx, userId: string, b: Booking, subject: string) {
       originalCurrency: transactions.originalCurrency,
       merchant: transactions.merchant,
       source: transactions.source,
-      subject: sql<string | null>`(select l.subject from ${emailIngestLog} l where l.transaction_id = ${transactions.id} and l.status = 'booked' limit 1)`,
+      // Named in full: a bare "id" in here would be the email's own.
+      subject: sql<string | null>`(select l.subject from ${emailIngestLog} l where l.transaction_id = "transactions"."id" and l.status = 'booked' limit 1)`,
     })
     .from(transactions)
     .where(
@@ -143,6 +147,36 @@ async function findTwin(tx: Tx, userId: string, b: Booking, subject: string) {
     );
   const original = b.originalAmount !== null && b.originalCurrency ? { amount: b.originalAmount, currency: b.originalCurrency } : null;
   return twinOf({ day: b.day, amount: b.amount, original, merchant: b.merchant, subject }, held);
+}
+
+/** The payment that a reversal gives back, for its category, unless it has been given back already. */
+async function findUndone(tx: Tx, userId: string, b: Booking) {
+  const alike = await tx
+    .select({
+      amount: transactions.amount,
+      originalAmount: transactions.originalAmount,
+      originalCurrency: transactions.originalCurrency,
+      categoryId: transactions.categoryId,
+      needsReview: transactions.needsReview,
+      filedByApp: transactions.filedByApp,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        eq(transactions.accountId, b.accountId),
+        gte(transactions.day, addDays(b.day, -1)),
+        lte(transactions.day, addDays(b.day, 1)),
+        sql`lower(${transactions.merchant}) = lower(${b.merchant})`,
+      ),
+    );
+  const size = (t: { amount: number; originalAmount: number | null }) => Math.round(Math.abs(t.originalAmount ?? t.amount) * 100);
+  const same = alike.filter((t) => size(t) === size(b) && t.originalCurrency === b.originalCurrency);
+  const paid = same.filter((t) => t.amount < 0);
+  if (paid.length <= same.length - paid.length) return null;
+  const { categoryId, needsReview, filedByApp } = paid[0];
+  // To the cent what was taken off, even where that was an estimate.
+  return { categoryId, needsReview, filedByApp, amount: -paid[0].amount };
 }
 
 /**
@@ -236,7 +270,7 @@ async function prepare(userId: string, told: ParsedAlert) {
     ? convert(alert.amount, alert.currency, account.currency, await loadRates())
     : alert.amount;
   if (amount === null) return null;
-  const said = await classify(userId, alert.description, alert.amount, alert.paynow);
+  const said = await classify(userId, alert.description, alert.amount, alert);
   const { merchant } = said;
   // The bank itself says it's a move between the person's own accounts.
   const categoryId = alert.own ? await moveCategory(userId) : said.categoryId;

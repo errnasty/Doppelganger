@@ -56,11 +56,12 @@ The address must accept `+tags` (`abc123+anything@…`), because that is how the
 Then each person:
 
 1. In the app: Money → Payments → Bank alerts → **Get my forwarding address**.
-2. In the DBS or POSB app: turn on email alerts for card payments and transfers of any amount.
+2. In the bank's app (DBS, POSB or UOB): turn on email alerts for card payments and transfers of any amount.
 3. In Gmail on a computer: Settings → Forwarding and POP/IMAP → Add a forwarding address, and paste the app's.
 4. Gmail writes to that address. Its link or code appears on the Bank alerts screen: open the link or type the code.
-5. Leave general forwarding off. Search Gmail for the text the screen shows, choose Create filter, and tick
-   **Forward it to** that address. The text lists the subjects DBS gives payments. The same senders mail one-time
+5. Leave general forwarding off. Pick the bank on the screen, search Gmail for the text it shows, choose Create
+   filter, and tick **Forward it to** that address. Each bank has its own text and its own filter, so a second bank
+   needs only steps 2 and 5. The text lists the subjects that bank gives payments. The same senders mail one-time
    passwords, so never forward everything they send. If the text changes, delete the old filter and make a new one.
 
 ### Checking that it works
@@ -86,7 +87,17 @@ An email is booked only when it comes from a
 known bank, reads as an ordinary completed payment, and names exactly one open account. Everything else
 waits in the review queue and is in no balance.
 
-**Adding a bank:** add a parser to `PARSERS` in `lib/email/parsers.ts` and a fixture test. The DBS one reads
+**UOB** writes one sentence for each kind of payment, and `UOB_FORMS` has one pattern for each. The PayNow-received
+wording is from a real email; the rest follows samples others have published, so check the first real one of each.
+
+- "You made/scheduled a transfer" covers both, so it waits in Review.
+- PayNow money received names no sender. It is booked, but only a rule files it: two may be from different people.
+- A reversal is booked only against the payment it gives back, under the same category. Without one it waits.
+- A refund is booked as money back.
+- The FAST status email has no amount. It is passed over, unless it says the transfer failed.
+
+**Adding a bank:** add a parser to `PARSERS` in `lib/email/parsers.ts` and a fixture test, and its Gmail text to `BANKS`
+in `components/alerts-screen.tsx`. The DBS one reads
 card, PayNow and NETS payments and transfers received, in the wording DBS used in December 2026. Contactless NETS payments come from `dbsalert@dbs.com`, sometimes with no shop: those wait
 in Review.
 
