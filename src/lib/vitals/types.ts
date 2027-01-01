@@ -56,6 +56,8 @@ export const activityDetailSchema = activitySchema.extend({
   type_label: z.string(),
   time: z.string(),
   workout_id: z.string().nullable(),
+  /** Its entry in the gym log, when that was deleted. */
+  removed_workout_id: z.string().nullish(),
   figures: z.array(figure),
   /** How many earlier activities `usual` is the middle of. */
   usual_of: z.number(),

@@ -11,9 +11,10 @@ import { SaveButton } from "@/components/save-button";
 import { useSave } from "@/components/use-save";
 import { saveSkill, stopSkill } from "@/modules/home/actions";
 import type { Skill } from "@/modules/home/store";
+import { StoppedSkills } from "./stopped-skills";
 import { SourcePicker, type SourceChoices } from "./source-picker";
 
-export function SkillForm({ skill, choices }: { skill: Skill | null; choices: SourceChoices }) {
+export function SkillForm({ skill, choices, stopped = [] }: { skill: Skill | null; choices: SourceChoices; stopped?: { id: string; name: string; minutes: number }[] }) {
   const confirm = useConfirm();
   const { error, pending, saved, save } = useSave();
   const [name, setName] = useState(skill?.name ?? "");
@@ -22,7 +23,7 @@ export function SkillForm({ skill, choices }: { skill: Skill | null; choices: So
   async function stop(skill: Skill) {
     const sure = await confirm({
       title: `Stop tracking ${skill.name}?`,
-      body: "Its hours are kept. Add a skill with the same name to pick it up again.",
+      body: "Its hours are kept. You can resume it from Add a skill.",
       confirmLabel: "Stop tracking",
       destructive: true,
     });
@@ -50,6 +51,7 @@ export function SkillForm({ skill, choices }: { skill: Skill | null; choices: So
         <SaveButton type="submit" data-tour="skill-save" label={skill ? "Save" : "Add skill"} variant="primary" pending={pending} saved={saved} />
         {skill && <Button label="Stop tracking" variant="ghost" isDisabled={pending} onClick={() => void stop(skill)} />}
       </form>
+      <StoppedSkills skills={stopped} />
     </Screen>
   );
 }

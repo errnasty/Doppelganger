@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { addDays } from "@/lib/days";
+import { addDays, daysBetween } from "@/lib/days";
 import {
   homeSettings,
   levelEvents,
@@ -11,7 +11,7 @@ import {
   skillSources,
   statSnapshots,
 } from "@/modules/home/db/schema";
-import { DAILY_CAP, type Sources } from "@/modules/home/lib/detect";
+import { DAILY_CAP, dayTotal, type Sources } from "@/modules/home/lib/detect";
 import { type Feeds, feedsOf } from "@/modules/home/lib/feeds";
 import { levelAt } from "@/modules/home/lib/levels";
 
@@ -108,7 +108,7 @@ export async function saveSkill(
     const all = await tx.select().from(masterySkills).where(eq(masterySkills.userId, userId));
     const same = all.find((s) => s.name.toLowerCase() === name.toLowerCase() && s.id !== id);
     if (same && (id || !same.archived)) {
-      throw new HomeError(same.archived ? `You stopped tracking a skill called ${name}. Pick another name.` : `You already track ${name}.`);
+      throw new HomeError(same.archived ? `You stopped tracking a skill called ${name}. Pick another name, or resume it from Add a skill.` : `You already track ${name}.`);
     }
     let skillId = id ?? same?.id;
     if (!id && all.filter((s) => !s.archived).length >= MAX_SKILLS) {
@@ -140,6 +140,30 @@ export async function archiveSkill(userId: string, id: string) {
     .update(masterySkills)
     .set({ archived: true })
     .where(and(eq(masterySkills.id, id), eq(masterySkills.userId, userId)));
+}
+
+/** Skills they stopped tracking, with the hours kept for each. */
+export function listStopped(userId: string): Promise<{ id: string; name: string; minutes: number }[]> {
+  return db
+    .select({ id: masterySkills.id, name: masterySkills.name, minutes: sql<number>`coalesce(sum(${skillCheckins.minutes}), 0)::int` })
+    .from(masterySkills)
+    .leftJoin(skillCheckins, eq(skillCheckins.skillId, masterySkills.id))
+    .where(and(eq(masterySkills.userId, userId), eq(masterySkills.archived, true)))
+    .groupBy(masterySkills.id)
+    .orderBy(asc(masterySkills.name));
+}
+
+/** Tracks a stopped skill again, as it was. */
+export async function resumeSkill(userId: string, id: string) {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`skills:${userId}`}))`);
+    const all = await tx.select().from(masterySkills).where(eq(masterySkills.userId, userId));
+    if (!all.some((s) => s.id === id)) throw new HomeError("That skill no longer exists.");
+    if (all.filter((s) => !s.archived && s.id !== id).length >= MAX_SKILLS) {
+      throw new HomeError(`${MAX_SKILLS} skills is the most you can track at once.`);
+    }
+    await tx.update(masterySkills).set({ archived: false }).where(and(eq(masterySkills.id, id), eq(masterySkills.userId, userId)));
+  });
 }
 
 // ── hours ───────────────────────────────────────────────────────────────────
@@ -317,24 +341,32 @@ export async function practiceSince(userId: string, from: string): Promise<Map<s
   return new Map(rows.map(({ skillId, ...r }) => [skillId, r]));
 }
 
-/** Minutes per skill and month since `from`, newest month first. */
-/** Minutes in each of the last `weeks` weeks ending on `until`, the oldest first. For one skill, or all of them. */
-export async function minutesByWeek(userId: string, until: string, weeks: number, skillId?: string): Promise<number[]> {
-  const ago = sql<number>`((${until}::date - ${skillCheckins.day}) / 7)::int`;
+/** Minutes a day put into the skills they track now, each hour counted once. */
+async function practiceByDay(userId: string, from: string, to: string, skills: Skill[]): Promise<Map<string, number>> {
   const rows = await db
-    .select({ ago, minutes: sql<number>`sum(${skillCheckins.minutes})::int` })
+    .select({ day: skillCheckins.day, skillId: skillCheckins.skillId, minutes: skillCheckins.minutes })
     .from(skillCheckins)
-    .where(
-      and(
-        eq(skillCheckins.userId, userId),
-        gte(skillCheckins.day, addDays(until, 1 - weeks * 7)),
-        lte(skillCheckins.day, until),
-        skillId ? eq(skillCheckins.skillId, skillId) : undefined,
-      ),
-    )
-    .groupBy(sql`1`);
-  const by = new Map(rows.map((r) => [r.ago, r.minutes]));
-  return Array.from({ length: weeks }, (_, i) => by.get(weeks - 1 - i) ?? 0);
+    .where(and(eq(skillCheckins.userId, userId), gte(skillCheckins.day, from), lte(skillCheckins.day, to), gt(skillCheckins.minutes, 0)));
+  const days = new Map<string, Map<string, number>>();
+  for (const r of rows) days.set(r.day, (days.get(r.day) ?? new Map()).set(r.skillId, r.minutes));
+  const total = dayTotal(skills);
+  return new Map([...days].map(([day, minutes]) => [day, total(minutes)]));
+}
+
+const sumOf = (days: Map<string, number>) => [...days.values()].reduce((a, b) => a + b, 0);
+
+/** What those days come to together. Adding the skills up would count an hour two of them share twice. */
+export const practiceTotal = async (userId: string, from: string, to: string, skills: Skill[]) =>
+  sumOf(await practiceByDay(userId, from, to, skills));
+
+/** Minutes in each of the last `weeks` weeks ending on `until`, the oldest first. For one skill, or all they track. */
+export async function minutesByWeek(userId: string, until: string, weeks: number, skillId?: string): Promise<number[]> {
+  const skills = (await listSkills(userId)).filter((s) => !skillId || s.id === skillId);
+  const first = addDays(until, 1 - weeks * 7);
+  const days = await practiceByDay(userId, first, until, skills);
+  return Array.from({ length: weeks }, (_, i) =>
+    sumOf(new Map([...days].filter(([day]) => Math.floor(daysBetween(first, day) / 7) === i))),
+  );
 }
 
 /** Adds practice to a day, on top of what it has. The day still waits to be confirmed. */
@@ -350,6 +382,7 @@ export async function addPractice(userId: string, skillId: string, day: string, 
     });
 }
 
+/** Minutes per skill and month since `from`, newest month first. */
 export const minutesByMonth = (userId: string, from: string) =>
   db
     .select({

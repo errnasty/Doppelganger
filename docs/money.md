@@ -197,6 +197,11 @@ has no database in it; `loadInsights` hands it the period's payments and those o
 Net worth starts hidden each time Overview opens, chart included; **Show** reveals it until you leave. It hides the
 total from someone looking over your shoulder and isn't a lock. Account balances stay visible.
 
+**Closing an account** takes its money out of net worth from that day (`accounts.closed_on`); the days before keep it, and
+its payments stay. It's listed under "Closed accounts" on Overview, to reopen or delete. Adding an account that looks like
+one already there, open or closed, says so first (`same-account.ts`). A bank file with most of its lines already in another
+account is refused, or every payment in it would count twice.
+
 A goal has a name, an amount and, if you like, a date. It follows either an amount you update yourself or one account, in
 that account's currency. Goals on the same account share what's in it, so nothing counts twice: the one due first fills up
 first, and the last keeps what's over (`shareOut` in `lib/goals.ts`, which also works out what is left and what that is a

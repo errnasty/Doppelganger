@@ -67,10 +67,11 @@ export async function updateAccount(
       .object({ name, last4, closed: z.boolean(), balance: amount.nullable() })
       .parse(input);
     const { balance, ...rest } = change;
-    await store.updateAccount(userId, id.parse(accountId), rest);
+    const today = await todayFor(userId);
+    await store.updateAccount(userId, id.parse(accountId), rest, today);
     // An ending added now may say where past moves went.
     if (rest.last4.length) await transfers.linkTransfers(userId);
-    if (balance !== null) await store.setBalance(userId, accountId, balance, await todayFor(userId));
+    if (balance !== null) await store.setBalance(userId, accountId, balance, today);
     return null;
   });
 }

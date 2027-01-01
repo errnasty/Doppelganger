@@ -51,6 +51,7 @@ export function WorkoutEditor({
   workout,
   exercises,
   hasWatch = false,
+  logged = [],
   planned = [],
   rests = {},
 }: {
@@ -61,6 +62,8 @@ export function WorkoutEditor({
   rests?: Record<string, number>;
   exercises: Exercise[];
   hasWatch?: boolean;
+  /** The latest sessions in the log, so one isn't typed in again. */
+  logged?: { id: string; date: string; name: string }[];
 }) {
   const [source, setSource] = useState(workout);
   const [blocks, setBlocks] = useState<Block[]>(() => toBlocks(workout?.sets ?? planned));
@@ -73,6 +76,8 @@ export function WorkoutEditor({
   // Read when Garmin answers, which can be many seconds after typing began.
   const touched = useRef(false);
   const [resumed, setResumed] = useState(false);
+
+  const already = workout || source ? undefined : logged.find((w) => w.date === date);
 
   function open(draft: Workout) {
     setSource(draft);
@@ -258,6 +263,15 @@ export function WorkoutEditor({
             onChange={setMinutes}
           />
         </div>
+      )}
+
+      {already && (
+        <Banner
+          status="warning"
+          title={`${already.name} is already logged on this day`}
+          description="Adding the same session again would count it twice."
+          endContent={<Button label="Open it" href={`/body/gym/${already.id}`} />}
+        />
       )}
 
       {blocks.map((block) => (

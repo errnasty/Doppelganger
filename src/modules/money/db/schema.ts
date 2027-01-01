@@ -41,6 +41,8 @@ export const accounts = pgTable("accounts", {
   last4: text("last4").array().default([]).notNull(),
   brokerAccountId: text("broker_account_id"),
   closed: boolean("closed").default(false).notNull(),
+  /** From this day on, a closed account holds nothing that counts. */
+  closedOn: date("closed_on"),
   createdAt: when("created_at").defaultNow().notNull(),
 });
 

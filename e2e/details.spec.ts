@@ -136,6 +136,20 @@ test("a deleted workout comes back with Undo, typed or from the watch", async ()
     await page.getByRole("button", { name: "Undo" }).click();
     await expect.poll(text).toBe(before);
   }
+  // Once Undo has gone, the watch's own recording leads back to it.
+  await page.goto("/body/activities?type=strength_training");
+  const recording = await page.locator('a[href^="/body/activities/"]:not([href*="?"]):not([href$="upload"])').first().getAttribute("href");
+  await page.goto(recording!);
+  const id = (await page.getByRole("link", { name: "Edit sets" }).getAttribute("href"))!.split("/")[3];
+  await page.goto(`/body/gym/${id}/edit`);
+  await page.getByRole("button", { name: "Delete workout" }).click();
+  await page.waitForURL("**/body/gym");
+  await page.goto(recording!);
+  await expect(page.getByText("Deleted from your gym log")).toBeVisible();
+  await page.getByRole("button", { name: "Put it back" }).click();
+  await page.waitForURL(`**/body/gym/${id}`);
+  await page.goto("/body/gym");
+  await expect(page.locator(`[data-row="${id}"]`)).toBeVisible();
 });
 
 test("holding a tab opens its shortcuts, and a tap still goes to it", async () => {

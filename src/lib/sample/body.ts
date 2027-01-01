@@ -307,6 +307,7 @@ function activityInFull(a: Activity, now: Now): ActivityDetail {
     type_label: LABELS[a.type],
     time: "07:10",
     workout_id: a.type === "strength_training" ? (workouts(now).find((w) => w.id === workoutId(a.date))?.id ?? null) : null,
+    removed_workout_id: a.type === "strength_training" && now.changes.removed.includes(workoutId(a.date)) ? workoutId(a.date) : null,
     figures: [
       ...(km ? [{ label: "Distance", value: `${km.toFixed(2)} km`, usual: usualOr((n) => `${n.toFixed(2)} km`, (o) => o.km ?? 0) }] : []),
       { label: "Time", value: clock(s.seconds), usual: usualOr(clock, (o) => o.seconds) },

@@ -74,22 +74,22 @@ export function TagManager({
     });
   }
 
-  async function archiveUnderused(ids: string[]) {
+  async function deleteUnderused(ids: string[]) {
     if (ids.length === 0) return;
     const ok = await confirm({
-      title: `Archive ${ids.length} underused tag${ids.length === 1 ? "" : "s"}?`,
-      body: "These have 2 or fewer items. Links are removed; the items themselves are kept.",
+      title: `Delete ${ids.length} underused tag${ids.length === 1 ? "" : "s"}?`,
+      body: "These have 2 or fewer items. The items themselves are kept. This can't be undone.",
       destructive: true,
-      confirmLabel: "Archive all",
+      confirmLabel: "Delete all",
     });
     if (!ok) return;
     startTransition(async () => {
       try {
         const r = await bulkDeleteTagsAction(ids);
-        if (r.ok) toast.success(`Archived ${r.count} tag${r.count === 1 ? "" : "s"}`);
-        else toast.error("Couldn't archive the tags.");
+        if (r.ok) toast.success(`Deleted ${r.count} tag${r.count === 1 ? "" : "s"}`);
+        else toast.error("Couldn't delete the tags.");
       } catch (e) {
-        toast.failure(e, "Archive failed");
+        toast.failure(e, "Deleting the tags");
       }
     });
   }
@@ -304,9 +304,9 @@ export function TagManager({
               size="sm"
               variant="ghost"
               className="h-7 text-xs text-destructive hover:text-destructive"
-              onClick={() => archiveUnderused(underused.map((t) => t.id))}
+              onClick={() => deleteUnderused(underused.map((t) => t.id))}
             >
-              <Archive className="mr-1 h-3.5 w-3.5" /> Archive all
+              <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete all
             </Button>
           </div>
           <div className="flex flex-wrap gap-1.5">

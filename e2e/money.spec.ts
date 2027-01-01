@@ -801,4 +801,50 @@ test("Savings finds a better month, and one tap sets it as the budget", async ()
   }
 });
 
+test("a closed account stops counting, can be found again, and isn't added twice", async () => {
+  const worth = async () => {
+    const show = page.getByRole("button", { name: "Show net worth and balances" });
+    if (await show.isVisible()) await show.click();
+    const today = page.getByRole("table", { name: "Net worth" }).getByRole("row").last().getByRole("cell").last();
+    return Number((await today.textContent())!.replace(/[$,]/g, "").replace("−", "-"));
+  };
+  const add = async () => {
+    await page.goto("/money/accounts/new");
+    await page.getByLabel("Name").fill("Old Savings");
+    await page.getByLabel("Balance today").fill("7000");
+    await page.keyboard.press("Tab");
+  };
+  await page.goto("/money");
+  await expect.poll(worth).not.toBeNaN();
+  const before = await worth();
+  await add();
+  await page.getByRole("button", { name: "Add account" }).click();
+  await page.waitForURL(/\/money$/);
+  await expect.poll(worth).toBe(before + 7000);
+
+  await add();
+  await expect(page.getByText("You already have Old Savings")).toBeVisible();
+  await page.getByRole("link", { name: "Open it" }).click();
+  await page.getByRole("button", { name: "Close account" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close account" }).click();
+  await page.waitForURL(/\/money$/);
+  await expect.poll(worth).toBe(before);
+
+  await page.getByRole("button", { name: "Closed accounts (1)" }).click();
+  await page.getByRole("link", { name: "Old Savings" }).click();
+  await expect(page.getByText(/^Closed on .*Not in your net worth/)).toBeVisible();
+
+  await add();
+  await expect(page.getByText("You closed Old Savings before")).toBeVisible();
+  await page.getByRole("button", { name: "Reopen it" }).click();
+  await page.waitForURL(/\/money$/);
+  await expect.poll(worth).toBe(before + 7000);
+
+  await page.getByRole("link", { name: /Old Savings/ }).click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await page.waitForURL(/\/money$/);
+  await expect.poll(worth).toBe(before);
+});
+
 test("no screen here started with an error", () => expect(errors).toEqual([]));

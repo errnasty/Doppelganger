@@ -27,6 +27,30 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2027-01-01-f",
+    date: "January 1, 2027",
+    tag: "fix",
+    title: "Nothing counted twice, nothing lost",
+    summary: "A pass through the whole app for totals that counted something twice and things you could hide but not get back.",
+    items: [
+      "Your week's practice counts an hour once, even when two skills share it, and leaves out skills you stopped.",
+      "Skills you stopped are listed under Add a skill, with a button to resume them.",
+      "A gym session you deleted can be put back from its activity, and you're told if a workout is already logged that day.",
+      "A bank file that is already in one account can't be added to another.",
+    ],
+  },
+  {
+    id: "2027-01-01-e",
+    date: "January 1, 2027",
+    tag: "fix",
+    title: "Closed accounts no longer count",
+    summary: "An account you closed was hidden but still added to your net worth, so adding it again counted it twice. It now stops counting on the day you close it.",
+    items: [
+      "Closed accounts are listed under Accounts in Money, where you can reopen or delete them.",
+      "Adding an account you already have warns you first.",
+    ],
+  },
+  {
     id: "2027-01-01-d",
     date: "January 1, 2027",
     tag: "feature",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clock, duration, totalHours } from "../format";
 import { isKind } from "./activities";
-import { detect } from "./detect";
+import { dayTotal, detect } from "./detect";
 import { levelAt, minutesFor, progress, rankOf, startsRank } from "./levels";
 import { dueReminder, isPushEndpoint } from "./reminder";
 
@@ -69,4 +69,17 @@ it("reads times the way people say them", () => {
   expect([0, 45, 60, 90].map(duration)).toEqual(["0m", "45m", "1h", "1h 30m"]);
   expect([45, 60, 90, 120_000].map(totalHours)).toEqual(["45m", "1 hour", "1 hour", "2,000 hours"]);
   expect(clock(21 * 60).toLowerCase()).toBe("9:00 pm");
+});
+
+describe("a day's practice over several skills", () => {
+  const skill = (id: string, activities: string[], tagIds: string[] = []) => ({ id, sources: { activities, tagIds } });
+  const day = (m: Record<string, number>) => new Map(Object.entries(m));
+  it("counts an hour two skills share once", () => {
+    const total = dayTotal([skill("run", ["running"]), skill("race", ["running"]), skill("guitar", [])]);
+    expect(total(day({ run: 60, race: 60, guitar: 30 }))).toBe(90);
+  });
+  it("adds skills with nothing in common, by hand or not", () => {
+    const total = dayTotal([skill("run", ["running"]), skill("read", [], ["a"]), skill("guitar", []), skill("chess", [])]);
+    expect(total(day({ run: 60, read: 20, guitar: 30, chess: 10, stopped: 500 }))).toBe(120);
+  });
 });

@@ -180,6 +180,16 @@ test("a skill has its own page and can be stopped", async () => {
   await page.waitForURL(/\/home$/);
   await expect(page.getByRole("link", { name: /Running/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Guitar/ })).toHaveCount(0);
+
+  // It can be found again, with its hours.
+  await page.goto("/home/skills/new");
+  await page.getByRole("button", { name: "Resume Guitar" }).click();
+  await page.waitForURL(/\/home\/skills\/[0-9a-f-]+$/);
+  await expect(page.getByText("3h to level 2")).toBeVisible();
+  await page.getByRole("link", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Stop tracking" }).click();
+  await page.getByRole("dialog").or(page.getByRole("alertdialog")).getByRole("button", { name: "Stop tracking" }).click();
+  await page.waitForURL(/\/home$/);
 });
 
 test("Back and bad links always lead somewhere", async () => {

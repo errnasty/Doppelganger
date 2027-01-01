@@ -98,6 +98,20 @@ describe("skills and hours", () => {
     expect(await minutes(ADA, guitar)).toBe(240);
   });
 
+  it("leaves a stopped skill out of the totals, and brings it back as it was", async () => {
+    const total = async () => store.practiceTotal(ADA, TODAY, TODAY, await store.listSkills(ADA));
+    const before = await total();
+    await store.archiveSkill(ADA, guitar);
+    expect(await total()).toBe(before - 240);
+    expect((await store.minutesByWeek(ADA, TODAY, 1))[0]).toBeLessThan(before);
+    expect(await store.listStopped(ADA)).toEqual([{ id: guitar, name: "guitar", minutes: 240 }]);
+    expect(await store.listStopped(BOB)).toEqual([]);
+    await expect(store.resumeSkill(BOB, guitar)).rejects.toThrow("no longer exists");
+    await store.resumeSkill(ADA, guitar);
+    expect(await total()).toBe(before);
+    expect(await store.listStopped(ADA)).toEqual([]);
+  });
+
   it("keeps two people apart", async () => {
     expect(await store.listSkills(BOB)).toEqual([]);
     expect(await store.unseenLevels(BOB)).toEqual([]);

@@ -15,7 +15,7 @@ export type { SkillInput } from "./lib/skill-input";
 export { snapshotEveryone } from "./lib/sync";
 export { RankScreen } from "./components/rank-screen";
 export { loadCheckin, loadDay, loadHome, loadRank, loadSkill, loadSkillForm, loadWeek, loadYear } from "./queries";
-export { getSettings, hasCheckedIn, listSkills, studyByDay } from "./store";
+export { getSettings, hasCheckedIn, listSkills, listStopped, studyByDay } from "./store";
 export { seedSample } from "./sample";
 export { exportHome } from "./export";
 export { searchSkills } from "./lib/search";

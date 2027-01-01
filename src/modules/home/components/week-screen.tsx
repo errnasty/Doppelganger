@@ -56,9 +56,8 @@ function TimeSpent({ time }: { time: Record<(typeof TIME)[number]["id"], number>
 
 /** What the week added up to, from the snapshots and the hours. */
 export function WeekScreen({ data }: { data: Awaited<ReturnType<typeof loadWeek>> }) {
-  const { start, end, time, skills, levels, mind, stats, statsBefore, together, next } = data;
-  const total = skills.reduce((a, s) => a + s.minutes, 0);
-  const before = skills.reduce((a, s) => a + s.before, 0);
+  const { start, end, time, skills, practice, levels, mind, stats, statsBefore, together, next } = data;
+  const { total, before } = practice;
   const most = Math.max(1, ...skills.map((s) => s.minutes));
   const heading = (
     <div className="flex flex-col gap-1">

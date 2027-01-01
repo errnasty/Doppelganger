@@ -203,8 +203,12 @@ export async function loadPlannedSets(day: string): Promise<{ sets: Workout["set
 
 /** What a new workout needs: the exercises, and whether there's a watch to ask about today. */
 export async function loadNewWorkout() {
-  const [exercises, garmin] = await Promise.all([loadExercises(), vitals("/garmin/status", { schema: garminStatusSchema })]);
-  return { exercises, hasWatch: garmin.connected };
+  const [exercises, garmin, { workouts }] = await Promise.all([
+    loadExercises(),
+    vitals("/garmin/status", { schema: garminStatusSchema }),
+    vitals("/gym/workouts?limit=20", { schema: workoutsSchema }),
+  ]);
+  return { exercises, hasWatch: garmin.connected, logged: workouts.map(({ id, date, name }) => ({ id, date, name })) };
 }
 
 /** Runs a loader and hands back the reason when Vitals couldn't answer. */

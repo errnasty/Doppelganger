@@ -42,6 +42,14 @@ export async function stopSkill(skillId: string): Promise<Result> {
   });
 }
 
+export async function resumeSkill(skillId: string): Promise<Result> {
+  return run("resume the skill", async (userId) => {
+    await store.resumeSkill(userId, id.parse(skillId));
+    await countHours(userId);
+    return null;
+  });
+}
+
 export async function hideSetupList(): Promise<Result> {
   return run("hide the list", async (userId) => {
     await store.saveSettings(userId, { setupListHidden: true });

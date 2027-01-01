@@ -1,9 +1,9 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { fullDay } from "@/lib/days";
 import { named, type FoundHit } from "@/lib/search/hit";
-import { holdings } from "@/modules/money/db/schema";
+import { accounts, holdings } from "@/modules/money/db/schema";
 import { money } from "@/modules/money/format";
 import { holdingId, listTransactions } from "@/modules/money/store";
 
@@ -13,7 +13,11 @@ const MOST = 4;
 export async function searchMoney(userId: string, typed: string): Promise<FoundHit[]> {
   const [{ transactions, more }, held] = await Promise.all([
     listTransactions(userId, { search: typed }),
-    db.select().from(holdings).where(eq(holdings.userId, userId)),
+    db
+      .select({ accountId: holdings.accountId, externalId: holdings.externalId, symbol: holdings.symbol, name: holdings.name })
+      .from(holdings)
+      .innerJoin(accounts, and(eq(accounts.id, holdings.accountId), eq(accounts.closed, false)))
+      .where(eq(holdings.userId, userId)),
   ]);
   const found = transactions.slice(0, MOST).map((t) => ({
     id: `payment:${t.id}`,

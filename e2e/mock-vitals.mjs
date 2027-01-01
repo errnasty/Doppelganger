@@ -106,6 +106,7 @@ function activityInFull(a) {
     type_label: a.type === "running" ? "Running" : a.type === "strength_training" ? "Strength training" : "Other",
     time: "06:00",
     workout_id: workouts.find((w) => w.activity_id === a.id)?.id ?? null,
+    removed_workout_id: [...deleted.values()].find((w) => w.activity_id === a.id)?.id ?? null,
     figures: [
       ...(a.distance ? [{ label: "Distance", value: a.distance, usual: "7.50 km" }] : []),
       { label: "Time", value: "45:00", usual: "44:10" },

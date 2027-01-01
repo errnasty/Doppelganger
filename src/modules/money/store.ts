@@ -111,6 +111,7 @@ export type Account = {
   last4: string[];
   fromBroker: boolean;
   closed: boolean;
+  closedOn: string | null;
 };
 
 export async function listAccounts(userId: string): Promise<Account[]> {
@@ -127,6 +128,7 @@ export async function listAccounts(userId: string): Promise<Account[]> {
     last4: a.last4,
     fromBroker: a.brokerAccountId !== null,
     closed: a.closed,
+    closedOn: a.closedOn,
   }));
 }
 
@@ -174,8 +176,10 @@ export async function updateAccount(
   userId: string,
   id: string,
   change: { name?: string; last4?: string[]; closed?: boolean },
+  today: string,
 ) {
-  const done = await db.update(accounts).set(change).where(myAccount(userId, id)).returning({ id: accounts.id });
+  const closedOn = change.closed === undefined ? {} : { closedOn: change.closed ? sql`coalesce(${accounts.closedOn}, ${today}::date)` : null };
+  const done = await db.update(accounts).set({ ...change, ...closedOn }).where(myAccount(userId, id)).returning({ id: accounts.id });
   if (!done.length) throw new MoneyError("That account no longer exists.");
 }
 
@@ -197,10 +201,10 @@ export async function setBalance(userId: string, accountId: string, balance: num
     });
 }
 
-/** Each account's balance on every day from `from` to `to`. */
+/** Each account's balance on every day from `from` to `to`. Nothing from the day it was closed, wherever that money went. */
 export async function balanceHistory(userId: string, from: string, to: string): Promise<Map<string, Anchor[]>> {
   const [mine, known, moved] = await Promise.all([
-    db.select({ id: accounts.id }).from(accounts).where(eq(accounts.userId, userId)),
+    db.select({ id: accounts.id, closed: accounts.closed, closedOn: accounts.closedOn }).from(accounts).where(eq(accounts.userId, userId)),
     // What moved after a balance was set, on that same day, comes on top of it.
     // Not a bank file's lines: those had moved already, whenever they were read in.
     db
@@ -226,9 +230,10 @@ export async function balanceHistory(userId: string, from: string, to: string): 
       .groupBy(transactions.accountId, transactions.day),
   ]);
   return new Map(
-    mine.map(({ id }) => {
+    mine.map(({ id, closed, closedOn }) => {
       const own = (r: { accountId: string }) => r.accountId === id;
-      return [id, dailyBalances(known.filter(own), moved.filter(own), from, to)];
+      const days = dailyBalances(known.filter(own), moved.filter(own), from, to);
+      return [id, closed ? days.map((d) => (d.day < (closedOn ?? "") ? d : { ...d, balance: 0 })) : days];
     }),
   );
 }
@@ -889,7 +894,7 @@ export async function deleteGoal(userId: string, id: string) {
 /** In the order they were added, each with its part of what its account holds today. */
 export async function listGoals(userId: string, today: string, balances?: Map<string, Anchor[]>): Promise<Goal[]> {
   const rows = await db
-    .select({ goal: savingsGoals, account: accounts.name })
+    .select({ goal: savingsGoals, account: sql<string | null>`case when ${accounts.closed} then ${accounts.name} || ' (closed)' else ${accounts.name} end` })
     .from(savingsGoals)
     .leftJoin(accounts, eq(accounts.id, savingsGoals.accountId))
     .where(eq(savingsGoals.userId, userId))
@@ -943,6 +948,7 @@ export async function loadOverview(userId: string, today: string, days: number) 
     /** Left one account and not in the other yet. Net worth counts it. */
     onTheWay: Math.max(0, moving.at(-1) ?? 0),
     accounts: open.map((a) => ({ ...a, balance: history.get(a.id)?.at(-1)?.balance ?? 0 })),
+    closed: list.filter((a) => a.closed).map(({ id, name }) => ({ id, name })),
     goals,
     months,
     spending,
@@ -1267,7 +1273,7 @@ export async function disconnectBroker(userId: string) {
 
 export async function loadInvestments(userId: string, today: string, days: number) {
   const from = addDays(today, -days);
-  const [settings, list, history, rates, held, traded, told, flows, brokers, reported, moves] = await Promise.all([
+  const [settings, list, history, rates, everHeld, traded, told, flows, brokers, reported, moves] = await Promise.all([
     getSettings(userId),
     listAccounts(userId),
     balanceHistory(userId, from, today),
@@ -1291,6 +1297,8 @@ export async function loadInvestments(userId: string, today: string, days: numbe
       .groupBy(transactions.accountId, transactions.day),
   ]);
   const mine = list.filter((a) => a.kind === "investment");
+  const shut = new Set(mine.filter((a) => a.closed).map((a) => a.id));
+  const held = everHeld.filter((h) => !shut.has(h.accountId));
   const ids = mine.map((a) => a.id);
   const currencyOf = new Map(mine.map((a) => [a.id, a.currency]));
   const base = (amount: number, accountId: string) =>
@@ -1310,6 +1318,10 @@ export async function loadInvestments(userId: string, today: string, days: numbe
     .flatMap((a) => [
       ...placeDeposits(own(reported, a.id), own(flows, a.id).filter((f) => f.kind === "deposit")),
       ...(a.fromBroker ? [] : own(moves, a.id)),
+      // Closing one takes its money out. It didn't lose it.
+      ...(a.closedOn && a.closedOn > from && a.closedOn <= today
+        ? [{ day: a.closedOn, amount: -(history.get(a.id)?.[daysBetween(from, a.closedOn) - 1]?.balance ?? 0) }]
+        : []),
     ].map((d) => ({ day: d.day, amount: base(d.amount, a.id) })));
   const moved = byDay(deposits.filter((d) => d.day > start));
   const added = [...moved.values()].reduce((sum, n) => sum + n, 0);
@@ -1397,12 +1409,14 @@ export async function loadInvestments(userId: string, today: string, days: numbe
     })),
   };
 }
+
 /** The price of everything still held, over its last few reports. */
 export async function recentPrices(userId: string, today: string) {
   const rows = await db
     .select({ accountId: holdings.accountId, externalId: holdings.externalId, symbol: holdings.symbol, day: holdingDays.day, price: holdingDays.price })
     .from(holdings)
     .innerJoin(holdingDays, and(eq(holdingDays.accountId, holdings.accountId), eq(holdingDays.externalId, holdings.externalId)))
+    .innerJoin(accounts, and(eq(accounts.id, holdings.accountId), eq(accounts.closed, false)))
     .where(and(eq(holdings.userId, userId), gte(holdingDays.day, addDays(today, -14))));
   return rows.map((r) => ({ id: holdingId(r), symbol: r.symbol, day: r.day, price: r.price }));
 }

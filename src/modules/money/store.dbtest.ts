@@ -151,6 +151,25 @@ describe("one person's money", () => {
     expect((await store.loadOverview(ADA, TODAY, 30)).accounts[0].balance).toBe(-20);
   });
 
+  it("counts a closed account until the day it was closed, and again once reopened", async () => {
+    const before = (await store.loadOverview(ADA, TODAY, 30)).netWorth;
+    const id = await store.createAccount(ADA, { name: "Old", kind: "cash", currency: "SGD", last4: [] }, 500, TODAY);
+    const worth = async () => (await store.loadOverview(ADA, TODAY, 30)).netWorth.at(-1)!.value;
+    expect(await worth()).toBeCloseTo(before.at(-1)!.value + 500);
+    await store.updateAccount(ADA, id, { closed: true }, TODAY);
+    expect(await worth()).toBeCloseTo(before.at(-1)!.value);
+    const { accounts, closed } = await store.loadOverview(ADA, TODAY, 30);
+    expect(accounts.some((a) => a.id === id)).toBe(false);
+    expect(closed).toEqual([{ id, name: "Old" }]);
+    // Saving it again later doesn't move the day, and the days before keep what it held.
+    await store.updateAccount(ADA, id, { closed: true }, addDays(TODAY, 3));
+    const later = (await store.balanceHistory(ADA, addDays(TODAY, -1), addDays(TODAY, 1))).get(id)!;
+    expect(later.map((d) => d.balance)).toEqual([500, 0, 0]);
+    await store.updateAccount(ADA, id, { closed: false }, TODAY);
+    expect(await worth()).toBeCloseTo(before.at(-1)!.value + 500);
+    await store.deleteAccount(ADA, id);
+  });
+
   it("says which currency has no rate instead of guessing", async () => {
     const id = await store.createAccount(ADA, { name: "Odd", kind: "cash", currency: "XTS", last4: [] }, 5, TODAY);
     const o = await store.loadOverview(ADA, TODAY, 30);
@@ -223,6 +242,15 @@ describe("a bank's file", () => {
     const more = await importStatement(EVE, account, file(d4, "3488", ride(d3, 2), ride(d4, 5), ride(d4, 5)));
     expect(more).toMatchObject({ added: 2, here: 1 });
     expect(await listImports(EVE)).toHaveLength(2);
+  });
+
+  it("won't put the same file into a second account", async () => {
+    const second = await store.createAccount(EVE, { name: "Savings again", kind: "cash", currency: "SGD", last4: [] }, 0, TODAY);
+    const same = file(d4, "3488", ride(d3, 2), ride(d4, 5), ride(d4, 5), pay);
+    await expect(importStatement(EVE, second, same)).rejects.toThrow("already in Savings. Adding them to Savings again too would count them twice");
+    // A line or two alike is two accounts with the same interest, not one file.
+    expect(await importStatement(EVE, second, file(d3, "1", pay))).toMatchObject({ added: 1 });
+    await store.deleteAccount(EVE, second);
   });
 
   it("files a whole place with one answer, and the next file by it", async () => {
@@ -390,6 +418,19 @@ describe("IBKR", () => {
     expect(i.history).toHaveLength(3);
   });
 
+  it("leaves what a closed account held out of the holdings and the search", async () => {
+    const [a] = (await store.listAccounts(ADA)).filter((x) => x.fromBroker);
+    expect((await searchMoney(ADA, "B")).some((h) => h.id.startsWith("holding:"))).toBe(true);
+    await store.updateAccount(ADA, a.id, { closed: true }, TODAY);
+    const i = await store.loadInvestments(ADA, TODAY, 30);
+    expect([i.holdings, i.value]).toEqual([[], 0]);
+    // Closing took the money out. It didn't lose it.
+    expect(i.gain).toBeCloseTo(150);
+    expect((await searchMoney(ADA, "B")).some((h) => h.id.startsWith("holding:"))).toBe(false);
+    await store.updateAccount(ADA, a.id, { closed: false }, TODAY);
+    expect((await store.loadInvestments(ADA, TODAY, 30)).value).toBe(1350);
+  });
+
   it("never takes an unknown cost for nothing paid", async () => {
     // Stored as zero before the reader knew better; IBKR's zero means it has no figure.
     await db.update(holdings).set({ cost: 0 }).where(eq(holdings.externalId, "B"));
@@ -555,7 +596,7 @@ describe("two people", () => {
     const input = { accountId: card.id, day: TODAY, amount: -1, merchant: "Bob", categoryId: null, note: null };
     await expect(store.addTransaction(BOB, input)).rejects.toThrow();
     await expect(store.updateTransaction(BOB, transactions[0].id, input)).rejects.toThrow();
-    await expect(store.updateAccount(BOB, card.id, { name: "Mine" })).rejects.toThrow();
+    await expect(store.updateAccount(BOB, card.id, { name: "Mine" }, TODAY)).rejects.toThrow();
     await expect(store.setBalance(BOB, card.id, 0, TODAY)).rejects.toThrow();
     await expect(store.saveRule(BOB, { contains: "corner stall", merchant: null, categoryId: food.id })).rejects.toThrow();
     await store.deleteTransaction(BOB, transactions[0].id);

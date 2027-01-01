@@ -17,6 +17,7 @@ import { DeleteUpload } from "@/modules/body/components/delete-upload";
 import { ExerciseCards } from "@/modules/body/components/exercise-cards";
 import { Muscles } from "@/modules/body/components/muscles";
 import { RouteMap, RouteNote } from "@/modules/body/components/route-map";
+import { RestoreSession } from "@/modules/body/components/restore-session";
 import { kilos, volumeNote } from "@/modules/body/sets";
 
 type Props =
@@ -50,6 +51,7 @@ export function SessionScreen({ activity, workout, close }: Props & { close?: st
       </div>
 
       {activity?.pending && <ActivityFill id={activity.id} />}
+      {activity?.removed_workout_id && <RestoreSession id={activity.removed_workout_id} />}
       {workout?.from_garmin && !workout.reviewed && (
         <Banner
           status="info"

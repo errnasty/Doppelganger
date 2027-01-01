@@ -3,6 +3,7 @@ import { TriangleAlert } from "lucide-react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
@@ -152,6 +153,7 @@ export function OverviewScreen({ data, days, today, setup }: { data: Overview; d
                   )}
                 </ul>
               </Card>
+              <ClosedAccounts accounts={data.closed} />
             </section>
             <section className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3">
@@ -167,7 +169,26 @@ export function OverviewScreen({ data, days, today, setup }: { data: Overview; d
           </div>
         </div>
       )}
+      {data.accounts.length === 0 && <ClosedAccounts accounts={data.closed} />}
     </Screen>
+  );
+}
+
+/** Out of the way, but there to reopen or delete. */
+function ClosedAccounts({ accounts }: { accounts: Overview["closed"] }) {
+  if (!accounts.length) return null;
+  return (
+    <Collapsible trigger={<Text color="secondary">{`Closed accounts (${accounts.length})`}</Text>} defaultIsOpen={false}>
+      <ul className="divide-y divide-border">
+        {accounts.map((a) => (
+          <li key={a.id}>
+            <NextLink href={`/money/accounts/${a.id}`} className="flex min-h-11 items-center px-4 py-2 -outline-offset-2 hover:bg-accent">
+              <Text maxLines={1}>{a.name}</Text>
+            </NextLink>
+          </li>
+        ))}
+      </ul>
+    </Collapsible>
   );
 }
 

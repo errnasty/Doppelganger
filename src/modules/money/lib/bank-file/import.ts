@@ -1,7 +1,7 @@
 // Puts a bank file's transactions into an account, once each however many files
 // have them. The file is read for each import and never stored.
 import { createHash } from "node:crypto";
-import { and, arrayOverlaps, desc, eq, gte, inArray, isNotNull, like, lte, ne, sql } from "drizzle-orm";
+import { and, arrayOverlaps, desc, eq, gte, inArray, isNotNull, like, lte, ne, notLike, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays } from "@/lib/days";
 import {
@@ -49,6 +49,32 @@ function keysFor(accountId: string, rows: StatementRow[]): string[] {
   });
 }
 
+/** Fewer lines than this may well be the same in two accounts: a month's interest, say. */
+const TELLING = 3;
+
+/** The other account that has most of this file already, if one does. */
+async function accountWith(userId: string, accountId: string, keys: string[]): Promise<string | null> {
+  const mine = `file:${accountId}:`;
+  const lines = keys.map((k) => k.slice(mine.length));
+  const [most] = await db
+    .select({ name: accounts.name, n: sql<number>`count(*)::int` })
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        ne(transactions.accountId, accountId),
+        like(transactions.externalId, "file:%"),
+        notLike(transactions.externalId, `${mine}%`),
+        inArray(sql`substr(${transactions.externalId}, ${mine.length + 1}::int)`, lines),
+      ),
+    )
+    .groupBy(accounts.id)
+    .orderBy(desc(sql`count(*)`))
+    .limit(1);
+  return most && most.n >= TELLING && most.n * 2 >= keys.length ? most.name : null;
+}
+
 export async function importStatement(userId: string, accountId: string, file: Statement): Promise<Imported> {
   const account = await assertAccount(userId, accountId);
   if (file.currency && file.currency !== account.currency) {
@@ -56,6 +82,10 @@ export async function importStatement(userId: string, accountId: string, file: S
   }
   const classify = await classifier(userId);
   const keys = keysFor(accountId, file.rows);
+  const other = await accountWith(userId, accountId, keys);
+  if (other) {
+    throw new MoneyError(`These payments are already in ${other}. Adding them to ${account.name} too would count them twice.`);
+  }
   const days = file.rows.map((r) => r.day).sort();
 
   const done = await db.transaction(async (tx) => {

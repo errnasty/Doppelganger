@@ -110,11 +110,10 @@ async function week(p: Person, day: string, now: Date, ask: Ask, send: Send): Pr
   if (await dealtWith(p.userId, "week", day)) return false;
   await countHours(p.userId, { asService: true });
   const start = addDays(day, -6);
-  const [skills, practice, minutes, before, levels, stats, statsBefore, body] = await Promise.all([
+  const [skills, practice, minutes, levels, stats, statsBefore, body] = await Promise.all([
     store.listSkills(p.userId),
     store.practiceSince(p.userId, start),
     store.minutesBetween(p.userId, start, day),
-    store.minutesBetween(p.userId, addDays(start, -7), addDays(day, -7)),
     store.levelsBetween(p.userId, start, day),
     store.snapshotAt(p.userId, day),
     store.snapshotAt(p.userId, addDays(day, -7)),
@@ -122,12 +121,15 @@ async function week(p: Person, day: string, now: Date, ask: Ask, send: Send): Pr
       ? ask(p.userId, `/activities?date=${addDays(day, -13)}&until=${day}`, activitiesSchema).catch(orNothing(p.userId, "reading the week's activities"))
       : null,
   ]);
-  const total = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+  const [total, totalBefore] = await Promise.all([
+    store.practiceTotal(p.userId, start, day, skills),
+    store.practiceTotal(p.userId, addDays(start, -7), addDays(day, -7), skills),
+  ]);
   const trained = body?.activities.filter((a) => !isKind("walking", a.type));
   const stat = (label: string, id: keyof store.StatValues) => ({ label, now: stats?.[id] ?? null, before: statsBefore?.[id] ?? null });
   const message = weekMessage({
-    minutes: total(minutes),
-    before: total(before),
+    minutes: total,
+    before: totalBefore,
     stats: [stat("Strength", "strength"), stat("Stamina", "stamina"), stat("Knowledge", "knowledge")],
     activities: trained ? [trained.filter((a) => a.date >= start).length, trained.filter((a) => a.date < start).length] : null,
     levels,

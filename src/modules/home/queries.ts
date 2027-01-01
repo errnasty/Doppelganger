@@ -334,6 +334,10 @@ export async function loadWeek(userId: string) {
       : null,
     getStudyTime(userId, { from: start, to: end, timezone }),
   ]);
+  const [practised, practisedBefore] = await Promise.all([
+    store.practiceTotal(userId, start, end, skills),
+    store.practiceTotal(userId, addDays(start, -7), addDays(end, -7), skills),
+  ]);
   const minutes = (all: { seconds: number }[] | undefined) => Math.round((all ?? []).reduce((sum, x) => sum + x.seconds, 0) / 60);
   const byHand = skills.filter((s) => !s.sources.activities.length && !s.sources.tagIds.length);
   return {
@@ -348,6 +352,7 @@ export async function loadWeek(userId: string) {
     skills: skills
       .map((s) => ({ id: s.id, name: s.name, minutes: now.get(s.id) ?? 0, before: before.get(s.id) ?? 0 }))
       .sort((a, b) => b.minutes - a.minutes),
+    practice: { total: practised, before: practisedBefore },
     levels,
     mind,
     stats: stats ?? statValues(null, null),

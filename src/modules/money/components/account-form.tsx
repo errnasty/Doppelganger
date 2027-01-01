@@ -13,7 +13,9 @@ import { Screen } from "@/components/screen";
 import { createAccount, deleteAccount, updateAccount } from "@/modules/money/actions";
 import { SaveButton } from "@/components/save-button";
 import { useSave } from "@/components/use-save";
+import { fullDay } from "@/lib/days";
 import { CURRENCIES, isOwed, KINDS, money, splitEndings } from "@/modules/money/format";
+import { sameAccount } from "@/modules/money/lib/same-account";
 import type { Account } from "@/modules/money/store";
 
 export function AccountForm({
@@ -21,6 +23,7 @@ export function AccountForm({
   balance,
   currency: defaultCurrency,
   forTransaction = false,
+  others = [],
 }: {
   account: Account | null;
   /** Today's worked-out balance, for an existing account. */
@@ -28,6 +31,8 @@ export function AccountForm({
   currency: string;
   /** Sent here from "Add a payment", which goes on once there's an account. */
   forTransaction?: boolean;
+  /** The accounts there are already, closed ones too, so none is added twice. */
+  others?: Account[];
 }) {
   const confirm = useConfirm();
   const { error, pending, saved, save } = useSave();
@@ -37,6 +42,7 @@ export function AccountForm({
   const [endings, setEndings] = useState(account?.last4.join(", ") ?? "");
   const [typed, setTyped] = useState<number | null>(null);
   const owed = isOwed(kind);
+  const twin = account ? undefined : sameAccount(others, { name, currency, last4: splitEndings(endings) });
   const signedBalance = typed === null ? null : owed ? -typed : typed;
 
   function submit(e: React.FormEvent) {
@@ -57,11 +63,26 @@ export function AccountForm({
     }
   }
 
+  const setClosed = (a: Account, closed: boolean, balance: number | null = null) =>
+    save(() => updateAccount(a.id, { name: a.name, last4: a.last4, closed, balance }), "/money");
+
+  async function close() {
+    if (!account) return;
+    const sure = await confirm({
+      title: `Close ${account.name}?`,
+      body: "It leaves your net worth from today. Its payments stay, and you can reopen it under Accounts.",
+      confirmLabel: "Close account",
+    });
+    if (sure) setClosed(account, true);
+  }
+
   async function remove() {
     if (!account) return;
     const sure = await confirm({
       title: `Delete ${account.name}?`,
-      body: "Its payments go with it, and your net worth history changes. If you only stopped using it, close it instead.",
+      body: `Its payments go with it, and your net worth history changes. ${
+        account.fromBroker ? "While your broker is connected, its next update brings the account back. To keep it out, close it instead." : "If you only stopped using it, close it instead."
+      }`,
       confirmLabel: "Delete",
       destructive: true,
     });
@@ -72,7 +93,10 @@ export function AccountForm({
     <Screen>
       <Heading level={1}>{account ? account.name : "Add an account"}</Heading>
       {forTransaction && <Text color="secondary">Every payment belongs to an account, so add one first. Then you go on to the payment.</Text>}
-      {account && balance !== null && (
+      {account?.closed && (
+        <Text color="secondary">{account.closedOn ? `Closed on ${fullDay(account.closedOn)}` : "Closed"}. Not in your net worth.</Text>
+      )}
+      {account && !account.closed && balance !== null && (
         <Text type="display-3" hasTabularNumbers>
           {money(balance, account.currency)}
         </Text>
@@ -85,7 +109,7 @@ export function AccountForm({
             <Selector label="Currency" options={CURRENCIES} value={currency} onChange={setCurrency} hasSearch />
           </div>
         )}
-        {!account?.fromBroker && (
+        {!account?.fromBroker && !account?.closed && (
           <NumberInput
             label={account ? "Correct the balance" : owed ? "Owed today" : "Balance today"}
             description={
@@ -111,6 +135,27 @@ export function AccountForm({
             onChange={setEndings}
           />
         )}
+        {twin && (
+          <Banner
+            status="warning"
+            title={twin.closed ? `You closed ${twin.name} before` : `You already have ${twin.name}`}
+            description={twin.closed ? "Reopen it to keep its payments in one place." : "Adding it again would count its money twice."}
+            endContent={
+              twin.closed ? (
+                <Button label="Reopen it" isDisabled={pending} onClick={() => setClosed(twin, false, isOwed(twin.kind) === owed ? signedBalance : null)} />
+              ) : (
+                <Button label="Open it" href={`/money/accounts/${twin.id}`} />
+              )
+            }
+          />
+        )}
+        {!account && kind === "investment" && others.some((a) => a.fromBroker && !a.closed) && (
+          <Banner
+            status="info"
+            title="A connected broker is already in Money"
+            description={`${others.filter((a) => a.fromBroker && !a.closed).map((a) => a.name).join(", ")}. Only add an account that isn't one of these.`}
+          />
+        )}
         {error && <Banner status="error" title={error} />}
         <SaveButton type="submit" label={account ? "Save" : "Add account"} variant="primary" size="lg" pending={pending} saved={saved} />
       </form>
@@ -121,18 +166,7 @@ export function AccountForm({
             label={account.closed ? "Reopen account" : "Close account"}
             variant="ghost"
             isDisabled={pending}
-            onClick={() =>
-              save(
-                () =>
-                  updateAccount(account.id, {
-                    name: account.name,
-                    last4: account.last4,
-                    closed: !account.closed,
-                    balance: null,
-                  }),
-                "/money",
-              )
-            }
+            onClick={() => (account.closed ? setClosed(account, false) : void close())}
           />
           <Button label="Delete" variant="ghost" isDisabled={pending} onClick={() => void remove()} />
         </div>

@@ -101,8 +101,8 @@ describe("a bank's email about a move between own accounts", () => {
     expect(await ingestEmail(early)).toBe("waiting");
     expect(await rereadMoves()).toBe(0);
     await db.update(emailIngestLog).set({ parsed: null }).where(eq(emailIngestLog.messageId, early.messageId));
-    await store.updateAccount(ANA, bank, { last4: ["1111", "4444"] });
-    await store.updateAccount(ANA, savings, { last4: ["2222", "5555"] });
+    await store.updateAccount(ANA, bank, { last4: ["1111", "4444"] }, TODAY);
+    await store.updateAccount(ANA, savings, { last4: ["2222", "5555"] }, TODAY);
     await store.setBalance(ANA, bank, 925, TODAY);
     expect(await rereadMoves()).toBe(1);
     expect([await holds(bank), await holds(savings)]).toEqual([925, 5075]);
