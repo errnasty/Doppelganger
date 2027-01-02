@@ -63,7 +63,9 @@ async function resolveUserId(): Promise<string | null> {
       .from(profiles)
       .where(eq(profiles.email, email))
       .limit(1);
-    if (row) return row.id;
+    // An address that is set but belongs to nobody is a mistake to put right,
+    // not a reason to open whichever library is there.
+    return row?.id ?? null;
   }
   // Fall back to the sole profile (personal single-user deployment).
   const all = await db.select({ id: profiles.id }).from(profiles).where(isNull(profiles.sampleOf)).limit(2);

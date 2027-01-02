@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
+import { isId } from "@/lib/ids";
 import { getAiJob } from "@/modules/mind/lib/ai-jobs/run";
 import type { OrganizeJobPayload } from "@/modules/mind/db/schema";
 import { publicSummary } from "@/modules/mind/lib/directory/organize-plan";
@@ -16,6 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   }
 
   const { id } = await params;
+  if (!isId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const job = await getAiJob(user.id, id);
   if (!job) return NextResponse.json({ error: "Not found" }, { status: 404 });
 

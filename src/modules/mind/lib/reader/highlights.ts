@@ -1,5 +1,7 @@
 "use client";
 
+import { ownStorage } from "@/lib/settings";
+
 /**
  * Per-device store of passages you marked while reading.
  *
@@ -24,7 +26,7 @@ const keyFor = (articleId: string) => `${PREFIX}${articleId}`;
 
 function readIndex(): string[] {
   try {
-    const raw = localStorage.getItem(INDEX_KEY);
+    const raw = ownStorage.getItem(INDEX_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? (parsed as string[]) : [];
   } catch {
@@ -35,7 +37,7 @@ function readIndex(): string[] {
 export function getHighlights(articleId: string): string[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(keyFor(articleId));
+    const raw = ownStorage.getItem(keyFor(articleId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -59,14 +61,14 @@ export function addHighlight(articleId: string, text: string): string[] {
 
   const key = keyFor(articleId);
   try {
-    localStorage.setItem(key, JSON.stringify(next));
+    ownStorage.setItem(key, JSON.stringify(next));
     const index = readIndex().filter((k) => k !== key);
     index.push(key);
     while (index.length > ARTICLES_MAX) {
       const oldest = index.shift();
-      if (oldest) localStorage.removeItem(oldest);
+      if (oldest) ownStorage.removeItem(oldest);
     }
-    localStorage.setItem(INDEX_KEY, JSON.stringify(index));
+    ownStorage.setItem(INDEX_KEY, JSON.stringify(index));
     return next;
   } catch {
     // Out of quota: drop the oldest article's highlights and try once more, so
@@ -75,9 +77,9 @@ export function addHighlight(articleId: string, text: string): string[] {
       const index = readIndex();
       const oldest = index.shift();
       if (oldest && oldest !== key) {
-        localStorage.removeItem(oldest);
-        localStorage.setItem(INDEX_KEY, JSON.stringify(index));
-        localStorage.setItem(key, JSON.stringify(next));
+        ownStorage.removeItem(oldest);
+        ownStorage.setItem(INDEX_KEY, JSON.stringify(index));
+        ownStorage.setItem(key, JSON.stringify(next));
         return next;
       }
     } catch {

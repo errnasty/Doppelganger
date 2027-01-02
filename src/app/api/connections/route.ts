@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
+import { isId } from "@/lib/ids";
 import { retrieveFromDirectory } from "@/modules/mind/lib/ai/rag";
 import { classifyConnections } from "@/modules/mind/lib/ai/analysis";
 import { getDirectoryItemStudyText } from "@/modules/mind/lib/directory/item-text";
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Invalid body" }, { status: 400 });
   }
-  if (!itemId) return NextResponse.json({ error: "itemId required" }, { status: 400 });
+  if (!isId(itemId)) return NextResponse.json({ error: "itemId required" }, { status: 400 });
 
   // Resolve the authoritative text by kind — saved articles carry NO
   // directory_items.content and documents only a truncated preview, so building

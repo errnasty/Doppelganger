@@ -1,5 +1,6 @@
 "use client";
 
+import { ownStorage } from "@/lib/settings";
 import { useCallback, useEffect, useState } from "react";
 
 /**
@@ -12,7 +13,7 @@ export function useListCollapse(storageKey: string): [boolean, () => void] {
 
   useEffect(() => {
     try {
-      setCollapsed(localStorage.getItem(storageKey) === "1");
+      setCollapsed(ownStorage.getItem(storageKey) === "1");
     } catch {
       /* localStorage unavailable — stay expanded */
     }
@@ -22,7 +23,7 @@ export function useListCollapse(storageKey: string): [boolean, () => void] {
     setCollapsed((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem(storageKey, next ? "1" : "0");
+        ownStorage.setItem(storageKey, next ? "1" : "0");
       } catch {
         /* ignore quota/availability */
       }

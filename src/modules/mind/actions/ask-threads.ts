@@ -16,6 +16,7 @@ import {
 } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
 import type { AnswerChart } from "@/modules/mind/lib/ai/ask/charts";
+import { changeOffer } from "@/modules/mind/lib/ai/ask/kept-offer";
 import { SETTLED, type KeptOffer } from "@/modules/mind/lib/ai/ask/offers";
 import { VOTE_REASONS, VOTES, type Vote, type VoteReason } from "@/modules/mind/lib/ai/ask/vote";
 
@@ -201,14 +202,7 @@ const Settling = z.object({ messageId: Id, offerId: Id, settled: z.enum(SETTLED)
 export async function settleOffer(input: z.infer<typeof Settling>) {
   const { messageId, offerId, settled, href } = Settling.parse(input);
   const { user } = await requireUser();
-  const change = JSON.stringify({ settled, ...(href && { href }) });
-  await db
-    .update(askMessages)
-    .set({
-      offers: sql`(select coalesce(jsonb_agg(case when o->>'id' = ${offerId} then o || ${change}::jsonb else o end order by i), '[]'::jsonb)
-        from jsonb_array_elements(${askMessages.offers}) with ordinality as x(o, i))`,
-    })
-    .where(and(eq(askMessages.id, messageId), eq(askMessages.userId, user.id)));
+  await changeOffer(user.id, messageId, offerId, { settled, ...(href && { href }) });
 }
 
 const Voting = z.object({

@@ -26,6 +26,11 @@ describe("validateAskBody (zero-token safety)", () => {
     expect(validateAskBody(undefined).ok).toBe(false);
   });
 
+  it("refuses a question as long as a book", () => {
+    expect(validateAskBody({ question: "a".repeat(50_000) }).ok).toBe(true);
+    expect(validateAskBody({ question: "a".repeat(50_001) })).toMatchObject({ ok: false, status: 413 });
+  });
+
   it("rejects non-string question with 400", () => {
     expect(validateAskBody({ question: 42 }).ok).toBe(false);
   });

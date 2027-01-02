@@ -1,5 +1,7 @@
 "use client";
 
+import { ownStorage } from "@/lib/settings";
+
 // "Recently viewed" quick-access list for the Directory sidebar — the last
 // few folders/items opened, independent of the single "resume" slot in
 // last-location.ts. Client-only, localStorage-backed; a missing/corrupt value
@@ -13,7 +15,7 @@ const MAX = 6;
 function read(): RecentEntry[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = ownStorage.getItem(KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as RecentEntry[]) : [];
@@ -25,7 +27,7 @@ function read(): RecentEntry[] {
 function write(entries: RecentEntry[]): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(KEY, JSON.stringify(entries));
+    ownStorage.setItem(KEY, JSON.stringify(entries));
   } catch {
     /* private mode / quota — best-effort */
   }

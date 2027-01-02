@@ -222,14 +222,19 @@ export async function continueQuizAction(quizId: string): Promise<QuizStepResult
       return { ok: true as const, id: row.id, count: have, total, done: have >= total, stalled: true, dropped };
     }
 
-    const merged: QuizQuestion[] = [
-      ...row.questions,
-      ...questions.map((q) => ({ ...q, id: randomUUID() })),
-    ].slice(0, total);
-    await db
-      .update(quizzes)
-      .set({ questions: merged, updatedAt: new Date() })
-      .where(and(eq(quizzes.id, quizId), eq(quizzes.userId, user.id)));
+    // Added to the questions there are by now: another tab may have written some
+    // while this batch was being made.
+    const merged = await db.transaction(async (tx) => {
+      const mine = and(eq(quizzes.id, quizId), eq(quizzes.userId, user.id));
+      const [now] = await tx.select({ questions: quizzes.questions }).from(quizzes).where(mine).for("update");
+      if (!now) return null;
+      const asked = new Set(now.questions.map((q) => q.question.toLowerCase()));
+      const fresh = questions.filter((q) => !asked.has(q.question.toLowerCase())).map((q): QuizQuestion => ({ ...q, id: randomUUID() }));
+      const all = [...now.questions, ...fresh].slice(0, total);
+      await tx.update(quizzes).set({ questions: all, updatedAt: new Date() }).where(mine);
+      return all;
+    });
+    if (!merged) return { ok: false as const, error: "Quiz not found" };
 
     revalidatePath("/study");
     return {

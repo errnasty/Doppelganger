@@ -62,7 +62,7 @@ export async function fetchAllCardsAction(input: {
       createdAt: directoryFlashcards.createdAt,
     })
     .from(directoryFlashcards)
-    .leftJoin(directoryItems, eq(directoryItems.id, directoryFlashcards.itemId))
+    .leftJoin(directoryItems, and(eq(directoryItems.id, directoryFlashcards.itemId), eq(directoryItems.userId, user.id)))
     .where(and(...conds))
     .orderBy(desc(directoryFlashcards.createdAt))
     .limit(limit + 1)

@@ -1,6 +1,8 @@
 // Pure, DB-free helpers for the Ask route so they can be unit-tested without
 // spinning up Supabase / the AI SDK.
 
+import { QUESTION_CHARS } from "@/modules/mind/lib/ai/limits";
+
 export type AskBody = {
   question?: unknown;
   history?: unknown;
@@ -27,6 +29,9 @@ export function validateAskBody(body: unknown): ValidatedAsk {
   const question = q.trim();
   if (question.length === 0) {
     return { ok: false, status: 400, error: "Empty question" };
+  }
+  if (question.length > QUESTION_CHARS) {
+    return { ok: false, status: 413, error: "That question is too long. Save the text as a note, then ask about it." };
   }
   return { ok: true, question };
 }

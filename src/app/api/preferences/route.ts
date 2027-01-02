@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { getApiUser } from "@/lib/auth";
 import { savePreferences } from "@/lib/preferences/account";
-import { parseRecord } from "@/lib/preferences/schema";
+import { parseEdit } from "@/lib/preferences/schema";
 import { failed } from "@/lib/problems/report";
 
-/** Far more than a full record, far less than would burden the database. */
-const MAX_BYTES = 32_000;
+/** Far more than a full record with the one it started from, far less than would burden the database. */
+const MAX_BYTES = 64_000;
 
 /** Keeps how someone shaped the app in their account. The user comes from the session only. */
 export async function PUT(req: Request) {
@@ -20,7 +20,7 @@ export async function PUT(req: Request) {
   } catch {
     // Handled just below, like anything else that isn't a record.
   }
-  const record = parseRecord(given);
+  const record = parseEdit(given);
   if (!record) return NextResponse.json({ error: "Invalid preferences" }, { status: 400 });
 
   try {

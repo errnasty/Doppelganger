@@ -7,7 +7,7 @@ export type NewOffer = Offer extends infer O ? (O extends Offer ? Omit<O, "id"> 
 
 export const SETTLED = ["done", "declined"] as const;
 /** An offer as it's kept with its answer. */
-export type KeptOffer = Offer & { settled?: (typeof SETTLED)[number]; /** Where to see what was saved. */ href?: string };
+export type KeptOffer = Offer & { settled?: (typeof SETTLED)[number]; /** Where to see what was saved. */ href?: string; /** When doing it started, while it is being done. */ takenAt?: number };
 
 const hours = (minutes: number) => [Math.floor(minutes / 60) && `${Math.floor(minutes / 60)}h`, minutes % 60 && `${minutes % 60}m`].filter(Boolean).join(" ");
 const start = (text: string) => (text.length > 160 ? `${text.slice(0, 160).trimEnd()}…` : text);

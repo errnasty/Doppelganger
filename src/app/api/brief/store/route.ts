@@ -1,9 +1,6 @@
-import { sql } from "drizzle-orm";
-import { db } from "@/lib/db";
-import { userSettings } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth";
 import { saveUserBrief } from "@/modules/mind/lib/brief-cache";
-import { getUserSettings } from "@/lib/settings/store";
+import { changeUserSettings, getUserSettings } from "@/lib/settings/store";
 import {
   DEFAULT_BRIEF_LEVEL,
   briefSettingsKey,
@@ -107,15 +104,11 @@ export async function POST(req: Request) {
   // the follow list and what the brief actually contained. Fail-soft — a follow
   // that misses one refresh simply lapses a day later than it might have.
   try {
-    const followed = normalizeFollowedStories(followedRaw);
-    if (followed.length > 0) {
-      const { followed: next } = touchFollows(
-        followed,
-        sources.map((s) => s.title),
-      );
-      if (JSON.stringify(next) !== JSON.stringify(followed)) {
-        await updateFollowedStories(auth.user.id, next);
-      }
+    if (normalizeFollowedStories(followedRaw).length > 0) {
+      const titles = sources.map((s) => s.title);
+      await changeUserSettings(auth.user.id, ({ followedStories }) => ({
+        followedStories: touchFollows(normalizeFollowedStories(followedStories), titles).followed,
+      }));
     }
   } catch {
     // ignore
@@ -130,18 +123,4 @@ export async function POST(req: Request) {
   });
 
   return Response.json({ ok: true });
-}
-
-/** Write back the refreshed follow list, merged into the settings blob. */
-async function updateFollowedStories(userId: string, followedStories: unknown): Promise<void> {
-  await db
-    .insert(userSettings)
-    .values({ userId, settings: { followedStories } as never, updatedAt: new Date() })
-    .onConflictDoUpdate({
-      target: userSettings.userId,
-      set: {
-        settings: sql`${userSettings.settings} || ${JSON.stringify({ followedStories })}::jsonb`,
-        updatedAt: new Date(),
-      },
-    });
 }

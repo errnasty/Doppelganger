@@ -20,8 +20,27 @@ const SCOPED_PREF_KEYS = [
   ASK_MODEL_KEY,
 ];
 
+// From before these were kept apart per person, by how their keys begin.
+// preferences/legacy.ts still looks for the ones left out.
+const UNNAMED = /^(?!reader\.prefs\.|feeds\.(compact|autoReadOnScroll)\.)(review\.pendingGrades|brief|directory|feeds|feedsNav|docquery|reader|resume|article\.progress)\./;
+/** Nobody but this browser has these, so they stay when it isn't known whose they are. */
+const ONLY_HERE = /^(review\.pendingGrades|docquery|reader\.highlights)\./;
+
+/** Whose page this is. Another tab can sign someone else in; this one stays who it was until it leaves. */
+let here: string | null = null;
+
+/** Whether this browser is still signed in as whoever this page was made for. */
+export function isStillHere(): boolean {
+  try {
+    return here === null || localStorage.getItem(ACTIVE_USER_KEY) === here;
+  } catch {
+    return true;
+  }
+}
+
 export function getActiveUserHash(): string | null {
   if (typeof window === "undefined") return null;
+  if (here) return here;
   try {
     return localStorage.getItem(ACTIVE_USER_KEY);
   } catch {
@@ -45,7 +64,9 @@ export function setActiveUser(userId: string) {
   if (typeof window === "undefined") return;
   try {
     const hash = userHash(userId);
+    here = hash;
     localStorage.setItem(ACTIVE_USER_KEY, hash);
+    nameTheUnnamed(hash);
     const claimed = localStorage.getItem(LEGACY_CLAIMED_KEY);
     if (claimed && claimed !== hash) return;
     localStorage.setItem(LEGACY_CLAIMED_KEY, hash);
@@ -60,16 +81,52 @@ export function setActiveUser(userId: string) {
   }
 }
 
+/**
+ * Puts what was kept without a name under this person's. With a second person's
+ * things in this browser too, nobody can say whose it was: what the account can
+ * make again is dropped, and the rest stays for both. Neither is shown the
+ * other's, as it goes by articles and cards only one of them has.
+ */
+function nameTheUnnamed(hash: string) {
+  const keys = Object.keys(localStorage);
+  const shared = keys.some((key) => key.includes(".u_") && !key.endsWith(`.u_${hash}`));
+  for (const key of keys) {
+    if (key.includes(".u_") || !UNNAMED.test(key)) continue;
+    const named = `${key}.u_${hash}`;
+    const stays = shared && ONLY_HERE.test(key);
+    if ((!shared || stays) && localStorage.getItem(named) === null) localStorage.setItem(named, localStorage.getItem(key)!);
+    if (!stays) localStorage.removeItem(key);
+  }
+}
+
 /** Forget the active account (sign-out). Scoped prefs stay in place so the
  *  account gets its look back instantly on the next sign-in. */
 export function clearActiveUser() {
   if (typeof window === "undefined") return;
+  here = null;
   try {
     localStorage.removeItem(ACTIVE_USER_KEY);
   } catch {
     // ignore
   }
 }
+
+/** Whether what this browser kept before it told people apart can be this person's: the first one's only. */
+export function inheritsOldPrefs(): boolean {
+  try {
+    const hash = getActiveUserHash();
+    return !hash || localStorage.getItem(LEGACY_CLAIMED_KEY) === hash;
+  } catch {
+    return false;
+  }
+}
+
+/** `localStorage`, each name kept apart per person. Throws where that does. */
+export const ownStorage = {
+  getItem: (base: string): string | null => localStorage.getItem(scopedKey(base)),
+  setItem: (base: string, value: string): void => localStorage.setItem(scopedKey(base), value),
+  removeItem: (base: string): void => localStorage.removeItem(scopedKey(base)),
+};
 
 /** Read/write a per-user pref by its base key. */
 export function getScopedItem(base: string): string | null {

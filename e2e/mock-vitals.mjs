@@ -428,7 +428,7 @@ export function mockVitals(method, path, body, query, noWatch = null) {
     case "GET /race":
       return [200, race()];
     case "GET /year": {
-      const run = { ...activity("1"), date: day(3), distance: "21.1 km" };
+      const run = { ...activityLog[0], date: day(3), distance: "21.1 km" };
       if (!garmin) return [200, { year: Number(query.get("year")), activities: 0, seconds: 0, active_days: 0, kinds: [], longest_run: null, gym_sessions: 0, lifted_kg: 0, lifts: [] }];
       return [
         200,

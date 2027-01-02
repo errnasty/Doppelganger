@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import type { Tx } from "@/lib/db/hold";
 import { addDays } from "@/lib/days";
 import { report } from "@/lib/problems/report";
 import { accounts, emailIngestLog, inboundAddresses, transactions } from "@/modules/money/db/schema";
@@ -111,7 +112,6 @@ const CLOCK = /(?<!\d)\d{1,2}:\d{2}(?!\d)/;
 const fingerprintOf = (email: InboundEmail) =>
   createHash("sha256").update(email.text.toLowerCase().replace(/\s+/g, " ").trim()).digest("base64url");
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Booking = NonNullable<Awaited<ReturnType<typeof prepare>>>;
 
 /** The payment this alert is about, if the account has it. Each answers for one alert only. */

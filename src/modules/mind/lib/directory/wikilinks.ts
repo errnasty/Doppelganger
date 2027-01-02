@@ -9,43 +9,41 @@ export { parseWikilinkTitles };
 /**
  * Re-derive directory_links for one source item from its content. Resolves
  * each [[Title]] to a directory_items id by case-insensitive title match
- * (scoped to the user), then replaces the source's outgoing links. Idempotent.
+ * (scoped to the user), then replaces the source's outgoing links. Idempotent,
+ * and read from the item under its lock, so after two saves in a row the links
+ * are the last one's whichever gets here first.
  */
-export async function syncWikilinks(
-  userId: string,
-  sourceItemId: string,
-  content: string | null | undefined,
-): Promise<void> {
+export async function syncWikilinks(userId: string, sourceItemId: string): Promise<void> {
   try {
-    const titles = parseWikilinkTitles(content);
+    await db.transaction(async (tx) => {
+      const [item] = await tx
+        .select({ content: directoryItems.content })
+        .from(directoryItems)
+        .where(and(eq(directoryItems.id, sourceItemId), eq(directoryItems.userId, userId)))
+        .for("update");
+      if (!item) return;
+      await tx
+        .delete(directoryLinks)
+        .where(and(eq(directoryLinks.userId, userId), eq(directoryLinks.sourceItemId, sourceItemId)));
 
-    // Always clear this source's existing links first (handles removals).
-    await db
-      .delete(directoryLinks)
-      .where(and(eq(directoryLinks.userId, userId), eq(directoryLinks.sourceItemId, sourceItemId)));
-
-    if (titles.length === 0) return;
-
-    // Resolve titles → ids (case-insensitive). One query.
-    const lowered = titles.map((t) => t.toLowerCase());
-    const targets = await db
-      .select({ id: directoryItems.id })
-      .from(directoryItems)
-      .where(
-        and(
-          eq(directoryItems.userId, userId),
-          ne(directoryItems.id, sourceItemId), // no self-links
-          inArray(sql`lower(${directoryItems.title})`, lowered),
-        ),
-      );
-
-    if (targets.length === 0) return;
-    await db
-      .insert(directoryLinks)
-      .values(
-        targets.map((t) => ({ sourceItemId, targetItemId: t.id, userId })),
-      )
-      .onConflictDoNothing();
+      const titles = parseWikilinkTitles(item.content).map((t) => t.toLowerCase());
+      if (titles.length === 0) return;
+      const targets = await tx
+        .select({ id: directoryItems.id })
+        .from(directoryItems)
+        .where(
+          and(
+            eq(directoryItems.userId, userId),
+            ne(directoryItems.id, sourceItemId), // no self-links
+            inArray(sql`lower(${directoryItems.title})`, titles),
+          ),
+        );
+      if (targets.length === 0) return;
+      await tx
+        .insert(directoryLinks)
+        .values(targets.map((t) => ({ sourceItemId, targetItemId: t.id, userId })))
+        .onConflictDoNothing();
+    });
   } catch (err) {
     // Best-effort: never block a save on link indexing.
     report("Mind: links between notes", err);

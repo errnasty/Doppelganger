@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { userSettings, type UserSettingsData } from "@/lib/db/schema";
 
@@ -19,3 +19,19 @@ export const getUserSettings = cache(async (userId: string): Promise<UserSetting
     .limit(1);
   return row?.settings ?? {};
 });
+
+/**
+ * Changes the settings that are worked out from what is there, like a list
+ * something is added to. Their row is held meanwhile, so two at once both count.
+ */
+export async function changeUserSettings(userId: string, change: (now: UserSettingsData) => Partial<UserSettingsData>): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.insert(userSettings).values({ userId, settings: {} }).onConflictDoNothing();
+    const mine = eq(userSettings.userId, userId);
+    const [now] = await tx.select({ settings: userSettings.settings }).from(userSettings).where(mine).for("update");
+    await tx
+      .update(userSettings)
+      .set({ settings: sql`${userSettings.settings} || ${JSON.stringify(change(now.settings))}::jsonb`, updatedAt: new Date() })
+      .where(mine);
+  });
+}

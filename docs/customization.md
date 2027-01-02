@@ -25,14 +25,14 @@ Everything a person can shape about the app is one validated object, the prefere
 
 - **In the browser:** `localStorage`, under `app.preferences.v1.u_<hash>`, one record for each account. The hash is of the user's id, so accounts sharing a browser stay apart.
 - **In the account:** `user_settings.settings.preferences`, saved a moment after a change through `PUT /api/preferences`. No table of its own.
-- **When they differ:** each record carries `updatedAt`, and the newer one wins. The database compares the times in one statement, so two devices can't undo each other.
+- **When they differ:** each save says what it started from, and only what changed since is put on top of what the account has by then. So two devices can change different things at the same moment. Where both changed the same one, the later change counts.
 - **When a value is wrong or missing:** that field alone goes back to its default. Older and newer records both load.
 
 A model choice, study settings and the reminder are not preferences: the server uses them, so they stay in their own columns.
 
 ## No flash
 
-The record also holds its look ready-made: the attributes and variables for `<html>`. A small script at the top of `<body>` copies them on before anything is painted, and a second one, in the signed-in layout, does the same with the account's record if that is newer. `look.test.ts` checks that the script and `applyLook` give the same result.
+The record also holds its look ready-made: the attributes and variables for `<html>`. A small script at the top of `<body>` copies them on before anything is painted, and a second one, in the signed-in layout, does the same with the account's record if that is newer and everything here was saved. `look.test.ts` checks that the script and `applyLook` give the same result.
 
 The server knows the account's preferences, so menus and Home are drawn in the right order from the start. It can't know light or dark when that follows the device, so anything drawn from `resolvedTheme` must cope with `undefined`.
 

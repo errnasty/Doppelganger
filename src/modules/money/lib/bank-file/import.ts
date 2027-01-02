@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { and, arrayOverlaps, desc, eq, gte, inArray, isNotNull, like, lte, ne, notLike, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import type { Tx } from "@/lib/db/hold";
 import { addDays } from "@/lib/days";
 import {
   accountBalances,
@@ -13,7 +14,7 @@ import {
   keptSplit,
 } from "@/modules/money/db/schema";
 import { classifier } from "@/modules/money/lib/filing";
-import { linkTransfers } from "@/modules/money/lib/transfers/link";
+import { holdPayments, linkTransfers } from "@/modules/money/lib/transfers/link";
 import { report } from "@/lib/problems/report";
 import { assertAccount, MoneyError } from "@/modules/money/store";
 import { alreadyHere, type Held } from "./match";
@@ -53,10 +54,10 @@ function keysFor(accountId: string, rows: StatementRow[]): string[] {
 const TELLING = 3;
 
 /** The other account that has most of this file already, if one does. */
-async function accountWith(userId: string, accountId: string, keys: string[]): Promise<string | null> {
+async function accountWith(tx: Tx, userId: string, accountId: string, keys: string[]): Promise<string | null> {
   const mine = `file:${accountId}:`;
   const lines = keys.map((k) => k.slice(mine.length));
-  const [most] = await db
+  const [most] = await tx
     .select({ name: accounts.name, n: sql<number>`count(*)::int` })
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
@@ -76,21 +77,24 @@ async function accountWith(userId: string, accountId: string, keys: string[]): P
 }
 
 export async function importStatement(userId: string, accountId: string, file: Statement): Promise<Imported> {
-  const account = await assertAccount(userId, accountId);
-  if (file.currency && file.currency !== account.currency) {
-    throw new MoneyError(`This file is in ${file.currency}, but ${account.name} is in ${account.currency}.`);
+  const named = await assertAccount(userId, accountId);
+  if (file.currency && file.currency !== named.currency) {
+    throw new MoneyError(`This file is in ${file.currency}, but ${named.name} is in ${named.currency}.`);
   }
   const classify = await classifier(userId);
   const keys = keysFor(accountId, file.rows);
-  const other = await accountWith(userId, accountId, keys);
-  if (other) {
-    throw new MoneyError(`These payments are already in ${other}. Adding them to ${account.name} too would count them twice.`);
-  }
   const days = file.rows.map((r) => r.day).sort();
 
   const done = await db.transaction(async (tx) => {
-    // One file at a time for an account, so two taps can't both add it.
-    await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, accountId)).for("update");
+    // One file at a time for a person, so two taps can't both add it, also to
+    // two accounts. An alert for this account waits for it too (email/ingest.ts).
+    await holdPayments(tx, userId);
+    const [account] = await tx.select().from(accounts).where(and(eq(accounts.id, accountId), eq(accounts.userId, userId))).for("update");
+    if (!account) throw new MoneyError("That account no longer exists.");
+    const other = await accountWith(tx, userId, accountId, keys);
+    if (other) {
+      throw new MoneyError(`These payments are already in ${other}. Adding them to ${account.name} too would count them twice.`);
+    }
     const near = and(
       eq(transactions.userId, userId),
       eq(transactions.accountId, accountId),
@@ -212,8 +216,6 @@ export async function importStatement(userId: string, accountId: string, file: S
   }
 }
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 /** Endings this account can take: new to it, and not another account's. */
 async function newEndings(tx: Tx, userId: string, account: { id: string; last4: string[] }, found: string[]) {
   const unknown = found.filter((e) => !account.last4.includes(e));
@@ -278,6 +280,7 @@ export async function listImports(userId: string) {
  */
 export async function undoImport(userId: string, id: string) {
   await db.transaction(async (tx) => {
+    await holdPayments(tx, userId);
     await tx
       .update(emailIngestLog)
       .set({ status: "waiting", transactionId: null })
@@ -307,7 +310,7 @@ export async function undoImport(userId: string, id: string) {
         .where(and(eq(accountBalances.accountId, accountId), eq(accountBalances.day, balanceDay)));
     }
     if (endings.length) {
-      const [account] = await tx.select({ last4: accounts.last4 }).from(accounts).where(eq(accounts.id, accountId));
+      const [account] = await tx.select({ last4: accounts.last4 }).from(accounts).where(eq(accounts.id, accountId)).for("update");
       await tx
         .update(accounts)
         .set({ last4: account.last4.filter((e) => !endings.includes(e)) })

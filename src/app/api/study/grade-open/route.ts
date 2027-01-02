@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { quizzes } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
+import { isId } from "@/lib/ids";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { checkAiBudget, budgetExceededMessage } from "@/lib/ai/budget";
 import { gradeOpenAnswer } from "@/modules/mind/lib/ai/grade-open";
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
     questionId?: unknown;
     answer?: unknown;
   };
-  if (typeof body.quizId !== "string" || typeof body.questionId !== "string") {
+  if (!isId(body.quizId) || typeof body.questionId !== "string") {
     return NextResponse.json({ error: "Missing quiz or question" }, { status: 400 });
   }
   const answer = typeof body.answer === "string" ? body.answer.trim() : "";

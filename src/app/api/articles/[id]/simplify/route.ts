@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
+import { isId } from "@/lib/ids";
 import { aiRefusal } from "@/lib/ai/allowance";
 import { simplifyChunk, simplifyTitle, SIMPLIFY_CHUNK_CHARS } from "@/modules/mind/lib/ai/simplify";
 import { chunkHtml } from "@/modules/mind/lib/html/chunk-html";
@@ -28,6 +29,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const { user, error } = await getApiUser();
   if (!user) return NextResponse.json({ error: error?.message }, { status: error?.status });
+  if (!isId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const refused = await aiRefusal(user.id);
   if (refused) return NextResponse.json({ error: refused }, { status: 429 });
 

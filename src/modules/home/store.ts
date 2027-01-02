@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { holdOn } from "@/lib/db/hold";
 import { addDays, daysBetween } from "@/lib/days";
 import {
   homeSettings,
@@ -183,6 +184,7 @@ export async function storeDetected(
     [...days].filter(([day, m]) => m > 0 && day >= from && day <= to).map(([day, minutes]) => ({ skillId, day, minutes })),
   );
   await db.transaction(async (tx) => {
+    await holdOn(tx, `check-ins:${userId}`);
     // Time that has since gone (a deleted activity, an untagged note).
     const kept = sql.join([sql`('', '')`, ...rows.map((r) => sql`(${r.skillId}, ${r.day})`)], sql`, `);
     await tx
@@ -254,6 +256,8 @@ export async function confirmDay(userId: string, day: string, today: string, edi
     throw new HomeError("One of these skills is no longer tracked. Open the check-in again.");
   }
   await db.transaction(async (tx) => {
+    // Counting hours writes these days too. Both wait here, and not for each other halfway.
+    await holdOn(tx, `check-ins:${userId}`);
     for (const s of skills) {
       const minutes = edits.get(s.id);
       const edited = minutes === undefined ? {} : { minutes: Math.min(DAILY_CAP, minutes) };

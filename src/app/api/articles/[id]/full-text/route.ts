@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
+import { isId } from "@/lib/ids";
 import { describe } from "@/lib/problems/describe";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { extractReadable } from "@/modules/mind/lib/readability/extract";
@@ -22,7 +22,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const { id } = await params;
   const { user, error } = await getApiUser();
   if (!user) return NextResponse.json({ error: error?.message }, { status: error?.status });
-  if (!z.uuid().safeParse(id).success) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!isId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const [article] = await db
     .select()

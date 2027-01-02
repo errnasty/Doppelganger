@@ -1,5 +1,6 @@
 "use client";
 
+import { ownStorage } from "@/lib/settings";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -263,7 +264,7 @@ export function ArticleReader({
       restoredFor.current = selectedId;
       let target = 0;
       try {
-        const saved = parseFloat(localStorage.getItem(`article.progress.${selectedId}`) ?? "0");
+        const saved = parseFloat(ownStorage.getItem(`article.progress.${selectedId}`) ?? "0");
         const max = vp.scrollHeight - vp.clientHeight;
         if (saved > 0.02 && saved < 0.99 && max > 0) target = saved * max;
       } catch {
@@ -291,7 +292,7 @@ export function ArticleReader({
         else if (top < lastTop - 6) setChromeHidden(false);
         lastTop = top;
         try {
-          localStorage.setItem(`article.progress.${selectedId}`, String(p));
+          ownStorage.setItem(`article.progress.${selectedId}`, String(p));
         } catch {
           // ignore
         }

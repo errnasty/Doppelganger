@@ -276,7 +276,10 @@ export function ArticleList({
   const prefetch = useCallback((id: string) => {
     if (prefetched.current.has(id)) return;
     prefetched.current.add(id);
-    fetch(`/api/articles/${id}/full-text`, { method: "POST" }).catch(() => {});
+    fetch(`/api/articles/${id}/full-text`, { method: "POST" })
+      // Only the server needs it. Left unread, the answer would hold on to one of the browser's few connections.
+      .then((res) => res.body?.cancel())
+      .catch(() => {});
   }, []);
 
   // Declared as a ref rather than read directly, because the story grouping is

@@ -1,5 +1,6 @@
 "use client";
 
+import { ownStorage } from "@/lib/settings";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
@@ -128,13 +129,13 @@ export function FeedsNav({
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(COLLAPSE_KEY);
+      const raw = ownStorage.getItem(COLLAPSE_KEY);
       if (raw) setCollapsed(JSON.parse(raw));
     } catch {}
   }, []);
   useEffect(() => {
     try {
-      localStorage.setItem(COLLAPSE_KEY, JSON.stringify(collapsed));
+      ownStorage.setItem(COLLAPSE_KEY, JSON.stringify(collapsed));
     } catch {}
   }, [collapsed]);
 

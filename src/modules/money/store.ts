@@ -4,6 +4,8 @@ import { z } from "zod";
 import { and, asc, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
+import { isDuplicate } from "@/lib/db/errors";
+import type { Tx } from "@/lib/db/hold";
 import { addDays, daysBetween, monthOf, monthStart } from "@/lib/days";
 import {
   accountBalances,
@@ -57,7 +59,7 @@ import {
 } from "@/modules/money/lib/portfolio";
 import { groupReview, type Review } from "@/modules/money/lib/review";
 import { waysToSave } from "@/modules/money/lib/saving";
-import { countHalfMoves, deleteWithMove, settleMoves } from "@/modules/money/lib/transfers/link";
+import { countHalfMoves, deleteWithMove, holdPayments, learnEnding, settleMoves } from "@/modules/money/lib/transfers/link";
 import { onTheWay, toBroker, type Move } from "@/modules/money/lib/transfers/match";
 
 /** Something the person can put right, worded for them. */
@@ -99,6 +101,17 @@ export async function saveSettings(userId: string, change: { currency?: string; 
     .insert(moneySettings)
     .values({ userId, ...change })
     .onConflictDoUpdate({ target: moneySettings.userId, set: change });
+}
+
+/** Puts away one step of the setup list. Each on its own, as two may be tapped in a row. */
+export async function skipStep(userId: string, step: string) {
+  await db
+    .insert(moneySettings)
+    .values({ userId, skipped: [step] })
+    .onConflictDoUpdate({
+      target: moneySettings.userId,
+      set: { skipped: sql`array_append(array_remove(${moneySettings.skipped}, ${step}), ${step})` },
+    });
 }
 
 // ---------------------------------------------------------------- accounts
@@ -278,8 +291,12 @@ export async function addCategory(userId: string, input: { name: string; kind: C
     .select({ id: categories.id })
     .from(categories)
     .where(and(eq(categories.userId, userId), sql`lower(${categories.name}) = lower(${input.name})`));
-  if (taken) throw new MoneyError(`You already have a category called ${input.name}.`);
-  await db.insert(categories).values({ userId, ...input });
+  const had = new MoneyError(`You already have a category called ${input.name}.`);
+  if (taken) throw had;
+  await db.insert(categories).values({ userId, ...input }).catch((err) => {
+    // Added on another screen in between.
+    throw isDuplicate(err) ? had : err;
+  });
 }
 
 /** Its transactions stay, without a category; its rules go. */
@@ -418,6 +435,7 @@ export async function saveRule(
 ) {
   await assertCategory(userId, input.categoryId);
   await db.transaction(async (tx) => {
+    await holdPayments(tx, userId);
     await tx
       .delete(rules)
       .where(and(eq(rules.userId, userId), sql`lower(${rules.contains}) = lower(${input.contains})`));
@@ -631,8 +649,6 @@ export async function assertAccount(userId: string, id: string) {
 /** A payment already here that one being added looks like. */
 export type Twin = { day: string; merchant: string; amount: number; currency: string };
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 /** The same amount in the same account on the same day, or a day either side at the same place. */
 async function findTwin(tx: Tx, userId: string, input: TransactionInput): Promise<Twin | null> {
   // Holds the account, so the same thing added twice at once is seen the second time.
@@ -675,6 +691,7 @@ export async function addTransaction(
 export async function updateTransaction(userId: string, id: string, input: TransactionInput) {
   await Promise.all([assertAccount(userId, input.accountId), assertCategory(userId, input.categoryId)]);
   const done = await db.transaction(async (tx) => {
+    await holdPayments(tx, userId);
     const saved = await tx
       .update(transactions)
       .set({
@@ -757,23 +774,29 @@ export async function listReview(userId: string, /** Asked about on their own. *
 /** Files several transactions at once. Only those still waiting are touched. */
 export async function fileTransactions(userId: string, ids: string[], categoryId: string) {
   await assertCategory(userId, categoryId);
-  await db
-    .update(transactions)
-    .set({ categoryId, needsReview: false })
-    .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids), eq(transactions.needsReview, true)));
-  await settleMoves(db, userId, ids);
+  await db.transaction(async (tx) => {
+    await holdPayments(tx, userId);
+    await tx
+      .update(transactions)
+      .set({ categoryId, needsReview: false })
+      .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids), eq(transactions.needsReview, true)));
+    await settleMoves(tx, userId, ids);
+  });
 }
 
 /** Another category for one payment, whatever filed it before. */
 export async function setCategory(userId: string, transactionId: string, categoryId: string) {
   await assertCategory(userId, categoryId);
-  const done = await db
-    .update(transactions)
-    .set({ categoryId, needsReview: false, filedByApp: false })
-    .where(and(eq(transactions.userId, userId), eq(transactions.id, transactionId)))
-    .returning({ id: transactions.id });
-  if (!done.length) throw new MoneyError("That payment isn't here any more.");
-  await settleMoves(db, userId, [transactionId]);
+  await db.transaction(async (tx) => {
+    await holdPayments(tx, userId);
+    const done = await tx
+      .update(transactions)
+      .set({ categoryId, needsReview: false, filedByApp: false })
+      .where(and(eq(transactions.userId, userId), eq(transactions.id, transactionId)))
+      .returning({ id: transactions.id });
+    if (!done.length) throw new MoneyError("That payment isn't here any more.");
+    await settleMoves(tx, userId, [transactionId]);
+  });
 }
 
 /**
@@ -857,9 +880,7 @@ export async function bookEmail(
       .returning({ id: transactions.id });
     await tx.update(emailIngestLog).set({ transactionId: booked.id }).where(eq(emailIngestLog.id, email.id));
     const ending = email.parsed?.last4;
-    if (ending && !account.last4.includes(ending)) {
-      await tx.update(accounts).set({ last4: [...account.last4, ending] }).where(myAccount(userId, account.id));
-    }
+    if (ending) await learnEnding(tx, userId, account.id, ending);
     return null;
   });
 }

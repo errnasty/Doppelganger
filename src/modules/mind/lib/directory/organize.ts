@@ -31,6 +31,7 @@
 
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import type { Tx } from "@/lib/db/hold";
 import { directoryFolders, directoryItems } from "@/modules/mind/db/schema";
 import {
   assignToFolders,
@@ -418,6 +419,7 @@ async function pruneEmptyFolders(
 export async function undoOrganize(
   userId: string,
   undo: OrganizeUndo,
+  tx: Tx,
 ): Promise<{ restored: number; foldersRestored: number; foldersRemoved: number }> {
   let foldersRestored = 0;
   if (undo.removedFolders.length > 0) {
@@ -425,14 +427,14 @@ export async function undoOrganize(
     // folder hanging off a missing id would vanish from the tree.
     const alive = new Set(
       (
-        await db
+        await tx
           .select({ id: directoryFolders.id })
           .from(directoryFolders)
           .where(eq(directoryFolders.userId, userId))
       ).map((f) => f.id),
     );
     const restoring = new Set(undo.removedFolders.map((f) => f.id));
-    const rows = await db
+    const rows = await tx
       .insert(directoryFolders)
       .values(
         undo.removedFolders.map((f) => ({
@@ -454,7 +456,7 @@ export async function undoOrganize(
   // key and take the whole undo down with it.
   const live = new Set(
     (
-      await db
+      await tx
         .select({ id: directoryFolders.id })
         .from(directoryFolders)
         .where(eq(directoryFolders.userId, userId))
@@ -472,7 +474,7 @@ export async function undoOrganize(
   let restored = 0;
   for (const [folderId, itemIds] of byFolder) {
     for (let i = 0; i < itemIds.length; i += 200) {
-      const rows = await db
+      const rows = await tx
         .update(directoryItems)
         .set({ folderId, updatedAt: new Date() })
         .where(and(eq(directoryItems.userId, userId), inArray(directoryItems.id, itemIds.slice(i, i + 200))))
@@ -483,13 +485,13 @@ export async function undoOrganize(
 
   let foldersRemoved = 0;
   if (undo.createdFolderIds.length > 0) {
-    const counts = await db
+    const counts = await tx
       .select({ folderId: directoryItems.folderId, n: sql<number>`count(*)::int` })
       .from(directoryItems)
       .where(and(eq(directoryItems.userId, userId), inArray(directoryItems.folderId, undo.createdFolderIds)))
       .groupBy(directoryItems.folderId);
     const occupied = new Set(counts.filter((c) => c.n > 0).map((c) => c.folderId));
-    const children = await db
+    const children = await tx
       .select({ parentId: directoryFolders.parentId })
       .from(directoryFolders)
       .where(and(eq(directoryFolders.userId, userId), inArray(directoryFolders.parentId, undo.createdFolderIds)));
@@ -497,7 +499,7 @@ export async function undoOrganize(
 
     const removable = undo.createdFolderIds.filter((id) => !occupied.has(id));
     if (removable.length > 0) {
-      const rows = await db
+      const rows = await tx
         .delete(directoryFolders)
         .where(and(eq(directoryFolders.userId, userId), inArray(directoryFolders.id, removable)))
         .returning({ id: directoryFolders.id });

@@ -56,7 +56,7 @@ function SignupFormInner({ requiresInvite, approved }: Rules) {
         setSentTo(email);
         return;
       }
-      await forgetPerson();
+      await forgetPerson(result.data);
       const { setActiveUser } = await import("@/lib/settings");
       setActiveUser(result.data); // prefs start scoped to the new account
       router.replace("/");

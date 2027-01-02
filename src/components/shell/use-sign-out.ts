@@ -16,12 +16,14 @@ export function useSignOut() {
   async function signOut() {
     setBusy(true);
     try {
-      await forgetPerson();
+      const { detachAccount, settlePreferences } = await import("@/lib/preferences/store");
+      await settlePreferences();
+      // First, so that other tabs and whatever is still under way find nobody signed in.
+      await endSession();
       // Forget which account's scoped prefs are active (the prefs themselves
       // stay, so signing back in restores this account's look instantly).
-      const { detachAccount } = await import("@/lib/preferences/store");
       detachAccount();
-      await endSession();
+      await forgetPerson();
       router.replace("/login");
       router.refresh();
     } catch (err) {

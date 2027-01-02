@@ -1,5 +1,6 @@
 "use client";
 
+import { ownStorage } from "@/lib/settings";
 import { useTimezone } from "@/components/shell/timezone";
 import { dayIn } from "@/lib/days";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -524,7 +525,7 @@ export function DailyBrief({
       // piece it would fight every section prompt — but it is not thrown away
       // either: it is offered back so the reader can keep the parts that still
       // mean something.
-      const legacy = localStorage.getItem(LEGACY_PROMPT_KEY) ?? "";
+      const legacy = ownStorage.getItem(LEGACY_PROMPT_KEY) ?? "";
       if (legacy.trim()) setLegacyPrompt(legacy.trim());
     } catch {
       // ignore
@@ -576,7 +577,7 @@ export function DailyBrief({
     // rebuild a progress bar from.
     let local: BriefEntry | null = null;
     try {
-      const raw = localStorage.getItem(BRIEF_CACHE_KEY);
+      const raw = ownStorage.getItem(BRIEF_CACHE_KEY);
       if (raw) local = JSON.parse(raw) as BriefEntry;
     } catch {
       // ignore parse errors
@@ -605,7 +606,7 @@ export function DailyBrief({
     }
 
     try {
-      const rawHistory = localStorage.getItem(BRIEF_HISTORY_KEY);
+      const rawHistory = ownStorage.getItem(BRIEF_HISTORY_KEY);
       if (rawHistory) setHistory(JSON.parse(rawHistory) as BriefEntry[]);
     } catch {
       // ignore
@@ -939,7 +940,7 @@ export function DailyBrief({
       sections: toStoredSections(blocks),
     };
     try {
-      localStorage.setItem(BRIEF_CACHE_KEY, JSON.stringify(entry));
+      ownStorage.setItem(BRIEF_CACHE_KEY, JSON.stringify(entry));
     } catch {
       // quota errors — silently ignore
     }
@@ -954,7 +955,7 @@ export function DailyBrief({
         MAX_HISTORY,
       );
       try {
-        localStorage.setItem(BRIEF_HISTORY_KEY, JSON.stringify(next));
+        ownStorage.setItem(BRIEF_HISTORY_KEY, JSON.stringify(next));
       } catch {
         // ignore quota
       }
@@ -1272,7 +1273,7 @@ export function DailyBrief({
     setSettingsOpen(false);
     try {
       // The brief on screen was written under the old instructions.
-      localStorage.removeItem(BRIEF_CACHE_KEY);
+      ownStorage.removeItem(BRIEF_CACHE_KEY);
     } catch {
       // ignore
     }
@@ -1296,7 +1297,7 @@ export function DailyBrief({
   const dismissLegacyPrompt = useCallback(() => {
     setLegacyPrompt("");
     try {
-      localStorage.removeItem(LEGACY_PROMPT_KEY);
+      ownStorage.removeItem(LEGACY_PROMPT_KEY);
     } catch {
       // ignore
     }
@@ -2643,7 +2644,7 @@ type WeeklySynthesisResult = {
 function readSynthesisCache(week: string): WeeklySynthesisResult | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem(SYNTHESIS_CACHE_KEY);
+    const raw = ownStorage.getItem(SYNTHESIS_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { week?: string; result?: WeeklySynthesisResult };
     if (parsed?.week !== week) return null;
@@ -2656,7 +2657,7 @@ function readSynthesisCache(week: string): WeeklySynthesisResult | null {
 function writeSynthesisCache(week: string, result: WeeklySynthesisResult): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(SYNTHESIS_CACHE_KEY, JSON.stringify({ week, result }));
+    ownStorage.setItem(SYNTHESIS_CACHE_KEY, JSON.stringify({ week, result }));
   } catch {
     // private mode / quota — the synthesis just won't survive a reload
   }

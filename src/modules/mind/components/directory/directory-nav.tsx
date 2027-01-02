@@ -1,5 +1,6 @@
 "use client";
 
+import { ownStorage } from "@/lib/settings";
 import { useEffect, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -124,7 +125,7 @@ export function DirectoryNav({
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(DIR_COLLAPSE_KEY);
+      const raw = ownStorage.getItem(DIR_COLLAPSE_KEY);
       if (raw) setCollapsed(JSON.parse(raw));
     } catch {
       // ignore
@@ -134,7 +135,7 @@ export function DirectoryNav({
     setCollapsed((prev) => {
       const next = { ...prev, [id]: !prev[id] };
       try {
-        localStorage.setItem(DIR_COLLAPSE_KEY, JSON.stringify(next));
+        ownStorage.setItem(DIR_COLLAPSE_KEY, JSON.stringify(next));
       } catch {
         // ignore
       }

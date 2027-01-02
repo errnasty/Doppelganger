@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { directoryFlashcards, directoryItems } from "@/modules/mind/db/schema";
 import { aiRefusal } from "@/lib/ai/allowance";
 import { requireUser } from "@/lib/auth";
+import { ownItem } from "@/modules/mind/lib/own-folder";
 import { generateFlashcards, rewriteFlashcard } from "@/modules/mind/lib/ai/flashcards";
 import { aiAvailable } from "@/lib/ai/provider";
 import { DEFAULT_FLASHCARD_COUNT, DEFAULT_STUDY_DIFFICULTY } from "@/modules/mind/lib/ai/study-options";
@@ -16,6 +17,9 @@ import { getDirectoryItemStudyText } from "@/modules/mind/lib/directory/item-tex
 import { LEECH_LAPSES } from "@/modules/mind/lib/srs/fsrs";
 import { gradeCard } from "@/modules/mind/lib/srs/grade";
 import { getUserSettings } from "@/lib/settings/store";
+
+/** The item a card is from, which has to be its owner's as well. */
+const itsItem = and(eq(directoryItems.id, directoryFlashcards.itemId), eq(directoryItems.userId, directoryFlashcards.userId));
 
 export type DueCard = {
   id: string;
@@ -46,7 +50,7 @@ export async function fetchDueCards(limit = 50, scope?: StudyScope): Promise<Due
       itemTitle: directoryItems.title,
     })
     .from(directoryFlashcards)
-    .leftJoin(directoryItems, eq(directoryItems.id, directoryFlashcards.itemId))
+    .leftJoin(directoryItems, itsItem)
     .where(and(...conds))
     .orderBy(asc(directoryFlashcards.dueDate))
     .limit(limit);
@@ -68,7 +72,7 @@ export async function fetchCardStats(scope?: StudyScope): Promise<{ total: numbe
     .from(directoryFlashcards);
   // Only join when scoping by folder (folder lives on the item, not the card).
   const q = scoped
-    ? base.leftJoin(directoryItems, eq(directoryItems.id, directoryFlashcards.itemId))
+    ? base.leftJoin(directoryItems, itsItem)
     : base;
   const [row] = await q.where(and(...conds));
   return { total: row?.total ?? 0, due: row?.due ?? 0 };
@@ -109,12 +113,23 @@ export async function generateFlashcardsAction(itemId: string) {
     // study-plan re-seeds never duplicate. Only runs after a successful
     // generation, so a transient AI failure can't wipe an existing deck. (Resets
     // SM-2 scheduling for this item's cards — expected for a regenerate.)
-    await db
-      .delete(directoryFlashcards)
-      .where(and(eq(directoryFlashcards.userId, user.id), eq(directoryFlashcards.itemId, itemId)));
-    await db.insert(directoryFlashcards).values(
-      cards.map((c) => ({ userId: user.id, itemId, question: c.question, answer: c.answer })),
-    );
+    const kept = await db.transaction(async (tx) => {
+      // The item is held, so two tabs don't each add a deck.
+      const [item] = await tx
+        .select({ id: directoryItems.id })
+        .from(directoryItems)
+        .where(and(eq(directoryItems.id, itemId), eq(directoryItems.userId, user.id)))
+        .for("update");
+      if (!item) return false;
+      await tx
+        .delete(directoryFlashcards)
+        .where(and(eq(directoryFlashcards.userId, user.id), eq(directoryFlashcards.itemId, itemId)));
+      await tx.insert(directoryFlashcards).values(
+        cards.map((c) => ({ userId: user.id, itemId, question: c.question, answer: c.answer })),
+      );
+      return true;
+    });
+    if (!kept) return { ok: false as const, error: "Item not found" };
 
     // /review is a redirect into the Study hub — revalidate the real page so the
     // Review deck + Overview card counts pick up the new cards.
@@ -185,7 +200,7 @@ export async function createFlashcardAction(input: {
       .insert(directoryFlashcards)
       .values({
         userId: user.id,
-        itemId: parsed.data.itemId ?? null,
+        itemId: ownItem(user.id, parsed.data.itemId),
         question: parsed.data.question,
         answer: parsed.data.answer,
       })
@@ -252,7 +267,7 @@ export async function fetchLeeches(limit = 10): Promise<LeechCard[]> {
       itemTitle: directoryItems.title,
     })
     .from(directoryFlashcards)
-    .leftJoin(directoryItems, eq(directoryItems.id, directoryFlashcards.itemId))
+    .leftJoin(directoryItems, itsItem)
     .where(and(eq(directoryFlashcards.userId, userId), gte(directoryFlashcards.lapses, LEECH_LAPSES)))
     .orderBy(desc(directoryFlashcards.lapses))
     .limit(limit);

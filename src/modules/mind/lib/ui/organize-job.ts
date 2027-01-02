@@ -28,6 +28,7 @@
  * the one that costs no clicks.
  */
 
+import { ownStorage } from "@/lib/settings";
 import { toast } from "@/lib/toast";
 import {
   finishGenerationJob,
@@ -69,7 +70,7 @@ function announceChange(): void {
 
 function remember(jobId: string): void {
   try {
-    localStorage.setItem(KEY, jobId);
+    ownStorage.setItem(KEY, jobId);
   } catch {
     // Private mode / disabled storage: the sort still runs and this session
     // still shows it. Only surviving a reload is lost.
@@ -78,7 +79,7 @@ function remember(jobId: string): void {
 
 function forget(): void {
   try {
-    localStorage.removeItem(KEY);
+    ownStorage.removeItem(KEY);
   } catch {
     // as above
   }
@@ -87,7 +88,7 @@ function forget(): void {
 /** A sort left running by an earlier page, if there is one. */
 function remembered(): string | null {
   try {
-    return localStorage.getItem(KEY);
+    return ownStorage.getItem(KEY);
   } catch {
     return null;
   }

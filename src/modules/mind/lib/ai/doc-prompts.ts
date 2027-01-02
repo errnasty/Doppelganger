@@ -1,3 +1,5 @@
+import { ownStorage } from "@/lib/settings";
+
 // Saved prompt presets for the per-document "Ask about this" panel.
 // Inoreader-style: a set of reusable prompts the user picks from, plus their
 // own custom ones. Pure / db-free so client components and tests can import it.
@@ -34,7 +36,7 @@ function isValid(p: unknown): p is DocPrompt {
 export function loadDocPrompts(): DocPrompt[] {
   if (typeof window === "undefined") return DEFAULT_DOC_PROMPTS;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = ownStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_DOC_PROMPTS;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.every(isValid) && parsed.length > 0) {
@@ -49,7 +51,7 @@ export function loadDocPrompts(): DocPrompt[] {
 export function saveDocPrompts(prompts: DocPrompt[]): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prompts));
+    ownStorage.setItem(STORAGE_KEY, JSON.stringify(prompts));
   } catch {
     // Ignore quota/availability errors.
   }

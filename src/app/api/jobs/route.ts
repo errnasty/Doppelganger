@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
+import { TOPIC_CHARS } from "@/modules/mind/lib/ai/limits";
 import { aiRefusal } from "@/lib/ai/allowance";
-import { activeJobId, createAiJob } from "@/modules/mind/lib/ai-jobs/run";
+import { startAiJob } from "@/modules/mind/lib/ai-jobs/run";
 import type { AiJobKind } from "@/modules/mind/db/schema";
 import type { OrganizeScope } from "@/modules/mind/lib/directory/organize";
 
@@ -54,27 +55,23 @@ export async function POST(req: Request) {
     // their moves and leave only the later one undoable. The id of the sort
     // already running comes back so the caller can watch that one instead of
     // reporting a failure.
-    const running = await activeJobId(user.id, "organize");
-    if (running) {
-      return NextResponse.json(
-        { error: "A sort is already running", jobId: running, alreadyRunning: true },
-        { status: 409 },
-      );
-    }
-
-    const jobId = await createAiJob(user.id, kind, {
+    const { jobId, already } = await startAiJob(user.id, kind, {
       scope,
       // Only the whole-library run is allowed to delete anything, whatever the
       // client asks for.
       pruneEmpty: scope === "everything" && body.pruneEmpty === true,
     });
+    if (already) {
+      return NextResponse.json({ error: "A sort is already running", jobId, alreadyRunning: true }, { status: 409 });
+    }
     return NextResponse.json({ ok: true, jobId });
   }
 
-  const topic = (body.topic ?? "").trim();
+  const topic = typeof body.topic === "string" ? body.topic.trim() : "";
   if (!topic) return NextResponse.json({ error: "topic required" }, { status: 400 });
+  if (topic.length > TOPIC_CHARS) return NextResponse.json({ error: "That topic is too long. Name it in a sentence." }, { status: 413 });
   const folderId = body.folderId && UUID_RE.test(body.folderId) ? body.folderId : null;
 
-  const jobId = await createAiJob(user.id, kind, { topic, folderId });
+  const { jobId } = await startAiJob(user.id, kind, { topic, folderId });
   return NextResponse.json({ ok: true, jobId });
 }

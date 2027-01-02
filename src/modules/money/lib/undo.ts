@@ -2,7 +2,7 @@ import { and, eq, inArray, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { canSeal, open, seal } from "@/lib/secrets";
 import { categories, emailIngestLog, transactions } from "@/modules/money/db/schema";
-import { letGo } from "@/modules/money/lib/transfers/link";
+import { holdPayments, letGo } from "@/modules/money/lib/transfers/link";
 import { MoneyError } from "@/modules/money/store";
 
 /**
@@ -41,6 +41,7 @@ export async function putBack(userId: string, note: string): Promise<string[]> {
     throw new MoneyError("That can't be undone any more.");
   }
   return db.transaction(async (tx) => {
+    await holdPayments(tx, userId);
     const wanted = kept.rows.flatMap((r) => [r.categoryId, r.friendsCategoryId]).filter((c) => c !== null);
     const there = wanted.length
       ? await tx.select({ id: categories.id }).from(categories).where(and(eq(categories.userId, userId), inArray(categories.id, wanted)))

@@ -9,6 +9,8 @@ import {
   tags,
 } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
+import { isId } from "@/lib/ids";
+import { versionOf } from "@/modules/mind/lib/directory/edit";
 import { getOutgoingLinks, getBacklinks } from "@/modules/mind/lib/directory/wikilinks";
 import { getDirectoryItemStudyText } from "@/modules/mind/lib/directory/item-text";
 
@@ -19,6 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const { user, error } = await getApiUser();
   if (!user) return NextResponse.json({ error: error?.message }, { status: error?.status });
+  if (!isId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const [row] = await db
     .select({
@@ -100,6 +103,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   return NextResponse.json({
     ...rest,
+    version: versionOf(row.title, row.docFullText ?? row.content),
     summary,
     preview,
     breadcrumb,

@@ -27,6 +27,21 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2027-01-02-a",
+    date: "January 2, 2027",
+    tag: "fix",
+    title: "Safe on two devices, and on a shared one",
+    summary: "Working in two places at once no longer loses anything, and nobody finds the last person's things on a shared computer.",
+    items: [
+      "When a note was changed somewhere else, you're asked whether to keep both versions. Before, the last one saved replaced the other.",
+      "Settings changed on two devices are both kept.",
+      "A double tap does one thing, such as making one note or one set of flashcards.",
+      "When someone else signs in on the same browser, tabs you left open close your things, and this device stops getting your messages.",
+      "Reviews you did offline wait for you, even when someone else uses the computer first.",
+      "A bank file added to two accounts at the same time is counted once.",
+    ],
+  },
+  {
     id: "2027-01-01-f",
     date: "January 1, 2027",
     tag: "fix",

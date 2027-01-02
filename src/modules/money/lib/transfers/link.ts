@@ -2,6 +2,7 @@
 // down the other side when only one was seen. All fixed rules; no AI sees them.
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { holdOn, type Tx } from "@/lib/db/hold";
 import { addDays } from "@/lib/days";
 import { report } from "@/lib/problems/report";
 import { accounts, categories, emailIngestLog, statementImports, transactions } from "@/modules/money/db/schema";
@@ -9,14 +10,17 @@ import { isAway } from "@/modules/money/lib/bank-file/guess";
 import { MoneyError } from "@/modules/money/store";
 import { DAYS_APART, endingIn, pairUp, type Half } from "./match";
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Row = typeof transactions.$inferSelect;
 type Mine = { id: string; name: string; kind: string; currency: string; last4: string[]; closed: boolean };
 
 const my = (userId: string) => eq(transactions.userId, userId);
 
-/** One at a time for a person, so two arrivals can't both take the same payment. */
-const holdOn = (tx: Tx, userId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`transfers:${userId}`}, 0))`);
+/**
+ * One change to a person's payments at a time, for whatever may link two of
+ * them, change one that is linked, or look through all accounts first. Taken
+ * before any payment is read or locked, so two changes never wait for each other.
+ */
+export const holdPayments = (tx: Tx, userId: string) => holdOn(tx, `transfers:${userId}`);
 
 /** The category moves are filed under: their own, or one made for it. */
 export async function moveCategory(userId: string, on: Pick<typeof db, "select" | "insert"> = db): Promise<string | null> {
@@ -155,7 +159,7 @@ const kindsOf = async (tx: Tx, userId: string) =>
  */
 export async function linkTransfers(userId: string, since?: string, until?: string): Promise<number> {
   return db.transaction(async (tx) => {
-    await holdOn(tx, userId);
+    await holdPayments(tx, userId);
     const mine = await ownAccounts(tx, userId);
     const halves = await readHalves(tx, userId, mine, since && addDays(since, -DAYS_APART), until && addDays(until, DAYS_APART));
     const { sure, maybe } = pairUp(halves.map((h) => h.half));
@@ -275,7 +279,7 @@ export async function countHalfMoves(userId: string): Promise<number> {
 /** Two payments their owner says are one move. */
 export async function joinPayments(userId: string, a: string, b: string) {
   await db.transaction(async (tx) => {
-    await holdOn(tx, userId);
+    await holdPayments(tx, userId);
     const rows = await tx.select().from(transactions).where(and(my(userId), inArray(transactions.id, [a, b]), isNull(transactions.pairId)));
     const [x, y] = rows;
     if (rows.length !== 2 || x.accountId === y.accountId || x.amount !== -y.amount) {
@@ -292,7 +296,7 @@ export async function joinPayments(userId: string, a: string, b: string) {
  */
 export async function setOtherAccount(userId: string, id: string, accountId: string) {
   await db.transaction(async (tx) => {
-    await holdOn(tx, userId);
+    await holdPayments(tx, userId);
     const [[row], mine] = await Promise.all([
       tx.select().from(transactions).where(and(my(userId), eq(transactions.id, id), isNull(transactions.pairId))),
       ownAccounts(tx, userId),
@@ -330,10 +334,17 @@ export async function setOtherAccount(userId: string, id: string, accountId: str
       .from(emailIngestLog)
       .where(and(eq(emailIngestLog.userId, userId), eq(emailIngestLog.transactionId, id), eq(emailIngestLog.status, "booked")));
     if (told?.ending && to.last4.length < 10 && !mine.some((a) => a.last4.includes(told.ending!))) {
-      await tx.update(accounts).set({ last4: [...to.last4, told.ending] }).where(and(eq(accounts.userId, userId), eq(accounts.id, to.id)));
+      await learnEnding(tx, userId, to.id, told.ending);
     }
   });
 }
+
+/** Adds an ending to those the account has by now, which a file or an email may just have added to. */
+export const learnEnding = (tx: Tx, userId: string, accountId: string, ending: string) =>
+  tx
+    .update(accounts)
+    .set({ last4: sql`array_append(${accounts.last4}, ${ending})` })
+    .where(and(eq(accounts.userId, userId), eq(accounts.id, accountId), sql`${ending} <> all(${accounts.last4})`));
 
 /** These have no other side here, and aren't asked about again. */
 export async function keepApart(userId: string, ids: string[]) {
@@ -343,6 +354,7 @@ export async function keepApart(userId: string, ids: string[]) {
 /** It was no move after all: both sides are ordinary payments again, waiting for a category. */
 export async function separate(userId: string, id: string) {
   await db.transaction(async (tx) => {
+    await holdPayments(tx, userId);
     const both = await tx.select().from(transactions).where(and(my(userId), or(eq(transactions.id, id), eq(transactions.pairId, id))));
     if (both.length !== 2) throw new MoneyError("That payment has changed. Reload the page and try again.");
     await drop(tx, userId, both.filter((r) => r.source === "transfer").map((r) => r.id));
@@ -358,9 +370,10 @@ const drop = (tx: Pick<typeof db, "delete">, userId: string, ids: string[]) =>
 
 /**
  * After payments were changed: a move filed as something else is no move any
- * more, and one the app wrote the other side of takes that side along.
+ * more, and one the app wrote the other side of takes that side along. Part of
+ * the change itself, which began with `holdPayments`.
  */
-export async function settleMoves(tx: Pick<typeof db, "select" | "update" | "delete">, userId: string, ids: string[]) {
+export async function settleMoves(tx: Tx, userId: string, ids: string[]) {
   if (!ids.length) return;
   const rows = await tx
     .select({ row: transactions, kind: categories.kind })
@@ -392,6 +405,7 @@ export async function settleMoves(tx: Pick<typeof db, "select" | "update" | "del
 /** Deletes a payment, and the other side with it if only the app wrote that down. */
 export async function deleteWithMove(userId: string, id: string) {
   await db.transaction(async (tx) => {
+    await holdPayments(tx, userId);
     await drop(tx, userId, (await tx.select({ id: transactions.id }).from(transactions).where(and(my(userId), eq(transactions.pairId, id)))).map((r) => r.id));
     // The bank's side stays, and isn't given another half again.
     const [gone] = await tx.delete(transactions).where(and(my(userId), eq(transactions.id, id))).returning();
@@ -402,7 +416,7 @@ export async function deleteWithMove(userId: string, id: string) {
 }
 
 /** Before payments are put back as they were: what was written down or linked since lets go of them. */
-export async function letGo(tx: Pick<typeof db, "update" | "delete">, userId: string, ids: string[]) {
+export async function letGo(tx: Tx, userId: string, ids: string[]) {
   const since = and(my(userId), inArray(transactions.pairId, ids), notInArray(transactions.id, ids));
   await tx.delete(transactions).where(and(since, eq(transactions.source, "transfer")));
   await tx.update(transactions).set({ pairId: null }).where(and(my(userId), or(inArray(transactions.id, ids), inArray(transactions.pairId, ids))));

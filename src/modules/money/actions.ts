@@ -410,8 +410,7 @@ export async function saveCurrency(value: string) {
 
 export async function skipStep(step: "import" | "alerts" | "broker") {
   return run("hide that step", async (userId) => {
-    const { skipped } = await store.getSettings(userId);
-    await store.saveSettings(userId, { skipped: [...new Set([...skipped, z.enum(["import", "alerts", "broker"]).parse(step)])] });
+    await store.skipStep(userId, z.enum(["import", "alerts", "broker"]).parse(step));
     return null;
   });
 }

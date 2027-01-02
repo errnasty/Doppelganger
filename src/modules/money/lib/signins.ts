@@ -2,6 +2,7 @@ import { eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { failed, report } from "@/lib/problems/report";
 import { open, seal } from "@/lib/secrets";
+import { turns } from "@/lib/turns";
 import type { tigerConnections } from "@/modules/money/db/schema";
 import { BrokerError, BrokerSignedOut, TokenRefused } from "@/modules/money/lib/answers";
 import { loadRates, refreshRates, type Rates } from "@/modules/money/lib/fx";
@@ -14,6 +15,13 @@ import { storeStatement, type BrokerName, type Statement } from "@/modules/money
 
 /** A token this close to its end is renewed before it's used. */
 const RENEW_BEFORE = 5 * 60_000;
+
+// Each renewal has a database connection to itself until the broker answers.
+// Brokers are slowest when everyone's sign-in runs out at once, and there are
+// only ten connections for the whole app.
+const KEY = Symbol.for("doppelganger.renewals");
+const shared = globalThis as { [KEY]?: { renewals: Map<string, Promise<string | null>>; afew: ReturnType<typeof turns> } };
+const { renewals, afew } = (shared[KEY] ??= { renewals: new Map(), afew: turns(2) });
 
 /** One account as read. `missing` is worded for the person, `faults` is for the log. */
 export type Found = { statement: Statement; missing: string[]; faults: unknown[] };
@@ -37,15 +45,32 @@ export function keepSignins<Pending extends { clientId: string }>({
   const set = (userId: string, values: Partial<typeof table.$inferInsert>) => db.update(table).set(values).where(mine(userId));
 
   /**
-   * A token that works. A broker may swap the renewal token each time, so two
-   * updates at once must not both renew: the row is held while one does.
+   * A token that works. Most of the time that is the one there is. Renewing one
+   * asks the broker, so updates that want the same person's wait for one answer,
+   * and only a few people's are renewed at a time.
    */
   async function access(userId: string, refused?: string): Promise<string> {
-    const outcome = await db.transaction(async (tx) => {
+    const works = (tokens: Tokens | null) => tokens && tokens.access !== refused && tokens.expiresAt - RENEW_BEFORE > Date.now();
+    const now = read<Tokens>((await find(userId))?.tokensEncrypted, userId);
+    if (works(now)) return now!.access;
+    const key = `${broker}:${userId}`;
+    const renewal = renewals.get(key) ?? afew(() => renewed(userId, works)).finally(() => renewals.delete(key));
+    renewals.set(key, renewal);
+    const outcome = await renewal;
+    if (!outcome) throw new BrokerSignedOut(broker);
+    return outcome;
+  }
+
+  /**
+   * A broker may swap the renewal token each time, so two copies of the app, as
+   * while a new version starts, must not both renew: the row is held while one does.
+   */
+  const renewed = (userId: string, works: (tokens: Tokens | null) => unknown) =>
+    db.transaction(async (tx) => {
       const [row] = await tx.select().from(table).where(mine(userId)).for("update");
       const tokens = read<Tokens>(row?.tokensEncrypted, userId);
       if (!tokens) return null;
-      if (tokens.access !== refused && tokens.expiresAt - RENEW_BEFORE > Date.now()) return tokens.access;
+      if (works(tokens)) return tokens.access;
       try {
         const next = await renew(row.clientId, tokens);
         await tx.update(table).set({ tokensEncrypted: shut(next, userId) }).where(mine(userId));
@@ -56,9 +81,6 @@ export function keepSignins<Pending extends { clientId: string }>({
         return null;
       }
     });
-    if (!outcome) throw new BrokerSignedOut(broker);
-    return outcome;
-  }
 
   return {
     find,

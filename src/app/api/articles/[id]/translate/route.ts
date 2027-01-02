@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
+import { isId } from "@/lib/ids";
 import { chunkHtml } from "@/modules/mind/lib/html/chunk-html";
 import { translateHtml, translateText } from "@/modules/mind/lib/i18n/machine-translate";
 import { cleanHtml } from "@/lib/sanitize";
@@ -44,6 +45,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const { user, error } = await getApiUser();
   if (!user) return NextResponse.json({ error: error?.message }, { status: error?.status });
+  if (!isId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const body = await req.json().catch(() => ({}));
   const target = typeof body.target === "string" ? body.target : "";

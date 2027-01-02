@@ -6,6 +6,7 @@ import { mark, rangeOf } from "@/modules/mind/components/directory/find-lines";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { ArrowRightCircle, Brain, ChevronDown, Tag, ChevronLeft, ChevronRight, CornerUpLeft, ExternalLink, Eye, GraduationCap, HelpCircle, Library, Lightbulb, List, Minimize2, MoreVertical, Pencil, Plus, Repeat, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Markdown } from "@/components/ui/markdown";
 import { Button } from "@/components/ui/button";
 import { isEnter } from "@/lib/ui/keys";
@@ -32,6 +33,8 @@ import {
   updateNoteAction,
   type ItemSummary,
 } from "@/modules/mind/actions/directory";
+import { keepBoth as joined } from "@/modules/mind/lib/directory/keep-both";
+import { noteSaver, type Kept, type NoteSaver, type Words } from "@/modules/mind/lib/directory/note-saver";
 import { NoteEditor } from "./note-editor";
 import { NoteOutline } from "./note-outline";
 import { extractHeadings, toggleTaskAtLine } from "@/modules/mind/lib/notes/markdown";
@@ -60,6 +63,8 @@ type FullItem = {
   documentId: string | null;
   docKind: "pdf" | "markdown" | "text" | "epub" | null;
   docFullText: string | null;
+  /** Names these words, so a save can say what it was typed into. */
+  version: string;
   breadcrumb: { id: string; name: string }[];
   outgoingLinks?: ResolvedLink[];
   backlinks?: Backlink[];
@@ -92,6 +97,31 @@ function linkifyWikilinks(md: string, links: ResolvedLink[]): string {
     return `[${label}](#new-note:${encodeURIComponent(title)})`;
   });
 }
+
+/** The words as they are saved: a note always has a title. */
+const named = (kind: string, { title, content }: Words): Words => ({
+  title: title.trim() || (kind === "user_note" ? "Untitled note" : "Untitled"),
+  content,
+});
+const keptIn = (data: FullItem): Kept => ({
+  title: data.title,
+  // The whole text of a document, not its first lines.
+  content: (data.kind === "uploaded_document" ? data.docFullText : null) ?? data.content ?? "",
+  version: data.version,
+});
+
+const saverOf = (id: string, kept: Kept) =>
+  noteSaver(kept, {
+    send: (words, seen) => updateNoteAction({ id, ...words, seen }),
+    fetch: async () => {
+      const res = await fetch(`/api/directory/${id}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status === 404 ? "It isn't in your library any more." : "The app didn't answer.");
+      return keptIn((await res.json()) as FullItem);
+    },
+  });
+
+/** Last saves of notes that were left, so that one opened again right away isn't shown from before. */
+const leaving = new Map<string, Promise<unknown>>();
 
 const KINDS: Record<DirectoryListItem["kind"], string> = {
   user_note: "Note",
@@ -159,7 +189,13 @@ export function ItemViewer({
   const [essenceOpen, setEssenceOpen] = useState(true);
   // Phone only — at sm+ the list is always shown and the header is inert.
   const [backlinksOpen, setBacklinksOpen] = useState(false);
-  const lastSavedRef = useRef<{ title: string; content: string }>({ title: "", content: "" });
+  const saverRef = useRef<NoteSaver | null>(null);
+  /** The open note was changed somewhere else, and they haven't said what to do. */
+  const [apart, setApart] = useState(false);
+  const [settling, setSettling] = useState(false);
+  /** Goes up to try a save again that didn't arrive. */
+  const [again, setAgain] = useState(0);
+  const failedRef = useRef(false);
   // Mirrors the live editable buffer so we can flush a pending edit immediately
   // when switching items / closing / unloading — refs survive the re-render that
   // a new item triggers, so this still holds the OUTGOING item's text.
@@ -249,22 +285,22 @@ export function ItemViewer({
     });
   }, []);
 
+  /** The last save of a note that is being left. Nobody can be asked any more, so two versions become one. */
   const flushSave = useCallback(() => {
     const b = editBufRef.current;
-    if (!b || !b.id) return;
-    if (b.kind !== "user_note" && b.kind !== "uploaded_document") return;
-    const t = b.title.trim() || (b.kind === "user_note" ? "Untitled note" : "Untitled");
-    if (t === lastSavedRef.current.title && b.content === lastSavedRef.current.content) return;
-    const id = b.id;
-    const content = b.content;
-    setSaving(true);
-    void updateNoteAction({ id, title: t, content })
+    const saver = saverRef.current;
+    if (!b || !saver || (b.kind !== "user_note" && b.kind !== "uploaded_document")) return;
+    const words = named(b.kind, b);
+    if (saver.isSaved(words)) return;
+    const left = saver
+      .leave(words)
       .then((r) => {
-        if (r.ok) lastSavedRef.current = { title: t, content };
-        else toast.error(`"${t}" wasn't saved. ${r.error}`);
+        if (!r.ok) toast.error(`"${words.title}" wasn't saved. ${r.error}`);
+        else if (r.both) toast.info(`"${words.title}" was also changed somewhere else. It now has both versions.`);
       })
-      .catch((err) => toast.failure(err, `"${t}" wasn't saved`))
-      .finally(() => setSaving(false));
+      .catch((err) => toast.failure(err, `"${words.title}" wasn't saved`))
+      .finally(() => leaving.get(b.id) === left && leaving.delete(b.id));
+    leaving.set(b.id, left);
   }, []);
 
   // Fetch full content from /api/directory/:id whenever the selected item changes.
@@ -277,6 +313,11 @@ export function ItemViewer({
     setTitle(item.title);
     setContent("");
     setDirty(false);
+    setApart(false);
+    failedRef.current = false;
+    editBufRef.current = null;
+    // Until it's here, nobody has seen what is in it.
+    saverRef.current = saverOf(item.id, { title: item.title, content: "", version: "unread" });
     editedRef.current = false;
     setQueryOpen(false);
     setMode(item.kind === "user_note" && !soughtIn(item.id) ? "edit" : "preview");
@@ -284,21 +325,22 @@ export function ItemViewer({
     setFullLoading(true);
 
     let aborted = false;
-    fetch(`/api/directory/${item.id}`, { cache: "no-store" })
+    Promise.resolve(leaving.get(item.id))
+      .then(() => fetch(`/api/directory/${item.id}`, { cache: "no-store" }))
       .then(async (r) => (r.ok ? ((await r.json()) as FullItem) : null))
       .then((data) => {
         if (aborted || !data) return;
         setFull(data);
-        if (data.kind === "user_note") {
-          setContent(data.content ?? "");
-          lastSavedRef.current = { title: data.title, content: data.content ?? "" };
-          editBufRef.current = { id: data.id, kind: data.kind, title: data.title, content: data.content ?? "" };
-        } else if (data.kind === "uploaded_document") {
-          // Seed the editor from the FULL doc text (not the truncated preview).
-          const body = data.docFullText ?? data.content ?? "";
-          setContent(body);
-          lastSavedRef.current = { title: data.title, content: body };
-          editBufRef.current = { id: data.id, kind: data.kind, title: data.title, content: body };
+        if (data.kind === "user_note" || data.kind === "uploaded_document") {
+          const kept = keptIn(data);
+          saverRef.current = saverOf(data.id, kept);
+          // What was already typed while it was on its way.
+          const typed = editBufRef.current;
+          const title = typed && typed.title !== item.title ? typed.title : kept.title;
+          const content = joined("", typed?.content ?? "", kept.content);
+          setTitle(title);
+          setContent(content);
+          editBufRef.current = { id: data.id, kind: data.kind, title, content };
         }
       })
       // Without this the rejection was unhandled: offline, or a dropped
@@ -319,7 +361,7 @@ export function ItemViewer({
       // switching to a different item and closing the panel (item → null).
       const buf = editBufRef.current;
       // Left before it loaded. The server keeps any note with something in it.
-      if (buf?.id !== item.id) {
+      if (!buf) {
         if (item.kind === "user_note") onLeftEmpty?.(item.id);
         return;
       }
@@ -330,12 +372,44 @@ export function ItemViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed on the item ID only; the `item` object identity churns on every parent render
   }, [item?.id, flushSave, maybeAutoTag, onShown, onLeftEmpty]);
 
-  // Flush a pending edit if the tab/window is closing.
+  /** One save of what is on screen. Stops when the note was changed somewhere else. */
+  const save = useCallback(async () => {
+    const b = editBufRef.current;
+    const saver = saverRef.current;
+    if (!b || !saver || saver.isApart()) return;
+    const words = named(b.kind, b);
+    if (saver.isSaved(words)) return setDirty(false);
+    setSaving(true);
+    try {
+      const r = await saver.save(words);
+      if (saverRef.current !== saver) return;
+      if (!r.ok && !r.changed) throw new Error(r.error);
+      failedRef.current = false;
+      setApart(saver.isApart());
+      // More can have been typed meanwhile.
+      const now = editBufRef.current;
+      if (r.ok && now && saver.isSaved(named(now.kind, now))) setDirty(false);
+    } catch (err) {
+      if (saverRef.current !== saver) return;
+      // Said once, then tried again until it arrives.
+      if (!failedRef.current) toast.failure(err, `"${words.title}" isn't saved yet`);
+      failedRef.current = true;
+      setTimeout(() => setAgain((n) => n + 1), 10_000);
+    } finally {
+      setSaving(false);
+    }
+  }, []);
+
+  // Save a pending edit if the tab/window is closing.
   useEffect(() => {
-    const onBeforeUnload = () => flushSave();
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      void save();
+      // Closing now would lose what was typed here.
+      if (saverRef.current?.isApart()) e.preventDefault();
+    };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [flushSave]);
+  }, [save]);
 
   // A just-created note: focus + select the title so the first keystroke
   // replaces "Untitled note" instead of requiring a click + select-all first.
@@ -389,30 +463,43 @@ export function ItemViewer({
   }, [full?.id, full?.kind, full?.articleId]);
 
   // Debounced autosave for editable items (notes + uploaded documents).
+  const loaded = full?.id === item?.id;
   useEffect(() => {
     if (!item || (item.kind !== "user_note" && item.kind !== "uploaded_document")) return;
-    if (!dirty) return;
-    const handle = setTimeout(() => {
-      const t = title.trim() || (item.kind === "user_note" ? "Untitled note" : "Untitled");
-      const c = content;
-      if (t === lastSavedRef.current.title && c === lastSavedRef.current.content) {
-        setDirty(false);
-        return;
-      }
-      setSaving(true);
-      startTransition(async () => {
-        const r = await updateNoteAction({ id: item.id, title: t, content: c });
-        if (r.ok) {
-          lastSavedRef.current = { title: t, content: c };
-          editBufRef.current = { id: item.id, kind: item.kind, title: t, content: c };
-          setDirty(false);
-        }
-        setSaving(false);
-      });
-    }, 800);
+    if (!dirty || !loaded || apart) return;
+    const handle = setTimeout(save, 800);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- autosave debounce re-arms on edited fields + item identity; adding `item` would reset the timer on unrelated renders
-  }, [title, content, dirty, item?.id, item?.kind]);
+  }, [title, content, dirty, item?.id, item?.kind, loaded, apart, again, save]);
+
+  /** Puts words on screen that weren't typed there. */
+  function show(words: Words, toSave: boolean) {
+    if (!item) return;
+    setTitle(words.title);
+    setContent(words.content);
+    setDirty(toSave);
+    editBufRef.current = { id: item.id, kind: item.kind, title: words.title, content: words.content };
+  }
+
+  /** What becomes of a note that was changed here and somewhere else. */
+  async function settle(how: "both" | "theirs") {
+    const saver = saverRef.current;
+    const mine = (): Words => editBufRef.current ?? { title, content };
+    if (!saver) return;
+    setSettling(true);
+    try {
+      const before = mine();
+      const words = await (how === "both" ? saver.keepBoth(mine) : saver.takeTheirs());
+      if (saverRef.current !== saver) return;
+      show(words, how === "both");
+      setApart(false);
+      if (how === "theirs") toast.success("Showing the newer version", { action: { label: "Undo", onClick: () => saverRef.current === saver && show(before, true) } });
+    } catch (err) {
+      toast.failure(err, "Couldn't get the newer version");
+    } finally {
+      setSettling(false);
+    }
+  }
 
   async function handleDelete() {
     if (!item) return;
@@ -855,6 +942,26 @@ export function ItemViewer({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {apart && (
+        <Banner
+          status="warning"
+          container="section"
+          role="alert"
+          title="This note was changed somewhere else"
+          description="What you typed here isn't saved yet."
+          endContent={
+            <>
+              <Button size="sm" variant="outline" disabled={settling} onClick={() => settle("theirs")}>
+                Use the newer one
+              </Button>
+              <Button size="sm" disabled={settling} onClick={() => settle("both")}>
+                Keep both
+              </Button>
+            </>
+          }
+        />
+      )}
 
       <div className="flex min-h-0 min-w-0 flex-1">
       <ScrollArea ref={scrollRootRef} className="min-w-0 flex-1">

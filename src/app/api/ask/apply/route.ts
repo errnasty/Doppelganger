@@ -13,7 +13,6 @@ import { addToGarminLater } from "@/modules/body";
 import { putPlan } from "@/modules/body/plan-actions";
 import { confirmDay, saveMessages, saveSkill } from "@/modules/home/actions";
 import { addPractice, HomeError } from "@/modules/home/store";
-import { settleOffer } from "@/modules/mind/actions/ask-threads";
 import {
   autoTagItemAction,
   bulkMoveDirectoryItemsAction,
@@ -24,7 +23,7 @@ import {
 } from "@/modules/mind/actions/directory";
 import { addFeedAction } from "@/modules/mind/actions/feeds";
 import { createFlashcardAction, generateFlashcardsAction } from "@/modules/mind/actions/review";
-import { keptOffer } from "@/modules/mind/lib/ai/ask/kept-offer";
+import { doOnce } from "@/modules/mind/lib/ai/ask/kept-offer";
 import { offerSchema, type Offer } from "@/modules/mind/lib/ai/ask/offer-schema";
 import { toggleTaskAction } from "@/modules/mind/actions/tasks";
 import { addMemory, forgetMemory } from "@/modules/mind/lib/ai/memory";
@@ -60,12 +59,8 @@ export async function POST(req: Request) {
   const { messageId, offer } = parsed.data;
 
   try {
-    // Tapped again after the connection dropped: it's done already.
-    const kept = await keptOffer(userId, messageId, offer.id);
-    if (kept?.settled === "done") return Response.json({ ok: true, href: kept.href });
-    const done = await apply(userId, offer);
-    if (done.ok) await settleOffer({ messageId, offerId: offer.id, settled: "done", href: done.href });
-    return Response.json(done);
+    // Tapped twice, on two devices, or again after the connection dropped: it's done once.
+    return Response.json(await doOnce(userId, messageId, offer.id, () => apply(userId, offer)));
   } catch (err) {
     if (err instanceof HomeError) return Response.json({ ok: false, error: err.message });
     return Response.json({ ok: false, error: await failed("Ask: doing what was offered", err, "Couldn't do that", userId) }, { status: 500 });

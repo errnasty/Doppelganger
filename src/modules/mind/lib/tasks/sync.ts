@@ -1,9 +1,8 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
+import type { Tx } from "@/lib/db/hold";
 import { directoryItems, directoryTasks } from "@/modules/mind/db/schema";
 import { parseTasks } from "./parse";
-
-export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Re-materialize a Directory item's markdown tasks: delete its existing rows,

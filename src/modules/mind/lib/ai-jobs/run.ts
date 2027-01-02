@@ -1,7 +1,8 @@
 import { failed } from "@/lib/problems/report";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { holdOn, type Tx } from "@/lib/db/hold";
 import {
   aiJobs,
   type AiJobKind,
@@ -24,9 +25,18 @@ const STALE_RUNNING_MS = 2 * 60 * 1000;
  */
 type JobOutcome = { ok: true; itemId: string | null } | { ok: false; error: string };
 
-export async function createAiJob(userId: string, kind: AiJobKind, payload: AiJobPayload): Promise<string> {
-  const [row] = await db.insert(aiJobs).values({ userId, kind, payload }).returning({ id: aiJobs.id });
-  return row.id;
+/** What starting, and undoing, a job of a kind holds on to. */
+export const jobsOf = (userId: string, kind: AiJobKind) => `jobs:${userId}:${kind}`;
+
+/** Starts a job, or hands back the same one when another tab or a second tap just did. */
+export async function startAiJob(userId: string, kind: AiJobKind, payload: AiJobPayload): Promise<{ jobId: string; already: boolean }> {
+  return db.transaction(async (tx) => {
+    await holdOn(tx, jobsOf(userId, kind));
+    const running = await activeJobId(userId, kind, tx, "topic" in payload ? payload.topic : undefined);
+    if (running) return { jobId: running, already: true };
+    const [row] = await tx.insert(aiJobs).values({ userId, kind, payload }).returning({ id: aiJobs.id });
+    return { jobId: row.id, already: false };
+  });
 }
 
 /**
@@ -42,11 +52,11 @@ export async function createAiJob(userId: string, kind: AiJobKind, payload: AiJo
  * permanent. A guard in the browser cannot see a second tab, so the check has
  * to live where the job is created.
  */
-export async function activeJobId(userId: string, kind: AiJobKind): Promise<string | null> {
-  const rows = await db
+export async function activeJobId(userId: string, kind: AiJobKind, from: Pick<Tx, "select"> = db, topic?: string): Promise<string | null> {
+  const rows = await from
     .select({ id: aiJobs.id, status: aiJobs.status, updatedAt: aiJobs.updatedAt })
     .from(aiJobs)
-    .where(and(eq(aiJobs.userId, userId), eq(aiJobs.kind, kind)))
+    .where(and(eq(aiJobs.userId, userId), eq(aiJobs.kind, kind), topic === undefined ? undefined : sql`${aiJobs.payload} ->> 'topic' = ${topic}`))
     .orderBy(desc(aiJobs.updatedAt))
     .limit(5);
 
@@ -106,11 +116,12 @@ export async function runAiJob(
   }
 
   // Atomic claim: only one racer flips the row into "running" (guarded by the
-  // status it just observed), so double kicks can't run the AI call twice.
+  // status it just observed, and for one that got stuck, by it still being
+  // stuck), so double kicks can't run the AI call twice.
   const claimed = await db
     .update(aiJobs)
     .set({ status: "running", error: null, updatedAt: new Date() })
-    .where(and(eq(aiJobs.id, jobId), eq(aiJobs.userId, userId), eq(aiJobs.status, job.status)))
+    .where(and(eq(aiJobs.id, jobId), eq(aiJobs.userId, userId), eq(aiJobs.status, job.status), job.status === "running" ? lt(aiJobs.updatedAt, new Date(Date.now() - STALE_RUNNING_MS)) : undefined))
     .returning({ id: aiJobs.id });
   if (claimed.length === 0) return { ok: false, error: "Already running" };
 

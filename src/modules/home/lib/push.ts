@@ -2,6 +2,7 @@ import "server-only";
 import { sendNotification, WebPushError } from "web-push";
 import { and, eq, exists, isNotNull, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { holdOn, type Tx } from "@/lib/db/hold";
 import { profiles } from "@/lib/db/schema";
 import { report } from "@/lib/problems/report";
 import { homeSettings, masterySkills, pushMessages, pushSubscriptions, skillCheckins } from "@/modules/home/db/schema";
@@ -67,8 +68,8 @@ export async function dealtWith(userId: string, kind: Kind, key: string): Promis
   return (await db.select({ key: pushMessages.key }).from(pushMessages).where(row(userId, kind, key))).length > 0;
 }
 
-async function dayIsFull(userId: string, day: string): Promise<boolean> {
-  const sent = await db
+async function dayIsFull(userId: string, day: string, from: Pick<Tx, "select"> = db): Promise<boolean> {
+  const sent = await from
     .select({ key: pushMessages.key })
     .from(pushMessages)
     .where(and(eq(pushMessages.userId, userId), eq(pushMessages.day, day), eq(pushMessages.sent, true)));
@@ -87,9 +88,14 @@ export async function sayOnce(
 ): Promise<boolean> {
   const keys = vapid();
   if (!keys) return false;
-  const saying = note !== null && !(await dayIsFull(userId, day));
-  const claimed = await db.insert(pushMessages).values({ userId, kind, key, day, sent: saying }).onConflictDoNothing().returning({ key: pushMessages.key });
-  if (!claimed.length || !saying) return false;
+  const saying = await db.transaction(async (tx) => {
+    // Held, or jobs that run together would each find room for one more.
+    await holdOn(tx, `messages:${userId}`);
+    const room = note !== null && !(await dayIsFull(userId, day, tx));
+    const claimed = await tx.insert(pushMessages).values({ userId, kind, key, day, sent: room }).onConflictDoNothing().returning({ key: pushMessages.key });
+    return room && claimed.length > 0;
+  });
+  if (!saying || !note) return false;
   if (await send(userId, keys, note)) return true;
   await db.delete(pushMessages).where(row(userId, kind, key));
   return false;

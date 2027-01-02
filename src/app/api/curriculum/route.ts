@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
+import { TOPIC_CHARS } from "@/modules/mind/lib/ai/limits";
 import { aiRefusal } from "@/lib/ai/allowance";
 import { buildCurriculumNote } from "@/modules/mind/lib/ai/research-notes";
 
@@ -36,8 +37,9 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Invalid body" }, { status: 400 });
   }
-  const topic = (body.topic ?? "").trim();
+  const topic = typeof body.topic === "string" ? body.topic.trim() : "";
   if (!topic) return NextResponse.json({ error: "topic required" }, { status: 400 });
+  if (topic.length > TOPIC_CHARS) return NextResponse.json({ error: "That topic is too long. Name it in a sentence." }, { status: 413 });
   const folderId = body.folderId && UUID_RE.test(body.folderId) ? body.folderId : null;
 
   try {

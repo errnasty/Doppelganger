@@ -1,5 +1,6 @@
 "use client";
 
+import { ownStorage } from "@/lib/settings";
 import { LANGUAGE_NAMES, type LanguageCode } from "./detect-language";
 
 /**
@@ -38,7 +39,7 @@ export function getTranslatePrefs(): TranslatePrefs {
   const fallback: TranslatePrefs = { target: defaultTarget(), auto: false };
   if (typeof window === "undefined") return fallback;
   try {
-    const raw = localStorage.getItem(PREFS_KEY);
+    const raw = ownStorage.getItem(PREFS_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<TranslatePrefs>;
     return {
@@ -54,7 +55,7 @@ export function setTranslatePrefs(patch: Partial<TranslatePrefs>): TranslatePref
   const next = { ...getTranslatePrefs(), ...patch };
   if (typeof window !== "undefined") {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      ownStorage.setItem(PREFS_KEY, JSON.stringify(next));
     } catch {
       // private mode / quota — the preference just won't persist
     }
@@ -70,7 +71,7 @@ const cacheKey = (articleId: string, target: string) => `${CACHE_PREFIX}${articl
 
 function readIndex(): string[] {
   try {
-    const raw = localStorage.getItem(CACHE_INDEX);
+    const raw = ownStorage.getItem(CACHE_INDEX);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? (parsed as string[]) : [];
   } catch {
@@ -81,7 +82,7 @@ function readIndex(): string[] {
 export function getCachedTranslation(articleId: string, target: string): CachedTranslation | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem(cacheKey(articleId, target));
+    const raw = ownStorage.getItem(cacheKey(articleId, target));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CachedTranslation;
     return typeof parsed?.content === "string" ? parsed : null;
@@ -98,20 +99,20 @@ export function putCachedTranslation(
   if (typeof window === "undefined") return;
   const key = cacheKey(articleId, target);
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    ownStorage.setItem(key, JSON.stringify(value));
     const index = readIndex().filter((k) => k !== key);
     index.push(key);
     while (index.length > CACHE_MAX) {
       const oldest = index.shift();
-      if (oldest) localStorage.removeItem(oldest);
+      if (oldest) ownStorage.removeItem(oldest);
     }
-    localStorage.setItem(CACHE_INDEX, JSON.stringify(index));
+    ownStorage.setItem(CACHE_INDEX, JSON.stringify(index));
   } catch {
     // Out of quota: drop the whole cache rather than leave it wedged, so the
     // next translation has room to store its result.
     try {
-      for (const k of readIndex()) localStorage.removeItem(k);
-      localStorage.removeItem(CACHE_INDEX);
+      for (const k of readIndex()) ownStorage.removeItem(k);
+      ownStorage.removeItem(CACHE_INDEX);
     } catch {
       // nothing more we can do
     }

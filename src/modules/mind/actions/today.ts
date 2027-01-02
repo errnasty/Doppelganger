@@ -1,12 +1,12 @@
 "use server";
 
 import { failed } from "@/lib/problems/report";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { userSettings } from "@/lib/db/schema";
+import { holdOn } from "@/lib/db/hold";
 import { briefFeedback } from "@/modules/mind/db/schema";
 import { requireUser } from "@/lib/auth";
-import { getUserSettings } from "@/lib/settings/store";
+import { changeUserSettings } from "@/lib/settings/store";
 import { type Verdict } from "@/modules/mind/lib/today/brief-feedback";
 import {
   addFollow,
@@ -17,7 +17,6 @@ import {
 import {
   MAX_MISFILES,
   normalizeMisfiles,
-  type MisfiledStory,
 } from "@/modules/mind/lib/today/desk-suggest";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -48,23 +47,27 @@ export async function recordBriefFeedbackAction(input: {
   if (!sectionKey || sectionKey.length > 80) return { ok: false, error: "Invalid section" };
   if (!isVerdict(input.verdict)) return { ok: false, error: "Invalid verdict" };
 
+  const verdict = input.verdict;
   const { user } = await requireUser();
   const dayStart = new Date(Date.now() - DAY_MS);
   try {
-    await db
-      .delete(briefFeedback)
-      .where(
-        and(
-          eq(briefFeedback.userId, user.id),
-          eq(briefFeedback.sectionKey, sectionKey),
-          gte(briefFeedback.createdAt, dayStart),
-        ),
-      );
-    await db.insert(briefFeedback).values({
-      userId: user.id,
-      sectionKey,
-      topicId: topicOf(sectionKey),
-      verdict: input.verdict,
+    await db.transaction(async (tx) => {
+      await holdOn(tx, `verdicts:${user.id}`);
+      await tx
+        .delete(briefFeedback)
+        .where(
+          and(
+            eq(briefFeedback.userId, user.id),
+            eq(briefFeedback.sectionKey, sectionKey),
+            gte(briefFeedback.createdAt, dayStart),
+          ),
+        );
+      await tx.insert(briefFeedback).values({
+        userId: user.id,
+        sectionKey,
+        topicId: topicOf(sectionKey),
+        verdict,
+      });
     });
     return { ok: true };
   } catch (err) {
@@ -76,28 +79,6 @@ export async function recordBriefFeedbackAction(input: {
 // export of a "use server" module is a callable endpoint, and a loader taking
 // a userId would be one any client could call with somebody else's id. It sits
 // in `src/modules/mind/lib/today/feedback-store.ts`, which the server imports directly.
-
-/**
- * Write one key of the settings blob.
- *
- * The generic settings action shallow-merges whatever the client sends, which
- * is right for a preference the reader typed and wrong for these: a follow and
- * a misfile are derived from the CURRENT stored list, so the read and the write
- * have to happen on the server or two taps in quick succession would each
- * overwrite the other's list wholesale.
- */
-async function patchSettings(userId: string, patch: Record<string, unknown>): Promise<void> {
-  await db
-    .insert(userSettings)
-    .values({ userId, settings: patch, updatedAt: new Date() })
-    .onConflictDoUpdate({
-      target: userSettings.userId,
-      set: {
-        settings: sql`${userSettings.settings} || ${JSON.stringify(patch)}::jsonb`,
-        updatedAt: new Date(),
-      },
-    });
-}
 
 /**
  * Start or stop following a story.
@@ -116,10 +97,12 @@ export async function followStoryAction(input: {
 
   const { user } = await requireUser();
   try {
-    const settings = await getUserSettings(user.id);
-    const current = normalizeFollowedStories(settings.followedStories);
-    const next = input.following ? addFollow(current, title) : removeFollow(current, title);
-    await patchSettings(user.id, { followedStories: next });
+    let next: FollowedStory[] = [];
+    await changeUserSettings(user.id, ({ followedStories }) => {
+      const current = normalizeFollowedStories(followedStories);
+      next = input.following ? addFollow(current, title) : removeFollow(current, title);
+      return { followedStories: next };
+    });
     return { ok: true, followed: next };
   } catch (err) {
     return { ok: false, error: await failed("Mind: Today", err, "Couldn't save that") };
@@ -144,19 +127,13 @@ export async function reportMisfileAction(input: {
 
   const { user } = await requireUser();
   try {
-    const settings = await getUserSettings(user.id);
-    const current = normalizeMisfiles(settings.briefMisfiles);
-    // Same story, same desk, twice is one correction — the reader may well tap
-    // it again on tomorrow's telling, and a doubled count would inflate the
-    // evidence for a desk suggestion out of one opinion held once.
-    const deduped = current.filter(
-      (m) => !(m.deskId === deskId && m.title.toLowerCase() === title.toLowerCase()),
-    );
-    const next: MisfiledStory[] = [
-      { title, deskId, at: new Date().toISOString() },
-      ...deduped,
-    ].slice(0, MAX_MISFILES);
-    await patchSettings(user.id, { briefMisfiles: next });
+    await changeUserSettings(user.id, ({ briefMisfiles }) => {
+      // Same story, same desk, twice is one correction — the reader may well tap
+      // it again on tomorrow's telling, and a doubled count would inflate the
+      // evidence for a desk suggestion out of one opinion held once.
+      const others = normalizeMisfiles(briefMisfiles).filter((m) => !(m.deskId === deskId && m.title.toLowerCase() === title.toLowerCase()));
+      return { briefMisfiles: [{ title, deskId, at: new Date().toISOString() }, ...others].slice(0, MAX_MISFILES) };
+    });
     return { ok: true };
   } catch (err) {
     return { ok: false, error: await failed("Mind: Today", err, "Couldn't save that") };

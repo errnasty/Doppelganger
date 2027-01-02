@@ -1,6 +1,8 @@
 "use client";
 
 import Dexie, { type Table } from "dexie";
+import { userHash } from "@/lib/preferences/keys";
+import { getActiveUserHash, isStillHere } from "@/lib/settings";
 
 // Local mirror of the sidebar structure. Lets the sidebar paint instantly
 // from IndexedDB on cold loads / flaky connections, then reconcile with the
@@ -57,12 +59,18 @@ type SidebarPayload = {
   syncedAt: number;
 };
 
+/** Whether something of this account may be shown, or kept, on this page. */
+const isOurs = (userId: string) => isStillHere() && userHash(userId) === getActiveUserHash();
+
 /** Read the mirrored sidebar from IndexedDB (instant, may be empty first run). */
 export async function readCachedSidebar(): Promise<{ folders: CachedFolder[]; tags: CachedTag[] } | null> {
   const db = getOfflineDb();
   if (!db) return null;
   try {
-    const [folders, tags] = await Promise.all([db.folders.toArray(), db.tags.toArray()]);
+    const [folders, tags, meta] = await db.transaction("r", db.folders, db.tags, db.meta, () =>
+      Promise.all([db.folders.toArray(), db.tags.toArray(), db.meta.get("sidebar")]),
+    );
+    if (!meta || !isOurs(meta.userId)) return null;
     if (folders.length === 0 && tags.length === 0) return null;
     folders.sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
     tags.sort((a, b) => a.name.localeCompare(b.name));
@@ -114,6 +122,8 @@ export async function syncSidebar(): Promise<{ folders: CachedFolder[]; tags: Ca
     const res = await fetch("/api/sidebar", { cache: "no-cache" });
     if (!res.ok) return null;
     const data = (await res.json()) as SidebarPayload;
+    // Someone else signed in while this was on its way.
+    if (!isOurs(data.userId)) return null;
     await writeCachedSidebar(data);
     return { folders: data.folders, tags: data.tags };
   } catch {

@@ -1,7 +1,19 @@
 import { drizzle as pgDrizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
-function build(): PostgresJsDatabase {
+/** Long enough for the slowest search or export, and not for a query that will never end. */
+const LONGEST_QUERY_MS = 60_000;
+/** Another change to the same thing should take a moment. Past this, one of them is stuck. */
+const LONGEST_WAIT_MS = 20_000;
+/** A transaction that does nothing holds its locks, and one of the few connections, all the same. */
+const LONGEST_PAUSE_MS = 30_000;
+
+// On globalThis: the proxy and the pages are bundled apart, and each would
+// otherwise open connections of its own, twice as many as `max` says.
+const KEY = Symbol.for("doppelganger.db");
+const shared = globalThis as { [KEY]?: postgres.Sql };
+
+function connect(): postgres.Sql {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set");
@@ -21,14 +33,21 @@ function build(): PostgresJsDatabase {
   // on the path because that is where the vector extension's halfvec type and
   // operators are installed. Override with DATABASE_SEARCH_PATH (e.g. "public"
   // to point an old build at the pre-move Supabase database).
-  const client = postgres(connectionString, {
+  return postgres(connectionString, {
     prepare: false,
-    max: 10,
+    max: Number(process.env.DATABASE_POOL_MAX) || 10,
     idle_timeout: 20,
-    connection: { search_path: process.env.DATABASE_SEARCH_PATH || "app,public" },
+    connect_timeout: 10,
+    connection: {
+      search_path: process.env.DATABASE_SEARCH_PATH || "app,public",
+      statement_timeout: LONGEST_QUERY_MS,
+      lock_timeout: LONGEST_WAIT_MS,
+      idle_in_transaction_session_timeout: LONGEST_PAUSE_MS,
+    },
   });
-  return pgDrizzle(client);
 }
+
+const build = (): PostgresJsDatabase => pgDrizzle((shared[KEY] ??= connect()));
 
 // Built on FIRST USE, not on import. `next build`'s "Collecting page data" step
 // imports every route module in the build container, where runtime secrets may

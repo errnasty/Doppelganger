@@ -96,3 +96,73 @@ it("keeps two people on one browser apart", () => {
   store.attachAccount("ada", null);
   expect(store.readPreferences().appearance.palette).toBe("ocean");
 });
+
+const palette = (palette: string, updatedAt: number, rest: object = {}) => ({
+  version: 2,
+  updatedAt,
+  preferences: { ...DEFAULTS, appearance: { ...DEFAULTS.appearance, palette, ...rest } } as PreferencesRecord["preferences"],
+});
+
+it("says what it started from, so the account can tell what changed", async () => {
+  store.attachAccount("ada", palette("forest", 900_000));
+  store.setPreferences("appearance", { mode: "dark" });
+  await vi.advanceTimersByTimeAsync(600);
+  expect(JSON.parse(put.mock.calls[0][1].body)).toMatchObject({
+    preferences: { appearance: { palette: "forest", mode: "dark" } },
+    base: { updatedAt: 900_000, preferences: { appearance: { palette: "forest", mode: "system" } } },
+  });
+});
+
+it("keeps what changed here while the answer was on its way, over what another device saved", async () => {
+  store.attachAccount("ada", palette("parchment", 900_000));
+  let answer = (_: Response) => {};
+  put.mockImplementationOnce(() => new Promise<Response>((done) => (answer = done)));
+  store.setPreferences("appearance", { mode: "dark" });
+  await vi.advanceTimersByTimeAsync(600);
+  store.setPreferences("appearance", { textSize: 110 });
+  answer(Response.json({ record: palette("ocean", 1_000_700, { mode: "dark" }) }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(store.readPreferences().appearance).toMatchObject({ palette: "ocean", mode: "dark", textSize: 110 });
+  await vi.advanceTimersByTimeAsync(600);
+  expect(sent()[1].preferences.appearance).toMatchObject({ palette: "ocean", mode: "dark", textSize: 110 });
+});
+
+it("puts a change that never got out together with what another device saved since", async () => {
+  put.mockRejectedValue(new Error("offline"));
+  store.attachAccount("ada", palette("parchment", 900_000));
+  store.setPreferences("appearance", { mode: "dark" });
+  await vi.advanceTimersByTimeAsync(600);
+  store.detachAccount();
+  store.attachAccount("ada", palette("ocean", 5_000_000));
+  expect(store.readPreferences().appearance).toMatchObject({ palette: "ocean", mode: "dark" });
+  expect(store.readSync()).toBe("saving");
+});
+
+it("doesn't go back to an account as it was before the last save", async () => {
+  store.attachAccount("ada", palette("parchment", 900_000));
+  store.setPreferences("appearance", { palette: "ocean" });
+  await vi.advanceTimersByTimeAsync(600);
+  store.attachAccount("ada", palette("parchment", 900_000));
+  expect(store.readPreferences().appearance.palette).toBe("ocean");
+  expect(put).toHaveBeenCalledTimes(1);
+});
+
+it("gives an answer for one person to nobody else, and sends nothing once someone else is signed in", async () => {
+  store.attachAccount("ada", null);
+  let answer = (_: Response) => {};
+  put.mockImplementationOnce(() => new Promise<Response>((done) => (answer = done)));
+  store.setPreferences("appearance", { mode: "dark" });
+  await vi.advanceTimersByTimeAsync(600);
+  store.detachAccount();
+  store.attachAccount("bob", null);
+  answer(Response.json({ record: palette("ocean", 9_000_000) }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(store.readPreferences().appearance.palette).toBe("parchment");
+
+  // Bob's page is left open, and another tab signs Ada in.
+  store.setPreferences("appearance", { palette: "mono" });
+  storage.set("app.activeUser.v1", userHash("ada"));
+  await vi.advanceTimersByTimeAsync(600);
+  expect(put).toHaveBeenCalledTimes(1);
+  expect(here("bob").preferences.appearance.palette).toBe("mono");
+});

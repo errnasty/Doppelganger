@@ -3,6 +3,7 @@ import { anthropic } from "@ai-sdk/anthropic";
 import { streamText } from "ai";
 import { failed } from "@/lib/problems/report";
 import { requireUser } from "@/lib/auth";
+import { QUESTION_CHARS } from "@/modules/mind/lib/ai/limits";
 import { CLAUDE_CHAT_MODEL, type ChatModel } from "@/lib/ai/models";
 import { answeringModel } from "@/lib/ai/user-model";
 import { openaiModel, openrouterClient, openrouterKey, type AiModel } from "@/lib/ai/provider";
@@ -110,6 +111,7 @@ async function answer(req: Request) {
   const socratic = body.mode === "socratic";
   if (!socratic && !question)
     return new Response("Question is required.", { status: 400 });
+  if (question.length > QUESTION_CHARS) return new Response("That question is too long.", { status: 413 });
   if (!content) return new Response("This document has no readable text to query.", { status: 400 });
 
   const chosen = answeringModel(auth.user.email, body.model);

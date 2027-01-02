@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles, feeds, folders } from "@/modules/mind/db/schema";
 import { getApiUser } from "@/lib/auth";
+import { isId } from "@/lib/ids";
 import { cleanHtml } from "@/lib/sanitize";
 
 export const runtime = "nodejs";
@@ -17,6 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const { user, error } = await getApiUser();
   if (!user) return NextResponse.json({ error: error?.message }, { status: error?.status });
+  if (!isId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const [row] = await db
     .select({

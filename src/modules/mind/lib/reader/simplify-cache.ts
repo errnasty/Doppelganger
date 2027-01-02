@@ -1,5 +1,7 @@
 "use client";
 
+import { ownStorage } from "@/lib/settings";
+
 /**
  * Per-device cache of simplified articles.
  *
@@ -24,7 +26,7 @@ const cacheKey = (articleId: string) => `${CACHE_PREFIX}${articleId}`;
 
 function readIndex(): string[] {
   try {
-    const raw = localStorage.getItem(CACHE_INDEX);
+    const raw = ownStorage.getItem(CACHE_INDEX);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? (parsed as string[]) : [];
   } catch {
@@ -35,7 +37,7 @@ function readIndex(): string[] {
 export function getCachedSimplified(articleId: string): CachedSimplified | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem(cacheKey(articleId));
+    const raw = ownStorage.getItem(cacheKey(articleId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CachedSimplified;
     return typeof parsed?.content === "string" ? parsed : null;
@@ -48,20 +50,20 @@ export function putCachedSimplified(articleId: string, value: CachedSimplified):
   if (typeof window === "undefined") return;
   const key = cacheKey(articleId);
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    ownStorage.setItem(key, JSON.stringify(value));
     const index = readIndex().filter((k) => k !== key);
     index.push(key);
     while (index.length > CACHE_MAX) {
       const oldest = index.shift();
-      if (oldest) localStorage.removeItem(oldest);
+      if (oldest) ownStorage.removeItem(oldest);
     }
-    localStorage.setItem(CACHE_INDEX, JSON.stringify(index));
+    ownStorage.setItem(CACHE_INDEX, JSON.stringify(index));
   } catch {
     // Out of quota: drop the whole cache rather than leave it wedged, so the
     // next rewrite has room to store its result.
     try {
-      for (const k of readIndex()) localStorage.removeItem(k);
-      localStorage.removeItem(CACHE_INDEX);
+      for (const k of readIndex()) ownStorage.removeItem(k);
+      ownStorage.removeItem(CACHE_INDEX);
     } catch {
       // nothing more we can do
     }

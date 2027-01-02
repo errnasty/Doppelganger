@@ -348,6 +348,8 @@ export async function embedNote(
       update directory_items
       set embedding = ${literal}
       where id = ${noteId} and user_id = ${userId}
+        -- A later save has its own on the way.
+        and title = ${title} and coalesce(content, '') = ${content ?? ""}
     `);
   } catch (err) {
     report("Mind: search index", err);

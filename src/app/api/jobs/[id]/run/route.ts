@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
+import { isId } from "@/lib/ids";
 import { aiAvailable } from "@/lib/ai/provider";
 import { failAiJob, runAiJob } from "@/modules/mind/lib/ai-jobs/run";
 
@@ -24,6 +25,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   }
 
   const { id } = await params;
+  if (!isId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   if (!aiAvailable() && !process.env.ANTHROPIC_API_KEY) {
     // Record the refusal on the job rather than leaving it pending forever.

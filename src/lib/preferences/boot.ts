@@ -1,11 +1,11 @@
 import { ACTIVE_USER_KEY, MODE_KEY, RECORD_KEY, userHash } from "./keys";
 import { lookOf, type Look } from "./look";
-import type { PreferencesRecord } from "./schema";
+import type { PreferencesEdit } from "./schema";
 
 /** A record as this browser stores it: with its look worked out. */
-export type StoredRecord = PreferencesRecord & { look: Look };
+export type StoredRecord = PreferencesEdit & { look: Look };
 
-export const withLook = (record: PreferencesRecord): StoredRecord => ({ ...record, look: lookOf(record.preferences) });
+export const withLook = (record: PreferencesEdit): StoredRecord => ({ ...record, look: lookOf(record.preferences) });
 
 /**
  * Runs in <body> before anything is painted, so no page ever shows in the wrong
@@ -42,7 +42,7 @@ export const BOOT = `(function () {
  * record, if it's newer than this browser's, replaces it and shows at once. On
  * a new device that means the right look on the very first page.
  */
-export function bootAccount(userId: string, record: PreferencesRecord | null): string {
+export function bootAccount(userId: string, record: PreferencesEdit | null): string {
   // "<" can't end the script early once it's written as an escape.
   const given = JSON.stringify(record && withLook(record)).replace(/</g, "\\u003c");
   return `(function () {
@@ -50,8 +50,11 @@ export function bootAccount(userId: string, record: PreferencesRecord | null): s
     var hash = "${userHash(userId)}", key = "${RECORD_KEY}.u_" + hash, account = ${given};
     localStorage.setItem("${ACTIVE_USER_KEY}", hash);
     var record = JSON.parse(localStorage.getItem(key) || "null");
-    if (account && !(record && record.look && record.updatedAt >= account.updatedAt)) {
+    // A change made here that never reached the account is put together with it by the app (store.ts).
+    var unsaved = record && record.base && JSON.stringify(record.preferences) !== JSON.stringify(record.base.preferences);
+    if (account && !(record && record.look && (unsaved || record.updatedAt >= account.updatedAt))) {
       record = account;
+      account.base = { version: account.version, updatedAt: account.updatedAt, preferences: account.preferences };
       localStorage.setItem(key, JSON.stringify(account));
     }
     if (record && record.look) window.__look(record.look);

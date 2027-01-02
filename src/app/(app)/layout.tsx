@@ -25,6 +25,7 @@ import { GlobalShortcuts } from "@/components/shell/keyboard-shortcuts";
 import { PageTransition } from "@/components/shell/page-transition";
 import { ProblemListener } from "@/components/shell/problem-listener";
 import { PullToRefresh } from "@/components/shell/pull-to-refresh";
+import { SamePerson } from "@/components/shell/same-person";
 import { RouteProgress } from "@/components/shell/route-progress";
 import { GenerationStatus } from "@/modules/mind/components/shell/generation-status";
 import { BackgroundSort } from "@/modules/mind/components/shell/background-sort";
@@ -111,6 +112,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Suspense>
           <Tour sample={sampleOf !== null} done={start.done} />
         </Suspense>
+        <SamePerson />
         <RouteProgress />
         <KeepWarm hidden={hidden} drawnAt={Date.now()} />
         {sampleOf === null && <NoteVisit />}

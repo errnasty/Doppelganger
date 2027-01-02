@@ -1,5 +1,7 @@
 "use client";
 
+import { ownStorage } from "@/lib/settings";
+
 // "Resume where you left off": remember the last place the user was in each
 // surface so a bare visit (e.g. clicking "Study" in the nav) restores it,
 // instead of always dumping them on the default tab / All-items view.
@@ -20,7 +22,7 @@ type Key = keyof typeof KEYS;
 function read(key: Key): string | null {
   if (typeof window === "undefined") return null;
   try {
-    return localStorage.getItem(KEYS[key]);
+    return ownStorage.getItem(KEYS[key]);
   } catch {
     return null;
   }
@@ -29,8 +31,8 @@ function read(key: Key): string | null {
 function write(key: Key, value: string | null): void {
   if (typeof window === "undefined") return;
   try {
-    if (value) localStorage.setItem(KEYS[key], value);
-    else localStorage.removeItem(KEYS[key]);
+    if (value) ownStorage.setItem(KEYS[key], value);
+    else ownStorage.removeItem(KEYS[key]);
   } catch {
     /* private mode / quota — resume is best-effort */
   }

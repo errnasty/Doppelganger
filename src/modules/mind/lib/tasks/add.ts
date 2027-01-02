@@ -1,23 +1,22 @@
 import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { createNoteAction, updateNoteAction } from "@/modules/mind/actions/directory";
+import { holdOn } from "@/lib/db/hold";
 import { directoryItems } from "@/modules/mind/db/schema";
+import { editItem, editWithin } from "@/modules/mind/lib/directory/edit";
 import { withLine } from "./line";
 
 /** Where a task goes when no note is named. */
 const TASKS_NOTE = "Tasks";
 type Added = { ok: true; itemId: string } | { ok: false; error: string };
 
+/** Only a note of theirs takes added text, and it is added to what the note says by then. */
+const adding = (next: (content: string) => string) => (now: { kind: string; text: string }) =>
+  now.kind === "user_note" ? { content: next(now.text) } : null;
+
 async function change(userId: string, itemId: string, next: (content: string) => string): Promise<Added> {
-  const [note] = await db
-    .select({ content: directoryItems.content })
-    .from(directoryItems)
-    .where(and(eq(directoryItems.id, itemId), eq(directoryItems.userId, userId), eq(directoryItems.kind, "user_note")))
-    .limit(1);
-  if (!note) return { ok: false, error: "That note isn't in your library any more." };
-  const r = await updateNoteAction({ id: itemId, content: next(note.content ?? "") });
-  return r.ok ? { ok: true, itemId } : r;
+  const r = await editItem(userId, itemId, adding(next));
+  return r.ok ? { ok: true, itemId } : { ok: false, error: r.error };
 }
 
 /** Adds text to the end of one of their notes. */
@@ -28,12 +27,19 @@ export const addToNote = (userId: string, itemId: string, text: string) =>
 export async function addTask(userId: string, task: { text: string; due: string | null; itemId?: string }): Promise<Added> {
   const add = (content: string) => withLine(content, task);
   if (task.itemId) return change(userId, task.itemId, add);
-  const [tasks] = await db
-    .select({ id: directoryItems.id })
-    .from(directoryItems)
-    .where(and(eq(directoryItems.userId, userId), eq(directoryItems.kind, "user_note"), sql`lower(${directoryItems.title}) = ${TASKS_NOTE.toLowerCase()}`))
-    .orderBy(asc(directoryItems.createdAt))
-    .limit(1);
-  if (tasks) return change(userId, tasks.id, add);
-  return createNoteAction({ title: TASKS_NOTE, content: add("") });
+  const { itemId, done } = await db.transaction(async (tx) => {
+    // Held, so the first two tasks don't each make a note.
+    await holdOn(tx, `tasks-note:${userId}`);
+    const [tasks] = await tx
+      .select({ id: directoryItems.id })
+      .from(directoryItems)
+      .where(and(eq(directoryItems.userId, userId), eq(directoryItems.kind, "user_note"), sql`lower(${directoryItems.title}) = ${TASKS_NOTE.toLowerCase()}`))
+      .orderBy(asc(directoryItems.createdAt))
+      .limit(1);
+    const note = tasks ?? (await tx.insert(directoryItems).values({ userId, kind: "user_note", title: TASKS_NOTE, content: "" }).returning({ id: directoryItems.id }))[0];
+    return { itemId: note.id, done: await editWithin(tx, userId, note.id, adding(add)) };
+  });
+  if (!done.ok) return { ok: false, error: done.error };
+  done.after();
+  return { ok: true, itemId };
 }

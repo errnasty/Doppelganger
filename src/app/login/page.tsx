@@ -32,7 +32,7 @@ function LoginForm() {
     try {
       const result = await signInAction({ email, password });
       if (!result.ok) throw new Error(result.error);
-      await forgetPerson();
+      await forgetPerson(result.data);
       // Switch client-side prefs (palette, fonts, model choice) to this
       // account's own scoped keys.
       const { setActiveUser } = await import("@/lib/settings");

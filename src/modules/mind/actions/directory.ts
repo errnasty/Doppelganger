@@ -3,10 +3,11 @@
 import { Id, Ids } from "@/lib/ids";
 import { isDuplicate } from "@/lib/db/errors";
 import { failed, report } from "@/lib/problems/report";
-import { and, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, sql, type SQL } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { holdOn } from "@/lib/db/hold";
 import {
   aiJobs,
   articles,
@@ -23,7 +24,8 @@ import { requireUser } from "@/lib/auth";
 import { aiRefusal } from "@/lib/ai/allowance";
 import { generateTags, tagSlug } from "@/modules/mind/lib/ai/tagging";
 import { organizeItems, type OrganizeItem } from "@/modules/mind/lib/ai/organize";
-import { activeJobId } from "@/modules/mind/lib/ai-jobs/run";
+import { activeJobId, jobsOf } from "@/modules/mind/lib/ai-jobs/run";
+import { editItem, type Edited } from "@/modules/mind/lib/directory/edit";
 import { undoOrganize } from "@/modules/mind/lib/directory/organize";
 import {
   describeOrganizeSummary,
@@ -278,30 +280,35 @@ export async function moveDirectoryFolderToParentAction(
   if (folderId === parentId) return { ok: false, error: "Can't drop a folder onto itself" };
   const { user } = await requireUser();
 
-  if (parentId) {
-    // Walk up from the target parent. If we hit `folderId`, we'd be making a
-    // cycle (dropping a folder into one of its own descendants).
-    const all = await db
-      .select({ id: directoryFolders.id, parentId: directoryFolders.parentId })
-      .from(directoryFolders)
-      .where(eq(directoryFolders.userId, user.id));
-    const byId = new Map(all.map((f) => [f.id, f]));
-    let cursor: { id: string; parentId: string | null } | undefined = byId.get(parentId);
-    let safety = 0;
-    while (cursor && safety < 32) {
-      if (cursor.id === folderId) {
-        return { ok: false, error: "Can't drop a folder into its own subtree" };
+  const moved = await db.transaction(async (tx) => {
+    await holdOn(tx, `folders:${user.id}`);
+    if (parentId) {
+      // Walk up from the target parent. If we hit `folderId`, we'd be making a
+      // cycle (dropping a folder into one of its own descendants).
+      const all = await tx
+        .select({ id: directoryFolders.id, parentId: directoryFolders.parentId })
+        .from(directoryFolders)
+        .where(eq(directoryFolders.userId, user.id));
+      const byId = new Map(all.map((f) => [f.id, f]));
+      let cursor: { id: string; parentId: string | null } | undefined = byId.get(parentId);
+      let safety = 0;
+      while (cursor && safety < 32) {
+        if (cursor.id === folderId) {
+          return false;
+        }
+        if (!cursor.parentId) break;
+        cursor = byId.get(cursor.parentId);
+        safety += 1;
       }
-      if (!cursor.parentId) break;
-      cursor = byId.get(cursor.parentId);
-      safety += 1;
     }
-  }
 
-  await db
-    .update(directoryFolders)
-    .set({ parentId: ownFolder(user.id, parentId) })
-    .where(and(eq(directoryFolders.id, folderId), eq(directoryFolders.userId, user.id)));
+    await tx
+      .update(directoryFolders)
+      .set({ parentId: ownFolder(user.id, parentId) })
+      .where(and(eq(directoryFolders.id, folderId), eq(directoryFolders.userId, user.id)));
+    return true;
+  });
+  if (!moved) return { ok: false, error: "Can't drop a folder into its own subtree" };
   revalidatePath("/directory");
   return { ok: true };
 }
@@ -342,59 +349,62 @@ export async function deleteDirectoryFolderAction(
   Id.parse(folderId);
   const { user } = await requireUser();
 
-  const allFolders = await db
-    .select({ id: directoryFolders.id, parentId: directoryFolders.parentId })
-    .from(directoryFolders)
-    .where(eq(directoryFolders.userId, user.id));
-  // Cycle-guarded: `parent_id` has nothing in the database stopping a folder
-  // from being its own ancestor, and this walk used to queue a repeated child
-  // forever — a delete that never returned. See `lib/directory/folder-tree.ts`.
-  const subtreeIds = subtreeFolderIds(allFolders, folderId);
+  await db.transaction(async (tx) => {
+    await holdOn(tx, `folders:${user.id}`);
+    const allFolders = await tx
+      .select({ id: directoryFolders.id, parentId: directoryFolders.parentId })
+      .from(directoryFolders)
+      .where(eq(directoryFolders.userId, user.id));
+    // Cycle-guarded: `parent_id` has nothing in the database stopping a folder
+    // from being its own ancestor, and this walk used to queue a repeated child
+    // forever — a delete that never returned. See `lib/directory/folder-tree.ts`.
+    const subtreeIds = subtreeFolderIds(allFolders, folderId);
 
-  if (mode === "cascade") {
-    const inSubtree = await db
-      .select({ id: directoryItems.id })
-      .from(directoryItems)
-      .where(and(inArray(directoryItems.folderId, subtreeIds), eq(directoryItems.userId, user.id)));
-    if (inSubtree.length > 0) {
-      const ids = inSubtree.map((r) => r.id);
-      await db
-        .delete(itemTags)
-        .where(
-          and(
-            eq(itemTags.userId, user.id),
-            eq(itemTags.itemKind, "directory_item"),
-            inArray(itemTags.itemId, ids),
-          ),
-        );
-      await db
-        .delete(directoryItems)
-        .where(and(eq(directoryItems.userId, user.id), inArray(directoryItems.id, ids)));
+    if (mode === "cascade") {
+      const inSubtree = await tx
+        .select({ id: directoryItems.id })
+        .from(directoryItems)
+        .where(and(inArray(directoryItems.folderId, subtreeIds), eq(directoryItems.userId, user.id)));
+      if (inSubtree.length > 0) {
+        const ids = inSubtree.map((r) => r.id);
+        await tx
+          .delete(itemTags)
+          .where(
+            and(
+              eq(itemTags.userId, user.id),
+              eq(itemTags.itemKind, "directory_item"),
+              inArray(itemTags.itemId, ids),
+            ),
+          );
+        await tx
+          .delete(directoryItems)
+          .where(and(eq(directoryItems.userId, user.id), inArray(directoryItems.id, ids)));
+      }
+      await tx
+        .delete(directoryFolders)
+        .where(and(eq(directoryFolders.userId, user.id), inArray(directoryFolders.id, subtreeIds)));
+    } else {
+      await tx
+        .update(directoryItems)
+        .set({ folderId: null })
+        .where(and(inArray(directoryItems.folderId, subtreeIds), eq(directoryItems.userId, user.id)));
+
+      const directChildren = allFolders
+        .filter((f) => f.parentId === folderId && f.id !== folderId)
+        .map((f) => f.id);
+      if (directChildren.length > 0) {
+        const grandparentId = allFolders.find((f) => f.id === folderId)?.parentId ?? null;
+        await tx
+          .update(directoryFolders)
+          .set({ parentId: grandparentId })
+          .where(and(eq(directoryFolders.userId, user.id), inArray(directoryFolders.id, directChildren)));
+      }
+
+      await tx
+        .delete(directoryFolders)
+        .where(and(eq(directoryFolders.id, folderId), eq(directoryFolders.userId, user.id)));
     }
-    await db
-      .delete(directoryFolders)
-      .where(and(eq(directoryFolders.userId, user.id), inArray(directoryFolders.id, subtreeIds)));
-  } else {
-    await db
-      .update(directoryItems)
-      .set({ folderId: null })
-      .where(and(inArray(directoryItems.folderId, subtreeIds), eq(directoryItems.userId, user.id)));
-
-    const directChildren = allFolders
-      .filter((f) => f.parentId === folderId && f.id !== folderId)
-      .map((f) => f.id);
-    if (directChildren.length > 0) {
-      const grandparentId = allFolders.find((f) => f.id === folderId)?.parentId ?? null;
-      await db
-        .update(directoryFolders)
-        .set({ parentId: grandparentId })
-        .where(and(eq(directoryFolders.userId, user.id), inArray(directoryFolders.id, directChildren)));
-    }
-
-    await db
-      .delete(directoryFolders)
-      .where(and(eq(directoryFolders.id, folderId), eq(directoryFolders.userId, user.id)));
-  }
+  });
 
   revalidatePath("/directory");
 }
@@ -427,7 +437,7 @@ export async function createNoteAction(input: { title: string; content?: string;
   // Use the manual "Tag with AI" action on a note to trigger tagging on demand.
   // Embed the note in the background so Ask can find it (no await).
   void embedNote(row.id, user.id, parsed.data.title, parsed.data.content ?? null);
-  void syncWikilinks(user.id, row.id, parsed.data.content ?? null);
+  void syncWikilinks(user.id, row.id);
   // AWAIT (not void): on the serverless study-plan route the function freezes
   // once it returns, so a floating task-sync would be dropped — leaving the
   // note's checkbox tasks out of the Study tab / calendar.
@@ -444,6 +454,7 @@ const UpdateNoteSchema = z.object({
   // Generous cap: also used for editing uploaded-document full text.
   content: z.string().max(2_000_000).optional(),
   folderId: z.string().uuid().nullable().optional(),
+  seen: z.string().max(40).optional(),
 });
 
 export async function updateNoteAction(input: {
@@ -451,77 +462,16 @@ export async function updateNoteAction(input: {
   title?: string;
   content?: string;
   folderId?: string | null;
-}) {
+  /** The version this was typed into. Without it, it is saved over whatever is there. */
+  seen?: string;
+}): Promise<Edited> {
   const parsed = UpdateNoteSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "Invalid input" };
   const { user } = await requireUser();
-  const patch: Record<string, unknown> = { updatedAt: new Date() };
-  if (parsed.data.title !== undefined) patch.title = parsed.data.title;
-  if (parsed.data.content !== undefined) patch.content = parsed.data.content;
-  if (parsed.data.folderId !== undefined) patch.folderId = ownFolder(user.id, parsed.data.folderId);
-  // If the note text changed, clear the embedding so the next backfill (or
-  // embedNote below) re-embeds the new content. Stale embeddings would make
-  // Ask retrieve based on outdated text.
-  if (parsed.data.title !== undefined || parsed.data.content !== undefined) {
-    patch.embedding = null;
-  }
-  await db
-    .update(directoryItems)
-    .set(patch)
-    .where(and(eq(directoryItems.id, parsed.data.id), eq(directoryItems.userId, user.id)));
-
-  const contentChanged = parsed.data.content !== undefined;
-  if (parsed.data.title !== undefined || contentChanged) {
-    const [row] = await db
-      .select({
-        kind: directoryItems.kind,
-        title: directoryItems.title,
-        content: directoryItems.content,
-        documentId: directoryItems.documentId,
-      })
-      .from(directoryItems)
-      .where(and(eq(directoryItems.id, parsed.data.id), eq(directoryItems.userId, user.id)))
-      .limit(1);
-
-    // Re-derive wikilinks + tasks from the new text (notes + docs).
-    if (contentChanged) {
-      void syncWikilinks(user.id, parsed.data.id, parsed.data.content ?? null);
-      // Await so the Study tab / calendar reflect the edit before we return.
-      await syncDirectoryTasks(user.id, parsed.data.id, parsed.data.content ?? null);
-    }
-
-    if (row?.kind === "user_note") {
-      // Notes: embedding lives on the directory_items row; re-embed inline.
-      void embedNote(parsed.data.id, user.id, row.title, row.content);
-    } else if (row?.kind === "uploaded_document" && contentChanged && row.documentId) {
-      // Documents: the searchable text is the underlying document + its chunks.
-      // Update full_text, re-chunk, and reset chunk embeddings so the next
-      // backfill re-embeds the edited text (Ask reflects the edit).
-      const newText = parsed.data.content ?? "";
-      await db
-        .update(documents)
-        .set({ fullText: newText })
-        .where(and(eq(documents.id, row.documentId), eq(documents.userId, user.id)));
-      await db.delete(documentChunks).where(eq(documentChunks.documentId, row.documentId));
-      const chunks = chunkText(newText);
-      if (chunks.length > 0) {
-        await db.insert(documentChunks).values(
-          chunks.map((c) => ({
-            documentId: row.documentId!,
-            userId: user.id,
-            chunkIndex: c.index,
-            content: c.text,
-            tokenCount: c.approxTokens,
-          })),
-        );
-      }
-      // Re-embed the edited doc inline so Ask reflects the change immediately.
-      void embedDocument(row.documentId, user.id);
-    }
-  }
-
-  revalidatePath("/directory");
-  return { ok: true as const };
+  const { id, seen, ...edit } = parsed.data;
+  const saved = await editItem(user.id, id, () => edit, seen);
+  if (saved.ok) revalidatePath("/directory");
+  return saved;
 }
 
 /** Throws away a note its owner opened and left blank. Leaves any other alone. */
@@ -661,6 +611,24 @@ export async function distillItemAction(
 
 // ── Save an article to the Directory ────────────────────────────────
 
+/** Saves something to read, unless it was saved on another tab while this one was fetching it. */
+async function addOnce(userId: string, same: SQL, item: { folderId: SQL<string | null> | null; title: string; sourceUrl: string | null; articleId?: string; content?: string }) {
+  return db.transaction(async (tx) => {
+    await holdOn(tx, `saving:${userId}`);
+    const [there] = await tx
+      .select({ id: directoryItems.id })
+      .from(directoryItems)
+      .where(and(eq(directoryItems.userId, userId), eq(directoryItems.kind, "saved_article"), same))
+      .limit(1);
+    if (there) return { ...there, already: true };
+    const [row] = await tx
+      .insert(directoryItems)
+      .values({ ...item, userId, kind: "saved_article" })
+      .returning({ id: directoryItems.id });
+    return { ...row, already: false };
+  });
+}
+
 export async function saveArticleToDirectoryAction(articleId: string, folderId?: string | null) {
   Id.parse(articleId);
   Id.nullish().parse(folderId);
@@ -687,18 +655,13 @@ export async function saveArticleToDirectoryAction(articleId: string, folderId?:
       .limit(1);
     if (existing) return { ok: true as const, itemId: existing.id, alreadySaved: true };
 
-    const [row] = await db
-      .insert(directoryItems)
-      .values({
-        userId: user.id,
-        folderId: ownFolder(user.id, folderId),
-        kind: "saved_article",
-        title: article.title,
-        sourceUrl: article.url,
-        articleId: article.id,
-        updatedAt: new Date(),
-      })
-      .returning({ id: directoryItems.id });
+    const row = await addOnce(user.id, eq(directoryItems.articleId, articleId), {
+      folderId: ownFolder(user.id, folderId),
+      title: article.title,
+      sourceUrl: article.url,
+      articleId: article.id,
+    });
+    if (row.already) return { ok: true as const, itemId: row.id, alreadySaved: true };
 
     // Best-effort tagging — already self-contained, but await+catch so a
     // rejection can't become an unhandled promise on serverless.
@@ -774,19 +737,13 @@ export async function saveUrlToDirectoryAction(url: string, folderId?: string | 
         }
       })();
 
-    const [row] = await db
-      .insert(directoryItems)
-      .values({
-        userId: user.id,
-        folderId: ownFolder(user.id, parsed.data.folderId),
-        kind: "saved_article",
-        title,
-        sourceUrl: parsed.data.url,
-        articleId: null,
-        content: text,
-        updatedAt: new Date(),
-      })
-      .returning({ id: directoryItems.id });
+    const row = await addOnce(user.id, eq(directoryItems.sourceUrl, parsed.data.url), {
+      folderId: ownFolder(user.id, parsed.data.folderId),
+      title,
+      sourceUrl: parsed.data.url,
+      content: text,
+    });
+    if (row.already) return { ok: true as const, itemId: row.id, alreadySaved: true };
 
     try {
       await autoTagDirectoryItem(user.id, row.id);
@@ -1210,40 +1167,35 @@ export async function undoSortAction(jobId: string): Promise<UndoSortResult> {
 
   const { user } = await requireUser();
 
-  // The enforcement point for the rule the dialog only hints at: a completion
-  // toast can still be on screen (and its Undo still clickable) after a new
-  // sort has been started, and putting the old arrangement back underneath a
-  // running sort would leave the two disagreeing about where everything is.
-  if (await activeJobId(user.id, "organize")) {
-    return { ok: false, error: "A sort is running — try again once it's finished." };
-  }
-
-  const [job] = await db
-    .select()
-    .from(aiJobs)
-    .where(and(eq(aiJobs.id, parsed.data), eq(aiJobs.userId, user.id), eq(aiJobs.kind, "organize")))
-    .limit(1);
-  if (!job) return { ok: false, error: "That sort is no longer available" };
-
-  const payload = job.payload as OrganizeJobPayload;
-  const summary = payload.summary;
-  if (!summary) return { ok: false, error: "That sort has nothing to undo" };
-
-  const result = await undoOrganize(user.id, summary.undo);
-
-  await db
-    .update(aiJobs)
-    .set({
-      payload: {
-        ...payload,
-        summary: { ...summary, undo: { moves: [], createdFolderIds: [], removedFolders: [] } },
-      },
-      updatedAt: new Date(),
-    })
-    .where(and(eq(aiJobs.id, job.id), eq(aiJobs.userId, user.id)));
+  // In one piece and under the lock a new sort starts with: a completion toast
+  // can still be on screen after one has started, and a second tab can press
+  // Undo as well. Putting the old arrangement back underneath a running sort,
+  // or twice, would leave nobody knowing where everything is.
+  const result = await db.transaction(async (tx): Promise<UndoSortResult> => {
+    await holdOn(tx, jobsOf(user.id, "organize"));
+    if (await activeJobId(user.id, "organize", tx)) {
+      return { ok: false, error: "A sort is running — try again once it's finished." };
+    }
+    const mine = and(eq(aiJobs.id, parsed.data), eq(aiJobs.userId, user.id), eq(aiJobs.kind, "organize"));
+    const [job] = await tx.select().from(aiJobs).where(mine).for("update");
+    if (!job) return { ok: false, error: "That sort is no longer available" };
+    const payload = job.payload as OrganizeJobPayload;
+    const summary = payload.summary;
+    if (!summary) return { ok: false, error: "That sort has nothing to undo" };
+    const back = await undoOrganize(user.id, summary.undo, tx);
+    await tx
+      .update(aiJobs)
+      .set({
+        payload: { ...payload, summary: { ...summary, undo: { moves: [], createdFolderIds: [], removedFolders: [] } } },
+        updatedAt: new Date(),
+      })
+      .where(mine);
+    return { ok: true, ...back };
+  });
+  if (!result.ok) return result;
 
   revalidatePath("/directory");
-  return { ok: true, ...result };
+  return result;
 }
 
 /**

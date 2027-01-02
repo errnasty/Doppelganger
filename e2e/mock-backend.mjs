@@ -2,11 +2,12 @@
 // accounts, keys or network: Supabase sign-in, Voyage embeddings, Anthropic and
 // OpenRouter, which only has credit for the default model. The app reaches the last three through redirect-apis.mjs.
 import { yahoo } from "./mock-yahoo.mjs";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { createServer } from "node:http";
 import { createMoomoo } from "./mock-moomoo.mjs";
 import { createTiger } from "./mock-tiger.mjs";
 import { mockVitals } from "./mock-vitals.mjs";
+import { CROWD } from "./crowd/people.mjs";
 import { ABOUT_WEEK, ANSWER, planReply, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, STRANGER, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY, USES_TOOL } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -18,17 +19,18 @@ const token = (claims) => {
   const said = `${b64({ alg: "ES256", kid: KID, typ: "JWT" })}.${b64(claims)}`;
   return `${said}.${sign("sha256", Buffer.from(said), { key: privateKey, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
 };
-const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, TABS_USER, STRANGER, ...NEWCOMERS].map(({ id, email }) => ({
-  token: token({ sub: id, email, role: "authenticated", aud: "authenticated", exp: expiresAt() }),
-  user: {
-    id,
-    aud: "authenticated",
-    role: "authenticated",
-    email,
-    app_metadata: {},
-    user_metadata: {},
-    created_at: "2026-01-01T00:00:00Z",
-  },
+const userOf = ({ id, email }) => ({
+  id,
+  aud: "authenticated",
+  role: "authenticated",
+  email,
+  app_metadata: {},
+  user_metadata: {},
+  created_at: "2026-01-01T00:00:00Z",
+});
+const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, TABS_USER, STRANGER, ...NEWCOMERS].map((person) => ({
+  token: token({ sub: person.id, email: person.email, role: "authenticated", aud: "authenticated", exp: expiresAt() }),
+  user: userOf(person),
 }));
 const tiger = createTiger();
 const moomoo = createMoomoo();
@@ -45,7 +47,53 @@ const noWatch = new Set([UPLOAD_USER, ...NEWCOMERS].map((u) => u.id));
 const watchless = (id) => (noWatch.has(id) ? id : null);
 /** Until when Body's server is asleep for someone, as it is when nobody has used the app for a while. */
 const asleep = new Map();
-const signedIn = (req) => accounts.find((a) => req.headers.authorization === `Bearer ${a.token}`);
+/**
+ * The crowd's sessions work as Supabase's do: a token runs out, and what renews
+ * it is good for once. Used again within ten seconds it gives the session it gave
+ * before; after that the session is over, as someone may have stolen it.
+ */
+const REUSE_MS = 10_000;
+/** How long the next sign-in's token lasts for someone, in seconds. */
+const shortLived = new Map();
+const sessions = new Map();
+const renewals = [];
+function startSession(person, family = { over: false }) {
+  const seconds = shortLived.get(person.id) ?? 3600;
+  shortLived.delete(person.id);
+  const exp = Math.floor(Date.now() / 1000) + seconds;
+  const given = {
+    access_token: token({ sub: person.id, email: person.email, role: "authenticated", aud: "authenticated", exp, session: randomUUID() }),
+    refresh_token: randomUUID(),
+    token_type: "bearer",
+    expires_in: seconds,
+    expires_at: exp,
+    user: userOf(person),
+  };
+  sessions.set(given.refresh_token, { person, given, family, next: null, usedAt: null });
+  byAccess.set(given.access_token, { token: given.access_token, user: given.user, exp, family });
+  return given;
+}
+const byAccess = new Map();
+function renew(refresh) {
+  const kept = sessions.get(refresh);
+  renewals.push({ id: kept?.person.id ?? null, at: Date.now() });
+  if (!kept || kept.family.over) return null;
+  if (kept.next) {
+    if (Date.now() - kept.usedAt < REUSE_MS) return kept.next;
+    kept.family.over = true;
+    return null;
+  }
+  kept.usedAt = Date.now();
+  return (kept.next = startSession(kept.person, kept.family));
+}
+const signedIn = (req) => {
+  const bearer = req.headers.authorization?.replace("Bearer ", "");
+  const known = byAccess.get(bearer);
+  if (known) return known.exp * 1000 > Date.now() && !known.family.over ? known : undefined;
+  return accounts.find((a) => a.token === bearer);
+};
+/** What a stand-in AI says to one of the crowd: their own question back, with every mark it was shown. */
+const echo = (prompt) => `I was shown ${[...new Set(prompt.match(/mk\d\dxq/g) ?? [])].join(", ")}.`;
 
 async function body(req) {
   let raw = "";
@@ -54,7 +102,7 @@ async function body(req) {
   return req.headers["content-type"]?.includes("form-urlencoded") ? Object.fromEntries(new URLSearchParams(raw)) : JSON.parse(raw);
 }
 
-createServer(async (req, res) => {
+async function answer(req, res) {
   const url = new URL(req.url, `http://localhost:${MOCK_PORT}`);
   const json = (status, data) => {
     res.writeHead(status, { "Content-Type": "application/json" });
@@ -71,6 +119,12 @@ createServer(async (req, res) => {
     return json(200, found ?? { prompt: "", model: null });
   }
   if (url.pathname === "/health") return json(200, { ok: true });
+  if (url.pathname === "/short-lived") {
+    const { id, seconds } = await body(req);
+    shortLived.set(id, seconds);
+    return json(200, {});
+  }
+  if (url.pathname === "/renewals") return json(200, renewals.filter((r) => r.id === url.searchParams.get("id")).length);
   if (url.pathname === "/news") {
     res.writeHead(200, { "Content-Type": "text/html" });
     return res.end(`<html><head><link rel="alternate" type="application/rss+xml" href="/rss/index.xml"></head></html>`);
@@ -87,7 +141,13 @@ createServer(async (req, res) => {
 
   // Signing up goes straight in, as it does when addresses needn't be confirmed.
   if (url.pathname === "/auth/v1/token" || url.pathname === "/auth/v1/signup") {
-    const { email, password } = await body(req);
+    const { email, password, refresh_token } = await body(req);
+    if (refresh_token && refresh_token !== "e2e-refresh") {
+      const given = renew(refresh_token);
+      return given ? json(200, given) : json(400, { code: "refresh_token_already_used", msg: "Invalid Refresh Token: Already Used" });
+    }
+    const person = CROWD.find((p) => p.email === email);
+    if (person && password === PASSWORD) return json(200, startSession(person));
     const account = accounts.find((a) => a.user.email === email);
     if (!account || password !== PASSWORD) {
       return json(400, { code: "invalid_credentials", msg: "Invalid login credentials" });
@@ -153,7 +213,8 @@ createServer(async (req, res) => {
       send({}, "tool_calls", { usage });
       return res.end("data: [DONE]\n\n");
     }
-    for (const content of (use ? use.then : asked === ABOUT_WEEK.asked ? ABOUT_WEEK.answer : ANSWER).split(/(?<= )/)) send({ role: "assistant", content });
+    const marked = /mk\d\dxq/.test(asked);
+    for (const content of (marked ? echo(JSON.stringify(messages)) : use ? use.then : asked === ABOUT_WEEK.asked ? ABOUT_WEEK.answer : ANSWER).split(/(?<= )/)) send({ role: "assistant", content });
     send({}, "stop", { usage });
     return res.end("data: [DONE]\n\n");
   }
@@ -214,6 +275,8 @@ createServer(async (req, res) => {
     const path = url.pathname.slice("/vitals".length);
     await new Promise((resolve) => setTimeout(resolve, (asleep.get(account.user.id) ?? 0) - Date.now()));
     const [status, data] = mockVitals(req.method, path, await body(req), url.searchParams, watchless(account.user.id)) ?? [404, null];
+    const person = CROWD.find((p) => p.id === account.user.id);
+    if (person && path === "/today" && data?.brief) return json(status, { ...data, brief: { body: `You slept well, ${person.mark}.` } });
     return status === 204 ? res.writeHead(204).end() : json(status, data);
   }
 
@@ -238,4 +301,13 @@ createServer(async (req, res) => {
   }
 
   json(404, { error: `mock backend has no ${req.method} ${url.pathname}` });
-}).listen(MOCK_PORT, () => console.log(`mock backend on ${MOCK_PORT}`));
+}
+
+// One answer that goes wrong doesn't take the rest of them down.
+createServer((req, res) =>
+  answer(req, res).catch((err) => {
+    console.error(`mock backend: ${req.method} ${req.url}`, err);
+    if (!res.headersSent) res.writeHead(500);
+    res.end();
+  }),
+).listen(MOCK_PORT, () => console.log(`mock backend on ${MOCK_PORT}`));

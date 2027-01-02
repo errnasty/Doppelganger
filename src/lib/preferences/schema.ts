@@ -187,3 +187,30 @@ export function parseRecord(value: unknown): PreferencesRecord | null {
 export function samePreferences(a: Preferences, b: Preferences): boolean {
   return JSON.stringify(parsePreferences(a)) === JSON.stringify(parsePreferences(b));
 }
+
+/**
+ * Two sets of changes to the same preferences, together: what `mine` changed
+ * since `base`, over `theirs`. Where both changed one, `mineWins` decides.
+ */
+export function mergePreferences(base: Preferences, mine: Preferences, theirs: Preferences, mineWins: boolean): Preferences {
+  const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+  const merge = (section: SectionId) => {
+    const [was, here, there] = [base, mine, theirs].map((all) => all[section] as Record<string, unknown>);
+    return Object.fromEntries(
+      Object.keys(here).map((name) => {
+        const keepsMine = differs(here[name], was[name]) && (mineWins || !differs(there[name], was[name]));
+        return [name, keepsMine ? here[name] : there[name]];
+      }),
+    );
+  };
+  return parsePreferences(Object.fromEntries(SECTION_IDS.map((section) => [section, merge(section)])));
+}
+
+/** A record with the account's as this browser last knew it, so that only what changed since counts as a change. */
+export type PreferencesEdit = PreferencesRecord & { base?: PreferencesRecord };
+
+export function parseEdit(value: unknown): PreferencesEdit | null {
+  const record = parseRecord(value);
+  const base = parseRecord(object(value).base);
+  return record && base ? { ...record, base } : record;
+}

@@ -14,6 +14,21 @@ import { VERIFIED_USER_HEADER, vouchFor } from "@/lib/supabase/vouch";
 /** The two scripts on every page (app/layout.tsx). They never change, so they are known by what they say. */
 const EVERY_PAGE = [BOOT, EARLY_TAPS].map((script) => `'sha256-${createHash("sha256").update(script).digest("base64")}'`).join(" ");
 
+const PRIVATE = "private, no-store";
+
+/**
+ * Hands on a session that was renewed on the way. The sign-in page and the guide
+ * are made once and may be kept for a year by whatever sits in front of the app.
+ * With someone's session in it, that copy would sign in everybody who gets it.
+ */
+function withSession(renewed: NextResponse, response: NextResponse): NextResponse {
+  for (const cookie of renewed.cookies.getAll()) {
+    response.cookies.set(cookie);
+    response.headers.set("cache-control", PRIVATE);
+  }
+  return response;
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -70,15 +85,14 @@ export async function updateSession(request: NextRequest) {
     url.pathname = "/login";
     url.search = "?error=not_invited";
     const response = NextResponse.redirect(url);
-    for (const cookie of supabaseResponse.cookies.getAll()) response.cookies.set(cookie);
-    return response;
+    return withSession(supabaseResponse, response);
   }
 
   if (!user && !isAuthRoute) {
     // A screen that asks in the background can't use a sign-in page for an
     // answer. A link to a download is opened like a page, and still gets one.
     if (pathname.startsWith("/api/") && request.headers.get("sec-fetch-mode") !== "navigate") {
-      return NextResponse.json({ error: SIGNED_OUT }, { status: 401 });
+      return NextResponse.json({ error: SIGNED_OUT }, { status: 401, headers: { "cache-control": PRIVATE } });
     }
     const url = request.nextUrl.clone();
     // With what followed it: a broker's page sends people back with a code there.
@@ -109,8 +123,8 @@ export async function updateSession(request: NextRequest) {
   }
   const finalResponse = NextResponse.next({ request: { headers: forwardedHeaders } });
   if (policy) finalResponse.headers.set("content-security-policy", policy);
-  for (const cookie of supabaseResponse.cookies.getAll()) {
-    finalResponse.cookies.set(cookie);
-  }
-  return finalResponse;
+  // An answer about one person's things is theirs alone, and out of date at once.
+  // A route that knows better says so itself, and then that counts.
+  if (pathname.startsWith("/api/")) finalResponse.headers.set("cache-control", PRIVATE);
+  return withSession(supabaseResponse, finalResponse);
 }

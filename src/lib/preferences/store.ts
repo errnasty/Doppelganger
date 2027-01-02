@@ -1,6 +1,6 @@
 "use client";
 
-import { clearActiveUser, getScopedItem, scopedKey, setActiveUser } from "@/lib/settings";
+import { clearActiveUser, getScopedItem, inheritsOldPrefs, isStillHere, scopedKey, setActiveUser } from "@/lib/settings";
 import { withLook } from "./boot";
 import { fromLegacy } from "./legacy";
 import { ACTIVE_USER_KEY, MODE_KEY, RECORD_KEY } from "./keys";
@@ -8,10 +8,13 @@ import { applyLook, fadeColours, lookOf, resolveMode } from "./look";
 import {
   DEFAULTS,
   PREFERENCES_VERSION,
+  mergePreferences,
+  parseEdit,
   parsePreferences,
   parseRecord,
   samePreferences,
   type Preferences,
+  type PreferencesEdit,
   type PreferencesRecord,
   type SectionId,
 } from "./schema";
@@ -25,16 +28,17 @@ export type SyncState = "saved" | "saving" | "offline";
 
 const SAVE_AFTER_MS = 500;
 
-let record: PreferencesRecord | null = null;
-let signedIn = false;
+let record: PreferencesEdit | null = null;
+/** Whose account changes go to. */
+let owner: string | null = null;
 let sync: SyncState = "saved";
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((fn) => fn());
 
-const readHere = (): PreferencesRecord | null => {
+const readHere = (): PreferencesEdit | null => {
   try {
-    return parseRecord(JSON.parse(localStorage.getItem(scopedKey(RECORD_KEY)) ?? "null"));
+    return parseEdit(JSON.parse(localStorage.getItem(scopedKey(RECORD_KEY)) ?? "null"));
   } catch {
     return null;
   }
@@ -42,6 +46,8 @@ const readHere = (): PreferencesRecord | null => {
 
 const sharedItem = (key: string) => {
   try {
+    // Or a new account would start in the last person's light or dark.
+    if (!inheritsOldPrefs()) return null;
     return localStorage.getItem(key);
   } catch {
     return null;
@@ -49,7 +55,7 @@ const sharedItem = (key: string) => {
 };
 
 /** From before the record existed: 0 makes any saved record newer. */
-const moved = (): PreferencesRecord => ({
+const moved = (): PreferencesEdit => ({
   version: PREFERENCES_VERSION,
   updatedAt: 0,
   preferences: fromLegacy(getScopedItem, sharedItem),
@@ -76,7 +82,7 @@ function wear(preferences: Preferences) {
   applyLook(look);
 }
 
-function keep(next: PreferencesRecord) {
+function keep(next: PreferencesEdit) {
   record = next;
   try {
     localStorage.setItem(scopedKey(RECORD_KEY), JSON.stringify(withLook(next)));
@@ -98,7 +104,9 @@ function setSync(next: SyncState) {
 async function push() {
   clearTimeout(timer);
   timer = undefined;
-  if (!signedIn) return;
+  // Once someone else is signed in, it would be saved as theirs.
+  if (!owner || !isStillHere()) return;
+  const whose = owner;
   const sent = now();
   try {
     const res = await fetch("/api/preferences", {
@@ -110,20 +118,30 @@ async function push() {
     });
     if (!res.ok) throw new Error(String(res.status));
     const { record: kept } = (await res.json()) as { record: unknown };
-    // Another device saved something newer: that one stands.
     const theirs = parseRecord(kept);
-    if (signedIn && theirs && theirs.updatedAt > now().updatedAt) keep(theirs);
+    if (owner !== whose) return;
+    // What other devices changed is in the answer. What changed here since it was sent stays on top.
+    if (theirs) {
+      const { updatedAt, preferences } = now();
+      if (samePreferences(preferences, sent.preferences)) keep(asBefore({ ...theirs, base: theirs }));
+      else keep(asBefore({ ...theirs, updatedAt: Math.max(updatedAt, theirs.updatedAt), preferences: mergePreferences(sent.preferences, preferences, theirs.preferences, true), base: theirs }));
+    }
     if (!timer) setSync("saved");
   } catch {
-    setSync("offline");
+    if (owner === whose) setSync("offline");
   }
+}
+
+/** With the same object as before when nothing differs, so nothing on screen is drawn again. */
+function asBefore(next: PreferencesEdit): PreferencesEdit {
+  return record && samePreferences(record.preferences, next.preferences) ? { ...next, preferences: record.preferences } : next;
 }
 
 function changed(next: Preferences) {
   if (samePreferences(next, now().preferences)) return;
   // Later than what it replaces, even if this device's clock is behind.
-  keep({ version: PREFERENCES_VERSION, updatedAt: Math.max(Date.now(), now().updatedAt + 1), preferences: next });
-  if (!signedIn) return;
+  keep({ version: PREFERENCES_VERSION, updatedAt: Math.max(Date.now(), now().updatedAt + 1), preferences: next, base: now().base });
+  if (!owner) return;
   clearTimeout(timer);
   timer = setTimeout(push, SAVE_AFTER_MS);
   setSync("saving");
@@ -145,18 +163,27 @@ export function resetPreferences(section?: SectionId) {
   changed(section ? { ...now().preferences, [section]: DEFAULTS[section] } : DEFAULTS);
 }
 
+/** What this browser kept and what the account has. */
+function together(here: PreferencesEdit, account: PreferencesRecord): PreferencesEdit {
+  // Kept before it was noted what it started from: the newer one counts.
+  if (!here.base) return { ...(account.updatedAt && account.updatedAt >= here.updatedAt ? account : here), base: account };
+  // A page kept from earlier, with the account as it was then.
+  if (here.base.updatedAt > account.updatedAt) return here;
+  if (samePreferences(here.preferences, here.base.preferences)) return { ...account, base: account };
+  const mineWins = here.updatedAt >= account.updatedAt;
+  return { ...here, updatedAt: Math.max(here.updatedAt, account.updatedAt), preferences: mergePreferences(here.base.preferences, here.preferences, account.preferences, mineWins), base: account };
+}
+
 /** Called once the app knows who is signed in, with what their account has. */
 export function attachAccount(userId: string, account: PreferencesRecord | null) {
   setActiveUser(userId);
-  signedIn = true;
-  const here = readHere() ?? moved();
-  const best = account && account.updatedAt >= here.updatedAt ? account : here;
-  // Only worth an account's space once something differs from the defaults.
-  if (!best.updatedAt && !samePreferences(best.preferences, DEFAULTS)) best.updatedAt = Date.now();
-  // The same object when nothing differs, so nothing on screen is drawn again.
-  if (record && samePreferences(record.preferences, best.preferences)) best.preferences = record.preferences;
-  keep(best);
-  if (best !== account && best.updatedAt) {
+  owner = userId;
+  const theirs = account ?? { version: PREFERENCES_VERSION, updatedAt: 0, preferences: DEFAULTS };
+  const best = together(readHere() ?? moved(), theirs);
+  const unsaved = !samePreferences(best.preferences, best.base!.preferences);
+  if (!best.updatedAt && unsaved) best.updatedAt = Date.now();
+  keep(asBefore(best));
+  if (unsaved) {
     setSync("saving");
     void push();
   }
@@ -204,10 +231,14 @@ export function watchOutside() {
   };
 }
 
+/** Before signing out: sends a change that is still waiting. */
+export const settlePreferences = async () => void (timer && (await push()));
+
 /** Signed out: this browser's own record counts again. */
 export function detachAccount() {
-  if (timer) void push();
-  signedIn = false;
+  clearTimeout(timer);
+  timer = undefined;
+  owner = null;
   clearActiveUser();
   record = null;
 }

@@ -306,14 +306,18 @@ export async function getUnreadCounts(userId: string) {
 // Counts can lag a few seconds; mutating actions call bustUnreadCounts() to
 // refresh immediately where it matters (mark read, sync).
 type CountsData = Awaited<ReturnType<typeof getUnreadCounts>>;
-const countsCache = new Map<string, { at: number; data: CountsData }>();
+const countsCache = new Map<string, { at: number; data: Promise<CountsData> }>();
 const COUNTS_TTL_MS = 15_000;
 
 export async function getUnreadCountsCached(userId: string): Promise<CountsData> {
   const hit = countsCache.get(userId);
   if (hit && Date.now() - hit.at < COUNTS_TTL_MS) return hit.data;
-  const data = await getUnreadCounts(userId);
+  const data = getUnreadCounts(userId);
+  // Kept from when counting starts: what is read meanwhile throws this one out,
+  // rather than being covered by the older count once that is done.
   countsCache.set(userId, { at: Date.now(), data });
+  for (const [id, { at }] of countsCache) if (Date.now() - at >= COUNTS_TTL_MS) countsCache.delete(id);
+  data.catch(() => countsCache.get(userId)?.data === data && countsCache.delete(userId));
   return data;
 }
 

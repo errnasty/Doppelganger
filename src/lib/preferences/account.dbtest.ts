@@ -4,7 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profiles, userSettings } from "@/lib/db/schema";
 import { savePreferences } from "./account";
-import { parsePreferences } from "./schema";
+import { DEFAULTS, parsePreferences } from "./schema";
 
 const [ADA, BOB] = [randomUUID(), randomUUID()];
 const record = (palette: string, updatedAt: number) => ({ version: 1, updatedAt, preferences: parsePreferences({ appearance: { palette } }) });
@@ -31,4 +31,25 @@ it("doesn't let a clock that runs ahead shut out other devices", async () => {
   await savePreferences(BOB, record("ocean", Date.now() + 86_400_000));
   await new Promise((r) => setTimeout(r, 1100));
   expect((await savePreferences(BOB, record("mono", Date.now()))).preferences.appearance.palette).toBe("mono");
+});
+
+it("keeps what two devices changed at the same moment, and the later one where it was the same thing", async () => {
+  const first = { version: 2, updatedAt: 0, preferences: DEFAULTS };
+  const from = (appearance: object, updatedAt: number, base = first) => ({ version: 2, updatedAt, preferences: parsePreferences({ appearance }), base });
+  await db.delete(userSettings).where(eq(userSettings.userId, ADA));
+  const at = Date.now();
+  await Promise.all([
+    savePreferences(ADA, from({ mode: "dark" }, at)),
+    savePreferences(ADA, from({ palette: "ocean" }, at)),
+    savePreferences(ADA, from({ textSize: 110 }, at - 500)),
+  ]);
+  const both = parsePreferences((await settingsOf(ADA))!.preferences!.preferences);
+  expect(both.appearance).toMatchObject({ mode: "dark", palette: "ocean", textSize: 110 });
+
+  // Both change the palette: one later than the other, arriving first.
+  const base = (await settingsOf(ADA))!.preferences as unknown as typeof first;
+  const change = (palette: string, updatedAt: number) => ({ version: 2, updatedAt, preferences: parsePreferences({ appearance: { ...both.appearance, palette } }), base });
+  await savePreferences(ADA, change("forest", base.updatedAt + 900));
+  const late = await savePreferences(ADA, change("mono", base.updatedAt + 1));
+  expect(late.preferences.appearance).toMatchObject({ palette: "forest", mode: "dark" });
 });

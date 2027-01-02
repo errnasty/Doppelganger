@@ -1,5 +1,6 @@
 "use client";
 
+import { ownStorage } from "@/lib/settings";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
@@ -32,7 +33,7 @@ function todayKey(): string {
 
 function loadCache(): string[] {
   try {
-    const raw = window.localStorage.getItem(CACHE_KEY);
+    const raw = ownStorage.getItem(CACHE_KEY);
     const parsed = raw ? (JSON.parse(raw) as { day?: string; readKeys?: string[] }) : null;
     // Yesterday's cache describes yesterday's brief.
     return parsed?.day === todayKey() && Array.isArray(parsed.readKeys) ? parsed.readKeys : [];
@@ -43,7 +44,7 @@ function loadCache(): string[] {
 
 function saveCache(readKeys: string[]): void {
   try {
-    window.localStorage.setItem(CACHE_KEY, JSON.stringify({ day: todayKey(), readKeys }));
+    ownStorage.setItem(CACHE_KEY, JSON.stringify({ day: todayKey(), readKeys }));
   } catch {
     // Quota or private mode. The state is only a convenience.
   }

@@ -1,5 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { holdOn } from "@/lib/db/hold";
 import { askMemory } from "@/modules/mind/db/schema";
 
 export const MAX_FACTS = 40;
@@ -30,15 +31,18 @@ export async function memoryBlock(userId: string): Promise<string> {
 export async function addMemory(userId: string, fact: string): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const clean = fact.trim().slice(0, FACT_CHARS);
   if (!clean) return { ok: false, error: "Write what it should remember." };
-  const had = await db
-    .select({ id: askMemory.id, fact: askMemory.fact })
-    .from(askMemory)
-    .where(eq(askMemory.userId, userId));
-  const same = had.find((f) => f.fact.toLowerCase() === clean.toLowerCase());
-  if (same) return { ok: true, id: same.id };
-  if (had.length >= MAX_FACTS) return { ok: false, error: `It already remembers ${MAX_FACTS} things. Delete one in Settings first.` };
-  const [row] = await db.insert(askMemory).values({ userId, fact: clean }).returning({ id: askMemory.id });
-  return { ok: true, id: row.id };
+  return db.transaction(async (tx) => {
+    await holdOn(tx, `memory:${userId}`);
+    const had = await tx
+      .select({ id: askMemory.id, fact: askMemory.fact })
+      .from(askMemory)
+      .where(eq(askMemory.userId, userId));
+    const same = had.find((f) => f.fact.toLowerCase() === clean.toLowerCase());
+    if (same) return { ok: true, id: same.id };
+    if (had.length >= MAX_FACTS) return { ok: false, error: `It already remembers ${MAX_FACTS} things. Delete one in Settings first.` };
+    const [row] = await tx.insert(askMemory).values({ userId, fact: clean }).returning({ id: askMemory.id });
+    return { ok: true, id: row.id };
+  });
 }
 
 /** Corrects a fact. False when it's gone. */
