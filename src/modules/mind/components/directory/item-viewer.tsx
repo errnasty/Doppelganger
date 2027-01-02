@@ -952,10 +952,10 @@ export function ItemViewer({
           description="What you typed here isn't saved yet."
           endContent={
             <>
-              <Button size="sm" variant="outline" disabled={settling} onClick={() => settle("theirs")}>
+              <Button size="sm" variant="outline" className="tap-area" disabled={settling} onClick={() => settle("theirs")}>
                 Use the newer one
               </Button>
-              <Button size="sm" disabled={settling} onClick={() => settle("both")}>
+              <Button size="sm" className="tap-area" disabled={settling} onClick={() => settle("both")}>
                 Keep both
               </Button>
             </>

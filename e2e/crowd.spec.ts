@@ -159,6 +159,28 @@ test("the next person on a shared computer finds nothing of the last one", async
   await signOut(page);
   who.now = bob;
   await signIn(page, bob);
+  // Ada's folders, as an answer that came after she left would have put them back.
+  await page.goto("/home");
+  await page.evaluate(async ([user, name]) => {
+    const db = await new Promise<IDBDatabase>((done) => Object.assign(indexedDB.open("second-brain"), { onsuccess(this: IDBOpenDBRequest) { done(this.result); } }));
+    const write = db.transaction(["folders", "meta"], "readwrite");
+    write.objectStore("folders").put({ id: "left", name, parentId: null, position: 0, isInbox: false });
+    write.objectStore("meta").put({ key: "sidebar", userId: user, syncedAt: Date.now() });
+    await new Promise((done) => (write.oncomplete = done));
+    db.close();
+  }, [ada.id, `Folder left by ${ada.mark}`]);
+  await page.route("**/api/sidebar", (route) => route.abort());
+  const folders = async () => {
+    await page.goto("/directory");
+    await page.getByTitle("Export knowledge base").click();
+    await page.getByRole("dialog").getByRole("button", { name: "folder" }).click();
+    await page.waitForTimeout(1000);
+    return page.getByRole("dialog").innerText();
+  };
+  expect.soft(foreignMarks(await folders(), bob.mark)).toEqual([]);
+  // His own take their place once they can be had.
+  await page.unroute("**/api/sidebar");
+  await folders();
   for (const path of ["/directory", "/feeds", "/today", "/study?tab=review", "/home"]) {
     await page.goto(path);
     await expect(page.getByRole("main")).toBeVisible();
