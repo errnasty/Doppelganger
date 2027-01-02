@@ -47,9 +47,9 @@ test("Home shows the stats and the skills, and the guide can be put away", async
   await main.getByRole("button", { name: "Hide the getting-started guide" }).click();
   await expect(main.getByRole("region", { name: "Getting started" })).toHaveCount(0);
   // The chart says its numbers, and leaves out what isn't known yet.
-  await expect(main.getByRole("img", { name: /^Your double.* Now: Stamina 61\. On .*: Strength 47, Stamina 66\.$/ })).toBeVisible();
-  await expect(main.getByText("−5 in 90 days")).toBeVisible();
-  await expect(main.getByText("0 of 10 cards")).toBeVisible();
+  await expect(main.getByRole("img", { name: /^Your double.* Now: Stamina 60, Knowledge 37\. On .*: Stamina 62\.$/ })).toBeVisible();
+  await expect(main.getByText("−2 in 90 days")).toBeVisible();
+  await expect(main.getByText("Needs weight")).toBeVisible();
   await expect(main.getByText("Good to train")).toBeVisible();
   // One day with hours in it is no pace yet.
   await expect(main.getByText("15m to level 1", { exact: true })).toBeVisible();

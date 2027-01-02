@@ -144,11 +144,14 @@ The cut-offs are in `passages.ts`. Each search logs its scores, never the questi
 
 ## How the scores work
 
-| Score | Made from | Trusted once there is |
+Each is where you stand among adults of your age and sex: 50 is the middle adult and 100 is one in 2,000
+([how](world-rank.md)).
+
+| Score | Made from | Needs |
 |---|---|---|
-| **Strength** | 75% best lifts of the last 12 weeks against body weight, 25% weekly volume over 4 weeks | Five weeks with training in them, covering three main kinds of lift |
-| **Stamina** | 50% VO2max, 30% training over the last 42 days, 20% predicted time against your race goal | About five weeks of data |
-| **Knowledge** | How many flashcards you still remember; 1,000 well-learned cards make 100. Hours of reading add up to 10 points, all of them at 100 hours. Days with the Daily Brief or the news in the last week add up to 5 | 10 reviewed cards, or 10 hours of reading |
+| **Strength** | Best lifts of the last 12 weeks against body weight, weight lifted a week and gym days | One lift and your body weight |
+| **Stamina** | VO2 max, 5 km time, resting heart rate, active minutes and training load | VO2 max or a 5 km |
+| **Knowledge** | Days and minutes of reading or flashcards in the last 4 weeks, the cards still remembered and the books finished in 12 months | One day of reading or flashcards |
 
 **Skills:** a level is the square root of the hours practised, so level 1 takes 1 hour, level 10 takes 100 and level 100
 takes 10,000. Ranks run from Novice to Master, and a skill counts at most eight hours a day.

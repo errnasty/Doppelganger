@@ -10,7 +10,6 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { Meter } from "@/components/meter";
 import type { StudyStats } from "@/modules/mind/actions/study";
-import { type Knowledge, NEWS_POINTS, READING_POINTS } from "@/modules/mind/lib/srs/knowledge";
 
 export type SessionSummary = {
   /** Cards in this session (capped). */
@@ -29,7 +28,8 @@ export function StatsOverview({
   knowledge,
 }: {
   stats: StudyStats;
-  knowledge: Knowledge | null;
+  /** What the Knowledge stat is made of, drawn by Home. */
+  knowledge: React.ReactNode;
   canStartSession?: boolean;
   sessionSummary?: SessionSummary;
   onStartSession?: () => void;
@@ -69,9 +69,11 @@ export function StatsOverview({
   // Before the first card, a week of zeros says nothing. The way to begin does.
   if (stats.totalCards === 0 && stats.cardsReviewedWeek === 0 && !hasSession && !stats.problem) {
     return (
-      <div className="flex min-h-full flex-col items-center justify-center px-6 py-16">
+      <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 pb-24 pt-10 [font-family:var(--font-family-body)] lg:pb-10">
         <h1 className="sr-only">Study</h1>
         <NoCards />
+        {/* Reading and books make it up too, with or without cards. */}
+        {knowledge}
       </div>
     );
   }
@@ -133,7 +135,7 @@ export function StatsOverview({
         </Card>
       </section>
 
-      {knowledge && <KnowledgeParts knowledge={knowledge} />}
+      {knowledge}
 
       {stats.retentionBySubject.length > 0 && (
         <section className="flex flex-col gap-3">
@@ -163,39 +165,5 @@ export function StatsOverview({
         </section>
       )}
     </div>
-  );
-}
-
-const inPoints = (n: number) => String(Math.round(n * 10) / 10);
-
-/** What the Knowledge stat on Home is made of. */
-function KnowledgeParts({ knowledge: { value, progress, parts } }: { knowledge: Knowledge }) {
-  const rows = [
-    { label: "Flashcards", value: inPoints(parts.cards), of: null },
-    { label: "Reading", value: inPoints(parts.reading), of: READING_POINTS },
-    { label: "News in 7 days", value: inPoints(parts.news), of: NEWS_POINTS },
-  ];
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <Heading level={2}>Knowledge</Heading>
-        <Text color="secondary" hasTabularNumbers>{value === null ? progress : `${value} of 100`}</Text>
-      </div>
-      <Card padding={0}>
-        <dl className="divide-y divide-border px-4">
-          {rows.map((r) => (
-            <div key={r.label} className="flex min-h-11 items-center justify-between gap-3 py-2">
-              <dt>
-                <Text>{r.label}</Text>
-              </dt>
-              <dd className="flex items-baseline gap-1.5">
-                <span className="editorial-display text-xl leading-tight tabular-nums">{r.value}</span>
-                {r.of && <Text type="supporting" color="secondary" hasTabularNumbers>of {r.of}</Text>}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
-    </section>
   );
 }

@@ -5,21 +5,21 @@ import { getDisplayName } from "@/lib/profile/store";
 import type { HomeSectionId } from "@/lib/preferences/schema";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsConfigured, vitalsWasLate } from "@/lib/vitals/client";
-import { activitiesSchema, activityLogSchema, bodyDaysSchema, bodyYearSchema, garminStatusSchema, statsSchema, todaySchema, trainingPlanSchema, workoutsSchema, worldSchema } from "@/lib/vitals/types";
+import { activitiesSchema, activityLogSchema, bodyDaysSchema, bodyYearSchema, garminStatusSchema, todaySchema, trainingPlanSchema, type World, workoutsSchema, worldSchema, worldWeeksSchema } from "@/lib/vitals/types";
 import { plannedOn, planIsWaiting } from "@/modules/body";
-import { followsFeeds, getBriefForHome, getDueCards, getKeptOn, getLastRead, getMindBetween, getMindWeek, getOpenTasks, getReadingDays, getStudyHabit, getStudyTime, listTags } from "@/modules/mind";
+import { followsFeeds, getBriefForHome, getDueCards, getKeptOn, getLastRead, getMindBetween, getMindWeek, getOpenTasks, getReadingDays, getStudyTime, listTags } from "@/modules/mind";
 import { getSettings as getMoneySettings, listCategories, listTransactions, loadDailyMoney, loadHomeInvestments, loadMoneyYear, spentByDay } from "@/modules/money";
 import { duration } from "@/modules/home/format";
-import { knowledgeOf } from "@/modules/home/lib/knowledge";
 import { progress } from "@/modules/home/lib/levels";
 import { daysToGo, PACE_DAYS } from "@/modules/home/lib/pace";
 import { nextWeek } from "@/modules/home/lib/messages";
 import { weekSkills } from "@/modules/home/lib/send";
 import { suggest } from "@/modules/home/lib/suggest";
-import { countHours, statValues, withBodySettings, without } from "@/modules/home/lib/sync";
+import { countHours, withBodySettings, without } from "@/modules/home/lib/sync";
 import { fillReading, fillSpending, findTogether } from "@/modules/home/lib/together";
 import { compare } from "@/modules/home/lib/world/compare";
-import { ageIn } from "@/modules/home/lib/world/person";
+import { personOn, studyOn, valuesOf } from "@/modules/home/lib/world/standing";
+import { noteFor } from "@/modules/home/lib/world/words";
 import * as store from "@/modules/home/store";
 
 /** How far back the outline of the double looks. */
@@ -32,27 +32,22 @@ const EVENING = 18;
 const patient = false;
 
 /** Body's side of Home. Null when Vitals can't be reached; Home still opens. */
-async function loadBody(userId: string, then: string, today: string) {
+async function loadBody(userId: string, today: string) {
   if (!vitalsConfigured()) return null;
   try {
     const { settings, answers } = await withBodySettings(userId, patient, () =>
       Promise.all([
         vitals("/garmin/status", { schema: garminStatusSchema, patient }),
-        vitals("/stats", { schema: statsSchema, patient }),
-        // Home does without any of these four.
-        vitals(`/stats?date=${then}`, { schema: statsSchema, patient }).catch(without(userId, "reading the stats of 90 days ago")),
+        // Home does without any of these three.
         vitals("/today", { schema: todaySchema, patient }).catch(without(userId, "reading readiness")),
         vitals("/gym/workouts?limit=1", { schema: workoutsSchema, patient }).catch(without(userId, "reading the last gym session")),
         vitals("/training-plan", { schema: trainingPlanSchema, patient }).catch(without(userId, "reading the training plan")),
       ]),
     );
-    const [garmin, stats, before, day, gym, plan] = answers;
+    const [garmin, day, gym, plan] = answers;
     return {
       garmin,
-      stats,
       settings,
-      // A server that doesn't know the question answers for today.
-      before: before?.as_of === then ? before : null,
       readiness: day?.score && day.date ? { ...day.score, date: day.date } : null,
       lastGym: gym?.workouts[0]?.date ?? null,
       planned: await plannedOn(userId, today, plan?.today === today ? plan.workouts : [], async () => {
@@ -62,25 +57,40 @@ async function loadBody(userId: string, then: string, today: string) {
       waiting: await planIsWaiting(userId, today).catch(() => false),
     };
   } catch (err) {
-    return without(userId, "reading Strength and Stamina")(err);
+    return without(userId, "reading what Body has for Home")(err);
   }
 }
 
-/** How far back reading and studying count towards the world rank. */
-const HABIT_DAYS = 28;
+/** Body's figures on a day, for comparing. Null when they can't be read. */
+async function figuresOn(userId: string, day: string | null): Promise<World | null> {
+  if (!vitalsConfigured()) return null;
+  const world = await vitals(day ? `/world?date=${day}` : "/world", { schema: worldSchema, patient }).catch(
+    without(userId, `reading the figures for Strength and Stamina${day ? ` on ${day}` : ""}`),
+  );
+  // A server that doesn't know the question answers for today.
+  return day && world?.today !== day ? null : world;
+}
 
-/** Where someone stands among adults like them. Null until it's known who those are. */
-async function rankAmong({ birthYear, sex, rankSeen }: Pick<store.Settings, "birthYear" | "sex" | "rankSeen">, userId: string, today: string, timezone: string) {
-  if (!birthYear || !sex) return null;
-  const [body, study] = await Promise.all([
-    vitalsConfigured() ? vitals("/world", { schema: worldSchema, patient }).catch(without(userId, "reading the figures for the world rank")) : null,
-    store
-      .studyByDay(userId)
-      .then((logged) => getStudyHabit(userId, { from: addDays(today, 1 - HABIT_DAYS), to: today, timezone, logged }))
-      .catch(without(userId, "reading study habits")),
-  ]);
-  const person = { age: ageIn(birthYear, today), sex };
-  return { person, birthYear, body, seen: rankSeen, ...compare(person, body, study) };
+type Settings = Pick<store.Settings, "birthYear" | "sex" | "rankSeen">;
+
+/** The numbers on an earlier day: Body's worked out again from its figures, and what was noted down that night for the rest. */
+async function valuesOn(userId: string, settings: Settings, day: string): Promise<store.StatValues> {
+  const person = personOn(settings, day);
+  const [body, noted] = await Promise.all([person && figuresOn(userId, day), store.snapshotAt(userId, day)]);
+  const again = person && body ? valuesOf(compare(person, body, null).parts) : null;
+  return {
+    strength: again?.strength ?? noted?.strength ?? null,
+    stamina: again?.stamina ?? noted?.stamina ?? null,
+    knowledge: noted?.knowledge ?? null,
+  };
+}
+
+/** Where someone stands among adults like them, and their points out of 100. Null until it's known who those are. */
+async function rankAmong(settings: Settings, userId: string, today: string, timezone: string) {
+  const person = personOn(settings, today);
+  if (!person) return null;
+  const [body, study] = await Promise.all([figuresOn(userId, null), studyOn(userId, today, timezone).catch(without(userId, "reading study habits"))]);
+  return { person, birthYear: settings.birthYear!, body, seen: settings.rankSeen, ...compare(person, body, study) };
 }
 export type WorldRank = NonNullable<Awaited<ReturnType<typeof rankAmong>>>;
 
@@ -88,6 +98,58 @@ export async function loadRank(userId: string) {
   const [settings, today, timezone] = await Promise.all([store.getSettings(userId), todayFor(userId), getTimezone(userId)]);
   return { rank: await rankAmong(settings, userId, today, timezone), bodyOff: !vitalsConfigured(), bodyLate: vitalsWasLate() };
 }
+
+export type StatId = keyof store.StatValues;
+const PART_OF = { strength: "strength", stamina: "stamina", knowledge: "mind" } as const;
+
+/** A number out of 100 with where it stands, or what it waits for. */
+export type StatNow = { id: StatId; value: number | null; share: number | null; note: string };
+
+function statsNow(rank: WorldRank | null, late: boolean): StatNow[] {
+  return (["strength", "stamina", "knowledge"] as const).map((id) => {
+    const part = rank?.parts.find((p) => p.id === PART_OF[id]);
+    return { id, value: part?.points ?? null, share: part?.share ?? null, note: noteFor(PART_OF[id], { asked: rank !== null, body: rank?.body ?? null, off: !vitalsConfigured(), late }) };
+  });
+}
+
+/** Strength and Stamina, for Body's first screen. */
+export async function loadBodyStats(userId: string): Promise<StatNow[]> {
+  const { rank, bodyLate } = await loadRank(userId);
+  return statsNow(rank, bodyLate).filter((s) => s.id !== "knowledge");
+}
+
+const HISTORY_WEEKS = 12;
+
+/** One stat with every figure behind it, and how it got there. */
+export async function loadStat(userId: string, id: StatId) {
+  const [settings, today, timezone] = await Promise.all([store.getSettings(userId), todayFor(userId), getTimezone(userId)]);
+  const person = personOn(settings, today);
+  const past = async () => {
+    if (!person) return [];
+    if (id === "knowledge") return store.knowledgeSince(userId, addDays(today, -7 * (HISTORY_WEEKS - 1)));
+    if (!vitalsConfigured()) return [];
+    const held = await vitals("/world/weeks", { schema: worldWeeksSchema, patient }).catch(without(userId, `reading ${id} over the last weeks`));
+    return (held?.weeks ?? []).flatMap((w) => {
+      const value = valuesOf(compare(personOn(settings, w.today)!, w, null).parts)[id];
+      return value === null ? [] : [{ date: w.today, value }];
+    });
+  };
+  const [rank, history] = await Promise.all([rankAmong(settings, userId, today, timezone), past()]);
+  const late = vitalsWasLate();
+  const now = statsNow(rank, late).find((s) => s.id === id)!;
+  const weekAgo = addDays(today, -7);
+  return {
+    ...now,
+    part: rank?.parts.find((p) => p.id === PART_OF[id]) ?? null,
+    body: rank?.body ?? null,
+    known: person ? { birthYear: settings.birthYear!, sex: person.sex } : null,
+    history,
+    /** A week ago, or the last night before that. */
+    previous: history.findLast((h) => h.date <= weekAgo && h.date > addDays(weekAgo, -7))?.value ?? null,
+    late,
+  };
+}
+export type StatPage = Awaited<ReturnType<typeof loadStat>>;
 
 /** Counting may fail without taking the screen down; the last numbers are shown. */
 const count = (userId: string, patient = true) =>
@@ -119,18 +181,16 @@ async function loadExtras(userId: string, shown: readonly HomeSectionId[], today
 export async function loadHome(userId: string, shown: readonly HomeSectionId[]) {
   const today = await todayFor(userId);
   const then = addDays(today, -OUTLINE_DAYS);
-  const [name, timezone, body, knowledge, snapshot, settings, cards, money, hasFeeds, extras, rank] = await Promise.all([
+  const [settings, timezone] = await Promise.all([store.getSettings(userId), getTimezone(userId)]);
+  const [name, body, before, cards, money, hasFeeds, extras, rank] = await Promise.all([
     getDisplayName(userId),
-    getTimezone(userId),
-    loadBody(userId, then, today),
-    knowledgeOf(userId),
-    store.snapshotAt(userId, then),
-    store.getSettings(userId),
+    loadBody(userId, today),
+    valuesOn(userId, settings, then),
     getDueCards(userId),
     loadDailyMoney(userId, today).catch(without(userId, "reading Money")),
     followsFeeds(userId),
     loadExtras(userId, shown, today),
-    Promise.all([store.getSettings(userId), getTimezone(userId)]).then(([mine, zone]) => rankAmong(mine, userId, today, zone)),
+    rankAmong(settings, userId, today, timezone),
     count(userId, patient),
   ]);
   const [skills, practice, levelUps, confirmed] = await Promise.all([
@@ -142,12 +202,6 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
 
   // Vitals can work out any day from the readings it holds. Knowledge is only
   // known from the day snapshots began.
-  const past = statValues(body?.before ?? null, null);
-  const before: store.StatValues = {
-    strength: past.strength ?? snapshot?.strength ?? null,
-    stamina: past.stamina ?? snapshot?.stamina ?? null,
-    knowledge: snapshot?.knowledge ?? null,
-  };
   const paced = skills.map((s) => {
     const { level, fraction, left } = progress(s.minutes);
     const done = practice.get(s.id);
@@ -183,7 +237,7 @@ export async function loadHome(userId: string, shown: readonly HomeSectionId[]) 
     bodyOff: !vitalsConfigured(),
     /** Something of Body's is missing or from earlier, because its server was asleep. */
     bodyLate: vitalsWasLate(),
-    knowledge,
+    stats: statsNow(rank, vitalsWasLate()),
     before,
     settings,
     cards,
@@ -318,7 +372,7 @@ export async function loadWeek(userId: string) {
   const [today, timezone] = await Promise.all([todayFor(userId), getTimezone(userId)]);
   const end = weekEnd(today);
   const start = addDays(end, -6);
-  await count(userId);
+  const [settings] = await Promise.all([store.getSettings(userId), count(userId)]);
   const [skills, practice, now, before, levels, mind, stats, statsBefore, together, trained, studied] = await Promise.all([
     store.listSkills(userId),
     store.practiceSince(userId, start),
@@ -326,8 +380,8 @@ export async function loadWeek(userId: string) {
     store.minutesBetween(userId, addDays(start, -7), addDays(end, -7)),
     store.levelsBetween(userId, start, end),
     getMindWeek(userId, end, timezone),
-    store.snapshotAt(userId, end),
-    store.snapshotAt(userId, addDays(end, -7)),
+    valuesOn(userId, settings, end),
+    valuesOn(userId, settings, addDays(end, -7)),
     loadTogether(userId, today),
     vitalsConfigured()
       ? vitals(`/activities?date=${start}&until=${end}`, { schema: activitiesSchema }).catch(without(userId, "reading the week's training"))
@@ -355,7 +409,7 @@ export async function loadWeek(userId: string) {
     practice: { total: practised, before: practisedBefore },
     levels,
     mind,
-    stats: stats ?? statValues(null, null),
+    stats,
     statsBefore,
     together,
     next: nextWeek(weekSkills(skills, now, practice, today)),
@@ -371,23 +425,22 @@ export async function loadYear(userId: string, asked: number | null) {
   const year = asked && asked >= 2000 && asked <= thisYear ? asked : yearToReview(today);
   const start = `${year}-01-01`;
   const end = year === thisYear ? today : `${year}-12-31`;
-  const bodyOn = (day: string) => vitals(`/stats?date=${day}`, { schema: statsSchema }).catch(without(userId, `reading the stats of ${day}`));
-  const [skills, practised, levels, mind, first, last, was, is, body, money, settings, knowledge] = await Promise.all([
+  const settings = await store.getSettings(userId);
+  const [skills, practised, levels, mind, first, then, now, body, money, knowledge] = await Promise.all([
     store.listSkills(userId),
     store.minutesBetween(userId, start, end),
     store.levelsBetween(userId, start, end),
     getMindBetween(userId, start, end, timezone),
     store.firstSnapshot(userId, start, end),
-    store.snapshotAt(userId, end),
-    vitalsConfigured() ? bodyOn(start) : null,
-    vitalsConfigured() ? bodyOn(end) : null,
+    valuesOn(userId, settings, start),
+    valuesOn(userId, settings, end),
     vitalsConfigured() ? vitals(`/year?year=${year}`, { schema: bodyYearSchema }).catch(without(userId, "adding up the year's training")) : null,
     loadMoneyYear(userId, year, today).catch(without(userId, "adding up the year's money")),
-    store.getSettings(userId),
     // As Home says it: a snapshot is from last night.
-    year === thisYear ? knowledgeOf(userId) : null,
+    year === thisYear && settings.birthYear && settings.sex
+      ? studyOn(userId, today, timezone).then((study) => valuesOf(compare(personOn(settings, today)!, null, study).parts).knowledge)
+      : null,
   ]);
-  const [then, now] = [statValues(was, null), statValues(is, null)];
   return {
     year,
     start,
@@ -397,8 +450,8 @@ export async function loadYear(userId: string, asked: number | null) {
     mind,
     money,
     showAmounts: settings.showAmounts,
-    now: { strength: now.strength ?? last?.strength ?? null, stamina: now.stamina ?? last?.stamina ?? null, knowledge: knowledge?.value ?? last?.knowledge ?? null },
-    then: { strength: then.strength ?? null, stamina: then.stamina ?? null, knowledge: first?.knowledge ?? null },
+    now: { ...now, knowledge: knowledge ?? now.knowledge },
+    then: { ...then, knowledge: first?.knowledge ?? null },
     /** Knowledge is only known from the day it was first noted down. */
     since: { strength: start, stamina: start, knowledge: first?.day ?? start },
     skills: skills

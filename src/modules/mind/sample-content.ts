@@ -166,3 +166,10 @@ A budget works better as a forecast than as a rule: watch three or four categori
 ### Can wait
 
 Two weeks off costs less fitness than it feels like. Start again at half of your usual distance [5].`;
+
+/** `ago` is how many days ago one was finished: started a month before that, even if it isn’t finished yet. */
+export const BOOKS = [
+  { title: "One Hundred Years of Solitude", author: "Gabriel García Márquez", sourceKey: "/books/OL30448691M", coverId: 10454740, status: "reading", unit: "pages", total: 417, position: 168, ago: -18 },
+  { title: "The Shadow of the Wind", author: "Carlos Ruiz Zafón", sourceKey: "/books/OL32141059M", coverId: 15148127, status: "finished", unit: "pages", total: 487, position: 487, ago: 52 },
+  { title: "The Alchemist", author: "Paulo Coelho", sourceKey: "/books/OL7288233M", coverId: 15271736, status: "want", unit: "pages", total: null, position: 0, ago: null },
+] as const;

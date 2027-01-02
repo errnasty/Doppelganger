@@ -234,7 +234,7 @@ test("Feeds and the Directory are apart, each with its screens behind its name",
   await phone.getByRole("radio", { name: "Directory" }).click();
   await phone.waitForURL("**/directory");
   await phone.getByRole("radio", { name: "Directory" }).click();
-  await expect(phone.getByRole("menuitem")).toHaveText(["Directory", "Documents", "Tags", "Folders and tags"]);
+  await expect(phone.getByRole("menuitem")).toHaveText(["Directory", "Books", "Documents", "Tags", "Folders and tags"]);
   await phone.getByRole("menuitem", { name: "Tags", exact: true }).click();
   await phone.waitForURL("**/tags");
   await expect(phone.getByRole("radio", { name: "Tags" })).toBeChecked();
@@ -301,7 +301,7 @@ test("the world rank shows every figure behind it, and follows who it compares w
   const page = phone.locator("#content");
   await expect(page.getByRole("heading", { level: 1, name: "World rank" })).toBeVisible();
   // Home says it too, until it has slid away.
-  await expect(page.getByText(/^Top [\d.]+ (b|m)illion in the world$/)).toHaveCount(1);
+  await expect(page.getByText(/^Top [\d.]+% of adults, estimated$/)).toHaveCount(1);
   // The first time, the rank arrives; after that it is simply there.
   await expect(page.locator("[data-rank-reveal=playing] canvas")).toBeVisible();
   await phone.reload();

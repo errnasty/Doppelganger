@@ -11,15 +11,15 @@ import { WaysIn } from "@/modules/body/components/ways-in";
 import { GarminConnect } from "@/modules/body/components/garmin-connect";
 import { PlanAhead } from "@/modules/body/components/plan-ahead";
 import { RaceAhead } from "@/modules/body/components/race-ahead";
-import { StatList } from "@/modules/body/components/stat-list";
+import { type StatLine, StatList } from "@/modules/body/components/stat-list";
 import { TimezoneSync } from "@/modules/body/components/timezone-sync";
 import { Trained } from "@/modules/body/components/trained";
 import { dayLabel } from "@/lib/days";
 import { hasBodyData } from "@/lib/vitals/types";
 import type { loadToday } from "@/modules/body/queries";
 
-export function TodayScreen({ data }: { data: Awaited<ReturnType<typeof loadToday>> }) {
-  const { garmin, today, stats, activities, settings, plan, trained, race } = data;
+export function TodayScreen({ data, stats }: { data: Awaited<ReturnType<typeof loadToday>>; stats: StatLine[] }) {
+  const { garmin, today, activities, settings, plan, trained, race } = data;
   // Garmin ended the session, as opposed to never having been signed in to.
   const again = Boolean(garmin.last_success_at ?? (today.date && !garmin.uploads && !garmin.apple_at));
   // Nothing has ever come in, so there is one thing to do here.

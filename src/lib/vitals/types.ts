@@ -2,33 +2,7 @@ import { z } from "zod";
 
 /** The parts of Vitals' answers this app reads. Unknown fields are ignored. */
 
-export const statSchema = z.object({
-  value: z.number().nullable(),
-  coverage: z.number(),
-  trusted: z.boolean(),
-  progress: z.string().nullable(),
-});
-export type Stat = z.infer<typeof statSchema>;
-
-export const statsSchema = z.object({
-  as_of: z.string(),
-  strength: statSchema,
-  stamina: statSchema,
-});
-export type BodyStats = z.infer<typeof statsSchema>;
-
 const point = z.object({ date: z.string(), value: z.number() });
-
-export const statDetailSchema = z.object({
-  as_of: z.string(),
-  stat: statSchema,
-  previous: z.number().nullable(),
-  parts: z.array(
-    z.object({ label: z.string(), display: z.string(), detail: z.string(), points: z.number() }),
-  ),
-  history: z.array(point),
-});
-export type StatDetail = z.infer<typeof statDetailSchema>;
 
 export const activitySchema = z.object({
   id: z.string(),
@@ -434,11 +408,11 @@ export const worldSchema = z.object({
   gym_days: z.number().nullable(),
   /** The day of the last lift, when that is more than twelve weeks ago. What is known of Strength is then from before it. */
   lifts_as_of: z.string().nullable().default(null),
+  /** Weight times repetitions a week, in body weights. */
+  weekly_volume: z.number().nullable().default(null),
+  /** Carried over 42 days. */
+  training_load: z.number().nullable().default(null),
 });
 export type World = z.infer<typeof worldSchema>;
-
-/** What a stat without a number is waiting for, in few enough words for one line beside Home's chart: "4 of 6 weeks" is progress, "bodyweight" is something to supply. */
-export function waitingFor(progress: string | null): string {
-  if (!progress) return "No number yet";
-  return /^\d+ of /.test(progress) ? progress : `Needs ${progress === "bodyweight" ? "weight" : progress}`;
-}
+/** The same a week apart, oldest first and today last. */
+export const worldWeeksSchema = z.object({ weeks: z.array(worldSchema) });

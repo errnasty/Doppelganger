@@ -1,5 +1,6 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, type SQL, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { holdOn } from "@/lib/db/hold";
 import { addDays, daysBetween } from "@/lib/days";
@@ -455,17 +456,22 @@ export const skillLevels = (userId: string, skillId: string): Promise<LevelUp[]>
 
 export type StatValues = { strength: number | null; stamina: number | null; knowledge: number | null };
 
+/** The scale numbers are on today. Earlier ones stay, but can't be compared with these. */
+const SCALE = 2;
+
 export async function saveSnapshot(userId: string, day: string, values: StatValues) {
+  // A later run that couldn't reach Vitals must not erase the numbers, but one on another scale is replaced.
+  const kept = (now: SQL, held: AnyPgColumn) => sql`case when ${statSnapshots.scale} = ${SCALE} then coalesce(${now}, ${held}) else ${now} end`;
   await db
     .insert(statSnapshots)
-    .values({ userId, day, ...values })
+    .values({ userId, day, ...values, scale: SCALE })
     .onConflictDoUpdate({
       target: [statSnapshots.userId, statSnapshots.day],
-      // A later run that couldn't reach Vitals must not erase the numbers.
       set: {
-        strength: sql`coalesce(excluded.strength, ${statSnapshots.strength})`,
-        stamina: sql`coalesce(excluded.stamina, ${statSnapshots.stamina})`,
-        knowledge: sql`coalesce(excluded.knowledge, ${statSnapshots.knowledge})`,
+        strength: kept(sql`excluded.strength`, statSnapshots.strength),
+        stamina: kept(sql`excluded.stamina`, statSnapshots.stamina),
+        knowledge: kept(sql`excluded.knowledge`, statSnapshots.knowledge),
+        scale: SCALE,
       },
     });
 }
@@ -475,7 +481,7 @@ export async function firstSnapshot(userId: string, from: string, to: string): P
   const [row] = await db
     .select()
     .from(statSnapshots)
-    .where(and(eq(statSnapshots.userId, userId), isNotNull(statSnapshots.knowledge), gte(statSnapshots.day, from), lte(statSnapshots.day, to)))
+    .where(and(eq(statSnapshots.userId, userId), eq(statSnapshots.scale, SCALE), isNotNull(statSnapshots.knowledge), gte(statSnapshots.day, from), lte(statSnapshots.day, to)))
     .orderBy(asc(statSnapshots.day))
     .limit(1);
   return row ?? null;
@@ -486,8 +492,16 @@ export async function snapshotAt(userId: string, day: string): Promise<StatValue
   const [row] = await db
     .select()
     .from(statSnapshots)
-    .where(and(eq(statSnapshots.userId, userId), lte(statSnapshots.day, day), gte(statSnapshots.day, addDays(day, -7))))
+    .where(and(eq(statSnapshots.userId, userId), eq(statSnapshots.scale, SCALE), lte(statSnapshots.day, day), gte(statSnapshots.day, addDays(day, -7))))
     .orderBy(desc(statSnapshots.day))
     .limit(1);
   return row ?? null;
 }
+
+/** Each night's Knowledge since `from`, oldest first. */
+export const knowledgeSince = (userId: string, from: string): Promise<{ date: string; value: number }[]> =>
+  db
+    .select({ date: statSnapshots.day, value: sql<number>`${statSnapshots.knowledge}` })
+    .from(statSnapshots)
+    .where(and(eq(statSnapshots.userId, userId), eq(statSnapshots.scale, SCALE), isNotNull(statSnapshots.knowledge), gte(statSnapshots.day, from)))
+    .orderBy(asc(statSnapshots.day));

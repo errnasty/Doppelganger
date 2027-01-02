@@ -5,8 +5,8 @@ import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { addDays, dayIn } from "@/lib/days";
 import { aboutStudy, getMindWeek, getStudyTime } from "@/modules/mind";
-import { aboutSkills } from "./about";
-import { homeSettings, skillCheckins } from "./db/schema";
+import { aboutPoints, aboutSkills } from "./about";
+import { homeSettings, skillCheckins, statSnapshots } from "./db/schema";
 import { sendReminders } from "./lib/push";
 import { countHours } from "./lib/sync";
 import * as store from "./store";
@@ -168,6 +168,17 @@ describe("stats and reminders", () => {
     expect(await store.snapshotAt(BOB, TODAY)).toBeNull();
   });
 
+  it("never compares a number from before the middle adult had 50, and replaces it the same night", async () => {
+    await db.insert(statSnapshots).values([{ userId: BOB, day: TODAY, strength: 39, stamina: 63, knowledge: 26 }, { userId: BOB, day: addDays(TODAY, -20), strength: 30, stamina: 50, knowledge: 20 }]);
+    expect(await store.snapshotAt(BOB, TODAY)).toBeNull();
+    expect(await store.firstSnapshot(BOB, addDays(TODAY, -30), TODAY)).toBeNull();
+    expect(await store.knowledgeSince(BOB, addDays(TODAY, -30))).toEqual([]);
+    await store.saveSnapshot(BOB, TODAY, { strength: null, stamina: 48, knowledge: 59 });
+    expect(await store.snapshotAt(BOB, TODAY)).toMatchObject({ strength: null, stamina: 48, knowledge: 59 });
+    expect(await store.knowledgeSince(BOB, addDays(TODAY, -30))).toEqual([{ date: TODAY, value: 59 }]);
+    await db.delete(statSnapshots).where(eq(statSnapshots.userId, BOB));
+  });
+
   it("reminds once, only on an unconfirmed day, and retries when nothing got through", async () => {
     process.env.VAPID_PUBLIC_KEY = "p";
     process.env.VAPID_PRIVATE_KEY = "k";
@@ -226,7 +237,12 @@ describe("what Ask reads", () => {
       expect(skills.lines[0]).toMatch(/^- Cello: level 2 \(Novice\), 4h 30m in total; last 7 days 1h 30m, the 7 before 3h; last practised .*\(2 days ago\); 4h 30m to level 3, about \d+ days/);
       expect((await aboutSkills(ADA)).flatMap((s) => s.lines).join()).not.toContain("Cello");
       const study = (await aboutStudy(EVE)).flatMap((s) => s.lines).join("\n");
-      expect(study).toMatch(/Knowledge: not enough reviews/);
+      // No number, and no word of one, until it's known who to compare with.
+      expect(await aboutPoints(EVE, ["knowledge"])).toEqual([]);
+      await store.saveSettings(EVE, { birthYear: 1990, sex: "female" });
+      expect((await aboutPoints(EVE, ["knowledge"]))[0].lines).toEqual(["- Knowledge: no number yet. Needs a day of reading or flashcards"]);
+      await db.execute(sql`insert into app.reading_sessions (user_id, item_kind, item_id, day, active_seconds, title) values (${EVE}, 'article', ${randomUUID()}, ${TODAY}, 2400, 'A page')`);
+      expect((await aboutPoints(EVE, ["knowledge"]))[0].lines[0]).toMatch(/^- Knowledge \(.*\): [1-9]\d of 100; top \d+% of adults, estimated/);
       expect(study).toContain("Last 7 days: 0 minutes read, 0 flashcards reviewed");
     } finally {
       await db.delete(profiles).where(eq(profiles.id, EVE));

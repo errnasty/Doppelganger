@@ -1,12 +1,9 @@
 /**
  * What adults measure, from published studies. Every number here was read from
  * the source named above it; docs/world-rank.md lists them with links and says
- * what each one can't tell. Nothing here is estimated.
+ * what each one can't tell. What is estimated is in own-scales.ts.
  */
 export type Sex = "male" | "female";
-
-/** Adults in the world: 8.23 billion people, less 2.41 billion under 18 (UN, 2025). */
-export const ADULTS = 5.8e9;
 
 /**
  * VO2 max measured on a treadmill, by ten years of age from 20 to 79
@@ -107,3 +104,6 @@ export const READS_DAYS = [[0, 1], [1, 0.59], [4, 0.3], [7, 0.16]] as const;
 
 /** Minutes read by those who did, on a day they did (American Time Use Survey, 2023). */
 export const READING_MINUTES = { half: 60, average: 97 } as const;
+
+/** Adults who finished at least this many books in a year, in any form (YouGov, 2025, United States). */
+export const BOOKS_A_YEAR = [[1, 0.6], [5, 0.32], [10, 0.19], [20, 0.1], [50, 0.04]] as const;

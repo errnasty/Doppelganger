@@ -29,7 +29,7 @@ export const hasOutline = (rows: StatRow[]) => rows.filter((r) => r.before !== n
 export function StatNumbers({ rows, days }: { rows: StatRow[]; days: number }) {
   const outlined = hasOutline(rows);
   return (
-    <ul className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-x-3 gap-y-1.5 lg:gap-y-2">
+    <ul className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-x-3 gap-y-1 lg:gap-y-2">
       {rows.map((r) => {
         const { label, href, colour } = STATS.find((s) => s.id === r.id)!;
         const moved = r.value !== null && change(r.value, r.before);

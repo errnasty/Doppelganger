@@ -2,7 +2,7 @@ import "server-only";
 import { addDays } from "@/lib/days";
 import { rowsOf, type ExportParts } from "@/lib/export/rows";
 import { vitals } from "@/lib/vitals/client";
-import { bodySettingsSchema, statsSchema, type Activity, type Workout } from "@/lib/vitals/types";
+import { bodySettingsSchema, worldSchema, type Activity, type Workout } from "@/lib/vitals/types";
 import { trainingGoals, trainingMessages, trainingSessions } from "./db/schema";
 import { loadActivities, loadTrends, loadWorkouts } from "./queries";
 
@@ -38,7 +38,7 @@ async function everyWorkout(): Promise<Workout[]> {
 /** Body's part of the signed-in person's own copy of their data. Vitals knows who asks from their sign-in. */
 export const exportBody = (userId: string): ExportParts => ({
   settings: () => vitals("/body/settings", { schema: bodySettingsSchema }),
-  stats: () => vitals("/stats", { schema: statsSchema }),
+  figures: () => vitals("/world", { schema: worldSchema }),
   dailyFigures: () => loadTrends(TREND_DAYS),
   activities: everyActivity,
   gymSessions: everyWorkout,

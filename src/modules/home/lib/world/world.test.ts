@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { World } from "@/lib/vitals/types";
-import { compare, type Person, vo2maxOf } from "./compare";
+import { compare, type Person, type Study, vo2maxOf } from "./compare";
 import { ahead, below, zAt } from "./normal";
+import { remembered, trainingLoad, weeklyVolume } from "./own-scales";
+import { pointsAt, pointsOf } from "./points";
 import { LIFTED, VO2MAX } from "./norms";
-import { arrivalOf, nextAfter, placeOf, RANKS, rankOf, TOP_PLACE, topPeople, topShare } from "./ranks";
+import { arrivalOf, nextAfter, placeOf, RANKS, rankOf, TOP_PLACE, topAdults, topShare } from "./ranks";
 
 const MAN: Person = { age: 25, sex: "male" };
-const NOTHING: World = { today: "2026-12-01", vo2max: null, resting_hr: null, active_minutes: null, five_km: null, longest_run_m: null, lifts: [], other_lifts: [], needs_weight: false, pull_ups: null, gym_days: null, lifts_as_of: null };
+const NOTHING: World = { today: "2026-12-01", vo2max: null, resting_hr: null, active_minutes: null, five_km: null, longest_run_m: null, lifts: [], other_lifts: [], needs_weight: false, pull_ups: null, gym_days: null, lifts_as_of: null, weekly_volume: null, training_load: null };
+const study = (known: Partial<Study>): Study => ({ days: 0, minutes: null, cards: null, remembered: null, books: null, ...known });
 const lift = (key: "squat" | "bench" | "deadlift", ratio: number) => ({ key, ratio, weight_kg: ratio * 80, date: "2026-11-20" });
 const shareOf = (person: Person, body: Partial<World>, id: string) =>
   compare(person, { ...NOTHING, ...body }, null).parts.flatMap((p) => p.measures).find((m) => m.id === id)!.share!;
@@ -53,7 +56,22 @@ describe("ranks", () => {
 
   it("are said in round numbers", () => {
     expect([topShare(1), topShare(0.163), topShare(0.0034), topShare(0.0005)]).toEqual(["Top 100%", "Top 16%", "Top 0.3%", "Top 0.05%"]);
-    expect([topPeople(1), topPeople(0.163), topPeople(0.0005)]).toEqual(["Top 5.8 billion in the world", "Top 950 million in the world", "Top 3 million in the world"]);
+    expect([topAdults(1), topAdults(0.163)]).toEqual(["Top 100% of adults, estimated", "Top 16% of adults, estimated"]);
+  });
+});
+
+describe("points", () => {
+  it("put the middle adult at 50, and agree with the rank everywhere", () => {
+    expect([0.75, 0.5, 0.25, 0.1, 0.03, 0.01, 0.002, 0.0005].map(pointsOf)).toEqual([40, 50, 60, 69, 79, 85, 94, 100]);
+    expect([pointsAt(-99), pointsAt(99)]).toEqual([0, 100]);
+    for (let share = 0.999; share > 0.001; share -= 0.001) expect(pointsOf(share - 0.001)).toBeGreaterThanOrEqual(pointsOf(share));
+  });
+
+  it("stop at 80 for a figure on a scale of the app's own", () => {
+    expect([12.5, 50, 200, 5000].map((n) => pointsAt(remembered(n)))).toEqual([31, 50, 69, 80]);
+    expect([25, 50, 100, 900].map((n) => pointsAt(weeklyVolume(n)))).toEqual([50, 63, 75, 80]);
+    expect([0, 25, 50, 300].map((n) => pointsAt(trainingLoad(n)))).toEqual([44, 56, 69, 80]);
+    expect([remembered(0), weeklyVolume(0)]).toEqual([-Infinity, -Infinity]);
   });
 });
 
@@ -122,27 +140,51 @@ describe("comparing someone", () => {
   });
 
   it("says nothing it can't know", () => {
-    const { parts, rank } = compare(MAN, { ...NOTHING, resting_hr: 55, gym_days: 3, longest_run_m: 12_000 }, { days: 0, minutes: null, cards: null });
+    const { parts, rank } = compare(MAN, { ...NOTHING, resting_hr: 55, gym_days: 3, longest_run_m: 12_000 }, study({ days: 0, minutes: null, cards: null }));
     expect(parts.map((p) => p.rank)).toEqual([null, null, null]);
     expect(parts[0].measures.find((m) => m.id === "longest_run")).toEqual({ id: "longest_run", value: 12_000, share: null });
     expect(rank).toBeNull();
     // One part isn't a whole person; two are.
     const runner = { ...NOTHING, vo2max: 55.2 };
     expect(compare(MAN, runner, null)).toMatchObject({ rank: null, parts: [{ rank: { name: "Gold III" } }, {}, {}] });
-    expect(compare(MAN, runner, { days: 7, minutes: 60, cards: 0.9 }).rank).not.toBeNull();
+    expect(compare(MAN, runner, study({ days: 7, minutes: 60, cards: 0.9 })).rank).not.toBeNull();
+  });
+
+  it("never costs anyone anything to start flashcards, books, lifting more or training more", () => {
+    const points = (known: Partial<Study>, body: Partial<World> = {}) => compare(MAN, { ...NOTHING, vo2max: 50, lifts: [lift("bench", 1.1)], ...body }, study({ days: 4, minutes: 30, ...known })).parts;
+    const [stamina, strength, mind] = points({});
+    for (const n of [0, 1, 20, 60, 200, 900]) {
+      expect(points({ remembered: n })[2].points!).toBeGreaterThanOrEqual(mind.points!);
+      expect(points({ books: n })[2].points!).toBeGreaterThanOrEqual(mind.points!);
+      expect(points({}, { weekly_volume: n })[1].points!).toBeGreaterThanOrEqual(strength.points!);
+      expect(points({}, { training_load: n })[0].points!).toBeGreaterThanOrEqual(stamina.points!);
+    }
+    expect(points({ books: 20 })[2].points!).toBeGreaterThan(mind.points!);
+    // Too little to help: shown, but no part of the score.
+    expect(points({ books: 1 })[2].measures.find((m) => m.id === "books")).toMatchObject({ value: 1, counts: 0 });
+  });
+
+  it("counts what is known by its share of the whole", () => {
+    const mind = compare(MAN, null, study({ days: 7, minutes: 60, remembered: 400, books: 50 })).parts[2];
+    const counts = Object.fromEntries(mind.measures.map((m) => [m.id, m.counts]));
+    expect(counts).toEqual({ days: 0.4, minutes: 0.25, remembered: 0.2, books: 0.15 });
+    const some = compare(MAN, null, study({ days: 7, minutes: 60 })).parts[2];
+    expect(some.measures.map((m) => Math.round(m.counts! * 100))).toEqual([62, 38]);
+    // Cards and books alone don't make a score.
+    expect(compare(MAN, null, study({ remembered: 400, books: 9 })).parts[2].points).toBeNull();
   });
 
   it("doesn't lift someone for giving up reading", () => {
     const strong = { ...NOTHING, vo2max: 60, lifts: [lift("squat", 2.5)] };
-    const reading = compare(MAN, strong, { days: 2, minutes: 15, cards: null });
-    const stopped = compare(MAN, strong, { days: 0, minutes: 0, cards: null });
+    const reading = compare(MAN, strong, study({ days: 2, minutes: 15, cards: null }));
+    const stopped = compare(MAN, strong, study({ days: 0, minutes: 0, cards: null }));
     expect(stopped.parts[2].share!).toBeGreaterThan(reading.parts[2].share!);
     expect(stopped.share!).toBeGreaterThan(reading.share!);
   });
 
   it("puts the parts together, and says what would lift each", () => {
     const body = { ...NOTHING, vo2max: 52, five_km: { seconds: 1500, source: "run" as const, date: "2026-11-01" }, resting_hr: 55, active_minutes: 260, lifts: [lift("squat", 1.4), lift("bench", 1.05), lift("deadlift", 1.8)], gym_days: 3 };
-    const all = compare(MAN, body, { days: 5, minutes: 35, cards: null });
+    const all = compare(MAN, body, study({ days: 5, minutes: 35, cards: null }));
     const shares = all.parts.map((p) => p.share!);
     expect(all.share!).toBeGreaterThan(Math.min(...shares));
     expect(all.share!).toBeLessThan(Math.max(...shares));

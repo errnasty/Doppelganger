@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "@/lib/days";
-import { PARTS, type Activity, type ActivityDetail, type BodyDay, type BodySettings, type BodyStats, type BodyYear, type Exercise, type Muscle, type Planning, type Part, type Race, type Stat, type StatDetail, type Trained, type TrainingPlan, type Trend, type Trends, type Workout, type WorkoutDetail, type World } from "@/lib/vitals/types";
+import { PARTS, type Activity, type ActivityDetail, type BodyDay, type BodySettings, type BodyYear, type Exercise, type Muscle, type Planning, type Part, type Race, type Trained, type TrainingPlan, type Trend, type Trends, type Workout, type WorkoutDetail, type World } from "@/lib/vitals/types";
 
 /**
  * The body data of a sample account. Real body data lives in Vitals, which must
@@ -352,14 +352,6 @@ function activityInFull(a: Activity, now: Now): ActivityDetail {
   };
 }
 
-const stat = (value: number): Stat => ({ value: Math.round(value), coverage: 1, trusted: true, progress: null });
-const strengthOn = (day: string, today: string) => 57 - daysBetween(day, today) * 0.09;
-const staminaOn = (day: string, today: string) => 64 - daysBetween(day, today) * 0.12;
-const statsOn = (day: string, today: string): BodyStats => ({
-  as_of: day,
-  strength: stat(strengthOn(day, today)),
-  stamina: stat(staminaOn(day, today)),
-});
 const readinessOn = (day: string, today: string) => (day === today ? 78 : Math.round(66 + 14 * Math.sin(numberOf(day) / 5) + 6 * chance(day, 8)));
 
 /** `count` readings, evenly spread over `span` days and ending today. */
@@ -475,29 +467,6 @@ function trends(now: Now, span: number): Trends {
   };
 }
 
-function statDetail(which: string, today: string): StatDetail {
-  const strong = which === "strength";
-  const value = strong ? strengthOn : staminaOn;
-  const part = (e: (typeof EXERCISES)[number]) => {
-    const best = oneRep({ weight_kg: toPlate(e.start + (e.gain * HISTORY_DAYS) / 7), reps: e.reps })!;
-    const times = best / BODYWEIGHT;
-    return { label: e.label, display: `${Math.round(best)} kg`, detail: `${times.toFixed(2)}× bodyweight`, points: Math.round(Math.min(95, 32 + times * 22)) };
-  };
-  return {
-    as_of: today,
-    stat: stat(value(today, today)),
-    previous: Math.round(value(addDays(today, -30), today)),
-    parts: strong
-      ? EXERCISES.map(part)
-      : [
-          { label: "VO2 max", display: "51", detail: "From your runs", points: 68 },
-          { label: "Weekly distance", display: "29 km", detail: "Middle of the last 6 weeks", points: 61 },
-          { label: "Resting heart rate", display: "51 bpm", detail: "Middle of the last 30 days", points: 66 },
-        ],
-    history: line(today, 168, 24, (d) => value(d, today)),
-  };
-}
-
 function about(today: string) {
   const months = Map.groupBy(activities(today), (a) => a.date.slice(0, 7));
   const monthly = [...months].slice(0, 4).map(([month, list]) => {
@@ -506,13 +475,10 @@ function about(today: string) {
     const km = runs.reduce((sum, a) => sum + parseFloat(a.distance!), 0);
     return `- ${name}: ${runs.length} runs, ${Math.round(km)} km; ${list.filter((a) => a.type === "strength_training").length} gym sessions`;
   });
-  const now = statsOn(today, today);
-  const then = statsOn(addDays(today, -90), today);
   return {
     as_of: today,
     sections: [
       { title: "Activities, by month", lines: monthly },
-      { title: "Fitness", lines: [`- Strength ${now.strength.value} of 100 (${then.strength.value} 90 days ago)`, `- Stamina ${now.stamina.value} of 100 (${then.stamina.value} 90 days ago)`] },
       { title: "Sleep and recovery", lines: ["- Last night: 7h 24m", "- Usual resting heart rate: 51 bpm", `- Readiness today: ${readinessOn(today, today)} of 100`] },
     ],
   };
@@ -580,15 +546,19 @@ function yearOf(year: number, now: Now): BodyYear {
   };
 }
 
-function worldOf(now: Now): World {
-  const since = (days: number) => addDays(now.today, 1 - days);
-  const runs = activities(now.today).filter((a) => a.type === "running" && a.date <= now.today);
-  const gym = workouts(now).filter((w) => w.date > since(28 + 1) && w.date <= now.today);
+/** The figures behind the points as they were on a day. Each has crept up over the half year. */
+function worldOf(now: Now, day = now.today): World {
+  const since = (days: number) => addDays(day, 1 - days);
+  const ago = daysBetween(day, now.today);
+  const weight = settingsOf(now).bodyweight_kg ?? BODYWEIGHT;
+  const runs = activities(now.today).filter((a) => a.type === "running" && a.date <= day);
+  const all = workouts(now).filter((w) => w.date <= day);
+  const gym = all.filter((w) => w.date > since(28 + 1));
   const bestOf = (exercise: string) => {
-    const done = workouts(now).flatMap((w) => (w.date < since(84) ? [] : w.sets.filter((s) => s.exercise === exercise && s.weight_kg && s.reps).map((s) => ({ date: w.date, kg: s.weight_kg! * (1 + s.reps! / 30) }))));
+    const done = all.flatMap((w) => (w.date < since(84) ? [] : w.sets.filter((s) => s.exercise === exercise && s.weight_kg && s.reps).map((s) => ({ date: w.date, kg: s.weight_kg! * (1 + s.reps! / 30) }))));
     if (!done.length) return [];
     const top = done.reduce((a, b) => (b.kg > a.kg ? b : a));
-    return [{ weight_kg: top.kg, ratio: top.kg / (settingsOf(now).bodyweight_kg ?? BODYWEIGHT), date: top.date }];
+    return [{ weight_kg: top.kg, ratio: top.kg / weight, date: top.date }];
   };
   const best = (["squat", "bench", "deadlift"] as const).flatMap((key) =>
     bestOf(EXERCISES.find((e) => e.label.toLowerCase().includes(key))!.exercise).map((l) => ({ key, ...l })),
@@ -598,11 +568,11 @@ function worldOf(now: Now): World {
     return found ? bestOf(found.exercise).map((l) => ({ key, label: found.label, ...l })) : [];
   });
   return {
-    today: now.today,
-    vo2max: 50.5,
-    resting_hr: 54,
+    today: day,
+    vo2max: Math.round((50.5 - ago * 0.02) * 10) / 10,
+    resting_hr: 51 + Math.round(ago * 0.03),
     active_minutes: 265,
-    five_km: { seconds: 1460, source: "run", date: since(20) },
+    five_km: { seconds: 1460 + ago, source: "run", date: since(20) },
     longest_run_m: Math.max(0, ...runs.filter((r) => r.date >= since(30)).map(metres)) || null,
     lifts: best,
     other_lifts: others,
@@ -610,6 +580,8 @@ function worldOf(now: Now): World {
     pull_ups: null,
     gym_days: new Set(gym.map((w) => w.date)).size / 4,
     lifts_as_of: null,
+    weekly_volume: gym.reduce((sum, w) => sum + (w.volume_kg ?? 0), 0) / 4 / weight,
+    training_load: 42 - Math.round(ago * 0.05),
   };
 }
 
@@ -675,12 +647,6 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
           empty_reason: null,
         },
       };
-    case "GET /stats": {
-      return { data: statsOn(query.get("date") ?? today, today) };
-    }
-    case "GET /stats/strength":
-    case "GET /stats/stamina":
-      return { data: statDetail(path.split("/")[2], today) };
     case "GET /activities":
       if (query.get("date")) {
         const [from, to] = [query.get("date")!, query.get("until") ?? query.get("date")!];
@@ -713,7 +679,9 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
     case "GET /year":
       return { data: yearOf(Number(query.get("year")), now) };
     case "GET /world":
-      return { data: worldOf(now) };
+      return { data: worldOf(now, query.get("date") ?? today) };
+    case "GET /world/weeks":
+      return { data: { weeks: Array.from({ length: 12 }, (_, i) => worldOf(now, addDays(today, 7 * (i - 11)))) } };
     case "GET /gym/trained":
       return { data: trained(now) };
     case "GET /planning":
@@ -748,9 +716,3 @@ export function answerAsSample({ method, path: asked, body }: Ask, now: Now): An
 /** For the skills of a sample account: minutes of one kind of training, by day. */
 export const sampleMinutes = (today: string, type: "running" | "strength_training") =>
   new Map(activities(today).filter((a) => a.type === type).map((a) => [a.date, Math.round(a.seconds / 60)]));
-
-/** What Strength and Stamina were on a day, for the outline of 90 days ago. */
-export const sampleStats = (day: string, today: string) => ({
-  strength: Math.round(strengthOn(day, today)),
-  stamina: Math.round(staminaOn(day, today)),
-});

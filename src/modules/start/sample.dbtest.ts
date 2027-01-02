@@ -23,7 +23,7 @@ import { changeStart, getStart } from "@/lib/start/store";
 /* eslint-disable no-restricted-imports -- a test may look inside the modules it fills */
 import { listSkills } from "@/modules/home/store";
 import { getDueCards } from "@/modules/mind/lib/activity/due";
-import { getKnowledge } from "@/modules/mind/lib/activity/knowledge";
+import { getStudyHabit } from "@/modules/mind/lib/activity/habit";
 import { listAccounts, listReview, loadDailyMoney, loadInvestments, loadOverview } from "@/modules/money/store";
 /* eslint-enable no-restricted-imports */
 import { endSample, makeSample } from "./sample";
@@ -58,7 +58,7 @@ it("fills an account of its own, and leaves the person's alone", async () => {
 
   expect((await listSkills(id)).map((s) => s.name)).toEqual(["Running", "Strength training", "Spanish"]);
   expect((await getDueCards(id)).due).toBe(8);
-  expect((await getKnowledge(id)).value).toBeGreaterThan(25);
+  expect(await getStudyHabit(id, { from: addDays(TODAY, -27), to: TODAY, timezone: "Europe/Paris" })).toMatchObject({ days: 6, books: 1 });
   const own = await listAccounts(id);
   expect(own).toHaveLength(4);
 

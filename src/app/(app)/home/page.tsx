@@ -32,8 +32,8 @@ export default async function HomePage() {
   ]);
   const guide = await loadGuide(user.id, sampleOf !== null, {
     skill: data.skills.length > 0,
-    // Typed in by hand counts as well, which only the stats can tell.
-    workout: data.bodyOff ? null : Boolean(data.body && (hasBodyData(data.body.garmin) || data.body.stats.strength.coverage)),
+    // Typed in by hand counts as well, which Garmin doesn’t know of.
+    workout: data.bodyOff ? null : Boolean(data.body && (hasBodyData(data.body.garmin) || data.body.lastGym)),
     account: accounts.length > 0,
   });
   // What there is still to set up in Money. Its figures come from loadHome.

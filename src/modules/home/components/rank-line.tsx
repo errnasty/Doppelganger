@@ -1,19 +1,19 @@
 import { ChevronRight, Medal } from "lucide-react";
 import { Item } from "@astryxdesign/core/Item";
-import { topPeople } from "@/modules/home/lib/world/ranks";
+import { topAdults } from "@/modules/home/lib/world/ranks";
 import type { WorldRank } from "@/modules/home/queries";
 import { RankBadge } from "./rank-badge";
 
-/** Under the name on Home: the rank, how many people that is, and the way to what is behind it. */
+/** Under the name on Home: the rank, where that is among adults, and the way to what is behind it. */
 export function RankLine({ data, late }: { data: WorldRank | null; late: boolean }) {
   const rank = data?.rank;
   const note = !data
     ? "Add your birth year and sex"
     : rank
-      ? topPeople(data.share!)
+      ? topAdults(data.share!)
       : late || !data.body
         ? "Waiting for your body data"
-        : "Needs two of stamina, strength and mind";
+        : "Needs two of stamina, strength and knowledge";
   return (
     <Item
       // The row's own padding hangs outside, so the badge and the arrow keep to the edges of everything else.

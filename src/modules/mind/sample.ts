@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { addDays } from "@/lib/days";
 import {
+  books,
   articles,
   dailyBriefs,
   directoryFlashcards,
@@ -18,7 +19,7 @@ import {
 import { briefSettingsKey, DEFAULT_BRIEF_LEVEL } from "@/modules/mind/lib/today/brief-plan";
 import { briefSettingsHash } from "@/modules/mind/lib/today/brief-queue";
 import { parseTasks } from "@/modules/mind/lib/tasks/parse";
-import { ARTICLES, BRIEF, FOLDERS, NOTES, QUESTIONS, SITES, TAGS, WORDS } from "./sample-content";
+import { ARTICLES, BOOKS, BRIEF, FOLDERS, NOTES, QUESTIONS, SITES, TAGS, WORDS } from "./sample-content";
 
 /** How long the sample person has been learning Spanish. */
 const STUDY_DAYS = 120;
@@ -127,6 +128,7 @@ export async function seedSample(userId: string, today: string): Promise<{ tagId
     await tx.insert(directoryFlashcards).values(cards);
     await tx.insert(readingSessions).values(sessions);
     await tx.insert(flashcardReviews).values(reviews);
+    await tx.insert(books).values(BOOKS.map(({ ago, ...b }) => ({ ...b, userId, startedOn: ago === null ? null : addDays(today, -ago - 30), finishedOn: b.status === "finished" && ago !== null ? addDays(today, -ago) : null })));
     await tx.insert(dailyBriefs).values({
       userId,
       // Left empty so that nothing offers to write it again.

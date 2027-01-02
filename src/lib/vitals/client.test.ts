@@ -115,9 +115,9 @@ describe("vitals client", () => {
     vi.stubEnv("VITALS_SERVICE_KEY", "service");
     const fetch = reply(200, { ok: true });
     vi.stubGlobal("fetch", fetch);
-    await vitalsAsService("abc", "/stats", schema);
+    await vitalsAsService("abc", "/world", schema);
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://vitals.test/internal/users/abc/stats");
+    expect(url).toBe("https://vitals.test/internal/users/abc/world");
     expect(init.headers).toEqual({ "X-Service-Key": "service" });
   });
 });

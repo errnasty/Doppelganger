@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { seeRank } from "@/modules/home/actions";
-import { type Arrival, arrivalOf, placeOf, type Rank, topPeople } from "@/modules/home/lib/world/ranks";
+import { type Arrival, arrivalOf, placeOf, type Rank, topAdults } from "@/modules/home/lib/world/ranks";
 import { Moment } from "./level-up";
 import { RankReveal } from "./rank-reveal";
 
@@ -28,7 +28,7 @@ export function RankMoment({ arrival, share }: { arrival: Arrival; share: number
       <div className="flex flex-col gap-1">
         <Heading level={2}>{rank.name}</Heading>
         <Text color="secondary" hasTabularNumbers>
-          {topPeople(share)}
+          {topAdults(share)}
         </Text>
       </div>
     </Moment>

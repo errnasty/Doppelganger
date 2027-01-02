@@ -1,5 +1,3 @@
-import { ADULTS } from "./norms";
-
 /** Each rank and the share of adults at or above where it starts. */
 export const RANKS = [
   { id: "bronze", name: "Bronze", top: 1 },
@@ -75,8 +73,5 @@ export function topShare(share: number): string {
   return `Top ${percent < 0.1 ? percent.toFixed(2) : percent < 1 ? percent.toFixed(1) : Math.round(percent)}%`;
 }
 
-/** "Top 940 million in the world". Two figures, because more would claim too much. */
-export function topPeople(share: number): string {
-  const people = Number((share * ADULTS).toPrecision(2));
-  return `Top ${people >= 1e9 ? `${(people / 1e9).toFixed(1)} billion` : `${Math.round(people / 1e6)} million`} in the world`;
-}
+/** "Top 44% of adults, estimated": how sure it is belongs beside it. */
+export const topAdults = (share: number) => `${topShare(share)} of adults, estimated`;

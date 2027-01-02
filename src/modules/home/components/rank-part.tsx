@@ -17,7 +17,7 @@ import { RankBadge } from "./rank-badge";
 export function RankPart({ part, body }: { part: Part; body: World | null }) {
   const [open, setOpen] = useState(false);
   const { name, about, colour } = PARTS[part.id];
-  const { rank, share, measures, next } = part;
+  const { rank, share, points, measures, next } = part;
   const lacking = rank ? null : missing(part.id, body);
   const goal = next && say(next, body);
   const old = part.id === "strength" && rank ? body?.lifts_as_of : null;
@@ -35,14 +35,14 @@ export function RankPart({ part, body }: { part: Part; body: World | null }) {
         <span className="flex min-w-0 flex-1 flex-col">
           <Text weight="semibold">{name}</Text>
           <Text type="supporting" color="secondary">
-            {lacking ? lacking.text : (about ?? rank!.name)}
+            {lacking ? lacking.text : [rank!.name, about].filter(Boolean).join(" · ")}
           </Text>
           {old && <Text type="supporting" color="secondary">Last lift {fullDay(old)}</Text>}
         </span>
         {rank && (
           <span className="flex shrink-0 flex-col items-end">
-            <Text weight="semibold" hasTabularNumbers>{topShare(share!)}</Text>
-            {about && <Text type="supporting" color="secondary">{rank.name}</Text>}
+            <Text weight="semibold" hasTabularNumbers>{points}</Text>
+            <Text type="supporting" color="secondary" hasTabularNumbers>{topShare(share!)}</Text>
           </span>
         )}
         <ChevronDown aria-hidden className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:text-foreground", open && "rotate-180")} />

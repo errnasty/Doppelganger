@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { dayIn } from "@/lib/days";
-import { articles, dailyBriefs, directoryItems, directoryTasks, readingSessions } from "@/modules/mind/db/schema";
+import { articles, books, dailyBriefs, directoryItems, directoryTasks, readingSessions } from "@/modules/mind/db/schema";
 import { briefStories, type BriefStory } from "@/modules/mind/lib/today/brief-glance";
 
 // What Mind has for the cards on Home. Everything is read from what's stored:
@@ -37,7 +37,7 @@ export async function getLastRead(userId: string, most = 3): Promise<LastRead[]>
     .limit(40);
   const recent = [...new Map(rows.toReversed().map((r) => [r.id, r])).values()].sort((a, b) => rows.indexOf(a) - rows.indexOf(b));
   const ids = (kind: (typeof rows)[number]["kind"]) => recent.filter((r) => r.kind === kind).map((r) => r.id);
-  const [fromFeeds, kept] = await Promise.all([
+  const [fromFeeds, kept, fromBooks] = await Promise.all([
     ids("article").length
       ? db
           .select({ id: articles.id, title: articles.title })
@@ -50,12 +50,18 @@ export async function getLastRead(userId: string, most = 3): Promise<LastRead[]>
           .from(directoryItems)
           .where(and(eq(directoryItems.userId, userId), inArray(directoryItems.id, ids("directory_item")), ne(directoryItems.readingStatus, "done")))
       : [],
+    ids("book").length
+      ? db
+          .select({ id: books.id, title: books.title })
+          .from(books)
+          .where(and(eq(books.userId, userId), inArray(books.id, ids("book")), eq(books.status, "reading")))
+      : [],
   ]);
-  const titles = new Map([...fromFeeds, ...kept].map((r) => [r.id, r.title]));
+  const titles = new Map([...fromFeeds, ...kept, ...fromBooks].map((r) => [r.id, r.title]));
   return recent
     .flatMap(({ kind, id, day }) => {
       const title = titles.get(id);
-      return title ? [{ id, title, day, href: kind === "article" ? `/feeds?article=${id}` : `/directory?item=${id}` }] : [];
+      return title ? [{ id, title, day, href: kind === "article" ? `/feeds?article=${id}` : kind === "book" ? `/books/${id}` : `/directory?item=${id}` }] : [];
     })
     .slice(0, most);
 }

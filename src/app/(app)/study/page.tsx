@@ -9,7 +9,7 @@ import { fetchTasks, type TaskRow } from "@/modules/mind/actions/tasks";
 import { fetchDueCards, fetchCardStats, fetchLeeches, type DueCard, type StudyScope, type LeechCard } from "@/modules/mind/actions/review";
 import { fetchQuizzesAction, type QuizListItem } from "@/modules/mind/actions/quiz";
 import { composeTodaySession, type SessionPlan } from "@/modules/mind/actions/study-session";
-import { knowledgeOf } from "@/modules/home";
+import { KnowledgeSection, loadStat } from "@/modules/home";
 import { StudyShell } from "@/modules/mind/components/study/study-shell";
 import { isStudyTab } from "@/modules/mind/lib/study/tabs";
 
@@ -75,7 +75,7 @@ export default async function StudyPage({ searchParams }: { searchParams: Search
     fetchLeeches(),
     fetchQuizzesAction(),
     composeTodaySession(user.id),
-    knowledgeOf(user.id),
+    loadStat(user.id, "knowledge"),
   ]);
   const scopeLabel = scopeLabelR.status === "fulfilled" ? scopeLabelR.value : null;
   if (leechR.status === "fulfilled") leeches = leechR.value;
@@ -117,7 +117,7 @@ export default async function StudyPage({ searchParams }: { searchParams: Search
         quizzes={quizzes}
         quizId={sp.quiz ?? null}
         sessionPlan={sessionPlan}
-        knowledge={knowledgeR.status === "fulfilled" ? knowledgeR.value : null}
+        knowledge={knowledgeR.status === "fulfilled" && <KnowledgeSection data={knowledgeR.value} />}
       />
     </>
   );

@@ -50,10 +50,10 @@ export function PersonForm({ known }: { known: Known | null }) {
           <Selector label="Sex" placeholder="Choose" options={SEXES} value={sex} onChange={setSex} />
         </div>
         <Text type="supporting" color="secondary">
-          The studies compare people by age and by these two. Only used for this rank.
+          The studies compare people by age and by these two. Only used for your points and rank.
         </Text>
         <div className="flex gap-2">
-          <SaveButton type="submit" label={known ? "Save" : "See my rank"} variant={known ? undefined : "primary"} pending={pending} saved={saved} />
+          <SaveButton type="submit" label={known ? "Save" : "Compare"} variant={known ? undefined : "primary"} pending={pending} saved={saved} />
           {known && <Button label="Cancel" variant="ghost" onClick={() => setOpen(false)} />}
         </div>
       </form>

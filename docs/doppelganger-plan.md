@@ -196,7 +196,7 @@ A stat whose coverage is under a set threshold shows as "calibrating".
 | Bank emails | Email-to-webhook service posts to `/api/inbound/email` with a shared secret | Recipient address identifies the user; the sender picks the bank parser; rules set category and merchant; low-confidence results wait for review | Email message ID as `external_id` |
 | IBKR and Tiger | The app runs `/api/cron/money` daily | Request the Flex report with the user's token and query ID, collect the XML, update holdings, trades, dividends and cash | Trades keyed by IBKR's trade ID; holdings replaced per day |
 | Check-in reminder | The app runs `/api/cron/checkin` every 5 minutes | Send a web push to users whose chosen time falls in the window and who haven't confirmed today | One reminder per user per day |
-| Nightly snapshot | The app runs `/api/cron/snapshot` | Read Vitals `/stats` and Mind's Knowledge function, write one row per user, record level-ups | Keyed on user and date |
+| Nightly snapshot | The app runs `/api/cron/snapshot` | Read Vitals `/world` and Mind's study habit, compare them ([how](world-rank.md)), write one row per user, record level-ups | Keyed on user and date |
 
 Web push on iPhone works only when the app is installed to the home screen, so onboarding asks users to install it first. All cron routes check a shared secret, using `cron-auth.ts`, which 2nd-Brain already has.
 
@@ -341,7 +341,7 @@ The biggest risks are incomplete Garmin data, the database move and the size of 
 
 **Open questions:**
 
-- [ ] How is Knowledge scaled to 0–100? Calibrate after a month of real flashcard data.
+- [x] How is Knowledge scaled to 0–100? By comparison with other adults, like the other two ([how](world-rank.md)).
 - [ ] Where does bodyweight for Strength come from: a Garmin-linked scale, or manual entry?
 - [ ] Which banks and cards do the other two users have?
 - [x] Which Astryx theme is the starting point? Neutral, recoloured from the app's own palettes.

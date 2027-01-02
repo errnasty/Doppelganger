@@ -1,6 +1,7 @@
 // Stand-ins for the services the app talks to, so the signed-in tests need no
 // accounts, keys or network: Supabase sign-in, Voyage embeddings, Anthropic and
 // OpenRouter, which only has credit for the default model. The app reaches the last three through redirect-apis.mjs.
+import { library } from "./mock-library.mjs";
 import { yahoo } from "./mock-yahoo.mjs";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { createServer } from "node:http";
@@ -8,7 +9,7 @@ import { createMoomoo } from "./mock-moomoo.mjs";
 import { createTiger } from "./mock-tiger.mjs";
 import { mockVitals } from "./mock-vitals.mjs";
 import { CROWD } from "./crowd/people.mjs";
-import { ABOUT_WEEK, ANSWER, planReply, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, STRANGER, TABS_USER, UPLOAD_USER, USER, SERVICE_KEY, USES_TOOL } from "./fixtures.mjs";
+import { ABOUT_WEEK, ANSWER, planReply, DEFAULT_MODEL, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, PASSWORD, STRANGER, TABS_USER, READER, UPLOAD_USER, USER, SERVICE_KEY, USES_TOOL } from "./fixtures.mjs";
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const expiresAt = () => Math.floor(Date.now() / 1000) + 3600;
@@ -28,7 +29,7 @@ const userOf = ({ id, email }) => ({
   user_metadata: {},
   created_at: "2026-01-01T00:00:00Z",
 });
-const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, TABS_USER, STRANGER, ...NEWCOMERS].map((person) => ({
+const accounts = [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, TABS_USER, READER, STRANGER, ...NEWCOMERS].map((person) => ({
   token: token({ sub: person.id, email: person.email, role: "authenticated", aud: "authenticated", exp: expiresAt() }),
   user: userOf(person),
 }));
@@ -281,6 +282,12 @@ async function answer(req, res) {
   }
 
   if (url.pathname.startsWith("/yahoo/")) return json(...yahoo(url));
+
+  if (url.pathname.startsWith("/library/")) {
+    const found = library(url);
+    if (found?.picture) return res.writeHead(200, { "content-type": "image/png" }).end(found.picture);
+    return found ? json(200, found.json) : res.writeHead(404).end();
+  }
 
   if (url.pathname.startsWith("/moomoo/")) {
     const path = url.pathname.slice("/moomoo".length);

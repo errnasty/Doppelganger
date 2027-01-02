@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { rowsOf, type ExportParts } from "@/lib/export/rows";
 import {
   articles,
+  books,
   askMemory,
   askMessages,
   askThreads,
@@ -38,6 +39,7 @@ export const exportMind = (userId: string): ExportParts => ({
   quizzes: rowsOf(quizzes, userId),
   quizAttempts: rowsOf(quizAttempts, userId),
   readingSessions: rowsOf(readingSessions, userId),
+  books: rowsOf(books, userId),
   feedFolders: rowsOf(folders, userId),
   feeds: rowsOf(feeds, userId, ["etag", "lastModified", "lastError"]),
   keptArticles: () =>

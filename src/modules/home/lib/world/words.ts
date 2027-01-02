@@ -19,9 +19,13 @@ const WORDS: Record<MeasureId, { label: string; show: (value: number) => string 
   pull: { label: "Row, pulldown or pull-up", show: (n) => `${n.toFixed(2)} × body weight` },
   gym_days: { label: "Gym days a week", show: one },
   pull_ups: { label: "Most pull-ups in a set", show: String },
+  weekly_volume: { label: "Weight lifted a week", show: (n) => `${Math.round(n)} × body weight` },
+  training_load: { label: "Training load, 42 days", show: (n) => String(Math.round(n)) },
   days: { label: "Days a week with reading or cards", show: one },
   minutes: { label: "Minutes on those days", show: (n) => String(Math.round(n)) },
   cards: { label: "Cards up to date", show: (n) => `${Math.floor(n * 100)}%` },
+  remembered: { label: "Cards remembered", show: (n) => String(Math.round(n)) },
+  books: { label: "Books finished in 12 months", show: String },
 };
 
 /** A figure in words. A lift is said in kilograms, which is what's on the bar. */
@@ -39,7 +43,7 @@ export const labelOf = (id: MeasureId) => WORDS[id].label;
 export const PARTS: Record<PartId, { name: string; about: string | null; colour: string }> = {
   stamina: { name: "Stamina", about: null, colour: "var(--color-stat-stamina)" },
   strength: { name: "Strength", about: null, colour: "var(--color-stat-strength)" },
-  mind: { name: "Mind", about: "Consistency, not intelligence", colour: "var(--color-stat-knowledge)" },
+  mind: { name: "Knowledge", about: "Consistency, not intelligence", colour: "var(--color-stat-knowledge)" },
 };
 
 /** What a part without a rank is waiting for. */
@@ -48,4 +52,14 @@ export function missing(id: PartId, body: World | null): { text: string; href: s
   if (id === "stamina") return { text: "Needs a VO2 max from a watch, or a 5 km run", href: "/body/activities", action: "Open Activities" };
   if (body?.needs_weight) return { text: "Needs your body weight", href: "/body/stats/strength", action: "Add body weight" };
   return { text: "Needs a squat, bench press, deadlift, overhead press or row", href: "/body/gym/new", action: "Log a workout" };
+}
+
+/** The same in few enough words for one line beside Home's chart. */
+export function noteFor(id: PartId, { asked, body, off, late }: { /** Who to compare with is known. */ asked: boolean; body: World | null; off: boolean; late: boolean }): string {
+  if (id !== "mind" && off) return "Not set up yet";
+  if (!asked) return "Needs birth year";
+  if (id === "mind") return "Needs reading";
+  if (!body) return late ? "Waking up" : "Can’t be reached right now";
+  if (id === "stamina") return "Needs a 5 km run";
+  return body.needs_weight ? "Needs weight" : "Needs a main lift";
 }

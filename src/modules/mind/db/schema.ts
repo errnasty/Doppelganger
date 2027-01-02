@@ -12,6 +12,7 @@ import type {
 import {
   bigint,
   boolean,
+  customType,
   date,
   halfvec,
   index,
@@ -682,11 +683,13 @@ export const readingSessions = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => profiles.id, { onDelete: "cascade" }),
-    itemKind: text("item_kind").$type<"article" | "directory_item" | "brief" | "feeds">().notNull(),
+    itemKind: text("item_kind").$type<"article" | "directory_item" | "brief" | "feeds" | "book">().notNull(),
     itemId: uuid("item_id").notNull(),
     /** The reader's own calendar day, YYYY-MM-DD. */
     day: date("day", { mode: "string" }).notNull(),
     activeSeconds: integer("active_seconds").notNull(),
+    /** For a book: how many pages or chapters that was. */
+    amount: integer("amount"),
     title: text("title").notNull(),
     folderName: text("folder_name"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -701,6 +704,46 @@ export const readingSessions = pgTable(
     ),
   }),
 );
+
+/** Books someone reads or has read. A web novel is counted in chapters, and may have no last one yet. */
+export const books = pgTable(
+  "books",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    author: text("author"),
+    /** Open Library's key and cover number, for one found there. */
+    sourceKey: text("source_key"),
+    coverId: bigint("cover_id", { mode: "number" }),
+    status: text("status").$type<"reading" | "finished" | "want">().notNull(),
+    unit: text("unit").$type<"pages" | "chapters">().default("pages").notNull(),
+    total: integer("total"),
+    position: integer("position").default(0).notNull(),
+    startedOn: date("started_on", { mode: "string" }),
+    finishedOn: date("finished_on", { mode: "string" }),
+    note: text("note").default("").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => ({ userIdx: index("books_user_idx").on(t.userId, t.status, t.updatedAt) }),
+);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+/** A book's cover, kept apart so that lists of books don't carry pictures along. */
+export const bookCovers = pgTable("book_covers", {
+  bookId: uuid("book_id")
+    .primaryKey()
+    .references(() => books.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  image: bytea("image").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 // ── Quiz: mixed multiple-choice / open-ended question sets ─────────────
 // Generated from one or more Directory items (item_ids — a jsonb array, not a

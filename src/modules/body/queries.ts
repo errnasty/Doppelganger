@@ -12,8 +12,6 @@ import {
   exerciseSchema,
   garminStatusSchema,
   planningSchema,
-  statDetailSchema,
-  statsSchema,
   todaySchema,
   trainedSchema,
   raceSchema,
@@ -61,10 +59,9 @@ const DONE_AS: Partial<Record<Kind, string>> = { run: "run", lift: "gym" };
 
 /** Opens with the last answers while the server wakes, or says that it's waking. */
 export async function loadToday() {
-  const [garmin, today, stats, activities, settings, plan, trained, race] = await Promise.all([
+  const [garmin, today, activities, settings, plan, trained, race] = await Promise.all([
     vitals("/garmin/status", { schema: garminStatusSchema, patient: false }),
     vitals("/today", { schema: todaySchema, patient: false }),
-    vitals("/stats", { schema: statsSchema, patient: false }),
     vitals("/activities", { schema: activitiesSchema, patient: false }),
     vitals("/body/settings", { schema: bodySettingsSchema, patient: false }),
     orWithout("reading the training plan", vitals("/training-plan", { schema: trainingPlanSchema, patient: false })),
@@ -72,7 +69,7 @@ export async function loadToday() {
     orWithout("reading the race ahead", vitals("/race", { schema: raceSchema, patient: false })),
   ]);
   const ahead = plan && (await orWithout("reading the plan", loadAhead(plan, activities.activities)));
-  return { garmin, today, stats, activities: activities.activities, settings, plan: ahead, trained, race, late: vitalsWasLate() };
+  return { garmin, today, activities: activities.activities, settings, plan: ahead, trained, race, late: vitalsWasLate() };
 }
 
 export async function loadUploads() {
@@ -95,12 +92,6 @@ export async function loadAppleHealth() {
   ]);
   return { hasGarmin: !garmin.needs_login, held: starts, link, timezone };
 }
-
-export const loadStat = (name: "strength" | "stamina") =>
-  Promise.all([
-    vitals(`/stats/${name}`, { schema: statDetailSchema }),
-    vitals("/body/settings", { schema: bodySettingsSchema }),
-  ]);
 
 export const loadTrends = (days: number) => vitals(`/trends?days=${days}`, { schema: trendsSchema });
 

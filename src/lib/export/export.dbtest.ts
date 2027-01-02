@@ -51,9 +51,9 @@ it("holds one person's data and nobody else's, without a key to anything", async
 });
 
 it("leaves no table of someone's out by accident", async () => {
-  // Working copies the app makes again, and keys that open something.
+  // Pictures of books that are in the list themselves, working copies the app makes again, and keys that open something.
   const leftOut = [
-    "article_embeddings", "document_chunks", "story_clusters", "trending_runs", "ai_jobs", "daily_briefs",
+    "book_covers", "article_embeddings", "document_chunks", "story_clusters", "trending_runs", "ai_jobs", "daily_briefs",
     "broker_connections", "tiger_connections", "moomoo_connections", "inbound_addresses", "push_subscriptions", "push_messages",
   ];
   const { json } = await everything(ADA);

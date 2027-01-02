@@ -10,12 +10,11 @@ import { Screen } from "@/components/screen";
 import type { TabId } from "@/components/shell/nav";
 import { WhenBodyWakes } from "@/components/when-body-wakes";
 import { cn } from "@/lib/utils";
-import { hasBodyData, waitingFor } from "@/lib/vitals/types";
+import { hasBodyData } from "@/lib/vitals/types";
 import { duration } from "@/modules/home/format";
 import { gainBars, longDay, spendingBars } from "@/modules/home/lib/daily";
 import { rankOf } from "@/modules/home/lib/levels";
 import { roughly } from "@/modules/home/lib/pace";
-import type { PartId } from "@/modules/home/lib/world/compare";
 import { arrivalOf, topShare } from "@/modules/home/lib/world/ranks";
 import { OUTLINE_DAYS, yearToReview, type loadHome } from "@/modules/home/queries";
 import { AmountsProvider, AmountsToggle } from "./amounts";
@@ -291,43 +290,16 @@ function Skills({ skills, guided }: { skills: Data["skills"]; guided: boolean })
   );
 }
 
-function statRows({ body, bodyOff, bodyLate, knowledge, before, rank }: Data): StatRow[] {
-  const top = (id: PartId) => {
-    const share = rank?.parts.find((p) => p.id === id)?.share;
-    return share == null ? null : topShare(share);
-  };
-  const fromBody = (id: "strength" | "stamina"): StatRow => {
-    const stat = body?.stats[id];
-    const connected = body && hasBodyData(body.garmin);
-    const ready = stat?.trusted && stat.value !== null;
-    return {
-      id,
-      value: ready ? Math.round(stat.value!) : null,
-      before: before[id],
-      top: top(id),
-      note: bodyOff
-        ? "Not set up yet"
-        : !body
-          ? bodyLate
-            ? "Waking up"
-            : "Can’t be reached right now"
-          : !connected && !stat?.coverage
-            ? "Needs activities"
-            : waitingFor(stat?.progress ?? null),
-    };
-  };
-  return [
-    fromBody("strength"),
-    fromBody("stamina"),
-    { id: "knowledge", value: knowledge.value, before: before.knowledge, top: top("mind"), note: waitingFor(knowledge.progress) },
-  ];
-}
+const statRows = ({ stats, before }: Data): StatRow[] =>
+  stats.map(({ id, value, share, note }) => ({ id, value, before: before[id], top: share === null ? null : topShare(share), note }));
 
-function bodySetup({ body }: Data): SetupItem[] {
-  if (!body) return [];
+function bodySetup({ body, rank }: Data): SetupItem[] {
+  const person: SetupItem = { id: "person", label: "Add your birth year and sex", time: "10 seconds", href: "/home/rank", done: rank !== null };
+  if (!body) return [person];
   const { needs_login, uploads, apple_at, last_success_at } = body.garmin;
-  const signedOut = needs_login && Boolean(last_success_at ?? (body.stats.stamina.coverage && !uploads && !apple_at));
+  const signedOut = needs_login && Boolean(last_success_at ?? (body.readiness && !uploads && !apple_at));
   return [
+    person,
     signedOut
       ? { id: "garmin", label: "Sign in to Garmin again", time: "1 minute", href: "/body", done: false }
       : { id: "garmin", label: "Connect Garmin, Apple Health or Strava", time: "1 minute", href: "/body", done: hasBodyData(body.garmin) },

@@ -7,6 +7,8 @@ export const MONEY_USER = { id: "e2e00000-0000-4000-8000-000000000002", email: "
 export const LOOK_USER = { id: "e2e00000-0000-4000-8000-000000000004", email: "e2e-look@example.com" };
 /** Goes back and forth between the tabs, with a Body server that sleeps when told to. */
 export const TABS_USER = { id: "e2e00000-0000-4000-8000-000000000005", email: "e2e-tabs@example.com" };
+/** Someone with a library of their own (books.spec.ts). */
+export const READER = { id: "e2e00000-0000-4000-8000-00000000000a", email: "reader@example.com" };
 /** Has no Garmin watch: activities come from files. */
 export const UPLOAD_USER = { id: "e2e00000-0000-4000-8000-000000000003", email: "e2e-uploads@example.com" };
 /** People who have only just signed up: no profile, no settings, nothing connected. */

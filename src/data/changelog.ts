@@ -27,6 +27,32 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2027-01-02-d",
+    date: "January 2, 2027",
+    tag: "feature",
+    title: "Your books, with their covers",
+    summary: "Books in the Directory section keeps what you’re reading, have read and want to read. Search online by title, author or ISBN, and the real cover comes with it.",
+    items: [
+      "Light novels are found too. Web novels can be counted in chapters, finished or still going.",
+      "Log how far you got and for how long. It counts as reading, and finished books count towards Knowledge.",
+      "Add a book by hand when it isn’t found, with a cover of your own.",
+    ],
+  },
+  {
+    id: "2027-01-02-c",
+    date: "January 2, 2027",
+    tag: "improvement",
+    title: "Your numbers and your rank now agree",
+    summary: "Strength, Stamina and Knowledge now come from the same comparison as your world rank. 50 is the middle adult, so most numbers have moved.",
+    items: [
+      "More goes into each: weight lifted a week, training load, cards you still remember and books you finished.",
+      "Those four can raise a number, but never lower it.",
+      "Each number shows what it’s made of and how much each part counts.",
+      "They need your birth year and sex, which you can add under World rank.",
+      "Knowledge starts its comparison with 90 days ago afresh.",
+    ],
+  },
+  {
     id: "2027-01-02-b",
     date: "January 2, 2027",
     tag: "fix",

@@ -7,11 +7,12 @@ import { addDays, dayIn } from "@/lib/days";
 import { report } from "@/lib/problems/report";
 import { getTimezone, todayFor } from "@/lib/profile/timezone";
 import { vitals, vitalsAsService, vitalsConfigured, VitalsError } from "@/lib/vitals/client";
-import { activitiesSchema, bodySettingsSchema, statsSchema, type BodyStats } from "@/lib/vitals/types";
+import { activitiesSchema, bodySettingsSchema, worldSchema } from "@/lib/vitals/types";
 import { WakingError } from "@/lib/vitals/memory";
 import { homeSettings } from "@/modules/home/db/schema";
 import { getStudyTime } from "@/modules/mind";
-import { knowledgeOf } from "@/modules/home/lib/knowledge";
+import { compare } from "@/modules/home/lib/world/compare";
+import { personOn, studyOn, valuesOf } from "@/modules/home/lib/world/standing";
 import * as store from "@/modules/home/store";
 import { detect } from "./detect";
 
@@ -77,15 +78,6 @@ export async function countHours(userId: string, { asService = false, patient = 
   await store.recordLevels(userId, to);
 }
 
-const trusted = (stat: { value: number | null; trusted: boolean } | undefined) =>
-  stat?.trusted && stat.value !== null ? Math.round(stat.value) : null;
-
-export const statValues = (body: BodyStats | null, knowledge: { value: number | null; trusted: boolean } | null) => ({
-  strength: trusted(body?.strength),
-  stamina: trusted(body?.stamina),
-  knowledge: trusted(knowledge ?? undefined),
-});
-
 /** Someone who has never opened Body has nothing there, which is no failure. */
 const neverUsedBody = (err: unknown) => err instanceof VitalsError && err.status === 404;
 
@@ -103,18 +95,21 @@ export async function snapshotEveryone(at = new Date()): Promise<{ people: numbe
   for (const { userId } of people) {
     try {
       await countHours(userId, { asService: true });
-      const [timezone, body, knowledge] = await Promise.all([
+      const [timezone, settings, body] = await Promise.all([
         getTimezone(userId),
+        store.getSettings(userId),
         vitalsConfigured()
-          ? vitalsAsService(userId, "/stats", statsSchema).catch((err) => {
+          ? vitalsAsService(userId, "/world", worldSchema).catch((err) => {
               if (neverUsedBody(err)) return null;
               withoutBody += 1;
-              return without(userId, "reading body stats")(err);
+              return without(userId, "reading the figures for Strength and Stamina")(err);
             })
           : null,
-        knowledgeOf(userId),
       ]);
-      await store.saveSnapshot(userId, dayIn(timezone, at), statValues(body, knowledge));
+      const day = dayIn(timezone, at);
+      const person = personOn(settings, day);
+      // Without a birth year and sex there is nobody to compare them with, so no number either.
+      if (person) await store.saveSnapshot(userId, day, valuesOf(compare(person, body, await studyOn(userId, day, timezone)).parts));
     } catch (err) {
       failed += 1;
       report("Home: the nightly update", err, { userId });

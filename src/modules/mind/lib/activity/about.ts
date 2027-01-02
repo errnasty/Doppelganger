@@ -6,10 +6,8 @@ import { addDays, dayIn, fullDay } from "@/lib/days";
 import { getTimezone } from "@/lib/profile/timezone";
 import { directoryItems, directoryTasks } from "@/modules/mind/db/schema";
 import { getDueCards } from "@/modules/mind/lib/activity/due";
-import { getKnowledge } from "@/modules/mind/lib/activity/knowledge";
-import type { Logged } from "@/modules/mind/lib/activity/logged";
 import { getMindWeek } from "@/modules/mind/lib/activity/week";
-import { NEWS_POINTS, READING_POINTS } from "@/modules/mind/lib/srs/knowledge";
+import { aboutBooks } from "@/modules/mind/lib/books/about";
 
 const WEEKS = 4;
 const MOST_TASKS = 15;
@@ -20,12 +18,12 @@ const KINDS: Record<string, string> = {
 };
 
 /** Reading, flashcards and tasks, as sentences. What the library says is found separately. */
-export async function aboutStudy(userId: string, logged?: Logged): Promise<AboutSection[]> {
+export async function aboutStudy(userId: string): Promise<AboutSection[]> {
   const timezone = await getTimezone(userId);
   const today = dayIn(timezone);
   const ends = Array.from({ length: WEEKS }, (_, i) => addDays(today, -7 * i));
-  const [knowledge, cards, weeks, tasks, kept] = await Promise.all([
-    getKnowledge(userId, { logged }),
+  const [books, cards, weeks, tasks, kept] = await Promise.all([
+    aboutBooks(userId),
     getDueCards(userId),
     Promise.all(ends.map((end) => getMindWeek(userId, end, timezone))),
     db
@@ -44,14 +42,10 @@ export async function aboutStudy(userId: string, logged?: Logged): Promise<About
   const due = (d: Date | null) => d && d.toISOString().slice(0, 10);
   return [
     {
-      title: "Knowledge and flashcards",
-      lines: [
-        knowledge.value === null
-          ? `Knowledge: not enough reviews for a score yet (${knowledge.progress})`
-          : `Knowledge: ${knowledge.value} out of 100, from what the flashcards say is still remembered and, for ${READING_POINTS + NEWS_POINTS} points at most, from hours of reading and days with the news`,
-        `Flashcards: ${cards.total} in all, ${cards.due} due now`,
-      ],
+      title: "Flashcards",
+      lines: [`${cards.total} in all, ${cards.due} due now`],
     },
+    { title: "Books", lines: books },
     {
       title: "Reading and reviews, by week",
       lines: weeks.map((w, i) => {

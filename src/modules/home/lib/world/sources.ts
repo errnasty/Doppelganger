@@ -7,5 +7,5 @@ export const SOURCES = [
   { what: "Lifts", who: "Drug-tested competitions, worldwide", href: "https://www.openpowerlifting.org" },
   { what: "Days with reading", who: "22,000 adults, 17 countries", href: "https://nielseniq.com/global/en/news-center/2017/majority-of-internet-users-read-books-either-daily-or-at-least-once-a-week/" },
   { what: "Minutes of reading", who: "Time use survey, United States", href: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12496190" },
-  { what: "Adults in the world", who: "United Nations, 2025", href: "https://www.unfpa.org/data/world-population/WORLD" },
+  { what: "Books finished", who: "Survey, United States, 2025", href: "https://yougov.com/en-us/articles/53804-most-americans-didnt-read-many-books-in-2025" },
 ] as const;

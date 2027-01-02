@@ -30,11 +30,16 @@ const settings = {
   bodyweight_kg: null,
   bodyweight_source: null,
 };
-const strength = () =>
-  settings.bodyweight_kg
-    ? { value: 54, coverage: 1, trusted: true, progress: null }
-    : { value: null, coverage: 0, trusted: false, progress: "bodyweight" };
-const stamina = { value: 61, coverage: 0.95, trusted: true, progress: null };
+/** What Strength and Stamina are worked out from. */
+const nothingYet = (today) => ({ today, vo2max: null, resting_hr: null, active_minutes: null, five_km: null, longest_run_m: null, lifts: [], other_lifts: [], needs_weight: false, pull_ups: null, gym_days: null, lifts_as_of: null, weekly_volume: null, training_load: null });
+/** Fitter and weaker than today on every earlier day. */
+const world = (today) => {
+  const now = today === day();
+  const weight = settings.bodyweight_kg;
+  const lifts = weight ? [{ key: "bench", weight_kg: now ? 73 : 65, ratio: (now ? 73 : 65) / weight, date: day(3) }] : [];
+  const pull = weight ? [{ key: "pull", label: "Lat pulldown", weight_kg: 60, ratio: 60 / weight, date: day(3) }] : [];
+  return { ...nothingYet(today), vo2max: now ? 52 : 54, resting_hr: 55, active_minutes: 240, five_km: { seconds: now ? 1500 : 1440, source: "prediction", date: today }, longest_run_m: 21_100, lifts, other_lifts: pull, needs_weight: !weight, gym_days: 1.5, weekly_volume: weight ? 52 : null, training_load: 42 };
+};
 
 const view = (id, body, extra) => ({
   id,
@@ -223,7 +228,6 @@ export function mockVitals(method, path, body, query, noWatch = null) {
   if (!others.has(noWatch)) others.set(noWatch, nothing());
   const own = others.get(noWatch);
   const { uploads, typed, apple } = own;
-  const none = { value: null, coverage: 0, trusted: false, progress: "a first workout" };
   const one = path.match(/^\/gym\/workouts\/([^/]+)$/)?.[1];
   // Lifting 666 kg is what a broken server looks like.
   if (body?.sets?.some((set) => set.weight_kg === 666)) return [500, null];
@@ -315,7 +319,7 @@ export function mockVitals(method, path, body, query, noWatch = null) {
       return [200, { days: body.days.length, nights: body.nights.length, workouts: fresh.length, changed: true }];
     }
     case "POST /uploads/finish":
-      return [200, { activities: uploads.length, stats: { as_of: day(), strength: strength(), stamina } }];
+      return [200, { activities: uploads.length, stats: { as_of: day() } }];
     case "GET /today":
       if (!garmin) return [200, { date: null, score: null, headlines: [], brief: null, sync_warning: null, empty_reason: "No data yet" }];
       return [
@@ -332,29 +336,6 @@ export function mockVitals(method, path, body, query, noWatch = null) {
           empty_reason: null,
         },
       ];
-    case "GET /stats":
-      if (query.get("date")) {
-        if (!garmin) return [200, { as_of: query.get("date"), strength: none, stamina: none }];
-        const then = { coverage: 1, trusted: true, progress: null };
-        return [200, { as_of: query.get("date"), strength: { ...then, value: 47 }, stamina: { ...then, value: 66 } }];
-      }
-      if (!garmin) {
-        return [200, { as_of: day(), strength: typed.length ? { ...none, coverage: 0.2, progress: "1 of 6 weeks" } : none, stamina: uploads.length ? stamina : none }];
-      }
-      return [200, { as_of: day(), strength: strength(), stamina }];
-    case "GET /stats/strength":
-      return [
-        200,
-        {
-          as_of: day(),
-          stat: strength(),
-          previous: 52,
-          parts: [{ label: "Bench press", display: "73 kg", detail: "Bench press · 0.97× bodyweight", points: 48 }],
-          history: series(12, (i) => 40 + i),
-        },
-      ];
-    case "GET /stats/stamina":
-      return [200, { as_of: day(), stat: stamina, previous: 61, parts: [], history: [] }];
     case "GET /activities":
       if (!garmin) return [200, { start: day(6), end: day(), activities: uploads.filter((a) => a.date >= day(6)) }];
       return [
@@ -445,13 +426,10 @@ export function mockVitals(method, path, body, query, noWatch = null) {
         },
       ];
     }
-    case "GET /world": {
-      const nothing = { today: day(), vo2max: null, resting_hr: null, active_minutes: null, five_km: null, longest_run_m: null, lifts: [], other_lifts: [], needs_weight: false, pull_ups: null, gym_days: null };
-      if (!garmin) return [200, nothing];
-      const weight = settings.bodyweight_kg;
-      const lifts = weight ? [{ key: "bench", weight_kg: 73, ratio: 73 / weight, date: day(3) }] : [];
-      return [200, { ...nothing, vo2max: 52, resting_hr: 55, active_minutes: 240, five_km: { seconds: 1500, source: "prediction", date: day() }, longest_run_m: 21_100, lifts, other_lifts: weight ? [{ key: "pull", label: "Lat pulldown", weight_kg: 60, ratio: 60 / weight, date: day(3) }] : [], needs_weight: !weight, gym_days: 1.5 }];
-    }
+    case "GET /world":
+      return [200, garmin ? world(query.get("date") ?? day()) : nothingYet(query.get("date") ?? day())];
+    case "GET /world/weeks":
+      return [200, { weeks: Array.from({ length: 12 }, (_, i) => day(7 * (11 - i))).map(garmin ? world : nothingYet) }];
     case "GET /gym/trained":
       return [200, garmin ? { days: 14, parts: { chest: 6, shoulders: 0, arms: 0, core: 0, back: 3, legs: 9 }, unknown: 2 } : null];
     case "GET /days":

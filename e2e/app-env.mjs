@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { generateVAPIDKeys } from "web-push";
 import { CROWD } from "./crowd/people.mjs";
-import { INBOUND_EMAIL_SECRET, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, SERVICE_KEY, TABS_USER, UPLOAD_USER, USER } from "./fixtures.mjs";
+import { INBOUND_EMAIL_SECRET, LOOK_USER, MOCK_PORT, MONEY_USER, NEWCOMERS, SERVICE_KEY, TABS_USER, READER, UPLOAD_USER, USER } from "./fixtures.mjs";
 
 /** What the app needs, from the repository's folder, to run against the mock backend, for the browser tests and for crowd/load.mjs. */
 export function appEnv(database) {
@@ -12,7 +12,7 @@ export function appEnv(database) {
     NEXT_PUBLIC_SUPABASE_URL: `http://localhost:${MOCK_PORT}`,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "e2e",
     DATABASE_URL: database ?? "postgresql://x:x@localhost:5432/x",
-    ALLOWED_EMAILS: [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, TABS_USER, ...NEWCOMERS, ...CROWD].map((u) => u.email).join(","),
+    ALLOWED_EMAILS: [USER, MONEY_USER, UPLOAD_USER, LOOK_USER, TABS_USER, READER, ...NEWCOMERS, ...CROWD].map((u) => u.email).join(","),
     AI_PROVIDER: "anthropic",
     ANTHROPIC_API_KEY: "e2e",
     OPENROUTER_API_KEY: "e2e",
@@ -22,6 +22,8 @@ export function appEnv(database) {
     VITALS_SERVICE_KEY: SERVICE_KEY,
     MOOMOO_URL: `http://localhost:${MOCK_PORT}/moomoo`,
     YAHOO_URL: `http://localhost:${MOCK_PORT}/yahoo`,
+    OPEN_LIBRARY_URL: `http://localhost:${MOCK_PORT}/library`,
+    OPEN_LIBRARY_COVERS_URL: `http://localhost:${MOCK_PORT}/library`,
     TIGER_SIGNIN_URL: `http://localhost:${MOCK_PORT}/tiger`,
     TIGER_API_URL: `http://localhost:${MOCK_PORT}/tiger/gateway`,
     APP_ENCRYPTION_KEY: "e2e-only-key-e2e-only-key-e2e-only-key",

@@ -18,6 +18,8 @@ const body: World = {
   pull_ups: null,
   gym_days: 2,
   lifts_as_of: null,
+  weekly_volume: null,
+  training_load: null,
 };
 const shown = (world: World) => {
   const strength = compare({ age: 30, sex: "male" }, world, null).parts[1];

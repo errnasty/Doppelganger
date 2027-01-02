@@ -1,14 +1,14 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { addDays } from "@/lib/days";
-import { sampleMinutes, sampleStats } from "@/lib/sample/body";
+import { sampleMinutes } from "@/lib/sample/body";
 import { levelEvents, masterySkills, skillCheckins, skillSources, statSnapshots } from "@/modules/home/db/schema";
 import { levelAt } from "@/modules/home/lib/levels";
 import { saveSettings } from "./store";
 
 const SNAPSHOT_DAYS = 100;
 
-/** Three skills with their hours and levels, and what the stats have been. */
+/** Three skills with their hours and levels, and what Knowledge has been. */
 export async function seedSample(userId: string, today: string, spanish: { tagId: string; minutes: Map<string, number> }) {
   const skills = [
     { name: "Running", activity: "running", tagId: null, days: sampleMinutes(today, "running") },
@@ -38,7 +38,8 @@ export async function seedSample(userId: string, today: string, spanish: { tagId
     await tx.insert(statSnapshots).values(
       Array.from({ length: SNAPSHOT_DAYS }, (_, i) => {
         const day = addDays(today, -1 - i);
-        return { userId, day, ...sampleStats(day, today), knowledge: Math.round(34 - i * 0.16) };
+        // Strength and Stamina are worked out for any day, so only Knowledge has to be remembered.
+        return { userId, day, knowledge: Math.round(65 - i * 0.07), scale: 2 };
       }),
     );
   });

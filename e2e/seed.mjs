@@ -1,7 +1,7 @@
 // Resets the e2e users in the test database: one feed, article, note and due
 // flashcard. Only ever runs against a database on this machine.
 import postgres from "postgres";
-import { ARTICLE, CARD, FORWARD_TOKEN, LOOK_USER, MONEY_USER, NEWCOMERS, NOTE, SPARE_CARD, TABS_USER, TAG, UPLOAD_USER, USER } from "./fixtures.mjs";
+import { ARTICLE, CARD, FORWARD_TOKEN, LOOK_USER, MONEY_USER, NEWCOMERS, NOTE, SPARE_CARD, TABS_USER, READER, TAG, UPLOAD_USER, USER } from "./fixtures.mjs";
 
 /** The stand-in for every website. */
 /** The app only reads public addresses, so this name is made up; redirect-apis.mjs sends it to the mock backend. */
@@ -45,6 +45,9 @@ export async function seed(url) {
       await tx`insert into reading_sessions (user_id, item_kind, item_id, day, active_seconds, title)
                values (${u}, 'directory_item', ${NOTE.id}, (now() at time zone 'UTC')::date, 1500, ${NOTE.title})`;
 
+      // Who the points compare them with. Setting up adds to the same row.
+      await tx`insert into home_settings (user_id, birth_year, sex) values (${u}, 1990, 'male')`;
+
       // Money starts empty; only the forwarding address is known in advance.
       const m = MONEY_USER.id;
       await tx`delete from profiles where id = ${m}`;
@@ -56,13 +59,14 @@ export async function seed(url) {
 
       await tx`delete from profiles where id in ${tx(NEWCOMERS.map((n) => n.id))}`;
 
-      for (const [who, name] of [[UPLOAD_USER, "Cy"], [LOOK_USER, "Di"], [TABS_USER, "Ed"]]) {
+      for (const [who, name] of [[UPLOAD_USER, "Cy"], [LOOK_USER, "Di"], [TABS_USER, "Ed"], [READER, "Fi"]]) {
         await tx`delete from profiles where id = ${who.id}`;
         await tx`insert into profiles (id, email, display_name, timezone) values (${who.id}, ${who.email}, ${name}, 'UTC')`;
         await tx`insert into user_settings (user_id, settings)
                  values (${who.id}, ${tx.json({ onboardingDone: true, lastSeenChangelog: "9999" })})`;
         await tx`insert into home_settings (user_id, set_up_at) values (${who.id}, now())`;
       }
+      await tx`update home_settings set birth_year = 1990, sex = 'female' where user_id in (${UPLOAD_USER.id}, ${READER.id})`;
       // One feed that has moved on its own site, and one that was only busy.
       await tx`insert into feeds (user_id, title, url, site_url, last_error) values
                (${UPLOAD_USER.id}, 'Harbour News', ${`${SITE}/old-feed`}, ${`${SITE}/news`}, 'Status code 404'),

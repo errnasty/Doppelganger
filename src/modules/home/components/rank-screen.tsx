@@ -5,7 +5,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { Screen } from "@/components/screen";
 import { WhenBodyWakes } from "@/components/when-body-wakes";
 import { cn } from "@/lib/utils";
-import { placeOf, RANKS, topPeople, topShare } from "@/modules/home/lib/world/ranks";
+import { placeOf, RANKS, topAdults, topShare } from "@/modules/home/lib/world/ranks";
 import { SOURCES } from "@/modules/home/lib/world/sources";
 import type { loadRank } from "@/modules/home/queries";
 import { PersonForm } from "./person-form";
@@ -35,8 +35,7 @@ export function RankScreen({ data: { rank: data, bodyLate } }: { data: Awaited<R
           {/* Another rank, or other people to compare with, is another to arrive. */}
           <TopBadge key={`${placeOf(rank)}-${birthYear}-${person.sex}`} rank={rank} seen={seen} />
           <Heading level={2}>{rank.name}</Heading>
-          <Text hasTabularNumbers>{topPeople(share!)}</Text>
-          <Text color="secondary" hasTabularNumbers>{topShare(share!)} of adults</Text>
+          <Text color="secondary" hasTabularNumbers>{topAdults(share!)}</Text>
         </div>
       ) : (
         <Text color="secondary">{bodyLate ? "Waiting for your body data" : "Your rank appears once two of these have one."}</Text>

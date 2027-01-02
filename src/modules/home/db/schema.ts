@@ -58,6 +58,8 @@ export const statSnapshots = pgTable(
     strength: smallint("strength"),
     stamina: smallint("stamina"),
     knowledge: smallint("knowledge"),
+    /** 2 since the middle adult has 50. Numbers from before that aren't compared with these. */
+    scale: smallint("scale").default(1).notNull(),
   },
   (t) => ({ pk: primaryKey({ columns: [t.userId, t.day] }) }),
 );

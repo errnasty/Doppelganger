@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  BookOpen,
   Brain,
   CalendarCheck,
   ChartColumn,
@@ -112,10 +113,11 @@ export const TABS: Tab[] = [
         label: "Directory",
         href: "/directory",
         icon: Library,
-        match: ["/directory", "/documents", "/tags", "/share"],
+        match: ["/directory", "/books", "/documents", "/tags", "/share"],
         hasFolders: true,
         screens: [
           { label: "Directory", href: "/directory", icon: Library },
+          { label: "Books", href: "/books", icon: BookOpen },
           { label: "Documents", href: "/documents", icon: FileText },
           { label: "Tags", href: "/tags", icon: Tag },
         ],
@@ -207,6 +209,8 @@ const PARENTS: [RegExp, Screen["href"], string][] = [
   [/^\/body\/gym\/([^/]+)\/edit$/, "/body/gym/$1", "Workout"],
   [/^\/body\/gym\/.+/, "/body/gym", "Gym log"],
   [/^\/body\/activities\/.+/, "/body/activities", "Activities"],
+  [/^\/books\/(?!new)([^/]+)\/edit$/, "/books/$1", "Book"],
+  [/^\/books\/.+/, "/books", "Books"],
   [/^\/money\/investments\/.+/, "/money/investments", "Investments"],
   [/^\/money\/(transactions\/.+|rules|alerts)/, "/money/transactions", "Payments"],
   [/^\/money\/(accounts|goals)\/.+/, "/money", "Money"],
