@@ -1,6 +1,7 @@
 import { describe } from "@/lib/problems/describe";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { turns } from "@/lib/turns";
 import { profiles } from "@/lib/db/schema";
 import { articles, feeds } from "@/modules/mind/db/schema";
 import { RETENTION_DAYS } from "@/modules/mind/lib/feeds/retention";
@@ -15,6 +16,13 @@ export type SyncResult = {
   errored: boolean;
   error?: string;
 };
+
+/**
+ * The feed as it is when its news is stored, kept from changing until that is
+ * done. Reading a site takes seconds: meanwhile it can be renamed, moved,
+ * unfollowed or given another address, and then what was read isn't its own.
+ */
+const stillAt = (feed: typeof feeds.$inferSelect) => and(eq(feeds.id, feed.id), eq(feeds.userId, feed.userId), eq(feeds.url, feed.url));
 
 /** Fetches a single feed and upserts new articles. Idempotent: existing (feed_id, guid) rows are skipped. */
 export async function syncFeed(feedId: string, userId: string): Promise<SyncResult> {
@@ -42,65 +50,63 @@ export async function syncFeed(feedId: string, userId: string): Promise<SyncResu
       await db
         .update(feeds)
         .set({ lastFetchedAt: new Date(), lastError: null })
-        .where(eq(feeds.id, feedId));
+        .where(stillAt(feed));
       return { feedId, inserted: 0, skipped: 0, errored: false };
     }
 
-    let inserted = 0;
-    let skipped = 0;
+    // NOTE: auto-embedding on sync was removed — it caused the server action
+    // to time out when syncing many feeds (hundreds of parallel Voyage calls).
+    // Run POST /api/embeddings/backfill periodically (or from the Ask UI) to
+    // populate embeddings for new content.
+    return await storing(() =>
+      db.transaction(async (tx) => {
+        const [now] = await tx.select().from(feeds).where(stillAt(feed)).for("update");
+        if (!now) return { feedId, inserted: 0, skipped: parsed.items.length, errored: false };
 
-    if (parsed.items.length > 0) {
-      const rows = parsed.items.map((item) => ({
-        userId,
-        feedId,
-        folderId: feed.folderId,
-        guid: item.guid,
-        url: item.url,
-        title: item.title,
-        author: item.author,
-        excerpt: item.excerpt,
-        publishDate: item.publishDate,
-        imageUrl: item.imageUrl,
-        wordCount: item.content ? item.content.split(/\s+/).length : null,
-      }));
+        const rows = parsed.items.map((item) => ({
+          userId,
+          feedId,
+          folderId: now.folderId,
+          guid: item.guid,
+          url: item.url,
+          title: item.title,
+          author: item.author,
+          excerpt: item.excerpt,
+          publishDate: item.publishDate,
+          imageUrl: item.imageUrl,
+          wordCount: item.content ? item.content.split(/\s+/).length : null,
+        }));
+        const added = rows.length
+          ? await tx
+              .insert(articles)
+              .values(rows)
+              .onConflictDoNothing({ target: [articles.feedId, articles.guid] })
+              .returning({ id: articles.id })
+          : [];
 
-      const result = await db
-        .insert(articles)
-        .values(rows)
-        .onConflictDoNothing({ target: [articles.feedId, articles.guid] })
-        .returning({ id: articles.id });
-
-      inserted = result.length;
-      skipped = rows.length - inserted;
-
-      // NOTE: auto-embedding on sync was removed — it caused the server action
-      // to time out when syncing many feeds (hundreds of parallel Voyage calls).
-      // Run POST /api/embeddings/backfill periodically (or from the Ask UI) to
-      // populate embeddings for new content.
-    }
-
-    await db
-      .update(feeds)
-      .set({
-        lastFetchedAt: new Date(),
-        lastError: null,
-        title: feed.title === feed.url ? parsed.title : feed.title,
-        siteUrl: feed.siteUrl ?? parsed.siteUrl ?? null,
-        iconUrl: feed.iconUrl ?? parsed.iconUrl ?? null,
-        description: feed.description ?? parsed.description ?? null,
-        // Persist the response validators for next sync's conditional GET.
-        etag: parsed.etag ?? null,
-        lastModified: parsed.lastModified ?? null,
-      })
-      .where(eq(feeds.id, feedId));
-
-    return { feedId, inserted, skipped, errored: false };
+        await tx
+          .update(feeds)
+          .set({
+            lastFetchedAt: new Date(),
+            lastError: null,
+            title: now.title === now.url ? parsed.title : now.title,
+            siteUrl: now.siteUrl ?? parsed.siteUrl ?? null,
+            iconUrl: now.iconUrl ?? parsed.iconUrl ?? null,
+            description: now.description ?? parsed.description ?? null,
+            // Persist the response validators for next sync's conditional GET.
+            etag: parsed.etag ?? null,
+            lastModified: parsed.lastModified ?? null,
+          })
+          .where(eq(feeds.id, feedId));
+        return { feedId, inserted: added.length, skipped: rows.length - added.length, errored: false };
+      }),
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     await db
       .update(feeds)
       .set({ lastFetchedAt: new Date(), lastError: message })
-      .where(eq(feeds.id, feedId));
+      .where(stillAt(feed));
     return { feedId, inserted: 0, skipped: 0, errored: true, error: message };
   }
 }
@@ -111,6 +117,25 @@ export async function syncFeed(feedId: string, userId: string): Promise<SyncResu
 // each slot frees fast; 24 stays well within socket/memory limits.
 const SYNC_BATCH = 24;
 
+// All of this is for the whole app, not for each person who presses Sync. Six
+// of them would otherwise read 144 sites at once, ask one site for six things
+// at the same moment, and leave no database connection for anyone else.
+const KEY = Symbol.for("doppelganger.feeds");
+const shared = globalThis as { [KEY]?: { reading: ReturnType<typeof turns>; storing: ReturnType<typeof turns>; sites: Map<string, { turn: ReturnType<typeof turns>; wanted: number }> } };
+const { reading, storing, sites: busy } = (shared[KEY] ??= { reading: turns(SYNC_BATCH), storing: turns(4), sites: new Map() });
+
+/** One thing at a time from the same site, whoever wants it. */
+async function atSite<T>(host: string, work: () => Promise<T>): Promise<T> {
+  const site = busy.get(host) ?? { turn: turns(1), wanted: 0 };
+  busy.set(host, site);
+  site.wanted++;
+  try {
+    return await site.turn(() => reading(work));
+  } finally {
+    if (--site.wanted === 0) busy.delete(host);
+  }
+}
+
 // Wall-clock budget per invocation, held a minute under Railway's 5-minute
 // no-data request cutoff. We stop starting new batches past this and return a
 // partial 200; the next run picks up where we left off because feeds are synced
@@ -120,11 +145,13 @@ const SYNC_BUDGET_MS = 240_000;
 
 type Listed = { id: string; userId: string; url: string };
 
+const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host : url);
+
 /** Feeds from one site together, in the order they came. */
 export function bySite<T extends { url: string }>(list: T[]): T[][] {
   const sites = new Map<string, T[]>();
   for (const feed of list) {
-    const host = URL.canParse(feed.url) ? new URL(feed.url).host : feed.url;
+    const host = hostOf(feed.url);
     sites.set(host, [...(sites.get(host) ?? []), feed]);
   }
   return [...sites.values()];
@@ -142,16 +169,18 @@ async function runSyncBatched(feedList: Listed[]): Promise<SyncResult[]> {
   const reader = async () => {
     for (let site = sites.shift(); site; site = sites.shift()) {
       for (const feed of site) {
-        if (Date.now() - start > SYNC_BUDGET_MS) return;
-        results.push(
-          await syncFeed(feed.id, feed.userId).catch((err) => ({
-            feedId: feed.id,
-            inserted: 0,
-            skipped: 0,
-            errored: true,
-            error: err instanceof Error ? err.message : String(err),
-          })),
-        );
+        // Looked at once it's this feed's turn, which can take a while.
+        const late = () => Date.now() - start > SYNC_BUDGET_MS;
+        if (late()) return;
+        const result = await atSite(hostOf(feed.url), async () => (late() ? null : syncFeed(feed.id, feed.userId))).catch((err) => ({
+          feedId: feed.id,
+          inserted: 0,
+          skipped: 0,
+          errored: true,
+          error: err instanceof Error ? err.message : String(err),
+        }));
+        if (!result) return;
+        results.push(result);
       }
     }
   };

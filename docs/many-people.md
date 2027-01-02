@@ -14,12 +14,15 @@ What can go wrong when several people, or one person on several devices, use the
 | An offer in Ask | Taken before it is done, so a second tap finds it taken. It is free again after a failure. | `src/modules/mind/lib/ai/ask/kept-offer.ts` |
 | One long job per person | Started under a lock, and picked up again only once it has been quiet for a while. | `src/modules/mind/lib/ai-jobs/run.ts` |
 | Calls to brokers | Never inside a transaction that others wait for, two at a time, and one renewal for each person. | `src/modules/money/lib/signins.ts`, `src/lib/turns.ts` |
+| Feeds being read | For the whole app, not per person: 24 sites at once, one request at a time to the same site, four being stored. What was read goes to the feed as it is by then, so a new name, folder or address counts. | `src/modules/mind/lib/rss/sync.ts` |
+| Work that takes a while | What it read at the start may have changed. It looks again, under a lock, before it writes, and leaves alone what someone changed meanwhile. | `src/modules/mind/lib/directory/organize.ts`, `src/modules/money/lib/ibkr/sync.ts` |
 | Two people in one browser | Everything in `localStorage` goes through `ownStorage`, which keeps it under the person's name. A tab that belongs to someone who is signed out loads again. | `src/lib/settings.ts`, `src/components/shell/same-person.tsx` |
 | The database | One pool for each server, `DATABASE_POOL_MAX` connections (10). Anything over a minute, or 20 seconds of waiting for a lock, is ended. | `src/lib/db/index.ts` |
 
 ## When adding something
 
 - Reading a value, working something out and writing it back needs a transaction that holds the row. Take locks in the order the code nearby does.
+- What was read before asking another service or a model is old by the time the answer is there. Check it again in the transaction that writes.
 - Inside a transaction use `tx` for everything, and don't wait for another service.
 - Anything that can be tapped twice, sent twice or delivered twice needs a key of its own that the database keeps unique, or a check under a lock.
 - Look things up by id **and** `userId`, also when they're reached through another row.

@@ -27,6 +27,9 @@ export function readable(html: string): string {
  */
 export async function unfollow(userId: string, feedId: string): Promise<void> {
   await db.transaction(async (tx) => {
+    // Held first, so that one being saved on another device is either seen below or refused.
+    await tx.select({ id: feeds.id }).from(feeds).where(and(eq(feeds.id, feedId), eq(feeds.userId, userId))).for("update");
+    await tx.select({ id: articles.id }).from(articles).where(and(eq(articles.feedId, feedId), eq(articles.userId, userId))).orderBy(articles.id).for("update");
     const saved = await tx
       .select({ id: directoryItems.id, fullText: articles.fullText, excerpt: articles.excerpt })
       .from(directoryItems)

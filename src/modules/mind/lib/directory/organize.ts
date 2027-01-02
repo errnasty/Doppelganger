@@ -31,7 +31,7 @@
 
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import type { Tx } from "@/lib/db/hold";
+import { holdOn, type Tx } from "@/lib/db/hold";
 import { directoryFolders, directoryItems } from "@/modules/mind/db/schema";
 import {
   assignToFolders,
@@ -256,11 +256,20 @@ export async function runOrganize(
     }
 
     for (const [folderId, itemIds] of moves) {
-      const rows = await db
-        .update(directoryItems)
-        .set({ folderId, updatedAt: new Date() })
-        .where(and(eq(directoryItems.userId, userId), inArray(directoryItems.id, itemIds)))
-        .returning({ id: directoryItems.id });
+      // Only what is still where it was: deciding took a while, and something
+      // filed by hand meanwhile is where its owner wants it.
+      const rows = await db.transaction(async (tx) => {
+        const now = await tx
+          .select({ id: directoryItems.id, folderId: directoryItems.folderId })
+          .from(directoryItems)
+          .where(and(eq(directoryItems.userId, userId), inArray(directoryItems.id, itemIds)))
+          .orderBy(directoryItems.id)
+          .for("update");
+        const unmoved = now.filter((i) => i.folderId === cameFrom.get(i.id)).map((i) => i.id);
+        if (!unmoved.length) return [];
+        return tx.update(directoryItems).set({ folderId, updatedAt: new Date() }).where(inArray(directoryItems.id, unmoved)).returning({ id: directoryItems.id });
+      });
+      summary.leftAlone += itemIds.length - rows.length;
       summary.moved += rows.length;
       // Only rows that actually changed hands are recorded, so an undo can
       // never "restore" an item the sort never touched.
@@ -360,44 +369,61 @@ async function pruneEmptyFolders(
 ): Promise<{ id: string; name: string; parentId: string | null }[]> {
   const removed: { id: string; name: string; parentId: string | null }[] = [];
 
-  for (let pass = 0; pass < 8; pass += 1) {
-    const folders = (
-      await db
-        .select({
-          id: directoryFolders.id,
-          name: directoryFolders.name,
-          parentId: directoryFolders.parentId,
-          isInbox: directoryFolders.isInbox,
-        })
-        .from(directoryFolders)
-        .where(eq(directoryFolders.userId, userId))
-    ).filter((f) => !f.isInbox);
-    if (folders.length === 0) break;
+  await db.transaction(async (tx) => {
+    await holdFolders(tx, userId);
+    for (let pass = 0; pass < 8; pass += 1) {
+      const folders = (
+        await tx
+          .select({
+            id: directoryFolders.id,
+            name: directoryFolders.name,
+            parentId: directoryFolders.parentId,
+            isInbox: directoryFolders.isInbox,
+          })
+          .from(directoryFolders)
+          .where(eq(directoryFolders.userId, userId))
+      ).filter((f) => !f.isInbox);
+      if (folders.length === 0) break;
 
-    const counts = await db
-      .select({ folderId: directoryItems.folderId, n: sql<number>`count(*)::int` })
-      .from(directoryItems)
-      .where(eq(directoryItems.userId, userId))
-      .groupBy(directoryItems.folderId);
-    const itemCount = new Map(counts.map((c) => [c.folderId ?? "", c.n]));
-    const hasChild = new Set(folders.map((f) => f.parentId).filter((p): p is string => !!p));
+      const counts = await tx
+        .select({ folderId: directoryItems.folderId, n: sql<number>`count(*)::int` })
+        .from(directoryItems)
+        .where(eq(directoryItems.userId, userId))
+        .groupBy(directoryItems.folderId);
+      const itemCount = new Map(counts.map((c) => [c.folderId ?? "", c.n]));
+      const hasChild = new Set(folders.map((f) => f.parentId).filter((p): p is string => !!p));
 
-    const empty = folders.filter((f) => (itemCount.get(f.id) ?? 0) === 0 && !hasChild.has(f.id));
-    if (empty.length === 0) break;
+      const empty = folders.filter((f) => (itemCount.get(f.id) ?? 0) === 0 && !hasChild.has(f.id));
+      if (empty.length === 0) break;
 
-    await db.delete(directoryFolders).where(
-      and(
-        eq(directoryFolders.userId, userId),
-        inArray(
-          directoryFolders.id,
-          empty.map((f) => f.id),
+      await tx.delete(directoryFolders).where(
+        and(
+          eq(directoryFolders.userId, userId),
+          inArray(
+            directoryFolders.id,
+            empty.map((f) => f.id),
+          ),
         ),
-      ),
-    );
-    removed.push(...empty.map((f) => ({ id: f.id, name: f.name, parentId: f.parentId })));
-  }
+      );
+      removed.push(...empty.map((f) => ({ id: f.id, name: f.name, parentId: f.parentId })));
+    }
+  });
 
   return removed;
+}
+
+/**
+ * Nothing can be put into these folders until this is done, and whatever was on
+ * its way there has arrived. Look at what they hold after this, never before.
+ */
+async function holdFolders(tx: Tx, userId: string, ids?: string[]) {
+  await holdOn(tx, `folders:${userId}`);
+  await tx
+    .select({ id: directoryFolders.id })
+    .from(directoryFolders)
+    .where(and(eq(directoryFolders.userId, userId), ids && inArray(directoryFolders.id, ids)))
+    .orderBy(directoryFolders.id)
+    .for("update");
 }
 
 /**
@@ -485,6 +511,7 @@ export async function undoOrganize(
 
   let foldersRemoved = 0;
   if (undo.createdFolderIds.length > 0) {
+    await holdFolders(tx, userId, undo.createdFolderIds);
     const counts = await tx
       .select({ folderId: directoryItems.folderId, n: sql<number>`count(*)::int` })
       .from(directoryItems)

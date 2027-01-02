@@ -275,18 +275,21 @@ export async function moveFeedToFolderAction(feedId: string, folderId: string | 
   Id.parse(feedId);
   Id.nullable().parse(folderId);
   const { user } = await requireUser();
-  await db
-    .update(feeds)
-    .set({ folderId: ownFolder(user.id, folderId, folders) })
-    .where(and(eq(feeds.id, feedId), eq(feeds.userId, user.id)));
-  // Articles carry their own folderId (set to the feed's folder at sync time and
-  // used by the folder view's filter). Without re-stamping them here, moving a
-  // feed left all its existing articles under the OLD folder — the new folder
-  // showed nothing. Keep them in sync with the feed's new home.
-  await db
-    .update(articles)
-    .set({ folderId: ownFolder(user.id, folderId, folders) })
-    .where(and(eq(articles.feedId, feedId), eq(articles.userId, user.id)));
+  // Together: another device moving it too waits for the feed, and then moves both.
+  await db.transaction(async (tx) => {
+    await tx
+      .update(feeds)
+      .set({ folderId: ownFolder(user.id, folderId, folders) })
+      .where(and(eq(feeds.id, feedId), eq(feeds.userId, user.id)));
+    // Articles carry their own folderId (set to the feed's folder at sync time and
+    // used by the folder view's filter). Without re-stamping them here, moving a
+    // feed left all its existing articles under the OLD folder — the new folder
+    // showed nothing. Keep them in sync with the feed's new home.
+    await tx
+      .update(articles)
+      .set({ folderId: ownFolder(user.id, folderId, folders) })
+      .where(and(eq(articles.feedId, feedId), eq(articles.userId, user.id)));
+  });
   revalidatePath("/feeds");
 }
 

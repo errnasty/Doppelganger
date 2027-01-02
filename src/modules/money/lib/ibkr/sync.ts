@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays } from "@/lib/days";
 import { failed } from "@/lib/problems/report";
@@ -28,6 +28,9 @@ export async function saveConnection(
     .onConflictDoUpdate({ target: brokerConnections.userId, set });
 }
 
+/** The connection as it was read, and not one made while IBKR was still answering for it. */
+const sameAs = (c: typeof brokerConnections.$inferSelect) => and(eq(brokerConnections.userId, c.userId), eq(brokerConnections.tokenEncrypted, c.tokenEncrypted));
+
 /** Fetches one person's report and stores it. Problems are kept for them to see. */
 export async function syncBroker(userId: string): Promise<{ ok: boolean; error?: string; accounts?: string[] }> {
   const [connection] = await db.select().from(brokerConnections).where(eq(brokerConnections.userId, userId));
@@ -52,7 +55,7 @@ export async function syncBroker(userId: string): Promise<{ ok: boolean; error?:
   await db
     .update(brokerConnections)
     .set(error ? { lastError: error } : { lastError: null, lastSyncAt: sql`now()` })
-    .where(eq(brokerConnections.userId, userId));
+    .where(sameAs(connection));
   return error ? { ok: false, error } : { ok: true, accounts };
 }
 
@@ -71,7 +74,7 @@ const BEGINNING = "1970-01-01";
 export async function findOlderTrades(userId: string, accounts: string[], today: string, options: FlexOptions = {}): Promise<void> {
   const [connection] = await db.select().from(brokerConnections).where(eq(brokerConnections.userId, userId));
   if (!connection) return;
-  const reached = (day: string) => db.update(brokerConnections).set({ tradesFrom: day }).where(eq(brokerConnections.userId, userId));
+  const reached = (day: string) => db.update(brokerConnections).set({ tradesFrom: day }).where(sameAs(connection));
   let before = connection.tradesFrom ?? today;
   try {
     const token = open(connection.tokenEncrypted, context(userId));

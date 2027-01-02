@@ -5,9 +5,10 @@ import { db } from "@/lib/db";
 import { profiles } from "@/lib/db/schema";
 import { addDays, dayIn } from "@/lib/days";
 import { seal } from "@/lib/secrets";
-import { accounts, categories, moneySettings, rules, tigerConnections, transactions } from "@/modules/money/db/schema";
+import { accounts, brokerConnections, categories, holdings, moneySettings, rules, tigerConnections, transactions } from "@/modules/money/db/schema";
 import { importStatement } from "@/modules/money/lib/bank-file/import";
 import type { Statement } from "@/modules/money/lib/bank-file/read";
+import { findOlderTrades, saveConnection, syncBroker } from "@/modules/money/lib/ibkr/sync";
 import { keepSignins } from "@/modules/money/lib/signins";
 import { deleteWithMove, joinPayments, linkTransfers } from "@/modules/money/lib/transfers/link";
 import * as store from "@/modules/money/store";
@@ -155,4 +156,30 @@ describe("a broker that's slow to renew sign-ins", () => {
     expect(renewed).toEqual([userId]);
     expect(new Set(got)).toEqual(new Set([`new-${userId}`]));
   }, 30_000);
+});
+
+describe("IBKR, connected again while the old report is on its way", () => {
+  const again = () => saveConnection(ADA, { token: "99999999999999", queryId: "2", expiresOn: addDays(TODAY, 300) });
+  const connection = async () => (await db.select().from(brokerConnections).where(eq(brokerConnections.userId, ADA)))[0];
+  const refusing = vi.fn(async () => {
+    await again();
+    return new Response("<FlexStatementResponse><Status>Fail</Status><ErrorCode>1012</ErrorCode></FlexStatementResponse>");
+  });
+
+  it("doesn't show what was wrong with the old one", async () => {
+    await saveConnection(ADA, { token: "11111111111111", queryId: "1", expiresOn: TODAY });
+    vi.stubGlobal("fetch", refusing);
+    await syncBroker(ADA).finally(() => vi.unstubAllGlobals());
+    expect(await connection()).toMatchObject({ queryId: "2", lastError: null });
+  });
+
+  it("looks through all its years, however far the old one got", async () => {
+    const id = await account("IBKR");
+    await db.update(accounts).set({ brokerAccountId: "U1" }).where(eq(accounts.id, id));
+    await db.insert(holdings).values({ userId: ADA, accountId: id, externalId: "1", symbol: "FUND", name: "Fund", quantity: 1, price: 1, currency: "USD", value: 1, fxToAccount: 1, day: TODAY });
+    await saveConnection(ADA, { token: "11111111111111", queryId: "1", expiresOn: TODAY });
+    await findOlderTrades(ADA, ["U1"], TODAY, { get: refusing as unknown as typeof fetch, pause: 0 });
+    expect(refusing).toHaveBeenCalled();
+    expect(await connection()).toMatchObject({ queryId: "2", tradesFrom: null });
+  });
 });

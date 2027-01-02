@@ -157,7 +157,7 @@ export async function appendMessage(
   const { user } = await requireUser();
   try {
     const [thread] = await db
-      .select({ id: askThreads.id, title: askThreads.title })
+      .select({ id: askThreads.id })
       .from(askThreads)
       .where(and(eq(askThreads.id, input.threadId), eq(askThreads.userId, user.id)))
       .limit(1);
@@ -183,11 +183,11 @@ export async function appendMessage(
       .onConflictDoNothing();
 
     // First user message names an untitled thread; always bump updatedAt.
-    const shouldTitle =
-      input.role === "user" && thread.title === "New conversation" && input.content.trim().length > 0;
+    // Untitled as it is by then: it may just have been renamed on another device.
+    const names = input.role === "user" && input.content.trim().length > 0;
     await db
       .update(askThreads)
-      .set({ updatedAt: new Date(), ...(shouldTitle ? { title: titleFrom(input.content) } : {}) })
+      .set({ updatedAt: new Date(), ...(names && { title: sql`case when ${askThreads.title} = 'New conversation' then ${titleFrom(input.content)} else ${askThreads.title} end` }) })
       .where(eq(askThreads.id, input.threadId));
 
     return { ok: true };

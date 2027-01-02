@@ -27,6 +27,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2027-01-02-b",
+    date: "January 2, 2027",
+    tag: "fix",
+    title: "Your changes win over work in the background",
+    summary: "What you rename, move or save while the app is updating or sorting stays the way you left it.",
+    items: [
+      "A feed keeps the name and folder you give it while it's being updated.",
+      "Sorting your library leaves alone anything you filed yourself in the meantime.",
+      "An article saved while you unfollow its feed keeps its text.",
+      "Your brief remembers the stories it told you on each device.",
+      "After you reconnect IBKR, problems with the old connection no longer show, and older trades are looked for again.",
+    ],
+  },
+  {
     id: "2027-01-02-a",
     date: "January 2, 2027",
     tag: "fix",

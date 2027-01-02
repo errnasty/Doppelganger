@@ -407,13 +407,16 @@ async function writeClusters(
   rows: (typeof storyClusters.$inferInsert)[],
 ): Promise<string[]> {
   try {
-    await db.delete(storyClusters).where(eq(storyClusters.userId, userId));
-    if (rows.length === 0) return [];
-    const inserted = await db
-      .insert(storyClusters)
-      .values(rows)
-      .returning({ id: storyClusters.id });
-    return inserted.map((r) => r.id);
+    // Together, or whoever opens Feeds in between finds no stories at all.
+    return await db.transaction(async (tx) => {
+      await tx.delete(storyClusters).where(eq(storyClusters.userId, userId));
+      if (rows.length === 0) return [];
+      const inserted = await tx
+        .insert(storyClusters)
+        .values(rows)
+        .returning({ id: storyClusters.id });
+      return inserted.map((r) => r.id);
+    });
   } catch (err) {
     console.error("[trending] cluster write failed:", describe(err).detail);
     return [];

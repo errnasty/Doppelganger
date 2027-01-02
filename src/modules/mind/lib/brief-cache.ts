@@ -7,6 +7,7 @@
 
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { holdOn, type Tx } from "@/lib/db/hold";
 import { dailyBriefs, type BriefSourceRef, type BriefUsage } from "@/modules/mind/db/schema";
 import {
   coveredTitles,
@@ -47,6 +48,11 @@ export async function loadUserBrief(userId: string): Promise<StoredBrief | null>
   }
 }
 
+async function storiesOf(userId: string, from: Pick<Tx, "select"> = db): Promise<RememberedStory[]> {
+  const [row] = await from.select({ storyMemory: dailyBriefs.storyMemory }).from(dailyBriefs).where(eq(dailyBriefs.userId, userId)).limit(1);
+  return parseStoryMemory(row?.storyMemory);
+}
+
 /**
  * What the brief has told this user about, from the row that gets replaced
  * every time a brief is saved.
@@ -57,12 +63,7 @@ export async function loadUserBrief(userId: string): Promise<StoredBrief | null>
  */
 export async function loadStoryMemory(userId: string): Promise<RememberedStory[]> {
   try {
-    const [row] = await db
-      .select({ storyMemory: dailyBriefs.storyMemory })
-      .from(dailyBriefs)
-      .where(eq(dailyBriefs.userId, userId))
-      .limit(1);
-    return parseStoryMemory(row?.storyMemory);
+    return await storiesOf(userId);
   } catch {
     // No memory is the pre-migration state and a perfectly good brief — every
     // story simply reads as new.
@@ -92,18 +93,18 @@ export async function saveUserBrief(
 ): Promise<void> {
   const now = new Date();
   try {
-    const storyMemory = mergeStoryMemory(
-      await loadStoryMemory(userId),
-      coveredTitles(value.content, value.sourceMap),
-      now,
-    );
-    await db
-      .insert(dailyBriefs)
-      .values({ userId, ...value, storyMemory, generatedAt: now, updatedAt: now })
-      .onConflictDoUpdate({
-        target: dailyBriefs.userId,
-        set: { ...value, storyMemory, generatedAt: now, updatedAt: now },
-      });
+    await db.transaction(async (tx) => {
+      // Held, or a brief finished on another device meanwhile would be forgotten.
+      await holdOn(tx, `brief:${userId}`);
+      const storyMemory = mergeStoryMemory(await storiesOf(userId, tx), coveredTitles(value.content, value.sourceMap), now);
+      await tx
+        .insert(dailyBriefs)
+        .values({ userId, ...value, storyMemory, generatedAt: now, updatedAt: now })
+        .onConflictDoUpdate({
+          target: dailyBriefs.userId,
+          set: { ...value, storyMemory, generatedAt: now, updatedAt: now },
+        });
+    });
   } catch {
     // Persisting is best-effort — a failed write just means the next load
     // regenerates. Never fail the brief the user already received.
