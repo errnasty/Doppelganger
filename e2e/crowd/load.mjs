@@ -165,6 +165,11 @@ async function audit(actions) {
     table.push({ path: path.replace(/[0-9a-f-]{36}/, "[id]"), signedOut: nobody.status, signedIn: mine.status, cache: mine.cache, cacheWhenRenewed: stale.cache, renews: stale.setsSession, problems });
     if (problems.length) wrong.push(`${path}: ${problems.join(", ")}`);
   }
+  // Someone's own browser may keep the sidebar, and only asks whether it changed.
+  const visitor = await new Visitor(APP, CROWD[0], { actions }).signIn();
+  const first = await visitor.ask("/api/sidebar");
+  const again = await visitor.ask("/api/sidebar", { headers: { "if-none-match": first.etag } });
+  check("the sidebar is sent once, and again only when it changed", [first.cache, again.status], ["private, no-cache", 304]);
   return table;
 }
 

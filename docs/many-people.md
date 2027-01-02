@@ -7,7 +7,7 @@ What can go wrong when several people, or one person on several devices, use the
 | What | How | Where |
 |---|---|---|
 | Who someone is | Only from the session, checked in the proxy and passed on sealed. Nothing in an address, a header or a body counts. | `src/proxy.ts`, `src/lib/supabase/` |
-| One person's answers | `private, no-store` on everything under `/api/`, unless the route says something stricter or as private. An answer that hands out a renewed session is never kept either, not even of a page that is the same for everybody. | `src/lib/supabase/middleware.ts` |
+| One person's answers | `private, no-store` on everything under `/api/`, except the two routes in `KEPT_BY_BROWSER`, which say `private` themselves. An answer that hands out a renewed session is never kept either, not even of a page that is the same for everybody. | `src/lib/supabase/middleware.ts` |
 | A change that depends on what is there | Read and written in one transaction that holds the row (`for update`), or, where there is no row yet, a name such as `check-ins:<user>` (`holdOn`). | `src/lib/db/hold.ts` |
 | The words of a note | Each save says which version it was typed into. If that isn't the one kept, nothing is written and the person is asked. Leaving the note keeps both. | `src/modules/mind/lib/directory/edit.ts`, `note-saver.ts`, `keep-both.ts` |
 | Settings on two devices | Each save says what it started from, and only what changed since is put on top of what is kept. | `mergePreferences` in `src/lib/preferences/schema.ts` |

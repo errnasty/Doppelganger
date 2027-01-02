@@ -15,6 +15,11 @@ import { VERIFIED_USER_HEADER, vouchFor } from "@/lib/supabase/vouch";
 const EVERY_PAGE = [BOOT, EARLY_TAPS].map((script) => `'sha256-${createHash("sha256").update(script).digest("base64")}'`).join(" ");
 
 const PRIVATE = "private, no-store";
+/**
+ * Routes whose answers the person's own browser may keep. They say so
+ * themselves, also as private; what is set here would take the place of that.
+ */
+const KEPT_BY_BROWSER = /^\/api\/(sidebar|feedback\/[^/]+\/picture)$/;
 
 /**
  * Hands on a session that was renewed on the way. The sign-in page and the guide
@@ -124,7 +129,6 @@ export async function updateSession(request: NextRequest) {
   const finalResponse = NextResponse.next({ request: { headers: forwardedHeaders } });
   if (policy) finalResponse.headers.set("content-security-policy", policy);
   // An answer about one person's things is theirs alone, and out of date at once.
-  // A route that knows better says so itself, and then that counts.
-  if (pathname.startsWith("/api/")) finalResponse.headers.set("cache-control", PRIVATE);
+  if (pathname.startsWith("/api/") && !KEPT_BY_BROWSER.test(pathname)) finalResponse.headers.set("cache-control", PRIVATE);
   return withSession(supabaseResponse, finalResponse);
 }

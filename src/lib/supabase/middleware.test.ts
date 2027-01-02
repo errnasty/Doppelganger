@@ -41,6 +41,8 @@ it("leaves the pages that are the same for everybody as they were", async () => 
 
 it("keeps every answer about a person's things out of shared caches", async () => {
   expect((await visit("/api/export/flashcards")).headers.get("cache-control")).toBe("private, no-store");
+  // These say "private" themselves, and let the person's own browser keep a copy.
+  for (const path of ["/api/sidebar", "/api/feedback/f1/picture"]) expect((await visit(path)).headers.get("cache-control"), path).toBeNull();
   renewed.user = null;
   const out = await visit("/api/export/flashcards");
   expect([out.status, out.headers.get("cache-control")]).toEqual([401, "private, no-store"]);

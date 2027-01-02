@@ -73,6 +73,7 @@ export class Visitor {
         foreign: foreignMarks(text, this.person?.mark),
         cache: res.headers.get("cache-control"),
         vary: res.headers.get("vary"),
+        etag: res.headers.get("etag"),
         setsSession: set.some((c) => /^sb-.+-auth-token/.test(c)),
         location: res.headers.get("location"),
       });
