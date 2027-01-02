@@ -121,3 +121,30 @@ test("covers are only for who they belong to", async ({ request }) => {
   expect((await request.get(src, { maxRedirects: 0 })).status()).toBe(401);
   expect((await request.get("/api/books/found/101", { maxRedirects: 0 })).status()).toBe(401);
 });
+
+test("a web novel found as a volume keeps its cover when it's counted in chapters", async () => {
+  await page.goto("/books");
+  await page.getByRole("link", { name: "Shadow Slave, Book 1: Child of Shadows" }).first().click();
+  await page.getByRole("link", { name: "Edit" }).click();
+  await page.waitForURL("**/edit");
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("dialog").or(page.getByRole("alertdialog")).getByRole("button", { name: "Remove" }).click();
+  await page.waitForURL(/\/books$/);
+  await page.goto("/books/new");
+  await page.getByLabel("Title, author or ISBN").fill("shadow");
+  await main().getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: /Shadow Slave, Book 1/ }).click();
+  await page.getByLabel("Title").fill("Shadow Slave");
+  await page.getByRole("radio", { name: /^Chapters/ }).check();
+  await number("Chapters so far", 3289);
+  await number("Last chapter read", 2188);
+  await page.getByRole("button", { name: "Add book" }).click();
+  await page.waitForURL(/\/books\/[0-9a-f-]{36}$/);
+  await expect(page.getByText("Chapter 2,188 of 3,289")).toBeVisible();
+  await shown();
+  // New chapters come out, and reading past the last known one moves it along.
+  await number("Chapter reached", 3300);
+  await number("Time spent", 30);
+  await page.getByRole("button", { name: "Save reading" }).click();
+  await expect(page.getByText("Chapter 3,300 of 3,300")).toBeVisible();
+});
